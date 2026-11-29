@@ -10,8 +10,12 @@ export default defineConfig({
       input: {
         main: path.resolve(import.meta.dirname, 'index.html'),
         v1: path.resolve(import.meta.dirname, 'v1.html'),
+        app: path.resolve(import.meta.dirname, 'app.html'),
       },
     },
+  },
+  server: {
+    proxy: { '/api': 'http://127.0.0.1:8765' },
   },
   plugins: [
     react(),

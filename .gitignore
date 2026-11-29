@@ -31,3 +31,4 @@ docs/audit/shots/
 .vscode/
 .idea/
 Thumbs.db
+agent/config/settings.json
