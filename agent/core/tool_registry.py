@@ -109,15 +109,71 @@ def build_registry(ctx: RunContext, desktop: Desktop) -> dict[str, ToolFunc]:
             return "Generation completed." if done else "Timed out waiting for completion."
 
         def _browser_get_reply(app: str, artifact_name: str) -> str:
-            summary, _ = browser_inst.get_reply(app, ctx.run_dir, artifact_name)
-            return summary
+            summary, path = browser_inst.get_reply(app, ctx.run_dir, artifact_name)
+            text = load_artifact(ctx.run_dir, artifact_name) or ""
+            # Code-enforced escalation: Claude asked for a human decision.
+            if text.lstrip().upper().startswith("NEEDS_HUMAN"):
+                question = text.strip()[:500]
+                reply = ctx.notifier.ask_human(f"Claude needs a human decision: {question}")
+                return f"{summary} Claude flagged NEEDS_HUMAN. {reply}"
+            preview = text.strip().replace("\n", " ")[:300]
+            return f"{summary} Starts with: {preview}"
 
         def _browser_select_mode(app: str, mode: str) -> str:
             return browser_inst.select_mode(app, mode)
 
+        def _browser_send_artifact(app: str, artifact_name: str, preface: str = "") -> str:
+            text = load_artifact(ctx.run_dir, artifact_name)
+            if text is None:
+                return NO_ARTIFACT_MSG
+            payload = f"{preface.strip()}\n\n{text}" if preface and preface.strip() else text
+            return browser_inst.send_prompt(app, payload)
+
+        registry["browser_send_artifact"] = _browser_send_artifact
         registry["browser_send_prompt"] = _browser_send_prompt
         registry["browser_wait_done"] = _browser_wait_done
         registry["browser_get_reply"] = _browser_get_reply
         registry["browser_select_mode"] = _browser_select_mode
+
+    # 9. Antigravity IDE tools and project snapshots (real workflow)
+    ag = getattr(ctx, "antigravity", None)
+    if ag is not None:
+
+        def _ag_open() -> str:
+            return ag.open_workspace(ctx.project_dir)
+
+        def _ag_send(artifact_name: str) -> str:
+            text = load_artifact(ctx.run_dir, artifact_name)
+            if text is None:
+                return NO_ARTIFACT_MSG
+            return ag.submit_prompt(text)
+
+        def _ag_wait(timeout_seconds: Optional[int] = None) -> str:
+            done = ag.wait_completion(
+                ctx.project_dir,
+                stable_seconds=25,
+                timeout_seconds=int(timeout_seconds) if timeout_seconds else 900,
+            )
+            return (
+                "Antigravity stopped changing files. Take a screenshot to check for "
+                "approval dialogs or errors before continuing."
+                if done
+                else "Timed out waiting for Antigravity."
+            )
+
+        registry["antigravity_open_workspace"] = _ag_open
+        registry["antigravity_send_artifact"] = _ag_send
+        registry["antigravity_wait_done"] = _ag_wait
+
+    def _snapshot_project(round: int) -> str:  # noqa: A002 - matches tool schema
+        from core.artifacts import snapshot_text
+
+        name = f"build_report_{int(round)}"
+        report = graph.graph_report()
+        text = snapshot_text(ctx.project_dir, report)
+        return save_artifact(ctx.run_dir, name, text)
+
+    if getattr(ctx, "browser", None) is not None or ag is not None:
+        registry["snapshot_project"] = _snapshot_project
 
     return registry

@@ -62,6 +62,7 @@ class BrowserDriver:
         self._playwright: Optional[Any] = None
         self._browser: Optional[Any] = None
         self.selectors = load_selectors()
+        self._baseline: dict[str, str] = {}
 
     def ensure_browser(self) -> Any:
         """Launch dedicated Chrome instance bound to 127.0.0.1 and connect over CDP."""
@@ -168,10 +169,25 @@ class BrowserDriver:
 
         return page
 
+    def _latest_reply_text(self, page: Any, app_cfg: dict[str, Any]) -> str:
+        """Return the text of the newest reply block, or an empty string."""
+        for sel in app_cfg.get("reply_text", []):
+            try:
+                loc = page.locator(sel).last
+                if loc.is_visible(timeout=500):
+                    text = loc.inner_text()
+                    if text.strip():
+                        return text
+            except Exception:
+                pass
+        return ""
+
     def send_prompt(self, app: str, prompt: str) -> str:
         """Send a prompt to the specified app using selector fallbacks."""
         page = self.navigate_app(app)
         app_cfg = self.selectors[app.lower()]
+        # Remember the previous reply so wait_done can tell a new answer from an old one.
+        self._baseline[app.lower()] = self._latest_reply_text(page, app_cfg)
 
         # Find prompt box
         prompt_box = None
@@ -266,7 +282,9 @@ class BrowserDriver:
                 except Exception:
                     pass
 
-            if not stop_visible and current_text:
+            baseline = self._baseline.get(app_key, "")
+            started = not baseline or current_text != baseline
+            if not stop_visible and current_text and started:
                 if current_text == last_text:
                     stable_count += 1
                     if stable_count >= stable_seconds:

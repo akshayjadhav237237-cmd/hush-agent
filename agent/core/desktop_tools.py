@@ -180,6 +180,13 @@ class DesktopTools:
         self.pyautogui.click(scaled_x, scaled_y)
         return f"Clicked ({x},{y})"
 
+    def click_physical(self, x: int, y: int) -> str:
+        """Click at raw screen pixels (no screenshot scaling), e.g. calibrated coordinates."""
+        if self.pyautogui is None:
+            return "pyautogui unavailable."
+        self.pyautogui.click(int(x), int(y))
+        return f"Clicked physical ({x},{y})"
+
     def scroll(self, amount: int) -> str:
         """Scroll mouse wheel by specified amount."""
         if self.pyautogui is None:

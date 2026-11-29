@@ -32,3 +32,4 @@ docs/audit/shots/
 .idea/
 Thumbs.db
 agent/config/settings.json
+verification/selftest_*.json

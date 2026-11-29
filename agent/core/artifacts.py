@@ -5,7 +5,7 @@ import re
 from typing import Any, Optional
 
 ARTIFACT_NAME_PATTERN: re.Pattern[str] = re.compile(
-    r"^(research_prompt|research_report|build_prompt_[1-9])$"
+    r"^(research_prompt|research_report|claude_bootstrap|build_prompt_[1-9]|build_report_[1-9])$"
 )
 MAX_ARTIFACT_CHARS: int = 200_000
 
@@ -22,7 +22,7 @@ def save_artifact(run_dir: str, name: str, text: str) -> str:
     if not is_valid_artifact_name(name):
         return (
             f"ERROR: Invalid artifact name '{name}'. "
-            "Allowed: research_prompt, research_report, build_prompt_1..9."
+            "Allowed: research_prompt, research_report, claude_bootstrap, build_prompt_1..9, build_report_1..9."
         )
 
     text = text[:MAX_ARTIFACT_CHARS]
@@ -134,3 +134,30 @@ def build_resume_message(idea: str, artifacts: list[str], state: Any) -> str:
         f"- Take a screenshot first to inspect current screen state.\n"
         f"- Use paste_artifact instead of re-typing long text."
     )
+
+
+SNAPSHOT_SKIP_DIRS = frozenset({".git", "node_modules", "__pycache__", "graphify-out", ".venv", "venv", "dist", "build"})
+
+
+def snapshot_text(project_dir: str, graph_report: str = "", max_files: int = 200) -> str:
+    """Describe the project for Claude: file tree (bounded) plus the Graphify report."""
+    lines: list[str] = []
+    total = 0
+    for root, dirs, files in os.walk(project_dir):
+        dirs[:] = sorted(d for d in dirs if d not in SNAPSHOT_SKIP_DIRS)
+        rel_root = os.path.relpath(root, project_dir)
+        for f in sorted(files):
+            total += 1
+            if len(lines) < max_files:
+                path = f if rel_root == "." else os.path.join(rel_root, f).replace("\\", "/")
+                try:
+                    size = os.path.getsize(os.path.join(root, f))
+                except OSError:
+                    size = 0
+                lines.append(f"- {path} ({size} bytes)")
+    header = f"PROJECT STATE: {total} file(s)."
+    if total > len(lines):
+        lines.append(f"- ... and {total - len(lines)} more")
+    tree = "\n".join(lines) if lines else "(no files yet)"
+    report = graph_report.strip() or "(no Graphify report available)"
+    return f"{header}\n\nFILES:\n{tree}\n\nGRAPH REPORT:\n{report}"

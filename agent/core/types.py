@@ -52,3 +52,4 @@ class RunContext:
     log_text: bool = False
     browser: Optional[Any] = None
     plan_only: bool = False
+    antigravity: Optional[Any] = None
