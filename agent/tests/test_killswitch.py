@@ -1,6 +1,7 @@
 """Unit tests for the KillSwitch and fail-safe detection."""
 import threading
 from typing import Any
+
 import pytest
 
 from core.killswitch import (
@@ -74,8 +75,8 @@ def test_partial_hotkeys_do_not_trip() -> None:
     for combo in incomplete_combos:
         iteration_event = threading.Event()
 
-        def mock_sleep(_: float) -> None:
-            iteration_event.set()
+        def mock_sleep(_: float, event: threading.Event = iteration_event) -> None:
+            event.set()
 
         ks = KillSwitch(get_key_state=lambda vk, c=combo: c.get(vk, 0), sleep=mock_sleep)
         assert ks.start() is True

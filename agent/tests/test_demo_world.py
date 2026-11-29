@@ -6,11 +6,11 @@ from typing import Any
 from core.demo.world import (
     BUILD_PROMPT_1,
     BUILD_PROMPT_2,
-    DemoWorld,
     NEEDS_HUMAN_PROMPT,
     RESEARCH_PROMPT,
     RESEARCH_REPORT,
     USAGE_LIMIT_NOTICE,
+    DemoWorld,
 )
 from core.types import Desktop
 
@@ -49,7 +49,9 @@ def test_funcs_returns_standard_desktop_tools(tmp_path: Any) -> None:
 
 def test_protocol_methods_return_expected_types(tmp_path: Any) -> None:
     """Verify Desktop protocol methods return expected types and signatures."""
-    mock_render = lambda app, state: b"mock_png_data"
+    def mock_render(app, state):
+        return b"mock_png_data"
+
     world = DemoWorld(
         project_dir=str(tmp_path),
         render=mock_render,

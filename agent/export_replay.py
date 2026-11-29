@@ -4,14 +4,14 @@ from __future__ import annotations
 import json
 import os
 import sys
-from typing import Any, Optional
+from typing import Any
 
 # Ensure agent directory is accessible for absolute imports when run standalone
 _AGENT_DIR = os.path.dirname(os.path.abspath(__file__))
 if _AGENT_DIR not in sys.path:
     sys.path.insert(0, _AGENT_DIR)
 
-from core.audit import verify_chain, redact
+from core.audit import redact, verify_chain
 
 
 def _format_value(val: Any) -> str:
@@ -31,8 +31,8 @@ def _format_value(val: Any) -> str:
 def _build_summary(
     event: str,
     fields: dict[str, Any],
-    tool: Optional[str] = None,
-    gate: Optional[str] = None,
+    tool: str | None = None,
+    gate: str | None = None,
 ) -> str:
     """Build a clean human-readable summary containing only redacted fields."""
     if event == "run_start":
@@ -188,7 +188,7 @@ def export_replay(runs_dir: str, run_id_or_latest: str) -> str:
         raise ValueError(f"Audit log verification failed: {err} at line {count}")
 
     lines: list[dict[str, Any]] = []
-    with open(audit_path, "r", encoding="utf-8") as f:
+    with open(audit_path, encoding="utf-8") as f:
         for raw_line in f:
             stripped = raw_line.strip()
             if stripped:
@@ -209,14 +209,14 @@ def export_replay(runs_dir: str, run_id_or_latest: str) -> str:
         if not isinstance(fields, dict):
             fields = {}
 
-        tool: Optional[str] = None
+        tool: str | None = None
         if event in ("tool_call", "tool_result"):
             if "tool" in fields and fields["tool"]:
                 tool = str(fields["tool"])
             elif "name" in fields and fields["name"]:
                 tool = str(fields["name"])
 
-        gate: Optional[str] = None
+        gate: str | None = None
         if event == "gate" and "trigger" in fields and fields["trigger"]:
             gate = str(fields["trigger"])
 

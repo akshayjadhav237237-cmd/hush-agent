@@ -19,8 +19,9 @@ import os
 import shutil
 import sys
 import tempfile
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
-from typing import Any, Callable
+from typing import Any, cast
 
 from core.constants import AGENT_DIR, DEFAULT_MODEL, FALLBACK_MODEL
 
@@ -88,7 +89,7 @@ def check_screenshot() -> Result:
         from PIL import Image
 
         img = Image.open(io.BytesIO(png)).convert("L")
-        lo, hi = img.getextrema()
+        lo, hi = cast(tuple[int, int], img.getextrema())
         if hi - lo < 5:
             return Result("screenshot", FAIL, "image is a flat colour", "Screen may be locked or capture blocked.")
         return Result("screenshot", PASS, f"{img.size[0]}x{img.size[1]} PNG captured")
@@ -134,7 +135,7 @@ def check_model() -> list[Result]:
     out: list[Result] = []
     echo = types.Tool(function_declarations=[types.FunctionDeclaration(
         name="echo", description="Echo text back.",
-        parameters={"type": "OBJECT", "properties": {"text": {"type": "STRING"}}, "required": ["text"]})])
+        parameters=cast(Any, {"type": "OBJECT", "properties": {"text": {"type": "STRING"}}, "required": ["text"]}))])
     red = io.BytesIO()
     Image.new("RGB", (96, 96), (255, 0, 0)).save(red, format="PNG")
 
@@ -155,16 +156,20 @@ def check_model() -> list[Result]:
         resp = client.models.generate_content(
             model=working, contents="Call the echo tool with text 'hello'.",
             config=types.GenerateContentConfig(tools=[echo]))
-        calls = [p.function_call for p in resp.candidates[0].content.parts if getattr(p, "function_call", None)]
+        cands = resp.candidates or []
+        parts = (cands[0].content.parts or []) if cands and cands[0].content else []
+        calls = [p.function_call for p in parts if getattr(p, "function_call", None)]
         out.append(Result("model tool calls", PASS if calls else FAIL, "function call returned" if calls else "no function call",
                           "" if calls else "This model may not support tool calling; set GEMMA_MODEL to one that does."))
     except Exception as exc:
         out.append(Result("model tool calls", FAIL, str(exc)[:200]))
 
     try:
-        resp = client.models.generate_content(model=working, contents=[
+        contents: Any = [
             types.Part.from_bytes(data=red.getvalue(), mime_type="image/png"),
-            "What single colour fills this image? Answer with one word."])
+            "What single colour fills this image? Answer with one word.",
+        ]
+        resp = client.models.generate_content(model=working, contents=contents)
         text = (resp.text or "").strip().lower()
         out.append(Result("model vision", PASS if "red" in text else FAIL, f"answered: {text[:40]!r}",
                           "" if "red" in text else "Model may not accept images; Hush needs vision."))
@@ -204,7 +209,7 @@ def _check_chat(app: str) -> list[Result]:
         return [Result(f"{app} chat", PASS if ok else FAIL, f"reply: {text.strip()[:60]!r}",
                        "" if ok else f"Run: python orchestrator.py --doctor-ui   (shows which {app} selectors are stale)")]
     except Exception as exc:
-        return [Result(f"{app} chat", FAIL, str(exc)[:300], f"Run: python orchestrator.py --doctor-ui")]
+        return [Result(f"{app} chat", FAIL, str(exc)[:300], "Run: python orchestrator.py --doctor-ui")]
     finally:
         d.close()
 

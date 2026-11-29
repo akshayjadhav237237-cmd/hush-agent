@@ -1,5 +1,6 @@
 """Hush agent CLI entrypoint."""
 import sys
+
 from core.cli import main
 
 if __name__ == "__main__":

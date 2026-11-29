@@ -1,6 +1,7 @@
 """Unit tests for retry logic, backoff calculation, and content extraction."""
 from enum import Enum
 from typing import Any
+
 import pytest
 
 from core.retry import (

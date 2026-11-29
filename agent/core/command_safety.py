@@ -312,10 +312,10 @@ def check_command(command: str, project_dir: str) -> str | None:
             if seg not in (".", "..") and (seg.endswith(".") or seg.endswith(" ")):
                 return f"BLOCKED: trailing dot or space in path '{token}' is disallowed"
 
-        looks_like_path = (
+        looks_like_path = (  # noqa: S105 - a filename-looking token, not a credential
             any(c in path_token for c in ("\\", "/", ":"))
             or path_token.startswith(("~", "%", "$"))
-            or path_token == ".."
+            or path_token == ".."  # noqa: S105 - a path-looking token, not a credential
         )
         if not looks_like_path:
             continue

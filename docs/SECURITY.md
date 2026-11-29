@@ -122,3 +122,13 @@ Certain operations exceed autonomous authority and mandate human approval:
 Operators maintain continuous physical control over agent execution:
 - **Mouse Corner Failsafe:** Moving the mouse pointer to `(0, 0)` immediately triggers `pyautogui.FailSafeException`, terminating execution with `EXIT_FAILSAFE` (2).
 - **Global Hotkey Interrupt:** Pressing `Ctrl+Alt+K` sets the kill switch flag across all threads, terminating execution with `EXIT_KILL` (3).
+
+---
+
+## 9. Command Execution Model
+
+- **No shell.** `run_cmd` never invokes a shell (`shell=False` everywhere). A command is checked against the allowlist, split into arguments and executed directly. Shell features such as chaining, redirection and expansion do not exist, so they cannot be injected.
+- **Built-ins run in-process.** `dir`, `type`, `echo`, `mkdir` and `cd` are implemented natively and every path is resolved and confined to the project folder.
+- **Control server.** The dashboard server binds to `127.0.0.1` only, rejects non-local `Host` and `Origin` headers, sets `nosniff`, `X-Frame-Options: DENY`, `no-referrer` and a restrictive Content-Security-Policy, bounds request sizes, and keeps API keys in memory only (never on disk, never returned by the API). The run id used to read logs is validated against a strict pattern.
+- **Continuous checks.** CI runs ruff, mypy, bandit (medium and above), pip-audit, npm audit, the unit tests with a coverage floor, and a type check and build of the web UI.
+- **Known limits.** The allowlist is a guardrail, not an OS sandbox: permitted interpreters (`python`, `node`, `npm`) run user-level code inside the project folder. Real-desktop behaviour (kill hotkey, mouse-corner abort, browser and IDE automation) still needs verification on physical hardware.

@@ -57,9 +57,12 @@ export interface RunSummary {
   outcome: string | null;
 }
 
+const REQUEST_TIMEOUT_MS = 20000;
+
 async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
   const res = await fetch(url, {
     method,
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });

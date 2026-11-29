@@ -6,7 +6,8 @@ import json
 import os
 import random
 import time
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any
 
 from core.model_client import ModelUnavailable
 from core.retry import with_backoff
@@ -22,7 +23,7 @@ def _get(obj: Any, attr: str, default: Any = None) -> Any:
     return val if val is not None else (obj.get(attr, default) if isinstance(obj, dict) else default)
 
 
-def _extract_usage(resp: Any) -> Optional[dict[str, int]]:
+def _extract_usage(resp: Any) -> dict[str, int] | None:
     usage = _get(resp, "usage")
     if not usage:
         return None
@@ -37,6 +38,19 @@ def _normalize_schema(val: Any) -> Any:
     if isinstance(val, dict):
         return {k: (v.lower() if k == "type" and isinstance(v, str) else _normalize_schema(v)) for k, v in val.items()}
     return [_normalize_schema(i) for i in val] if isinstance(val, list) else val
+
+
+def _schema_to_dict(params: Any) -> dict[str, Any]:
+    """Turn a GenAI schema object (or dict) into a plain JSON-schema dict."""
+    if params is None:
+        return {"type": "object", "properties": {}}
+    if hasattr(params, "to_json_dict"):
+        return dict(params.to_json_dict())
+    if hasattr(params, "model_dump"):
+        return dict(params.model_dump(exclude_none=True))
+    if isinstance(params, dict):
+        return params
+    return {"type": "object", "properties": {}}
 
 
 def convert_tools_to_openai(tools: Any) -> list[dict[str, Any]]:
@@ -57,8 +71,7 @@ def convert_tools_to_openai(tools: Any) -> list[dict[str, Any]]:
         if isinstance(d, dict) and d.get("type") == "function":
             out.append(d)
             continue
-        p = getattr(d, "parameters", None)
-        raw = p.to_json_dict() if hasattr(p, "to_json_dict") else p.model_dump(exclude_none=True) if hasattr(p, "model_dump") else p if isinstance(p, dict) else {"type": "object", "properties": {}}
+        raw = _schema_to_dict(getattr(d, "parameters", None))
         out.append({"type": "function", "function": {"name": getattr(d, "name", ""), "description": getattr(d, "description", "") or "", "parameters": _normalize_schema(raw)}})
     return out
 
@@ -113,7 +126,8 @@ def convert_contents_to_openai_messages(contents: list[Any]) -> list[dict[str, A
         role, parts = _get(content, "role", "user"), _get(content, "parts", []) or []
 
         if role in ("model", "assistant"):
-            texts, tcs = [], []
+            texts: list[str] = []
+            tcs: list[dict[str, Any]] = []
             for p in parts:
                 if t := _get(p, "text"):
                     texts.append(str(t))
@@ -148,19 +162,22 @@ def convert_contents_to_openai_messages(contents: list[Any]) -> list[dict[str, A
                     if (fid := _get(fr, "id")):
                         for i, tc in enumerate(tcs):
                             if i not in paired and tc["id"] == fid:
-                                paired[i], _ = _format_fr(fr), used_fr.add(j)
+                                paired[i] = _format_fr(fr)
+                                used_fr.add(j)
                                 break
                 # 2. Match by position
                 for i, tc in enumerate(tcs):
                     if i not in paired and i < len(frs) and i not in used_fr:
                         if not (fn := _get(frs[i], "name", "")) or fn == tc["function"]["name"]:
-                            paired[i], _ = _format_fr(frs[i]), used_fr.add(i)
+                            paired[i] = _format_fr(frs[i])
+                            used_fr.add(i)
                 # 3. Match by name
                 for i, tc in enumerate(tcs):
                     if i not in paired:
                         for j, fr in enumerate(frs):
                             if j not in used_fr and _get(fr, "name", "") == tc["function"]["name"]:
-                                paired[i], _ = _format_fr(fr), used_fr.add(j)
+                                paired[i] = _format_fr(fr)
+                                used_fr.add(j)
                                 break
 
                 for i, tc in enumerate(tcs):
@@ -217,10 +234,10 @@ class OpenAIModelClient:
         model_name: str,
         tools: Any,
         *,
-        client: Optional[Any] = None,
+        client: Any | None = None,
         sleep: Callable[[float], None] = time.sleep,
         rand: Callable[[], float] = random.random,
-        audit: Optional[Any] = None,
+        audit: Any | None = None,
     ) -> None:
         if not model_name or not isinstance(model_name, str) or not model_name.strip():
             raise ValueError("model_name must be a non-empty string.")
@@ -229,7 +246,7 @@ class OpenAIModelClient:
         self.sleep = sleep
         self.rand = rand
         self.audit = audit
-        self.last_usage: Optional[dict[str, int]] = None
+        self.last_usage: dict[str, int] | None = None
 
         if client is None:
             if not os.getenv("OPENAI_API_KEY"):

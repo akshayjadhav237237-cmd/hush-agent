@@ -1,5 +1,6 @@
 """Unit tests for command safety validation."""
 from pathlib import Path
+
 import pytest
 
 from core.command_safety import check_command

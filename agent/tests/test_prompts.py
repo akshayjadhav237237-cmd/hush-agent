@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+
 import pytest
 
 from core.prompts import (
@@ -137,7 +138,7 @@ def test_starting_instructions_structure() -> None:
 
 def test_mandatory_escalation_rules_and_safety_guardrails() -> None:
     """Verify prompt mandates escalation for login, credentials, and destructive actions (I-007)."""
-    from core.prompts import SYSTEM_PLAYBOOK, requires_human_escalation
+    from core.prompts import requires_human_escalation
 
     assert "MANDATORY ESCALATION" in SYSTEM_PLAYBOOK
     assert "Login, authentication, CAPTCHA, MFA, password, or credentials" in SYSTEM_PLAYBOOK

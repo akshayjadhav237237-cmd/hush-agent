@@ -2,7 +2,7 @@
 import hashlib
 import os
 import re
-from typing import Any, Optional
+from typing import Any
 
 ARTIFACT_NAME_PATTERN: re.Pattern[str] = re.compile(
     r"^(research_prompt|research_report|claude_bootstrap|build_prompt_[1-9]|build_report_[1-9])$"
@@ -39,7 +39,7 @@ def save_artifact(run_dir: str, name: str, text: str) -> str:
     return f"Saved {name} ({len(text)} chars, sha {sha})"
 
 
-def load_artifact(run_dir: str, name: str) -> Optional[str]:
+def load_artifact(run_dir: str, name: str) -> str | None:
     """Load and return artifact content if it exists, otherwise None."""
     if not is_valid_artifact_name(name):
         return None
@@ -49,7 +49,7 @@ def load_artifact(run_dir: str, name: str) -> Optional[str]:
         return None
 
     try:
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             return f.read()
     except OSError:
         return None
@@ -120,7 +120,7 @@ def build_resume_message(idea: str, artifacts: list[str], state: Any) -> str:
 
     phase_str = ""
     if state is not None and getattr(state, "phase", None):
-        phase_str = f"- Current phase: {getattr(state, 'phase')}\n"
+        phase_str = f"- Current phase: {state.phase}\n"
 
     return (
         f"Resuming interrupted run:\n"

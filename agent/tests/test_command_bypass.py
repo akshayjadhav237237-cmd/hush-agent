@@ -18,9 +18,10 @@ Additional checks:
 - Environment variable expansions (%VAR%, $VAR, ${VAR})
 """
 from pathlib import Path
+
 import pytest
 
-from core.command_safety import check_command, README_LIMITATIONS
+from core.command_safety import README_LIMITATIONS, check_command
 
 
 @pytest.fixture

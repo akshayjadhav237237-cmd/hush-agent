@@ -6,7 +6,8 @@ import os
 import shutil
 import subprocess
 import time
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any
 
 CALIBRATION_PATH = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config", "calibration.json"
@@ -21,7 +22,7 @@ def load_calibration() -> dict[str, Any]:
     """Load UI coordinates and hotkeys from config/calibration.json."""
     if os.path.exists(CALIBRATION_PATH):
         try:
-            with open(CALIBRATION_PATH, "r", encoding="utf-8") as f:
+            with open(CALIBRATION_PATH, encoding="utf-8") as f:
                 return json.load(f)
         except Exception:
             pass
@@ -31,7 +32,7 @@ def load_calibration() -> dict[str, Any]:
     }
 
 
-def find_antigravity_exe() -> Optional[str]:
+def find_antigravity_exe() -> str | None:
     """Locate the Antigravity executable."""
     candidates = [
         shutil.which("antigravity"),
@@ -50,8 +51,8 @@ class AntigravityDriver:
     def __init__(
         self,
         desktop_tools: Any,
-        ask_human: Optional[Callable[[str], str]] = None,
-        audit: Optional[Any] = None,
+        ask_human: Callable[[str], str] | None = None,
+        audit: Any | None = None,
     ) -> None:
         self.desktop = desktop_tools
         self.ask_human = ask_human

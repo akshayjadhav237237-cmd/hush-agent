@@ -1,6 +1,7 @@
 """Unit tests for BrowserDriver lifecycle and wait_done polling."""
-from unittest.mock import MagicMock, patch
 import subprocess
+from unittest.mock import MagicMock, patch
+
 import pytest
 
 from core.browser_driver import BrowserDriver

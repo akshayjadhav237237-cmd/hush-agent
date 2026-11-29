@@ -5,7 +5,6 @@ import hashlib
 import os
 import subprocess
 from typing import Any
-import pytest
 
 from core.checkpoint import RunState
 from core.graph_tools import (
@@ -28,7 +27,7 @@ def test_funcs_returns_all_six_tools(tmp_path: Any) -> None:
         "graph_path",
     }
     assert set(funcs.keys()) == expected_keys
-    for name, func in funcs.items():
+    for func in funcs.values():
         assert callable(func)
 
 

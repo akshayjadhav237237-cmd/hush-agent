@@ -6,9 +6,8 @@ import os
 from typing import Any
 from unittest.mock import MagicMock, patch
 
-from PIL import Image
-import pytest
 from google.genai import types
+from PIL import Image
 
 from core.accounts import AccountSwitcher
 from core.checkpoint import RunState

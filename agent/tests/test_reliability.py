@@ -1,15 +1,15 @@
 """Unit tests for Phase 4 reliability features: timeouts, retries, state machine, fallback, plan-only."""
 from __future__ import annotations
 
-import os
 from unittest.mock import MagicMock
+
 import pytest
 
+from core.checkpoint import RunState
 from core.constants import EXIT_OK
 from core.loop import format_tool_error, run_loop
+from core.model_client import ModelClient
 from core.types import RunContext
-from core.checkpoint import RunState
-from core.model_client import ModelClient, ModelUnavailable
 
 
 def test_format_tool_error_ends_with_what_to_do_next() -> None:

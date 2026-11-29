@@ -1,9 +1,8 @@
 """Unit tests for converting Google GenAI history into strictly ordered OpenAI messages."""
 from __future__ import annotations
 
-import base64
-import json
 from typing import Any
+
 import pytest
 from google.genai import types
 

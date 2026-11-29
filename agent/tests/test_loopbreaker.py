@@ -2,10 +2,9 @@
 from __future__ import annotations
 
 import io
+
 from core.loopbreaker import (
     DEFAULT_MAX_DISTANCE,
-    DEFAULT_SAME_THRESHOLD,
-    DEFAULT_WAIT_THRESHOLD,
     LoopBreaker,
     action_kind,
     dhash,

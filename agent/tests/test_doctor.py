@@ -2,26 +2,17 @@
 from __future__ import annotations
 
 import os
-import sys
-from unittest.mock import MagicMock, patch
+
 import pytest
 
-from core.cli import parse_args, main
+from core.cli import parse_args
 from core.doctor import (
-    TOS_WARNING,
-    _check_python_version,
-    _check_packages,
+    _check_disk_space,
     _check_gemini_api,
     _check_ntfy,
-    _check_display_and_dpi,
-    _check_chrome,
-    _check_graphify,
-    _check_clipboard,
-    _check_keyboard_hook,
-    _check_pyautogui_failsafe,
-    _check_antigravity,
-    _check_disk_space,
+    _check_packages,
     _check_project_dir_writable,
+    _check_python_version,
     run_doctor,
 )
 

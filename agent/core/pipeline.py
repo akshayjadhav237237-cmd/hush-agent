@@ -10,7 +10,7 @@ from __future__ import annotations
 import copy
 import json
 import os
-from typing import Any, Optional
+from typing import Any
 
 from core.constants import AGENT_DIR
 
@@ -184,17 +184,17 @@ def validate_pipeline(data: Any) -> dict[str, Any]:
     return {"version": 1, "max_build_rounds": rounds, "stages": stages}
 
 
-def load_pipeline(path: Optional[str] = None) -> dict[str, Any]:
+def load_pipeline(path: str | None = None) -> dict[str, Any]:
     """Load the saved pipeline, falling back to the default if missing or invalid."""
     target = path or PIPELINE_PATH
     try:
-        with open(target, "r", encoding="utf-8") as f:
+        with open(target, encoding="utf-8") as f:
             return validate_pipeline(json.load(f))
     except (OSError, ValueError):
         return default_pipeline()
 
 
-def save_pipeline(data: Any, path: Optional[str] = None) -> dict[str, Any]:
+def save_pipeline(data: Any, path: str | None = None) -> dict[str, Any]:
     """Validate then atomically persist a pipeline. Returns the normalized pipeline."""
     clean = validate_pipeline(data)
     target = path or PIPELINE_PATH

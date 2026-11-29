@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 import time
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any
 
 DEFAULT_MAX_MINUTES: int = 360
 DEFAULT_CHUNK_SECONDS: int = 1
@@ -13,7 +14,7 @@ def wait_for_reset(
     *,
     notify: Callable[[str], Any],
     kill: Any,
-    sleep: Optional[Callable[[float], None]] = None,
+    sleep: Callable[[float], None] | None = None,
     max_minutes: int = DEFAULT_MAX_MINUTES,
     chunk_seconds: int = DEFAULT_CHUNK_SECONDS,
 ) -> str:

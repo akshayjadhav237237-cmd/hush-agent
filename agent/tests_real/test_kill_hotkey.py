@@ -1,12 +1,12 @@
 """Real desktop test: Global kill hotkey (Ctrl+Alt+K) -> Exit code 3."""
 import ctypes
-import os
 import sys
 import time
+
 import pytest
 
 from core.constants import EXIT_KILL
-from core.killswitch import KillSwitch, VK_CONTROL, VK_MENU, VK_K
+from core.killswitch import VK_CONTROL, VK_K, VK_MENU, KillSwitch
 from tests_real.real_test_helper import pre_gui_warning, record_result, sha256_text
 
 

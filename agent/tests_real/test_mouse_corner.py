@@ -1,7 +1,5 @@
 """Real desktop test: Hardware mouse-corner abort (0,0) -> FailSafeException -> Exit code 2."""
-import time
 import pyautogui
-import pytest
 
 from core.constants import EXIT_FAILSAFE
 from core.killswitch import is_failsafe

@@ -5,10 +5,8 @@ import datetime
 import hashlib
 import json
 import os
-import sys
 import time
-from typing import Any, Optional
-
+from typing import Any
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 VERIFICATION_DIR = os.path.join(REPO_ROOT, "verification")
@@ -43,7 +41,7 @@ def load_results() -> dict[str, Any]:
     """Load existing results or return empty dict."""
     if os.path.exists(RESULTS_FILE):
         try:
-            with open(RESULTS_FILE, "r", encoding="utf-8") as f:
+            with open(RESULTS_FILE, encoding="utf-8") as f:
                 return json.load(f)
         except Exception:
             return {}
@@ -55,9 +53,9 @@ def record_result(
     status: str,
     detail: str,
     *,
-    evidence_hash: Optional[str] = None,
-    screenshot_hash: Optional[str] = None,
-    extra: Optional[dict[str, Any]] = None,
+    evidence_hash: str | None = None,
+    screenshot_hash: str | None = None,
+    extra: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Atomically record a verified real-desktop test result."""
     os.makedirs(VERIFICATION_DIR, exist_ok=True)

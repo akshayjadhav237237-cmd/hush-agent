@@ -2,7 +2,7 @@
 import hashlib
 import os
 from pathlib import Path
-from typing import Any
+
 import pytest
 
 from core.artifacts import (

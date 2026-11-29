@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import argparse
 import os
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any
 
 import core.constants as _constants
 from core.constants import (
@@ -24,12 +25,12 @@ EXIT_HUMAN_TIMEOUT: int = getattr(_constants, "EXIT_HUMAN_TIMEOUT", getattr(_con
 
 # Ensure standard exit code aliases exist on core.constants as required by A-018
 if not hasattr(_constants, "EXIT_SUCCESS"):
-    _constants.EXIT_SUCCESS = EXIT_SUCCESS
+    setattr(_constants, "EXIT_SUCCESS", EXIT_SUCCESS)  # noqa: B010
 if not hasattr(_constants, "EXIT_HUMAN_TIMEOUT"):
-    _constants.EXIT_HUMAN_TIMEOUT = EXIT_HUMAN_TIMEOUT
+    setattr(_constants, "EXIT_HUMAN_TIMEOUT", EXIT_HUMAN_TIMEOUT)  # noqa: B010
 
 
-def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse command line arguments."""
     parser = argparse.ArgumentParser(
         prog="orchestrator.py",
@@ -140,10 +141,10 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
 
 
 def main(
-    argv: Optional[list[str]] = None,
+    argv: list[str] | None = None,
     *,
-    model_factory: Optional[Callable[..., Any]] = None,
-    desktop_factory: Optional[Callable[..., Any]] = None,
+    model_factory: Callable[..., Any] | None = None,
+    desktop_factory: Callable[..., Any] | None = None,
 ) -> int:
     """Execute Hush orchestrator with parsed CLI arguments and dependency factories."""
     try:
@@ -204,7 +205,7 @@ def main(
             else:
                 import json as _json
 
-                with open(args.pipeline, "r", encoding="utf-8") as _f:
+                with open(args.pipeline, encoding="utf-8") as _f:
                     pipe = validate_pipeline(_json.load(_f))
             playbook = build_playbook(pipe, mode=mode)
         except (PipelineError, OSError, ValueError) as exc:
@@ -366,7 +367,7 @@ def main(
 
             try:
                 model = OpenAIModelClient(model_name, tools, audit=audit)
-            except ValueError as exc:
+            except ValueError:
                 print(
                     "Error: OPENAI_API_KEY environment variable is required "
                     "(even in --demo mode, which simulates the desktop environment "
@@ -378,7 +379,7 @@ def main(
 
             try:
                 model = ModelClient(model_name, tools, audit=audit)
-            except ValueError as exc:
+            except ValueError:
                 print(
                     "Error: GEMINI_API_KEY environment variable is required "
                     "(even in --demo mode, which simulates the desktop environment "
@@ -430,8 +431,9 @@ def main(
         return int(exit_code)
     finally:
         kill.stop()
-        if ctx is not None and getattr(ctx, "browser", None):
+        browser = getattr(ctx, "browser", None) if ctx is not None else None
+        if browser:
             try:
-                ctx.browser.close()
+                browser.close()
             except Exception:
                 pass

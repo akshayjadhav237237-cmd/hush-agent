@@ -1,8 +1,8 @@
 """Real desktop test: 5,000-character clipboard text round-trip."""
 import random
 import string
+
 import pyperclip
-import pytest
 
 from tests_real.real_test_helper import pre_gui_warning, record_result, sha256_text
 

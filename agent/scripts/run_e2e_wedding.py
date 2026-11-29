@@ -16,7 +16,7 @@ import json
 import os
 import sys
 import time
-from typing import Any, Callable, Optional
+from typing import Any
 from unittest.mock import patch
 
 # Ensure agent directory is in sys.path
@@ -24,10 +24,11 @@ AGENT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if AGENT_DIR not in sys.path:
     sys.path.insert(0, AGENT_DIR)
 
+from google.genai import types
+
 from core.audit import verify_chain
 from core.cli import main
-from core.constants import EXIT_OK, RUNS_DIR, WORKSPACE_DIR
-from google.genai import types
+from core.constants import WORKSPACE_DIR
 
 # Source Code Definitions for Wedding Photo Booking CLI
 
@@ -626,7 +627,7 @@ if __name__ == "__main__":
 class WeddingScriptedModel:
     """Scripted model driving the real tools through the Wedding Photo Booking lifecycle."""
 
-    def __init__(self, project_dir: str, audit: Optional[Any] = None) -> None:
+    def __init__(self, project_dir: str, audit: Any | None = None) -> None:
         self.project_dir = project_dir
         self.audit = audit
         self.step = 0
@@ -688,7 +689,7 @@ class WeddingScriptedModel:
             # Capture report v1 for verification diff
             rep_path = os.path.join(self.project_dir, "graphify-out", "GRAPH_REPORT.md")
             if os.path.exists(rep_path):
-                with open(rep_path, "r", encoding="utf-8") as f:
+                with open(rep_path, encoding="utf-8") as f:
                     self.graph_report_v1 = f.read()
 
             return types.Content(role="model", parts=[
@@ -825,7 +826,7 @@ class WeddingScriptedModel:
         elif self.step == 13:
             rep_path = os.path.join(self.project_dir, "graphify-out", "GRAPH_REPORT.md")
             if os.path.exists(rep_path):
-                with open(rep_path, "r", encoding="utf-8") as f:
+                with open(rep_path, encoding="utf-8") as f:
                     self.graph_report_v2 = f.read()
 
             return types.Content(role="model", parts=[
@@ -884,7 +885,7 @@ class ExecutionTracker:
         self.run_id: str = ""
         self.run_dir: str = ""
         self.human_events: list[dict[str, Any]] = []
-        self.model_instance: Optional[WeddingScriptedModel] = None
+        self.model_instance: WeddingScriptedModel | None = None
         self.human_answers = [
             "Confirmed: SQLite schema with Silver, Gold, Platinum tiers and balance calculation.",
             "Keep strictly Silver, Gold, Platinum to preserve pricing strategy.",
@@ -975,7 +976,7 @@ def run_e2e_wedding() -> tuple[int, str, str]:
     # Parse audit entries to extract events and timings
     audit_events: list[dict[str, Any]] = []
     if os.path.exists(audit_file):
-        with open(audit_file, "r", encoding="utf-8") as f:
+        with open(audit_file, encoding="utf-8") as f:
             for line in f:
                 line = line.strip()
                 if line:

@@ -16,11 +16,16 @@ export function useStatus(): { status: Status | null; error: string | null; refr
   }, []);
   useEffect(() => {
     refresh();
-    const t = setInterval(refresh, 1000);
+    // Poll once a second, but not while the tab is hidden.
+    const t = setInterval(() => {
+      if (!document.hidden) refresh();
+    }, 1000);
     return () => clearInterval(t);
   }, [refresh]);
   return { status, error, refresh };
 }
+
+const MAX_EVENTS = 2000;
 
 /** Incrementally load the audit events of one run. */
 export function useEvents(runId: string | null, live: boolean): AuditEvent[] {
@@ -39,12 +44,14 @@ export function useEvents(runId: string | null, live: boolean): AuditEvent[] {
         .then((batch) => {
           if (stop || batch.length === 0) return;
           last.current = batch[batch.length - 1].seq;
-          setEvents((prev) => [...prev, ...batch]);
+          setEvents((prev) => [...prev, ...batch].slice(-MAX_EVENTS));
         })
         .catch(() => undefined);
     tick();
     if (!live) return () => void (stop = true);
-    const t = setInterval(tick, 1000);
+    const t = setInterval(() => {
+      if (!document.hidden) tick();
+    }, 1000);
     return () => {
       stop = true;
       clearInterval(t);

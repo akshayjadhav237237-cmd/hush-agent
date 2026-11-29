@@ -1,11 +1,9 @@
 """Tests for the browser-driven real workflow wiring."""
 import os
 
-import pytest
-
 from core import artifacts, pipeline
 from core.dpi import make_dpi_aware
-from core.selftest import PASS, FAIL, Result, check_api_key, run_selftest
+from core.selftest import FAIL, PASS, Result, check_api_key, run_selftest
 from core.tool_registry import build_registry
 from core.tool_schema import BROWSER_TOOL_NAMES, TOOL_NAMES
 

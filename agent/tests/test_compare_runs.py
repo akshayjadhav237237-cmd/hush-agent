@@ -3,17 +3,15 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+
 import pytest
 
-from core.audit import AuditLog
 from compare_runs import (
     compare_runs,
-    format_table,
-    locate_audit_log,
     main,
     parse_audit_log,
-    RunMetrics,
 )
+from core.audit import AuditLog
 
 
 def _parse_table_rows(table_str: str) -> dict[str, tuple[str, str]]:

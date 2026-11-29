@@ -33,7 +33,7 @@ from __future__ import annotations
 import sys
 import threading
 import time
-from typing import Callable, Optional
+from collections.abc import Callable
 
 HOTKEY_DESCRIPTION: str = "Ctrl+Alt+K (polled at 20 Hz globally)"
 VK_CONTROL: int = 0x11
@@ -51,21 +51,21 @@ class KillSwitch:
 
     def __init__(
         self,
-        get_key_state: Optional[Callable[[int], int]] = None,
+        get_key_state: Callable[[int], int] | None = None,
         poll_hz: float = 20.0,
         sleep: Callable[[float], None] = time.sleep,
-        on_trigger: Optional[Callable[[], None]] = None,
+        on_trigger: Callable[[], None] | None = None,
     ) -> None:
         self._triggered = threading.Event()
         self._stop_event = threading.Event()
         self.poll_hz = poll_hz
         self.sleep = sleep
         self.get_key_state = get_key_state
-        self._thread: Optional[threading.Thread] = None
+        self._thread: threading.Thread | None = None
         self._callbacks: list[Callable[[], None]] = []
         if on_trigger is not None:
             self._callbacks.append(on_trigger)
-        self.last_error: Optional[Exception] = None
+        self.last_error: Exception | None = None
         self.error_count: int = 0
 
     def add_callback(self, callback: Callable[[], None]) -> None:

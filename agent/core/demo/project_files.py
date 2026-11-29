@@ -190,8 +190,8 @@ def safe_path(project_dir: str, rel_path: str) -> str:
     target = os.path.abspath(os.path.join(abs_base, rel_path))
     try:
         common = os.path.commonpath([abs_base, target])
-    except ValueError:
-        raise ValueError(f"Path escape detected: {rel_path} outside {project_dir}")
+    except ValueError as exc:
+        raise ValueError(f"Path escape detected: {rel_path} outside {project_dir}") from exc
     if common != abs_base or target == abs_base:
         raise ValueError(f"Path escape detected: {rel_path} outside {project_dir}")
     return target

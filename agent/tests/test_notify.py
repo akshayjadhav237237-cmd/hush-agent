@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from typing import Any
+
 import pytest
 
 from core.notify import Notifier
@@ -154,6 +155,7 @@ def test_ask_human_without_audit_object() -> None:
 def test_lazy_import_requests_when_post_is_none(monkeypatch: pytest.MonkeyPatch) -> None:
     """Verify push imports requests lazily only when post is None."""
     import sys
+
     import core.notify as notify_module
 
     assert "requests" not in dir(notify_module)

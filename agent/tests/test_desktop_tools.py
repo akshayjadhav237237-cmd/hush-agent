@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 from unittest.mock import MagicMock
+
 import pytest
 
 from core.desktop_tools import (
@@ -36,7 +37,7 @@ def test_funcs_returns_all_standard_desktop_tools() -> None:
         "wait",
     }
     assert set(tools.keys()) == expected_tools
-    for name, func in tools.items():
+    for func in tools.values():
         assert callable(func)
 
 

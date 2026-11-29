@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import secrets
 import warnings
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any
 
 SECURITY_NOTICE: str = (
     "SECURITY NOTICE: ntfy.sh topics are public by default. Anyone who knows or guesses "
@@ -31,12 +32,12 @@ class Notifier:
 
     def __init__(
         self,
-        topic: Optional[str] = None,
-        post: Optional[Callable[..., Any]] = None,
+        topic: str | None = None,
+        post: Callable[..., Any] | None = None,
         input_fn: Callable[[], str] = input,
-        auto_answer: Optional[str] = None,
-        audit: Optional[Any] = None,
-        auth_token: Optional[str] = None,
+        auto_answer: str | None = None,
+        audit: Any | None = None,
+        auth_token: str | None = None,
         timeout: int = 10,
     ) -> None:
         """Initialize Notifier with topic, HTTP post function, input prompt, and audit log."""

@@ -1,8 +1,9 @@
 """Real desktop test: Push notification via ntfy.sh and human verification confirmation."""
 import os
 import sys
+import time
 import uuid
-import requests
+
 import pytest
 
 from core.notify import Notifier
@@ -11,12 +12,10 @@ from tests_real.real_test_helper import record_result, sha256_text
 
 def test_real_desktop_ntfy_push() -> None:
     topic = os.getenv("NTFY_TOPIC")
-    using_probe_topic = False
 
     if not topic or not topic.strip():
         # Generate an ephemeral probe topic for protocol testing if user hasn't set one
         topic = f"hush-smoke-{uuid.uuid4().hex[:12]}"
-        using_probe_topic = True
 
     notifier = Notifier(topic=topic)
     probe_msg = "Hush real desktop probe alert: Testing push notification channel."

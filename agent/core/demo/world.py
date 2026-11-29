@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import time
-from typing import Callable, Optional
+from collections.abc import Callable
 
 from core.types import ToolFunc
 
@@ -28,9 +28,9 @@ class DemoWorld:
         self,
         project_dir: str,
         limit_scenario: bool = False,
-        human_answer: Optional[str] = None,
-        render: Optional[Callable] = None,
-        write_files: Optional[Callable] = None,
+        human_answer: str | None = None,
+        render: Callable | None = None,
+        write_files: Callable | None = None,
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         """Initialize state machine for scripted demo flow."""
@@ -44,13 +44,15 @@ class DemoWorld:
                 from core.demo.screens import render_screen
                 render = render_screen
             except ImportError:
-                render = lambda app, state: b""
+                def render(app, state):
+                    return b""
         if write_files is None:
             try:
                 from core.demo.project_files import write_round
                 write_files = write_round
             except ImportError:
-                write_files = lambda pdir, r: None
+                def write_files(pdir, r):
+                    return None
 
         self.render = render
         self.write_files = write_files

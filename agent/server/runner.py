@@ -3,18 +3,20 @@ from __future__ import annotations
 
 import collections
 import json
+import logging
 import os
 import re
 import subprocess
 import sys
 import threading
 import time
-from typing import Any, Optional
+from typing import Any
 
 from core.audit import verify_chain
 from core.checkpoint import load_checkpoint
 from core.constants import AGENT_DIR, RUNS_DIR
 
+log = logging.getLogger("hush.runner")
 RUN_ID_RE = re.compile(r"^[0-9]{8}-[0-9]{6}$")
 SETTINGS_PATH = os.path.join(AGENT_DIR, "config", "settings.json")
 SECRET_KEYS = ("GEMINI_API_KEY", "OPENAI_API_KEY", "NTFY_TOPIC")
@@ -56,7 +58,7 @@ def clean_settings(data: dict[str, Any]) -> dict[str, Any]:
 
 def load_settings() -> dict[str, Any]:
     try:
-        with open(SETTINGS_PATH, "r", encoding="utf-8") as f:
+        with open(SETTINGS_PATH, encoding="utf-8") as f:
             return clean_settings(json.load(f))
     except (OSError, ValueError):
         return dict(DEFAULT_SETTINGS)
@@ -72,24 +74,87 @@ def save_settings(data: dict[str, Any]) -> dict[str, Any]:
     return clean
 
 
+_OFFSETS: dict[str, tuple[int, int]] = {}  # run_id -> (last seq returned, byte offset after it)
+_OFFSETS_LOCK = threading.Lock()
+
+
+def _audit_path(run_id: str) -> str:
+    return os.path.join(RUNS_DIR, run_id, "audit.jsonl")
+
+
 def read_events(run_id: str, after: int = 0, limit: int = 500) -> list[dict[str, Any]]:
-    """Read audit entries with seq > after."""
-    path = os.path.join(RUNS_DIR, run_id, "audit.jsonl")
+    """Read audit entries with seq > after.
+
+    The log is append-only and one entry per line, so a repeat poll resumes from the byte offset
+    where the previous poll stopped instead of re-reading the whole file.
+    """
+    path = _audit_path(run_id)
     out: list[dict[str, Any]] = []
+    with _OFFSETS_LOCK:
+        known_seq, offset = _OFFSETS.get(run_id, (0, 0))
+    if not (after > 0 and after == known_seq):
+        offset = 0  # cache only helps a client that is up to date
     try:
-        with open(path, "r", encoding="utf-8") as f:
-            for line in f:
+        size = os.path.getsize(path)
+        if offset > size:
+            offset = 0
+        with open(path, "rb") as f:
+            f.seek(offset)
+            pos = offset
+            for raw in f:
+                if not raw.endswith(b"\n"):
+                    break  # half-written last line: pick it up on the next poll
+                pos += len(raw)
                 try:
-                    entry = json.loads(line)
+                    entry = json.loads(raw)
                 except ValueError:
                     continue
                 if isinstance(entry, dict) and entry.get("seq", 0) > after:
                     out.append(entry)
                     if len(out) >= limit:
                         break
+        if out:
+            with _OFFSETS_LOCK:
+                _OFFSETS[run_id] = (out[-1]["seq"], pos)
     except OSError:
         pass
     return out
+
+
+def _tail_line(path: str, window: int = 65536) -> dict[str, Any] | None:
+    """Return the last complete JSON entry of a log without reading the whole file."""
+    try:
+        size = os.path.getsize(path)
+        with open(path, "rb") as f:
+            f.seek(max(0, size - window))
+            chunk = f.read()
+    except OSError:
+        return None
+    for raw in reversed(chunk.splitlines()):
+        try:
+            entry = json.loads(raw)
+        except ValueError:
+            continue
+        if isinstance(entry, dict):
+            return entry
+    return None
+
+
+def _head_line(path: str) -> dict[str, Any] | None:
+    try:
+        with open(path, "rb") as f:
+            entry = json.loads(f.readline())
+        return entry if isinstance(entry, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def _count_lines(path: str) -> int:
+    try:
+        with open(path, "rb") as f:
+            return sum(chunk.count(b"\n") for chunk in iter(lambda: f.read(1 << 20), b""))
+    except OSError:
+        return 0
 
 
 def list_runs() -> list[dict[str, Any]]:
@@ -101,9 +166,10 @@ def list_runs() -> list[dict[str, Any]]:
         if not RUN_ID_RE.match(name) or not os.path.isdir(run_dir):
             continue
         state = load_checkpoint(run_dir)
-        events = read_events(name, 0, 100000)
-        last = events[-1]["event"] if events else None
-        mode = events[0].get("mode") if events else None
+        path = _audit_path(name)
+        head, tail = _head_line(path), _tail_line(path)
+        last = tail.get("event") if tail else None
+        mode = head.get("mode") if head else None
         outcome = "finished" if last == "finish" else last
         runs.append(
             {
@@ -112,7 +178,7 @@ def list_runs() -> list[dict[str, Any]]:
                 "step": state.step if state else 0,
                 "phase": state.phase if state else "",
                 "mode": mode,
-                "events": len(events),
+                "events": _count_lines(path),
                 "last_event": last,
                 "outcome": outcome,
             }
@@ -126,12 +192,12 @@ class RunManager:
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._proc: Optional[subprocess.Popen[str]] = None
-        self._run_id: Optional[str] = None
+        self._proc: subprocess.Popen[str] | None = None
+        self._run_id: str | None = None
         self._before: set[str] = set()
         self._console: collections.deque[str] = collections.deque(maxlen=400)
-        self._exit_code: Optional[int] = None
-        self._started_at: Optional[float] = None
+        self._exit_code: int | None = None
+        self._started_at: float | None = None
         self._answered_seq = 0
         self._stopped_by_user = False
         self.secrets: dict[str, str] = {}
@@ -141,7 +207,8 @@ class RunManager:
         return set(os.listdir(RUNS_DIR)) if os.path.isdir(RUNS_DIR) else set()
 
     def _reader(self, proc: subprocess.Popen[str]) -> None:
-        assert proc.stdout is not None
+        if proc.stdout is None:
+            return
         for line in proc.stdout:
             self._console.append(line.rstrip("\n"))
         proc.wait()
@@ -150,7 +217,7 @@ class RunManager:
     def running(self) -> bool:
         return self._proc is not None and self._proc.poll() is None
 
-    def _resolve_run_id(self) -> Optional[str]:
+    def _resolve_run_id(self) -> str | None:
         if self._run_id:
             return self._run_id
         new = sorted(self._existing_runs() - self._before)
@@ -160,7 +227,7 @@ class RunManager:
         return self._run_id
 
     # -- commands ----------------------------------------------------------
-    def start(self, idea: str, settings: dict[str, Any], resume: Optional[str] = None) -> None:
+    def start(self, idea: str, settings: dict[str, Any], resume: str | None = None) -> None:
         with self._lock:
             if self.running():
                 raise RunnerError("A run is already in progress.")
@@ -205,7 +272,7 @@ class RunManager:
             self._started_at = time.time()
             kwargs: dict[str, Any] = {}
             if os.name == "nt":
-                kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+                kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
             self._proc = subprocess.Popen(
                 args,
                 cwd=AGENT_DIR,
@@ -219,14 +286,17 @@ class RunManager:
                 bufsize=1,
                 **kwargs,
             )
+            log.info("started orchestrator pid=%s resume=%s demo=%s", self._proc.pid, resume or "-", s["demo"])
             threading.Thread(target=self._reader, args=(self._proc,), daemon=True).start()
 
     def stop(self) -> None:
         with self._lock:
             if not self.running():
                 raise RunnerError("No run is active.")
-            assert self._proc is not None
+            if self._proc is None:
+                raise RunnerError("No run is active.")
             self._stopped_by_user = True
+            log.info("stopping orchestrator pid=%s", self._proc.pid)
             self._proc.terminate()
             try:
                 self._proc.wait(timeout=5)
@@ -244,14 +314,13 @@ class RunManager:
             self._proc.stdin.flush()
             self._answered_seq = pending["seq"]
 
-    def _pending_question(self) -> Optional[dict[str, Any]]:
+    def _pending_question(self) -> dict[str, Any] | None:
         run_id = self._resolve_run_id()
         if not run_id or not self.running():
             return None
-        events = read_events(run_id, 0, 100000)
-        if not events:
+        last = _tail_line(_audit_path(run_id))
+        if not last:
             return None
-        last = events[-1]
         f = last.get("fields", {})
         if (
             last.get("event") == "gate"

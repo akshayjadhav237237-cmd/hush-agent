@@ -1,7 +1,8 @@
 """Retry utilities with exponential backoff and GenAI content extraction."""
 import random
 import time
-from typing import Any, Callable, Optional, TypeVar
+from collections.abc import Callable
+from typing import Any, TypeVar
 
 T = TypeVar("T")
 
@@ -71,7 +72,7 @@ def with_backoff(
     cap: float = 60.0,
     sleep: Callable[[float], None] = time.sleep,
     rand: Callable[[], float] = random.random,
-    on_retry: Optional[Callable[[int, Exception, float], None]] = None,
+    on_retry: Callable[[int, Exception, float], None] | None = None,
 ) -> T:
     """Execute fn with exponential backoff and jitter upon retryable errors."""
     attempt = 0

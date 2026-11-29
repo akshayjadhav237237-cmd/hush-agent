@@ -4,13 +4,15 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+
 import pytest
+
 from core.audit import (
-    AuditLog,
-    verify_chain,
-    redact,
     EVENTS,
     INITIAL_PREV_HASH,
+    AuditLog,
+    redact,
+    verify_chain,
 )
 
 
@@ -303,7 +305,7 @@ def test_deterministic_session_seeded_genesis_digest(tmp_path: pytest.TempPathFa
     run_dir = str(tmp_path / "seeded_run")
     log = AuditLog(run_dir, run_id="run-seeded", mode="demo", genesis_seed=seed)
     e1 = log.log("run_start", user="developer")
-    e2 = log.log("finish", summary="done")
+    log.log("finish", summary="done")
 
     assert e1["prev"] == expected_genesis
     ok, count, err = verify_chain(log.path, genesis_seed=seed)

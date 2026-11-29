@@ -6,10 +6,10 @@ than the physical one, so screenshots and clicks land in the wrong place.
 from __future__ import annotations
 
 import sys
-from typing import Any, Optional
+from typing import Any
 
 
-def make_dpi_aware(ctypes_module: Optional[Any] = None, platform: Optional[str] = None) -> str:
+def make_dpi_aware(ctypes_module: Any | None = None, platform: str | None = None) -> str:
     """Opt this process into per-monitor DPI awareness. Returns a short status string.
 
     Safe to call more than once and on non-Windows systems (no-op).
@@ -17,9 +17,11 @@ def make_dpi_aware(ctypes_module: Optional[Any] = None, platform: Optional[str] 
     if (platform or sys.platform) != "win32":
         return "not windows: skipped"
     try:
-        ctypes = ctypes_module
+        ctypes: Any = ctypes_module
         if ctypes is None:
-            import ctypes  # type: ignore[no-redef]
+            import ctypes as _ctypes
+
+            ctypes = _ctypes
         try:
             # 2 = PROCESS_PER_MONITOR_DPI_AWARE
             ctypes.windll.shcore.SetProcessDpiAwareness(2)

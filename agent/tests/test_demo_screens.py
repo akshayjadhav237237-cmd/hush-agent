@@ -2,16 +2,14 @@
 from __future__ import annotations
 
 import io
-import sys
-from typing import Any
-import pytest
+
 from PIL import Image
 
 from core.demo.screens import (
+    _PALETTES,
     HEIGHT,
     SUPPORTED_APPS,
     WIDTH,
-    _PALETTES,
     render_screen,
 )
 
@@ -116,7 +114,6 @@ def test_default_buttons_rendered_when_omitted() -> None:
 def test_unsupported_app_fallback() -> None:
     """Verify unknown apps fallback gracefully to desktop palette."""
     bytes_unknown = render_screen("unknown_custom_app", {"lines": ["Hello"]})
-    bytes_desktop = render_screen("desktop", {"lines": ["Hello"]})
     assert bytes_unknown.startswith(PNG_SIGNATURE)
     # Background and dimensions match desktop
     with Image.open(io.BytesIO(bytes_unknown)) as img:

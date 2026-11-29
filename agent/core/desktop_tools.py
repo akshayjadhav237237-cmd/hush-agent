@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import io
 import time
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any
 
 from core.killswitch import is_failsafe
 from core.types import ToolFunc
@@ -14,7 +15,7 @@ MAX_PASTE_TEXT_CHARS: int = 2000
 MAX_WAIT_SECONDS: int = 120
 
 
-def check_safety_policy(text: str) -> Optional[str]:
+def check_safety_policy(text: str) -> str | None:
     """Check text against human escalation guardrail; return rejection if escalation required (I-007)."""
     from core.prompts import requires_human_escalation
 
@@ -31,12 +32,12 @@ class DesktopTools:
 
     def __init__(
         self,
-        pyautogui: Optional[Any] = None,
-        pyperclip: Optional[Any] = None,
-        gw: Optional[Any] = None,
-        webbrowser: Optional[Any] = None,
+        pyautogui: Any | None = None,
+        pyperclip: Any | None = None,
+        gw: Any | None = None,
+        webbrowser: Any | None = None,
         sleep: Callable[[float], None] = time.sleep,
-        kill: Optional[Any] = None,
+        kill: Any | None = None,
         enforce_escalation: bool = False,
     ) -> None:
         """Initialize desktop tools with optional injected dependencies."""

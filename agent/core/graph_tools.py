@@ -4,7 +4,8 @@ from __future__ import annotations
 import hashlib
 import os
 import subprocess
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any
 
 from core.types import ToolFunc
 
@@ -19,9 +20,9 @@ class GraphTools:
         self,
         project_dir: str,
         run: Callable[..., Any] = subprocess.run,
-        notifier: Optional[Any] = None,
-        audit: Optional[Any] = None,
-        state: Optional[Any] = None,
+        notifier: Any | None = None,
+        audit: Any | None = None,
+        state: Any | None = None,
     ) -> None:
         """Initialize GraphTools with project directory and optional dependencies."""
         self.project_dir = project_dir

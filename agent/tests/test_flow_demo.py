@@ -10,14 +10,8 @@ import pytest
 from google.genai import types
 
 from core.audit import verify_chain
-from core.checkpoint import RunState
 from core.cli import main
 from core.constants import EXIT_OK
-from core.demo.world import DemoWorld
-from core.loop import run_loop
-from core.loopbreaker import LoopBreaker
-from core.tool_registry import build_registry
-from core.types import RunContext
 from export_replay import export_replay
 
 

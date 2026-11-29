@@ -4,16 +4,18 @@ Run:  python -m server.app   (from the agent/ directory)
 """
 from __future__ import annotations
 
+import logging
 import os
 import subprocess
 import sys
+from contextlib import asynccontextmanager
 from typing import Any
 from urllib.parse import urlparse
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from core.constants import AGENT_DIR
 from core.pipeline import (
@@ -37,8 +39,20 @@ from server.runner import (
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
 DIST_DIR = os.path.join(os.path.dirname(AGENT_DIR), "dist")
 
-app = FastAPI(title="Hush control server", docs_url=None, redoc_url=None)
 manager = RunManager()
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):  # type: ignore[no-untyped-def]
+    """Do not leave an orchestrator process running if the server exits."""
+    yield
+    try:
+        manager.stop()
+    except RunnerError:
+        pass
+
+
+app = FastAPI(title="Hush control server", docs_url=None, redoc_url=None, lifespan=lifespan)
 
 
 @app.middleware("http")
@@ -53,13 +67,36 @@ async def local_only(request: Request, call_next):  # type: ignore[no-untyped-de
     return await call_next(request)
 
 
+MAX_IDEA = 4000
+MAX_ANSWER = 2000
+MAX_SECRET = 512
+
+log = logging.getLogger("hush.server")
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):  # type: ignore[no-untyped-def]
+    """Add defensive headers to every response."""
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault("Cache-Control", "no-store" if request.url.path.startswith("/api/") else "no-cache")
+    response.headers.setdefault(
+        "Content-Security-Policy",
+        "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+        "script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+    )
+    return response
+
+
 class StartBody(BaseModel):
-    idea: str = ""
-    resume: str | None = None
+    idea: str = Field(default="", max_length=MAX_IDEA)
+    resume: str | None = Field(default=None, max_length=32)
 
 
 class AnswerBody(BaseModel):
-    text: str
+    text: str = Field(max_length=MAX_ANSWER)
 
 
 @app.get("/api/status")
@@ -85,6 +122,8 @@ def put_secrets(body: dict[str, str]) -> dict[str, bool]:
     """Keep keys in server memory only; they are never written to disk."""
     for key, value in body.items():
         if key in SECRET_KEYS:
+            if len(value) > MAX_SECRET:
+                raise HTTPException(422, f"{key} is too long")
             if value.strip():
                 manager.secrets[key] = value.strip()
             else:
@@ -166,16 +205,19 @@ def verify(run_id: str) -> dict[str, Any]:
 
 @app.post("/api/doctor")
 def doctor() -> dict[str, Any]:
-    proc = subprocess.run(
-        [sys.executable, "-u", "orchestrator.py", "--doctor"],
-        cwd=AGENT_DIR,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=120,
-        env={**os.environ, "PYTHONIOENCODING": "utf-8", **manager.secrets},
-    )
+    try:
+        proc = subprocess.run(  # noqa: S603 - fixed argv, no user input
+            [sys.executable, "-u", "orchestrator.py", "--doctor"],
+            cwd=AGENT_DIR,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=120,
+            env={**os.environ, "PYTHONIOENCODING": "utf-8", **manager.secrets},
+        )
+    except subprocess.TimeoutExpired:
+        return {"exit_code": -1, "output": "The environment check took longer than 120 seconds and was stopped."}
     return {"exit_code": proc.returncode, "output": (proc.stdout + proc.stderr)[-8000:]}
 
 
@@ -191,7 +233,8 @@ def main() -> None:
     import uvicorn
 
     port = int(os.getenv("HUSH_PORT", "8765"))
-    print(f"Hush control server on http://127.0.0.1:{port}")
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    log.info("Hush control server on http://127.0.0.1:%d (loopback only)", port)
     uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
 
 

@@ -94,3 +94,48 @@ def test_human_answer_roundtrip(tmp_path, monkeypatch):
     assert mgr.status()["question"] is None
     with pytest.raises(runner.RunnerError):
         mgr.answer("again")
+
+
+def _write_events(run_dir, n, start=1, partial=False):
+    import json
+
+    run_dir.mkdir(parents=True, exist_ok=True)
+    with open(run_dir / "audit.jsonl", "ab") as f:
+        for i in range(start, start + n):
+            f.write((json.dumps({"seq": i, "event": "tool_call", "mode": "demo", "fields": {}}) + "\n").encode())
+        if partial:
+            f.write(b'{"seq": 99, "ev')
+
+
+def test_read_events_is_incremental_and_ignores_half_written_line(tmp_path, monkeypatch):
+    monkeypatch.setattr(runner, "RUNS_DIR", str(tmp_path / "runs"))
+    runner._OFFSETS.clear()
+    rid = "20261129-010101"
+    d = tmp_path / "runs" / rid
+    _write_events(d, 3, partial=True)
+    first = runner.read_events(rid, 0)
+    assert [e["seq"] for e in first] == [1, 2, 3]
+    assert runner.read_events(rid, 3) == []  # nothing new, half line skipped
+    with open(d / "audit.jsonl", "ab") as f:
+        f.write(b'ent": "x"}\n')  # the broken line is now complete (seq 99)
+    _write_events(d, 2, start=4)
+    later = runner.read_events(rid, 3)
+    assert [e["seq"] for e in later][-2:] == [4, 5]
+    assert [e["seq"] for e in runner.read_events(rid, 0)][:3] == [1, 2, 3]  # a fresh client still gets everything
+
+
+def test_list_runs_does_not_need_to_load_every_event(tmp_path, monkeypatch):
+    monkeypatch.setattr(runner, "RUNS_DIR", str(tmp_path / "runs"))
+    rid = "20261129-020202"
+    _write_events(tmp_path / "runs" / rid, 2000)
+    rows = runner.list_runs()
+    assert rows[0]["events"] == 2000 and rows[0]["last_event"] == "tool_call" and rows[0]["mode"] == "demo"
+
+
+def test_security_headers_and_input_limits(client):
+    r = client.get("/api/status")
+    assert r.headers["x-content-type-options"] == "nosniff" and r.headers["x-frame-options"] == "DENY"
+    assert "frame-ancestors 'none'" in r.headers["content-security-policy"]
+    assert client.post("/api/runs", json={"idea": "x" * 5000}).status_code == 422
+    assert client.post("/api/runs/answer", json={"text": "x" * 3000}).status_code == 422
+    assert client.put("/api/secrets", json={"GEMINI_API_KEY": "k" * 600}).status_code == 422

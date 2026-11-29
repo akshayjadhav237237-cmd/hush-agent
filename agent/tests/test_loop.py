@@ -6,9 +6,9 @@ import os
 from typing import Any
 from unittest.mock import MagicMock
 
-from PIL import Image
 import pytest
 from google.genai import types
+from PIL import Image
 
 from core.checkpoint import RunState
 from core.constants import (

@@ -2,7 +2,8 @@
 import os
 import subprocess
 import time
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any
 
 CAUTION_NOTICE: str = (
     "Switching between accounts to work around usage limits may violate the terms of "
@@ -14,7 +15,7 @@ MAX_SWITCHES: int = 2
 COOLDOWN_SECONDS: float = 120.0
 
 
-def parse_profiles(env_value: Optional[str] = None) -> list[str]:
+def parse_profiles(env_value: str | None = None) -> list[str]:
     """Parse comma-separated profile names, ignoring empty values."""
     if env_value is None:
         env_value = os.getenv("HUSH_CHROME_PROFILES")
@@ -23,7 +24,7 @@ def parse_profiles(env_value: Optional[str] = None) -> list[str]:
     return [p.strip() for p in env_value.split(",") if p.strip()]
 
 
-def find_chrome(chrome_path: Optional[str] = None) -> Optional[str]:
+def find_chrome(chrome_path: str | None = None) -> str | None:
     """Locate the Chrome executable on the system."""
     if chrome_path and os.path.exists(chrome_path):
         return chrome_path
@@ -47,18 +48,18 @@ class AccountSwitcher:
     def __init__(
         self,
         profiles: list[str],
-        chrome_path: Optional[str] = None,
-        popen: Optional[Callable[..., Any]] = None,
+        chrome_path: str | None = None,
+        popen: Callable[..., Any] | None = None,
         clock: Callable[[], float] = time.monotonic,
-        audit: Optional[Any] = None,
-        clear_clipboard: Optional[Callable[[], None]] = None,
+        audit: Any | None = None,
+        clear_clipboard: Callable[[], None] | None = None,
     ) -> None:
         self.profiles: list[str] = list(profiles)
-        self.chrome_path: Optional[str] = chrome_path
+        self.chrome_path: str | None = chrome_path
         self.popen: Callable[..., Any] = popen or subprocess.Popen
         self.clock: Callable[[], float] = clock
-        self.audit: Optional[Any] = audit
-        self.clear_clipboard: Optional[Callable[[], None]] = clear_clipboard
+        self.audit: Any | None = audit
+        self.clear_clipboard: Callable[[], None] | None = clear_clipboard
         self.current_idx: int = 0
         self.switch_count: int = 0
         self.last_switch_time: float = 0.0
@@ -66,7 +67,7 @@ class AccountSwitcher:
 
     def confirm(
         self,
-        input_fn: Optional[Callable[[], str]] = None,
+        input_fn: Callable[[], str] | None = None,
         accepted_flag: bool = False,
     ) -> bool:
         """Confirm user understanding of account switching terms."""

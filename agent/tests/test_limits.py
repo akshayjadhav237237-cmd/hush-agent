@@ -1,13 +1,11 @@
 """Tests for service usage limit reset waiting."""
 from __future__ import annotations
 
-from typing import Any
 import pytest
 
 from core.killswitch import KillSwitch
 from core.limits import (
     DEFAULT_CHUNK_SECONDS,
-    DEFAULT_MAX_MINUTES,
     wait_for_reset,
 )
 

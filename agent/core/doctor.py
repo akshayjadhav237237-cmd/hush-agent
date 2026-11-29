@@ -8,8 +8,7 @@ import os
 import shutil
 import sys
 import uuid
-from typing import Any, Optional
-
+from typing import Any
 
 TOS_WARNING = (
     "Terms of Service Notice: Scripting consumer chat UIs (Claude, Gemini) "
@@ -21,7 +20,7 @@ TOS_WARNING = (
 def _check_python_version() -> dict[str, Any]:
     major, minor, micro = sys.version_info[:3]
     version_str = f"{major}.{minor}.{micro}"
-    if sys.version_info >= (3, 10):
+    if sys.version_info >= (3, 10):  # noqa: UP036 - kept so the doctor can still report an old interpreter
         return {
             "name": "Python Version",
             "status": "PASS",
@@ -137,7 +136,7 @@ def _check_ntfy() -> dict[str, Any]:
         import requests
         res = requests.post(
             f"https://ntfy.sh/{topic.strip()}",
-            data="Hush Doctor probe test".encode("utf-8"),
+            data=b"Hush Doctor probe test",
             headers={"Title": "Hush Doctor Probe"},
             timeout=5,
         )
@@ -165,9 +164,7 @@ def _check_ntfy() -> dict[str, Any]:
 
 def _check_display_and_dpi() -> tuple[dict[str, Any], dict[str, Any]]:
     # 1. Resolution & DPI
-    res_status = "PASS"
     res_detail = "Display checked"
-    dpi_hint = None
 
     try:
         import pyautogui
@@ -496,7 +493,7 @@ def _check_project_dir_writable(project_dir: str) -> dict[str, Any]:
     try:
         with open(probe, "w", encoding="utf-8") as f:
             f.write("probe")
-        with open(probe, "r", encoding="utf-8") as f:
+        with open(probe, encoding="utf-8") as f:
             content = f.read()
         os.remove(probe)
         if content == "probe":

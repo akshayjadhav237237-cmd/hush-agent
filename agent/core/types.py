@@ -1,15 +1,12 @@
 """Core type definitions, protocols, and run context."""
 from __future__ import annotations
+
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable, Protocol, Any, Optional, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Protocol
 
 if TYPE_CHECKING:
-    from core.audit import AuditLog
-    from core.killswitch import KillSwitch
-    from core.loopbreaker import LoopBreaker
-    from core.notify import Notifier
-    from core.accounts import AccountSwitcher
-    from core.checkpoint import RunState
+    pass
 
 ToolFunc = Callable[..., str]
 
@@ -46,10 +43,10 @@ class RunContext:
     kill: Any  # KillSwitch
     breaker: Any  # LoopBreaker
     notifier: Any  # Notifier
-    switcher: Optional[Any]  # Optional[AccountSwitcher]
+    switcher: Any | None  # Optional[AccountSwitcher]
     state: Any  # RunState
     max_steps: int
     log_text: bool = False
-    browser: Optional[Any] = None
+    browser: Any | None = None
     plan_only: bool = False
-    antigravity: Optional[Any] = None
+    antigravity: Any | None = None

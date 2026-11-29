@@ -6,7 +6,8 @@ import os
 import shutil
 import subprocess
 import time
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any
 
 from core.artifacts import save_artifact
 from core.audit import redact
@@ -20,14 +21,14 @@ def load_selectors() -> dict[str, Any]:
     """Load selector definitions from config/selectors.json."""
     if os.path.exists(SELECTORS_PATH):
         try:
-            with open(SELECTORS_PATH, "r", encoding="utf-8") as f:
+            with open(SELECTORS_PATH, encoding="utf-8") as f:
                 return json.load(f)
         except Exception:
             pass
     return {}
 
 
-def find_chrome_binary() -> Optional[str]:
+def find_chrome_binary() -> str | None:
     """Locate Google Chrome executable on Windows."""
     candidates = [
         shutil.which("chrome"),
@@ -49,18 +50,18 @@ class BrowserDriver:
         self,
         profile_dir: str = DEFAULT_PROFILE_DIR,
         port: int = DEFAULT_PORT,
-        ask_human: Optional[Callable[[str], str]] = None,
-        audit: Optional[Any] = None,
-        kill: Optional[Any] = None,
+        ask_human: Callable[[str], str] | None = None,
+        audit: Any | None = None,
+        kill: Any | None = None,
     ) -> None:
         self.profile_dir = profile_dir
         self.port = port
         self.ask_human = ask_human
         self.audit = audit
         self.kill = kill
-        self._proc: Optional[subprocess.Popen[Any]] = None
-        self._playwright: Optional[Any] = None
-        self._browser: Optional[Any] = None
+        self._proc: subprocess.Popen[Any] | None = None
+        self._playwright: Any | None = None
+        self._browser: Any | None = None
         self.selectors = load_selectors()
         self._baseline: dict[str, str] = {}
 
@@ -230,9 +231,9 @@ class BrowserDriver:
     def wait_done(
         self,
         app: str,
-        timeout_seconds: Optional[int] = None,
+        timeout_seconds: int | None = None,
         stable_seconds: int = 8,
-        kill: Optional[Any] = None,
+        kill: Any | None = None,
     ) -> bool:
         """Wait until generation completes (stop button gone and text stable for N seconds).
 

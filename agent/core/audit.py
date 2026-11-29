@@ -7,13 +7,14 @@ import json
 import os
 import re
 import time
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 INITIAL_PREV_HASH: str = "0" * 64
 DEFAULT_REDACT_LIMIT: int = 200
 
 
-def compute_genesis_hash(session_seed: Optional[str] = None) -> str:
+def compute_genesis_hash(session_seed: str | None = None) -> str:
     """Return deterministic genesis digest: session-seeded digest if provided, else '0' * 64 (I-013)."""
     if not session_seed:
         return INITIAL_PREV_HASH
@@ -151,7 +152,7 @@ class AuditLog:
         mode: str,
         log_text: bool = False,
         clock: Callable[[], float] = time.time,
-        genesis_seed: Optional[str] = None,
+        genesis_seed: str | None = None,
     ) -> None:
         """Initialize or resume an audit log chain with deterministic genesis digest (I-013)."""
         self.run_dir = run_dir
@@ -167,7 +168,7 @@ class AuditLog:
 
         os.makedirs(self.run_dir, exist_ok=True)
         if os.path.exists(self.path):
-            with open(self.path, "r", encoding="utf-8") as f:
+            with open(self.path, encoding="utf-8") as f:
                 for raw_line in f:
                     line = raw_line.rstrip("\r\n")
                     if not line:
@@ -214,8 +215,8 @@ class AuditLog:
 
 def verify_chain(
     path: str,
-    genesis_seed: Optional[str] = None,
-    initial_prev: Optional[str] = None,
+    genesis_seed: str | None = None,
+    initial_prev: str | None = None,
 ) -> tuple[bool, int, str | None]:
     """Verify sequence ordering, valid JSON, and cryptographic hash chain (I-013)."""
     if not os.path.exists(path):
@@ -225,7 +226,7 @@ def verify_chain(
     expected_prev = initial_prev or compute_genesis_hash(genesis_seed)
     count = 0
 
-    with open(path, "r", encoding="utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         for line_num, raw_line in enumerate(f, start=1):
             line = raw_line.rstrip("\r\n")
             if not line:

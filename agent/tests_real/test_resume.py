@@ -1,8 +1,6 @@
 """Real desktop test: Mid-run interruption, atomic checkpoint saving, and --resume latest."""
 import os
-import shutil
-import tempfile
-from unittest.mock import MagicMock
+
 from google.genai import types
 
 from core.audit import AuditLog, verify_chain
@@ -66,6 +64,7 @@ def test_real_desktop_resume_latest(tmp_path: any, monkeypatch: any) -> None:
             return {}
         def screenshot_png(self):
             import io
+
             from PIL import Image
             buf = io.BytesIO()
             Image.new("RGB", (1280, 720), color=(10, 20, 30)).save(buf, format="PNG")
@@ -90,7 +89,7 @@ def test_real_desktop_resume_latest(tmp_path: any, monkeypatch: any) -> None:
     assert valid is True, f"Audit chain verification failed: {err} at line {count}"
     assert count >= 5, f"Expected at least 5 audit events, got {count}"
 
-    with open(audit_file, "r", encoding="utf-8") as f:
+    with open(audit_file, encoding="utf-8") as f:
         lines = f.readlines()
     last_event_hash = sha256_text(lines[-1].strip())
 
