@@ -11,6 +11,7 @@ export const COPY_V2 = {
     { label: 'How it works', href: '#how' },
     { label: 'Gates', href: '#gates' },
     { label: 'FAQ', href: '#faq' },
+    { label: 'Control panel', href: './app.html' },
     { label: 'GitHub', href: GITHUB_URL, external: true },
   ] as NavItem[],
   hero: {
@@ -129,13 +130,22 @@ export const COPY_V2 = {
       italic: 'Guidelines.',
     },
   },
+  controlPanel: {
+    eyebrow: '[ CONTROL PANEL ]',
+    title: { plain: 'See it ', italic: 'in action.' },
+    paragraph:
+      'Run Hush, rearrange the pipeline, answer its questions and review past runs from one place. This page uses simulated data so you can explore it safely.',
+    cta: 'Open the control panel',
+    href: './app.html',
+  },
   footer: {
     wordmark: 'HUSH',
     tagline: 'Builds quietly. Speaks only when it must.',
     quickLinks: [
       { label: 'How it works', href: '#how' },
       { label: 'Gates', href: '#gates' },
-        { label: 'FAQ', href: '#faq' },
+      { label: 'FAQ', href: '#faq' },
+      { label: 'Control panel', href: './app.html' },
     ],
     projectLinks: [
       { label: 'GitHub repository', href: GITHUB_URL, external: true },

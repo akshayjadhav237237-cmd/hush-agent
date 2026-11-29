@@ -68,7 +68,7 @@ export const PipelineView: React.FC<{ locked: boolean }> = ({ locked }) => {
       <div className="space-y-4">
         {locked && <Notice tone="error">A run is in progress. Edits apply to the next run.</Notice>}
         <Card
-          title="Stages — drag or use arrows to reorder"
+          title="Stages"
           right={
             <div className="flex gap-2">
               <Button onClick={() => fallback && setPipe(fallback)}>Reset to default</Button>
@@ -91,7 +91,7 @@ export const PipelineView: React.FC<{ locked: boolean }> = ({ locked }) => {
                     setDrag(null);
                   }}
                   onDragEnd={() => setDrag(null)}
-                  className={`rounded-xl border bg-bg ${drag === i ? 'border-accent' : 'border-border-subtle'} ${s.enabled ? '' : 'opacity-50'}`}
+                  className={`rounded-2xl border bg-bg ${drag === i ? 'border-accent' : 'border-border-subtle'} ${s.enabled ? '' : 'opacity-50'}`}
                 >
                   <div className="flex items-center gap-2 p-3">
                     <GripVertical className="h-4 w-4 shrink-0 cursor-grab text-text-muted" aria-hidden />
@@ -128,7 +128,7 @@ export const PipelineView: React.FC<{ locked: boolean }> = ({ locked }) => {
         </Card>
         <Card title="Limits">
           <Field label={`Max build rounds: ${pipe.max_build_rounds}`} hint="How many times Hush may loop Claude → Antigravity → Graphify.">
-            <input type="range" min={1} max={10} value={pipe.max_build_rounds} onChange={(e) => setPipe({ ...pipe, max_build_rounds: Number(e.target.value) })} className="w-full accent-[var(--accent)]" />
+            <input type="range" min={1} max={10} value={pipe.max_build_rounds} onChange={(e) => setPipe({ ...pipe, max_build_rounds: Number(e.target.value) })} className="w-full accent-[#dedbc8]" />
           </Field>
         </Card>
         {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}

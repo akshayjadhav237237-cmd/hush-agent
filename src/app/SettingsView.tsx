@@ -79,7 +79,7 @@ export const SettingsView: React.FC<{ locked: boolean }> = ({ locked }) => {
               <input className={inputCls} value={s.model} onChange={(e) => set('model', e.target.value)} placeholder="gemma-4-26b-a4b-it" />
             </Field>
             <Field label={`Step limit: ${s.max_steps}`} hint="Hard ceiling on loop steps before Hush stops.">
-              <input type="range" min={5} max={200} value={s.max_steps} onChange={(e) => set('max_steps', Number(e.target.value))} className="w-full accent-[var(--accent)]" />
+              <input type="range" min={5} max={200} value={s.max_steps} onChange={(e) => set('max_steps', Number(e.target.value))} className="w-full accent-[#dedbc8]" />
             </Field>
           </div>
         </Card>
@@ -89,7 +89,7 @@ export const SettingsView: React.FC<{ locked: boolean }> = ({ locked }) => {
           <p className="mb-3 text-xs text-text-muted">Held in the server's memory only and passed to runs. Never written to disk or returned by the API; re-enter after restarting the server (or set environment variables instead).</p>
           <div className="space-y-3">
             {Object.entries(SECRET_LABELS).map(([k, label]) => (
-              <Field key={k} label={label} hint={have[k] ? '✓ configured' : 'not set'}>
+              <Field key={k} label={label} hint={have[k] ? 'Configured' : 'not set'}>
                 <input type="password" autoComplete="off" className={inputCls} value={draft[k] ?? ''} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} placeholder={have[k] ? '••••••••  (type to replace)' : ''} />
               </Field>
             ))}

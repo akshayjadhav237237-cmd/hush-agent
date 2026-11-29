@@ -1,12 +1,31 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import '@fontsource-variable/geist/index.css';
-import '@fontsource-variable/geist-mono/index.css';
-import '@/styles/tokens.css';
+import './app.css';
 import { ControlApp } from './ControlApp';
+import { installMock } from './mock';
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <ControlApp />
-  </React.StrictMode>
-);
+/**
+ * Use the simulated backend when the page is hosted statically (e.g. GitHub Pages, for judges),
+ * or when opened with ?demo=1. On localhost the real control server is expected.
+ */
+async function boot(): Promise<void> {
+  const local = ['localhost', '127.0.0.1', '[::1]', ''].includes(location.hostname);
+  const forced = new URLSearchParams(location.search).has('demo');
+  if (forced) {
+    installMock();
+  } else if (!local) {
+    try {
+      const r = await fetch('/api/status');
+      if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) installMock();
+    } catch {
+      installMock();
+    }
+  }
+  ReactDOM.createRoot(document.getElementById('root')!).render(
+    <React.StrictMode>
+      <ControlApp />
+    </React.StrictMode>
+  );
+}
+
+void boot();
