@@ -299,6 +299,24 @@ python -m pytest tests/ -q
 
 ---
 
+### 0. Control Panel (web UI)
+Run, watch, and edit Hush from a local dashboard instead of the CLI:
+
+```bash
+cd agent
+pip install -r requirements.txt
+python -m server.app          # API on http://127.0.0.1:8765 (loopback only)
+
+# in another terminal, from the repo root
+npm install && npm run build   # the server then also serves the UI at http://127.0.0.1:8765/
+# or for live development: npm run dev  ->  http://localhost:5173/app.html
+```
+
+- **Run**: start/stop/resume, live activity feed, and a prompt card that appears when Hush needs you.
+- **Pipeline**: drag to reorder, toggle, and edit stages (saved to `agent/config/pipeline.json`). Safety and escalation rules are always appended and cannot be removed.
+- **History**: past runs, audit-chain verification, resume.
+- **Settings**: demo / plan-only mode, provider, step limit, and API keys (kept in server memory only).
+
 ### 1. Simulated Desktop Demo (Requires GEMINI_API_KEY for model inference)
 Run a simulated multi-agent build without touching your physical mouse or keyboard (requires `GEMINI_API_KEY` for model inference):
 

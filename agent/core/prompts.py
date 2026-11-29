@@ -77,12 +77,15 @@ PROMPT_TOOLS: frozenset[str] = frozenset({
 })
 
 
-def build_first_message(idea: str, demo: bool = False) -> str:
-    """Build the initial prompt message for the orchestrator."""
+def build_first_message(idea: str, demo: bool = False, playbook: str | None = None) -> str:
+    """Build the initial prompt message for the orchestrator.
+
+    ``playbook`` overrides the default ``SYSTEM_PLAYBOOK`` (used for custom pipelines).
+    """
     parts: list[str] = []
     if demo:
         parts.append(DEMO_NOTE)
-    parts.append(SYSTEM_PLAYBOOK)
+    parts.append(playbook or SYSTEM_PLAYBOOK)
     bootstrap_formatted = CLAUDE_BOOTSTRAP.format(idea=idea)
     parts.append(
         "BOOTSTRAP prompt to paste into Claude (fill-in already done):\n<<<\n"

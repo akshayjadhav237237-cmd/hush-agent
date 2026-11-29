@@ -114,6 +114,14 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
         help="Generate project plan without executing any actions on the desktop.",
     )
     parser.add_argument(
+        "--pipeline",
+        nargs="?",
+        const="default",
+        default=None,
+        metavar="PATH",
+        help="Use a custom stage pipeline JSON (no value = saved config/pipeline.json).",
+    )
+    parser.add_argument(
         "--max-steps",
         type=int,
         default=MAX_STEPS_DEFAULT,
@@ -166,6 +174,23 @@ def main(
 
     print(f"PROVIDER: {provider} / {model_name}")
 
+    playbook = None
+    if getattr(args, "pipeline", None):
+        from core.pipeline import PipelineError, build_playbook, load_pipeline, validate_pipeline
+
+        try:
+            if args.pipeline == "default":
+                pipe = load_pipeline()
+            else:
+                import json as _json
+
+                with open(args.pipeline, "r", encoding="utf-8") as _f:
+                    pipe = validate_pipeline(_json.load(_f))
+            playbook = build_playbook(pipe)
+        except (PipelineError, OSError, ValueError) as exc:
+            print(f"Error: invalid pipeline: {exc}")
+            return EXIT_ERROR
+
     if args.resume:
         from core.artifacts import build_resume_message, list_artifacts
         from core.audit import AuditLog
@@ -186,7 +211,7 @@ def main(
 
         arts = list_artifacts(run_dir)
         first_message = (
-            f"{SYSTEM_PLAYBOOK}\n\n"
+            f"{playbook or SYSTEM_PLAYBOOK}\n\n"
             f"{build_resume_message(state.idea, arts, state)}"
         )
         audit = AuditLog(
@@ -212,7 +237,7 @@ def main(
         state = RunState(run_id=run_id, idea=idea_text)
         save_checkpoint(run_dir, state)
 
-        first_message = build_first_message(idea_text, demo=args.demo)
+        first_message = build_first_message(idea_text, demo=args.demo, playbook=playbook)
         audit = AuditLog(
             run_dir, run_id, mode=mode, log_text=args.log_text
         )

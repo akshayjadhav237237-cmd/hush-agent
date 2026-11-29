@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "max_build_rounds": 3,
+  "stages": [
+    {
+      "id": "research_prompt",
+      "title": "Research brief",
+      "agent": "claude",
+      "enabled": true,
+      "instructions": "open_url https://claude.ai/new. Paste the BOOTSTRAP prompt into Claude and press Enter. Wait until the reply finishes. Use the copy button on the reply, then read_clipboard. That text is the research_prompt. Call save_artifact(\"research_prompt\") to persist it."
+    },
+    {
+      "id": "build_spec",
+      "title": "Architecture & build prompt",
+      "agent": "claude",
+      "enabled": true,
+      "instructions": "Return to the Claude chat. Paste the report via paste_artifact(\"research_report\"), ask for build prompt 1 for Antigravity, wait until the reply finishes, copy the reply, and call save_artifact(\"build_prompt_1\")."
+    },
+    {
+      "id": "deep_research",
+      "title": "Deep research",
+      "agent": "gemini",
+      "enabled": true,
+      "instructions": "Open Gemini Deep Research: open_url https://gemini.google.com/app (take a screenshot to find it). Paste research_prompt via paste_artifact(\"research_prompt\"), submit, and confirm any start-research button. Poll with wait and screenshot until complete. Copy the reply with the copy button and read_clipboard, then call save_artifact(\"research_report\")."
+    },
+    {
+      "id": "build",
+      "title": "Build in Antigravity",
+      "agent": "antigravity",
+      "enabled": true,
+      "instructions": "Open Antigravity with open_app. Paste the build prompt via paste_artifact(\"build_prompt_1\"), submit, and wait until done. Inspect files with run_cmd or screenshot if needed."
+    },
+    {
+      "id": "graph_review",
+      "title": "Code graph review & next round",
+      "agent": "graphify",
+      "enabled": true,
+      "instructions": "Build the code graph with Graphify: call graph_build the first time, graph_update after later rounds. Inspect with graph_report, graph_query, graph_explain, graph_path. Paste a summary and the relevant graph findings into Claude, ask for the next build prompt, and repeat the Antigravity build stage."
+    }
+  ]
+}
