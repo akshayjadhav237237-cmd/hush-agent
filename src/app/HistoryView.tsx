@@ -27,7 +27,7 @@ export const HistoryView: React.FC<{ running: boolean; onResumed: () => void }> 
                   setSel(r.run_id);
                   setVerify(null);
                 }}
-                className={`w-full rounded-xl border p-3 text-left ${sel === r.run_id ? 'border-accent' : 'border-border-subtle hover:bg-surface-2'}`}
+                className={`w-full rounded-2xl border p-3.5 text-left ${sel === r.run_id ? 'border-accent' : 'border-border-subtle hover:bg-surface-2'}`}
               >
                 <div className="font-mono text-xs text-text-muted">{r.run_id} · {r.mode ?? '?'}</div>
                 <div className="truncate text-sm">{r.idea || '(no description)'}</div>
@@ -44,7 +44,7 @@ export const HistoryView: React.FC<{ running: boolean; onResumed: () => void }> 
             <div className="flex gap-2">
               <Button onClick={async () => {
                 const v = await api.verify(sel);
-                setVerify(v.ok ? `✓ Audit chain intact (${v.events} events)` : `✗ ${v.error}`);
+                setVerify(v.ok ? `Audit chain intact (${v.events} events)` : `Audit check failed: ${v.error}`);
               }}>Verify audit</Button>
               <Button disabled={running} onClick={async () => {
                 try { await api.start('', sel); onResumed(); } catch (e) { setErr((e as Error).message); }

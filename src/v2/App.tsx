@@ -7,6 +7,7 @@ import { Gates } from '@/v2/features/gates/Gates';
 import { Compare } from '@/v2/features/compare/Compare';
 import { Stats } from '@/v2/features/stats/Stats';
 import { Faq } from '@/v2/features/faq/Faq';
+import { ControlPanelCta } from '@/v2/features/controlpanel/ControlPanelCta';
 import { Footer } from '@/v2/features/footer/Footer';
 import { Section } from '@/v2/ui/Section';
 
@@ -57,6 +58,11 @@ export const App: React.FC = () => {
         {/* 9. FAQ */}
         <Section id="faq">
           <Faq />
+        </Section>
+
+        {/* 10. Control panel */}
+        <Section id="control-panel">
+          <ControlPanelCta />
         </Section>
       </main>
 

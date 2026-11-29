@@ -38,7 +38,7 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
 
   return (
     <div className="grid gap-5 lg:grid-cols-[1fr_22rem]">
-      <div className="space-y-5">
+      <div className="min-w-0 space-y-5">
         <Card title="New run">
           <textarea
             className={`${inputCls} min-h-24`}
@@ -70,8 +70,8 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
         </Card>
 
         {status?.question && (
-          <section className="rounded-2xl border border-warning/60 bg-surface p-5" role="alertdialog" aria-label="Hush needs you">
-            <h2 className="section-label !text-warning">Hush needs you</h2>
+          <section className="rounded-[28px] border border-warning/60 bg-surface p-5 sm:p-6" role="alertdialog" aria-label="Hush needs you">
+            <div className="section-label !text-warning">[ Hush needs you ]</div>
             <p className="mt-3 whitespace-pre-wrap text-sm">{status.question.message}</p>
             <form
               className="mt-4 flex gap-2"
@@ -91,7 +91,7 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
         </Card>
       </div>
 
-      <aside className="space-y-5">
+      <aside className="min-w-0 space-y-5">
         <Card title="Status">
           <p className={`text-lg font-medium ${status?.state === 'running' ? 'text-accent' : status?.state === 'error' ? 'text-danger' : ''}`}>
             {status ? STATE_TEXT[status.state] : 'Connecting…'}
