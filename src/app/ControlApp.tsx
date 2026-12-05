@@ -8,6 +8,8 @@ import { PageHead } from './ui';
 import { mockActive } from './mock';
 import { ArrowUpRight } from 'lucide-react';
 
+const CANONICAL_URL = 'https://akshayjadhav237237-cmd.github.io/hush-agent/';
+
 const TABS = [
   { id: 'run', label: 'Run', eyebrow: 'RUN', plain: 'Build it ', italic: 'quietly.', sub: 'Describe what to build, then watch Hush work. It only interrupts you when a human decision is needed.' },
   { id: 'pipeline', label: 'Pipeline', eyebrow: 'PIPELINE', plain: 'Set the ', italic: 'order.', sub: 'Reorder, switch off or rewrite the stages Hush follows. Safety and escalation rules are always added and cannot be removed.' },
@@ -30,10 +32,18 @@ export const ControlApp: React.FC = () => {
         aria-label="Sections"
         className="sticky top-0 z-40 mx-auto flex w-fit max-w-full items-center gap-1 rounded-b-[22px] border-x border-b border-white/10 bg-black px-3 py-2 shadow-2xl sm:gap-3 sm:px-8"
       >
-        <a href="./" aria-label="Hush home" className="mr-1 flex items-center gap-1.5 font-display text-sm font-extrabold tracking-tight sm:mr-3">
+        <button
+          type="button"
+          onClick={() => {
+            setTab('run');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          aria-label="Hush panel home"
+          className="mr-1 flex cursor-pointer items-center gap-1.5 font-display text-sm font-extrabold tracking-tight text-text sm:mr-3"
+        >
           HUSH
           <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
-        </a>
+        </button>
         <div className="flex items-center gap-0.5 sm:gap-2">
           {TABS.map((t) => (
             <button
@@ -70,7 +80,12 @@ export const ControlApp: React.FC = () => {
               <span className={`h-2 w-2 rounded-full ${error && !mockActive ? 'bg-danger' : running ? 'animate-pulse bg-accent' : 'bg-grey'}`} />
               {error && !mockActive ? 'Offline' : running ? 'Running' : 'Idle'}
             </span>
-            <a href="./" className="inline-flex items-center gap-1 text-sm text-text/75 transition-colors hover:text-accent">
+            <a
+              href={CANONICAL_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-sm text-text/75 transition-colors hover:text-accent"
+            >
               Back to site <ArrowUpRight className="h-3.5 w-3.5 opacity-60" aria-hidden="true" />
             </a>
           </div>

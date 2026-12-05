@@ -1,21 +1,23 @@
 # Hush Landing Page v2 Architecture
 
 ## Overview
-Hush v2 is an alternative landing page built alongside the existing v1 landing page. It lives in `src/v2/`, `public/v2/`, `docs/`, `qa/`, and the entry point `v2.html`. The existing v1 codebase (`index.html`, `src/features/**`, `src/styles/**`, `src/data/**`, `.github/workflows/deploy.yml`) is completely untouched and read-only.
+Hush v2 is now the primary landing page (`index.html`), replacing the original v1 landing page which remains preserved at `v1.html`, alongside the local Control Panel entry point (`app.html`). The v2 experience lives in `src/v2/`, `public/v2/`, `docs/`, `qa/`, and `index.html`. The v1 components live in `src/features/**`, `src/styles/**`, `src/data/**`, and `v1.html`.
 
 ## File Map & Ownership
 
-### Lead (Sequential Setup & Final Integration)
-- `vite.config.ts`: Multi-entry configuration (`index.html` and `v2.html`).
-- `package.json`: Addition of scoped font dependencies (`@fontsource-variable/inter-tight`, `@fontsource-variable/space-grotesk`, `@fontsource/cormorant-garamond`) and devDependency `@playwright/test`.
-- `v2.html`: Entry HTML document for v2.
+### Core Entrypoints & Shell
+- `vite.config.ts`: Multi-entry configuration (`index.html`, `v1.html`, and `app.html`) with `/api` dev proxy to `http://127.0.0.1:8765`.
+- `package.json`: Font dependencies (`@fontsource/inter-tight`, `@fontsource/instrument-serif`, `@fontsource-variable/jetbrains-mono`, `@fontsource-variable/geist`, `@fontsource-variable/geist-mono`) and devDependency `@playwright/test`.
+- `index.html`: Primary v2 entry HTML document (`/src/v2/main.tsx`).
+- `v1.html`: Preserved v1 showcase entry HTML document (`/src/main.tsx`).
+- `app.html`: Control Panel entry HTML document (`/src/app/main.tsx`).
 - `src/v2/main.tsx`: React DOM mount for v2.
-- `src/v2/App.tsx`: Master composition of sections.
+- `src/v2/App.tsx`: Master composition of v2 sections (`Hero`, `Manifesto`, `Bento`, `How`, `Gates`, `Compare`, `Stats`, `Faq`, `ControlPanelCta`, `Footer`).
 - `src/v2/styles/v2.css`: Scoped design tokens, typography, and variable remapping under `.v2`.
 - `src/v2/ui/*`: Reusable atomic UI components (`Section`, `Container`, `Eyebrow`, `SerifItalic`, `PillButton`, `useReducedMotion`).
-- `src/v2/data/*`: `copy.v2.ts`, `extraFaq.ts`, and `adapters.ts`.
+- `src/v2/data/*`: `copy.v2.ts`, `extraFaq.ts`, `media.ts`, and `adapters.ts`.
 - `docs/V2_ARCHITECTURE.md`: This architecture specification.
-- `docs/LANDING_SWAP.md`: Documentation for future swap to production root.
+- `docs/LANDING_SWAP.md`: Record of the completed swap to root `index.html` and rollback notes.
 
 ### Subagent M — Media (`public/v2/media/*`, `src/v2/data/media.ts`, `docs/MEDIA_CREDITS.md`)
 - Hero and Bento video assets, transcoding, posters, dimensions, credits and rights.
@@ -32,9 +34,9 @@ Hush v2 is an alternative landing page built alongside the existing v1 landing p
 
 ### Subagent C — Bento (`src/v2/features/bento/*`)
 - 4-column responsive grid (1 column mobile, 2 tablet, 4 desktop).
-- Cormorant serif title and periwinkle subtitle.
-- Tile 1: VideoBg with bottom caption.
-- Cards 01–03: Lucide icons, mono numerals, serif titles, checkmark lists, and links populated exclusively from `bentoCards()`.
+- Centered `Inter Tight` title (`#E1E0CC`) and muted subtitle.
+- Tile 0: Video background (`HERO`/`BENTO_MEDIA`) with bottom caption (`Plan. Build. Verify.`).
+- Tiles 1–3 (Cards 01–03): `#212121` cards with thumbnail images (`public/v2/media/bento-01.webp`–`bento-03.webp`), mono numerals, Lucide checkmarks, and links populated from `bentoCards()`.
 
 ### Subagent D — How It Works (`src/v2/features/how/*`)
 - 3-node timeline tracking scroll progress with active highlights.
@@ -42,15 +44,16 @@ Hush v2 is an alternative landing page built alongside the existing v1 landing p
 
 ### Subagent E — Gates + Compare (`src/v2/features/gates/*`, `src/v2/features/compare/*`)
 - Attention Gates: 3x2 grid driven by `gatesList()` with enforcement labels ("Enforced in code" vs "Judged by the model") and verification summary footnote.
-- System Comparatives: Monospace diff window (`hush.workflow.diff`) highlighting manual vs Hush workflows with high-contrast `+` and `-` indicators.
+- System Comparatives: Monospace diff window (`hush.workflow.diff`) highlighting manual vs Hush workflows with `+` and `-` indicators.
 
-### Subagent F — Replay + Stats (`src/v2/features/replay/*`, `src/v2/features/stats/*`)
-- Replay: Re-wrapped existing `ReplayPlayer` with scoped CSS variable remapping (`--bg`, `--surface`, etc.) to match v2 palette without touching v1 code.
-- Stats: Dynamic metric cards (`unit tests passing`, `policy gates`, `engines coordinated`) driven by `stats()` with accessible count-up animation.
+### Subagent F — Replay + Stats + Control Panel CTA (`src/v2/features/replay/*`, `src/v2/features/stats/*`, `src/v2/features/controlpanel/*`)
+- Stats: Dynamic metric cards (`UNIT TESTS PASSING`, `POLICY GATES`, `ENGINES COORDINATED`) driven by `stats()` with accessible count-up animation.
+- Control Panel CTA (`ControlPanelCta`): Links to `./app.html` and states clearly in UI copy that the hosted/static control panel uses simulated data.
+- Replay (`ReplaySection.tsx`): Present in `src/v2/features/replay/` (not currently mounted in `src/v2/App.tsx`).
 
 ### Subagent G — FAQ + Footer (`src/v2/features/faq/*`, `src/v2/features/footer/*`)
 - FAQ: Radix Accordion with expandable numbered items, custom `+` / `×` icons, and green active indicator. Includes terms and responsible use entry.
-- Footer: Wordmark, quick links, external repository links, Apache 2.0 and MIT attribution lines.
+- Footer: Wordmark, quick links, external repository links, the Hush & Gemma 4 Apache 2.0 license statement, and the separate Graphify Apache 2.0 attribution sentence.
 
 ### QA Subagent Q (`qa/*`, `docs/QA_V2.md`)
 - Playwright-driven automated visual regression, responsiveness (360px, 768px, 1280px, 1920px), accessibility, contrast, and performance audit.
@@ -64,15 +67,19 @@ All claims and statistics are resolved at build time via `src/v2/data/adapters.t
 5. `bentoCards()`: Dynamically includes or excludes the Graphify graph stall alert based on `GRAPH_STALL_VERIFIED` from `src/data/brand.ts`.
 
 ## Styling Tokens
-Tokens are strictly scoped to `.v2`:
-- Background: `#000000`
-- Cards: `#141414` (surface 1), `#1B1B1B` (surface 2)
-- Borders: `rgba(255, 255, 255, 0.08)`
-- Primary Text: `#F5F0E8`
-- Mint Headline: `#EFFFE6`
-- Muted Text: `rgba(245, 240, 232, 0.55)`
-- Accent: `#2EF27A`
-- Link / Subtitle: `#7C93F5`
-- Warning / Attention: `#FFB020` (used strictly for human intervention moments)
-- Diff Add: `#2EF27A` on `#08150C`
-- Diff Del: `#FF6B6B` on `#170909`
+Tokens are strictly scoped to `.v2` in `src/v2/styles/v2.css`:
+- Background (`--v2-bg`): `#000000`
+- Cards (`--v2-card` / `--v2-card-2`): `#141414` (surface 1), `#1B1B1B` (surface 2)
+- Borders (`--v2-line`): `rgba(255, 255, 255, 0.08)`
+- Primary Text / Headline (`--v2-text` / `--v2-headline`): `#F5F0E8`
+- Muted Text (`--v2-muted`): `rgba(245, 240, 232, 0.55)`
+- Accent (`--v2-accent`): `#dedbc8`
+- Link (`--v2-link`): `#7C93F5`
+- Warning / Attention (`--v2-warning`): `#FFB020` (used strictly for human intervention moments)
+- Diff Add (`--v2-diff-add` / `--v2-diff-add-bg`): `#dedbc8` on `#141410`
+- Diff Del (`--v2-diff-del` / `--v2-diff-del-bg`): `#FF6B6B` on `#170909`
+
+## Control Panel Entrypoint (`app.html` & `src/app/`)
+- `app.html` mounts `src/app/main.tsx` (`ControlApp.tsx`) with four tabs: **Run**, **Pipeline** (`agent/config/pipeline.json`, where `deep_research` runs before `build_spec` and `validate_pipeline()` rejects dependency-violating configs with `PipelineValidationError`), **History** (audit verification & resume), and **Settings** (modes, provider/model, step slider bounded dynamically by `max_steps_limit` = `MAX_STEPS_LIMIT = 200` from `GET /api/settings`, memory-only secrets, and `--doctor`).
+- When connected locally to `python -m server.app` (`127.0.0.1:8765`, or proxied via Vite `/api` during `npm run dev`), `src/app/api.ts` communicates with the real `agent/server` FastAPI backend, where `runner.redact_text()` scrubs active secrets and token patterns from console, status/`idea`, question, and `/api/doctor` HTTP outputs.
+- When hosted statically (e.g. GitHub Pages) or opened with `?demo=1`, `src/app/main.tsx` installs `src/app/mock.ts` — an **in-browser simulated backend** (no real subprocesses, no real desktop actions, and simulated `/api/doctor` output).

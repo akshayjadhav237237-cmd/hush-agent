@@ -121,38 +121,103 @@ def test_tampering_fails_verify_chain(
 
 
 def test_redaction_of_each_secret_pattern() -> None:
-    """Verify redaction of AIza..., sk-..., ghp_..., github_pat_..., and Bearer ... secrets."""
+    """Verify redaction of AIza, AQ., sk-proj-, sk_, JWT, GitHub, and Bearer-style secrets."""
+    aiza_key = "AIza" + "SyD" + "0123456789" * 3 + "abc"
+    gemini_aq_key = "AQ" + "." + "AbCdEf1234_5678-90GhIj"
+    sk_classic = "sk" + "-" + "key" * 7
+    sk_proj_key = "sk" + "-proj-" + "AbCd12_EfGh34-IjKl56_MnOp"
+    sk_ant_key = "sk" + "-ant-" + "api03-" + "abc123_def456-ghi789"
+    sk_underscore_key = "sk" + "_" + "live_" + "abc123_def456-ghi789"
+    sk_mixed_key = "sk" + "-" + "abc_123-" + "def_456-ghi_789"
+    jwt_token = (
+        "eyJ" + "hbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9"
+        + "."
+        + "eyJ" + "zdWIiOiIxMjM0NTY3ODkwIn0"
+        + "."
+        + "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"
+    )
+    ghp_token = "ghp" + "_" + "token12345" * 2
+    github_pat_token = "github" + "_pat_" + "pat1234567890" + "1234567890"
+    bearer_token = "Bearer" + " " + "test-secret-token." + "v1.abc_123"
+
     secrets = [
-        (
-            "AIzaSyD" + "0123456789" * 3 + "abc",
-            "AIzaSyD012345678901234567890123456789abc",
-        ),
-        ("sk-" + "key" * 7, "sk-keykeykeykeykeykeykey"),
-        ("ghp_" + "token12345token12345", "ghp_token12345token12345"),
-        (
-            "github_pat_" + "pat12345678901234567890",
-            "github_pat_pat12345678901234567890",
-        ),
-        (
-            "Bearer test-secret-token.v1.abc_123",
-            "Bearer test-secret-token.v1.abc_123",
-        ),
+        aiza_key,
+        gemini_aq_key,
+        sk_classic,
+        sk_proj_key,
+        sk_ant_key,
+        sk_underscore_key,
+        sk_mixed_key,
+        jwt_token,
+        ghp_token,
+        github_pat_token,
+        bearer_token,
     ]
 
-    for raw, secret_sub in secrets:
+    for raw in secrets:
         redacted = redact(f"Prefix {raw} Suffix")
-        assert "[REDACTED]" in redacted
-        assert secret_sub not in redacted
+        assert redacted == "Prefix [REDACTED] Suffix"
+        assert raw not in redacted
 
+    # Verify AQ. boundary: 20 URL-safe chars redacted, 19 not redacted
+    aq_20 = "AQ" + "." + ("aB1_" * 5)
+    aq_19 = "AQ" + "." + ("a" * 19)
+    assert redact(f"k={aq_20}") == "k=[REDACTED]"
+    assert redact(f"k={aq_19}") == f"k={aq_19}"
+
+    # Verify Bearer-prefixed JWT or sk-proj key redacts the entire credential
+    assert redact("Authorization: " + "Bearer" + " " + jwt_token) == "Authorization: [REDACTED]"
+    assert redact("Authorization: " + "Bearer" + " " + sk_proj_key) == "Authorization: [REDACTED]"
+
+    # Verify multiple secrets in one string
     multi = (
-        "Config: AIza01234567890123456789012345678901234 and "
-        "sk-1234567890abcdefghij and Bearer my_bearer_token"
+        "Config: " + aiza_key + " and " + sk_classic + " and " + bearer_token
     )
     redacted_multi = redact(multi)
     assert redacted_multi.count("[REDACTED]") == 3
     assert "AIza" not in redacted_multi
     assert "sk-" not in redacted_multi
     assert "Bearer" not in redacted_multi
+
+
+def test_redaction_of_two_different_secrets_in_same_string() -> None:
+    """Verify a string containing two different secrets has both redacted cleanly."""
+    sk_proj = "sk" + "-proj-" + "alpha123_beta456-gamma789"
+    aq_key = "AQ" + "." + "ZyXwVu9876_5432-10AbCdEf"
+    jwt_tok = "eyJ" + "hbGciOiJIUzI1NiJ9" + "." + "eyJ" + "yb2xlIjoiYWRtaW4ifQ" + "." + "sig_99887766"
+    gh_pat = "github" + "_pat_" + "11ABCDEF_" + "xyz1234567890"
+    sk_under = "sk" + "_" + "test_" + "1234567890_abcdefghij"
+    aiza = "AIza" + "SyB_" + "0123456789" * 3 + "xy"
+
+    pairs = [
+        (sk_proj, aq_key),
+        (jwt_tok, gh_pat),
+        (sk_under, aiza),
+    ]
+    for first, second in pairs:
+        combined = f"first={first}; second={second}"
+        out = redact(combined)
+        assert out == "first=[REDACTED]; second=[REDACTED]"
+        assert first not in out
+        assert second not in out
+
+
+def test_no_false_positives_on_task_and_normal_prose() -> None:
+    """Verify normal words like 'task', hyphen/underscore identifiers, and prose are untouched."""
+    safe_samples = [
+        "task",
+        "a modern task board application",
+        "task" + "-" + "management-application-v2",
+        "task" + "_" + "execution_pipeline_worker_v2",
+        "sub" + "task_" + "verification_runner_12345",
+        "ask" + "_" + "human_for_confirmation_timeout",
+        "disk" + "_" + "usage_monitoring_service_ok",
+        "flask" + "-" + "restful-extension-package-ok",
+        "The bearer of normal prose checked key_value_configuration and invalid_api_key.",
+        "FAQ" + "." + "common_troubleshooting_guide_page",
+    ]
+    for sample in safe_samples:
+        assert redact(sample) == sample
 
 
 def test_truncation_to_200_chars(
@@ -162,19 +227,41 @@ def test_truncation_to_200_chars(
     long_string = "A" * 350
     assert len(redact(long_string)) == 200
 
-    secret_and_long = "AIza01234567890123456789012345678901234 " + ("B" * 300)
+    aiza_key = "AIza" + "0123456789" * 3 + "01234"
+    secret_and_long = aiza_key + " " + ("B" * 300)
     res = redact(secret_and_long)
     assert len(res) == 200
     assert res.startswith("[REDACTED] ")
+    assert aiza_key not in res
+
+    # Secret starting before and crossing the 200-char boundary must still be redacted before cut
+    sk_proj = "sk" + "-proj-" + "secretBody_12345-67890"
+    boundary_str = ("P" * 195) + " " + sk_proj
+    boundary_res = redact(boundary_str)
+    assert len(boundary_res) == 200
+    assert sk_proj[:8] not in boundary_res
+    assert boundary_res == ("P" * 195) + " [RED"
+
+    # Secret longer than 200 chars alone is fully redacted, not truncated mid-secret
+    long_jwt = (
+        "eyJ" + ("a" * 100) + "." + "eyJ" + ("b" * 100) + "." + ("c" * 60)
+    )
+    assert redact(long_jwt) == "[REDACTED]"
 
     custom = redact("hello world", limit=5)
     assert custom == "hello"
 
+    aq_key = "AQ" + "." + "LongGeminiSecretToken_1234567890"
     run_dir = str(tmp_path / "trunc_run")
     log = AuditLog(run_dir, run_id="run-trunc", mode="demo")
-    entry = log.log("model_text", text="C" * 250, details={"nested": "D" * 250})
+    entry = log.log(
+        "model_text",
+        text="C" * 250,
+        details={"nested": "D" * 250, "token_note": f"got {aq_key}"},
+    )
     assert len(entry["fields"]["text"]) == 200
     assert len(entry["fields"]["details"]["nested"]) == 200
+    assert entry["fields"]["details"]["token_note"] == "got [REDACTED]"
 
 
 def test_log_text_false_hides_raw_text(

@@ -20,11 +20,16 @@ def compute_genesis_hash(session_seed: Optional[str] = None) -> str:
     return hashlib.sha256(session_seed.encode("utf-8")).hexdigest()
 
 SECRET_PATTERNS: list[str] = [
-    r"AIza[0-9A-Za-z-_]{35}",
-    r"sk-[a-zA-Z0-9]{20,}",
-    r"ghp_[a-zA-Z0-9]{20,}",
-    r"github_pat_[a-zA-Z0-9_]{20,}",
-    r"Bearer\s+[a-zA-Z0-9_\-\.]+",
+    r"(?<![A-Za-z0-9])Bearer[ \t]+[A-Za-z0-9_.\-~+/=]+",
+    r"(?<![A-Za-z0-9])bearer[ \t]+[A-Za-z0-9_.\-~+/=]{20,}",
+    r"(?<![A-Za-z0-9])eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+=*",
+    r"(?<![A-Za-z0-9])AIza[0-9A-Za-z_-]{20,}",
+    r"(?<![A-Za-z0-9])AQ\.[A-Za-z0-9_-]{20,}",
+    r"(?<![A-Za-z0-9])sk[-_](?:proj|ant|svcacct|admin|live|test)[-_][A-Za-z0-9_-]{8,}",
+    r"(?<![A-Za-z0-9])sk[-_][A-Za-z0-9_-]{16,}",
+    r"(?<![A-Za-z0-9])[rp]k[-_](?:live|test)[-_][A-Za-z0-9_-]{16,}",
+    r"(?<![A-Za-z0-9])gh[pousr]_[A-Za-z0-9_-]{20,}",
+    r"(?<![A-Za-z0-9])github_pat_[A-Za-z0-9_-]{20,}",
 ]
 
 EVENTS: frozenset[str] = frozenset({
