@@ -24,10 +24,12 @@ from core.pipeline import (
     save_pipeline,
 )
 from server.runner import (
+    MAX_STEPS_LIMIT,
     RUN_ID_RE,
     SECRET_KEYS,
     RunManager,
     RunnerError,
+    SettingsError,
     list_runs,
     load_settings,
     read_events,
@@ -72,12 +74,16 @@ def get_settings() -> dict[str, Any]:
     return {
         "settings": load_settings(),
         "secrets": {k: bool(manager.secrets.get(k) or os.getenv(k)) for k in SECRET_KEYS},
+        "max_steps_limit": MAX_STEPS_LIMIT,
     }
 
 
 @app.put("/api/settings")
 def put_settings(body: dict[str, Any]) -> dict[str, Any]:
-    return {"settings": save_settings(body)}
+    try:
+        return {"settings": save_settings(body)}
+    except SettingsError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 @app.put("/api/secrets")
@@ -166,17 +172,23 @@ def verify(run_id: str) -> dict[str, Any]:
 
 @app.post("/api/doctor")
 def doctor() -> dict[str, Any]:
-    proc = subprocess.run(
-        [sys.executable, "-u", "orchestrator.py", "--doctor"],
-        cwd=AGENT_DIR,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=120,
-        env={**os.environ, "PYTHONIOENCODING": "utf-8", **manager.secrets},
-    )
-    return {"exit_code": proc.returncode, "output": (proc.stdout + proc.stderr)[-8000:]}
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+    env.update({k: v for k, v in manager.secrets.items() if k in SECRET_KEYS and v})
+    try:
+        proc = subprocess.run(
+            [sys.executable, "-u", "orchestrator.py", "--doctor"],
+            cwd=AGENT_DIR,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=120,
+            env=env,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise HTTPException(504, "Doctor check timed out.") from exc
+    output = manager.redact_text(proc.stdout + proc.stderr)[-8000:]
+    return {"exit_code": proc.returncode, "output": output}
 
 
 if os.path.isdir(DIST_DIR):

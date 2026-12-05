@@ -1,38 +1,15 @@
 # Hush Landing Page v2 Swap Procedure
 
-> [!IMPORTANT]
-> DO NOT perform this swap until v2 has received final approval. Follow this exact runbook to transition v2 into the primary root landing page (`index.html`) while preserving v1 as `classic.html`.
+> [!NOTE]
+> **Status — Swap Completed:** The v2 landing page has already been promoted to root `index.html` (`/src/v2/main.tsx`), with the original v1 landing page preserved at `v1.html` (`/src/main.tsx`) and the Control Panel added at `app.html` (`/src/app/main.tsx`). The steps below document the current multi-entry layout and rollback procedure.
 
 ---
 
-## 1. Pre-Swap Checks
-1. Ensure your git working tree on `landing-v2` is clean:
-   ```bash
-   git status --porcelain
-   ```
-2. Verify that `main` is up to date:
-   ```bash
-   git fetch origin main
-   ```
+## 1. Current Multi-Entry Layout (`vite.config.ts`)
+- `index.html` -> v2 landing page (`src/v2/main.tsx`)
+- `v1.html` -> preserved v1 landing showcase (`src/main.tsx`)
+- `app.html` -> Control Panel UI (`src/app/main.tsx`; connects to local `agent/server` on `127.0.0.1:8765` or falls back to simulated `src/app/mock.ts` when statically hosted / `?demo=1`)
 
----
-
-## 2. Step-by-Step Swap Commands
-
-### Step 2.1: Archive Current v1 to `classic.html`
-```bash
-# Rename root index.html to classic.html
-git mv index.html classic.html
-```
-
-### Step 2.2: Promote `v2.html` to `index.html`
-```bash
-# Rename root v2.html to index.html
-git mv v2.html index.html
-```
-
-### Step 2.3: Update `vite.config.ts` Rollup Inputs
-Update `build.rollupOptions.input` in `vite.config.ts` so `index.html` references the new landing page and `classic.html` preserves the old page:
 ```typescript
 export default defineConfig({
   base: './',
@@ -40,59 +17,44 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: path.resolve(import.meta.dirname, 'index.html'),
-        classic: path.resolve(import.meta.dirname, 'classic.html'),
+        v1: path.resolve(import.meta.dirname, 'v1.html'),
+        app: path.resolve(import.meta.dirname, 'app.html'),
       },
     },
+  },
+  server: {
+    proxy: { '/api': 'http://127.0.0.1:8765' },
   },
   // ...
 });
 ```
 
-### Step 2.4: Update Internal Navigation Links & Relative Assets
-1. In `src/v2/data/copy.v2.ts` and `src/v2/features/footer/Footer.tsx`:
-   - Add a link to `classic.html` under "QUICK LINKS" or footer:
-     `{ label: 'Classic Version', href: './classic.html' }`
-2. In `index.html` (formerly `v2.html`):
-   - Update Open Graph and Twitter canonical meta tags from `/v2.html` to `/`.
-   - Update script src tag: `<script type="module" src="/src/v2/main.tsx"></script>` is already correct.
-
 ---
 
-## 3. Build & Pages Path Verification
+## 2. Build & Pages Path Verification
 1. Run local build and typecheck:
    ```bash
    npm run build
    npx tsc --noEmit
    ```
 2. Verify production build output in `dist/`:
-   - `dist/index.html` (new v2 experience)
-   - `dist/classic.html` (original v1 experience)
+   - `dist/index.html` (v2 landing page)
+   - `dist/v1.html` (original v1 landing page)
+   - `dist/app.html` (Control Panel UI)
    - `dist/assets/*`
-3. Run local preview to test all anchor links, replays, and video assets:
+3. Run local preview to test anchor links, replays, and video assets:
    ```bash
    npm run preview
    ```
    Open:
    - `http://localhost:4173/` -> renders v2
-   - `http://localhost:4173/classic.html` -> renders v1
+   - `http://localhost:4173/v1.html` -> renders v1
+   - `http://localhost:4173/app.html` -> renders Control Panel (in simulated mode unless local server `/api` is proxied)
 
 ---
 
-## 4. Single-Commit Release
-Commit the swap in a single atomic commit:
-```bash
-git add index.html classic.html vite.config.ts src/v2/
-git commit -m "Promote landing v2 to index.html and archive v1 to classic.html"
-```
-
----
-
-## 5. One-Commit Rollback Strategy
-If any unforeseen issue occurs in production, revert the swap commit instantly with git:
-```bash
-# Revert the swap commit cleanly
-git revert HEAD --no-edit
-npm run build
-git push origin <branch>
-```
-This restores `index.html` to v1 and `v2.html` to v2 within seconds without data loss or manual edits.
+## 3. Rollback Strategy (Restore v1 as `index.html`)
+If you ever need to restore v1 as the root `index.html` while keeping v2 available:
+1. Archive current `index.html` to `v2.html` and move `v1.html` to `index.html` (updating canonical/Open Graph URLs and `vite.config.ts` `rollupOptions.input` accordingly).
+2. Run `npm run build` and `npx tsc --noEmit` to verify `dist/index.html` and `dist/v2.html` build cleanly.
+3. Or revert the swap commit cleanly with `git revert <commit> --no-edit` and rebuild (`npm run build`).

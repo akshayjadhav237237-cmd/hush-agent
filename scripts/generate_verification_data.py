@@ -2,15 +2,20 @@
 
 This script:
 1. Parses verification/real_desktop_results.json.
-2. Exports typed structured data to src/data/verification.ts with status:
-   "Verified on a real desktop (date)" if PASS, else "Not yet verified".
-3. Identifies the latest real run with an audit.jsonl in agent/runs/.
-4. Invokes agent.export_replay to export public/replay_real.json with mode "real".
-5. Verifies public/replay_real.json contains valid JSON and mode "real".
+2. Enforces strict physical verification provenance: an item is labeled
+   "Verified on a real desktop" ONLY when evidence_kind == "physical_human",
+   human_present is True, artifact_path points to an existing file, and its
+   computed SHA-256 hex digest matches artifact_sha256 (and status == "PASS").
+   Otherwise, the label is "Tests pass; not verified on a real desktop".
+3. Exports typed structured data to src/data/verification.ts.
+4. Optionally identifies the latest real run with an audit.jsonl in agent/runs/
+   and invokes agent.export_replay to export public/replay_real.json when present.
 """
 from __future__ import annotations
 
+import argparse
 import datetime
+import hashlib
 import json
 import os
 import shutil
@@ -33,6 +38,18 @@ OUTPUT_TS_PATH = os.path.join(REPO_ROOT, "src", "data", "verification.ts")
 RUNS_DIR = os.path.join(AGENT_DIR, "runs")
 PUBLIC_REPLAY_REAL_PATH = os.path.join(REPO_ROOT, "public", "replay_real.json")
 
+VERIFIED_LABEL = "Verified on a real desktop"
+UNVERIFIED_LABEL = "Tests pass; not verified on a real desktop"
+VALID_EVIDENCE_KINDS = frozenset(
+    {
+        "physical_human",
+        "injected_input",
+        "in_memory_unit",
+        "http_probe",
+        "tool_automated",
+    }
+)
+
 
 def format_timestamp(ts_str: str) -> tuple[str, str]:
     """Parse ISO timestamp to return (YYYY-MM-DD, Month DD, YYYY)."""
@@ -46,12 +63,58 @@ def format_timestamp(ts_str: str) -> tuple[str, str]:
         return fallback, fallback
 
 
-def generate_verification_ts() -> dict[str, Any]:
-    """Parse verification/real_desktop_results.json and write src/data/verification.ts."""
-    if not os.path.exists(VERIFICATION_JSON_PATH):
-        raise FileNotFoundError(f"Verification results not found at: {VERIFICATION_JSON_PATH}")
+def compute_file_sha256(file_path: str) -> str:
+    """Compute lowercase SHA-256 hex digest for a file on disk."""
+    digest = hashlib.sha256()
+    with open(file_path, "rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
-    with open(VERIFICATION_JSON_PATH, "r", encoding="utf-8") as f:
+
+def is_physically_verified(entry: dict[str, Any], repo_root: str | None = None) -> bool:
+    """Return True only when strict physical human verification proof is valid."""
+    if entry.get("status", "PASS") != "PASS":
+        return False
+    if entry.get("evidence_kind") != "physical_human":
+        return False
+    if entry.get("human_present") is not True:
+        return False
+
+    artifact_path = entry.get("artifact_path")
+    artifact_sha256 = entry.get("artifact_sha256")
+    if not isinstance(artifact_path, str) or not artifact_path.strip():
+        return False
+    if not isinstance(artifact_sha256, str) or not artifact_sha256.strip():
+        return False
+
+    base_dir = repo_root if repo_root is not None else REPO_ROOT
+    resolved_path = (
+        artifact_path
+        if os.path.isabs(artifact_path)
+        else os.path.join(base_dir, artifact_path)
+    )
+    if not os.path.isfile(resolved_path):
+        return False
+
+    actual_sha256 = compute_file_sha256(resolved_path)
+    return actual_sha256 == artifact_sha256.lower()
+
+
+def generate_verification_ts(
+    input_json_path: str | None = None,
+    output_ts_path: str | None = None,
+    repo_root: str | None = None,
+) -> dict[str, Any]:
+    """Parse verification/real_desktop_results.json and write src/data/verification.ts."""
+    json_path = input_json_path if input_json_path is not None else VERIFICATION_JSON_PATH
+    ts_path = output_ts_path if output_ts_path is not None else OUTPUT_TS_PATH
+    base_dir = repo_root if repo_root is not None else REPO_ROOT
+
+    if not os.path.exists(json_path):
+        raise FileNotFoundError(f"Verification results not found at: {json_path}")
+
+    with open(json_path, "r", encoding="utf-8") as f:
         raw_results = json.load(f)
 
     records: dict[str, dict[str, Any]] = {}
@@ -61,7 +124,6 @@ def generate_verification_ts() -> dict[str, Any]:
 
     for feature_id, entry in raw_results.items():
         status = entry.get("status", "FAIL")
-        is_pass = status == "PASS"
         ts = entry.get("timestamp", "")
         iso_date, human_date = format_timestamp(ts)
 
@@ -74,29 +136,56 @@ def generate_verification_ts() -> dict[str, Any]:
             if not latest_date_str:
                 latest_date_str = iso_date
 
-        if is_pass:
+        verified = is_physically_verified(entry, repo_root=base_dir)
+        if verified:
             verified_count += 1
-            status_text = f"Unit-tested / Injected ({iso_date}) (Hardware verification pending)"
-            status_text_long = f"Unit-tested / Injected ({human_date}) (Hardware verification pending)"
+            status_text = VERIFIED_LABEL
+            status_text_long = f"{VERIFIED_LABEL} ({human_date})" if human_date else VERIFIED_LABEL
         else:
-            status_text = "Not yet verified"
-            status_text_long = "Not yet verified"
+            status_text = UNVERIFIED_LABEL
+            status_text_long = (
+                f"{UNVERIFIED_LABEL} ({human_date})" if human_date else UNVERIFIED_LABEL
+            )
 
+        human_present_val = entry.get("human_present") is True
         records[feature_id] = {
-            "feature_id": feature_id,
+            "feature_id": entry.get("feature_id", feature_id),
             "status": status,
-            "verified": False,
+            "verified": verified,
             "statusText": status_text,
             "statusTextLong": status_text_long,
             "timestamp": ts,
             "date": iso_date,
             "formattedDate": human_date,
+            "evidence_kind": entry.get("evidence_kind"),
+            "human_present": human_present_val,
+            "artifact_path": entry.get("artifact_path"),
+            "artifact_sha256": entry.get("artifact_sha256"),
             "detail": entry.get("detail", ""),
             "evidence_hash": entry.get("evidence_hash"),
             "screenshot_hash": entry.get("screenshot_hash"),
         }
 
-    all_verified = False
+    total_count = len(records)
+    all_verified = (verified_count == total_count) and total_count > 0
+    graph_stall_verified = bool(records.get("safety-graph-stall", {}).get("verified", False))
+
+    if verified_count == 0:
+        summary_text = (
+            f"0 of {total_count} safety checks verified on a real desktop "
+            "(tests pass; physical hardware verification pending)"
+        )
+    elif all_verified:
+        summary_text = f"{verified_count} of {total_count} safety checks verified on a real desktop"
+    else:
+        summary_text = (
+            f"{verified_count} of {total_count} safety checks verified on a real desktop "
+            f"({total_count - verified_count} not verified on a real desktop)"
+        )
+
+    feature_id_union = (
+        "\n".join(f'  | "{k}"' for k in records.keys()) if records else "  never"
+    )
 
     ts_content = f"""// Generated by scripts/generate_verification_data.py
 // Source: verification/real_desktop_results.json
@@ -111,13 +200,17 @@ export interface VerificationRecord {{
   timestamp: string;
   date: string;
   formattedDate: string;
+  evidence_kind: string | null;
+  human_present: boolean;
+  artifact_path: string | null;
+  artifact_sha256: string | null;
   detail: string;
   evidence_hash: string | null;
   screenshot_hash: string | null;
 }}
 
 export type VerificationFeatureId =
-{chr(10).join(f'  | "{k}"' for k in records.keys())};
+{feature_id_union};
 
 export const VERIFICATION_RESULTS: Record<string, VerificationRecord> = {json.dumps(records, indent=2)};
 
@@ -125,14 +218,22 @@ export const VERIFICATION_ITEMS: VerificationRecord[] = Object.values(VERIFICATI
 
 export const TOTAL_VERIFIED_COUNT: number = {verified_count};
 
-export const TOTAL_FEATURE_COUNT: number = {len(records)};
+export const TOTAL_FEATURE_COUNT: number = {total_count};
 
 export const IS_REAL_DESKTOP_VERIFIED: boolean = {str(all_verified).lower()};
 
+export const GRAPH_STALL_VERIFIED: boolean = {str(graph_stall_verified).lower()};
+
 export const LAST_VERIFICATION_DATE: string = {json.dumps(latest_date_str)};
 
+export const verifiedCount: number = TOTAL_VERIFIED_COUNT;
+
+export const totalCount: number = TOTAL_FEATURE_COUNT;
+
+export const summary: string = {json.dumps(summary_text)};
+
 /**
- * Check if a specific feature ID has passed real desktop verification.
+ * Check if a specific feature ID has passed physical real desktop verification.
  */
 export function isDesktopVerified(featureId: string): boolean {{
   return VERIFICATION_RESULTS[featureId]?.verified ?? false;
@@ -140,7 +241,6 @@ export function isDesktopVerified(featureId: string): boolean {{
 
 /**
  * Get human-readable verification status text for a feature ID.
- * Returns 'Verified on a real desktop (date)' if verified, otherwise 'Not yet verified'.
  */
 export function getVerificationStatus(featureId: string): string {{
   return VERIFICATION_RESULTS[featureId]?.statusText ?? "Not yet verified";
@@ -154,11 +254,11 @@ export function getVerificationRecord(featureId: string): VerificationRecord | u
 }}
 """
 
-    os.makedirs(os.path.dirname(OUTPUT_TS_PATH), exist_ok=True)
-    with open(OUTPUT_TS_PATH, "w", encoding="utf-8") as f:
+    os.makedirs(os.path.dirname(ts_path), exist_ok=True)
+    with open(ts_path, "w", encoding="utf-8") as f:
         f.write(ts_content)
 
-    print(f"[OK] Generated {OUTPUT_TS_PATH} ({verified_count}/{len(records)} verified)")
+    print(f"[OK] Generated {ts_path} ({verified_count}/{total_count} verified)")
     return records
 
 
@@ -223,10 +323,19 @@ def export_real_replay() -> dict[str, Any]:
     return replay_data
 
 
-def main() -> None:
-    print("=== Generating Verification Data & Real Replay ===")
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Generate Hush verification TypeScript data.")
+    parser.add_argument(
+        "--export-replay",
+        action="store_true",
+        help="Also export the latest mode='real' run from agent/runs/ to public/replay_real.json.",
+    )
+    args = parser.parse_args(argv)
+
+    print("=== Generating Verification Data ===")
     generate_verification_ts()
-    export_real_replay()
+    if args.export_replay:
+        export_real_replay()
     print("=== Done ===")
 
 

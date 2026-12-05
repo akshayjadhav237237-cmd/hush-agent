@@ -2,6 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { api, type Settings } from './api';
 import { Button, Card, Field, Notice, Toggle, inputCls } from './ui';
 
+type SettingsResponse = Awaited<ReturnType<typeof api.settings>> & {
+  max_steps_limit?: number;
+};
+
 const SECRET_LABELS: Record<string, string> = {
   GEMINI_API_KEY: 'Gemini API key (Gemma provider)',
   OPENAI_API_KEY: 'OpenAI API key (OpenAI provider)',
@@ -20,6 +24,7 @@ const Row: React.FC<{ label: string; hint?: string; checked: boolean; onChange: 
 
 export const SettingsView: React.FC<{ locked: boolean }> = ({ locked }) => {
   const [s, setS] = useState<Settings | null>(null);
+  const [maxStepsLimit, setMaxStepsLimit] = useState<number | undefined>(undefined);
   const [have, setHave] = useState<Record<string, boolean>>({});
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
@@ -28,8 +33,12 @@ export const SettingsView: React.FC<{ locked: boolean }> = ({ locked }) => {
 
   useEffect(() => {
     api.settings().then((r) => {
-      setS(r.settings);
-      setHave(r.secrets);
+      const res = r as SettingsResponse;
+      setS(res.settings);
+      setHave(res.secrets);
+      if (typeof res.max_steps_limit === 'number' && Number.isFinite(res.max_steps_limit)) {
+        setMaxStepsLimit(res.max_steps_limit);
+      }
     }).catch((e: Error) => setMsg({ tone: 'error', text: e.message }));
   }, []);
 
@@ -79,7 +88,7 @@ export const SettingsView: React.FC<{ locked: boolean }> = ({ locked }) => {
               <input className={inputCls} value={s.model} onChange={(e) => set('model', e.target.value)} placeholder="gemma-4-26b-a4b-it" />
             </Field>
             <Field label={`Step limit: ${s.max_steps}`} hint="Hard ceiling on loop steps before Hush stops.">
-              <input type="range" min={5} max={200} value={s.max_steps} onChange={(e) => set('max_steps', Number(e.target.value))} className="w-full accent-[#dedbc8]" />
+              <input type="range" min={5} max={maxStepsLimit} value={s.max_steps} onChange={(e) => set('max_steps', Number(e.target.value))} className="w-full accent-[#dedbc8]" />
             </Field>
           </div>
         </Card>

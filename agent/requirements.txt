@@ -9,5 +9,7 @@ playwright==1.64.0
 pywinauto==0.6.9
 psutil==7.0.0
 
-fastapi>=0.110
-uvicorn>=0.30
+fastapi==0.165.2
+starlette==1.10.0
+uvicorn==0.55.0
+httpx==0.28.1

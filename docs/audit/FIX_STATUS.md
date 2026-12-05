@@ -3,33 +3,48 @@
 **Target Repositories & Branches:**
 - `jolly-hawking` on branch `audit-fix` (Fix Commit: `4bf5f31`)
 - `hush-landing-v2` on branch `audit-fix-site` (Fix Commits: `4c2b2db`, `a0abe23`)
-**Date:** November 17, 2026  
-**Status:** Audit Remediation Complete & Verified  
+- `hush-sync` on branch `sync-after-report` (Post-Control-Panel Audit Sync `S1`–`S9`)
+**Date:** December 5, 2026 (initial audit remediation: November 17, 2026)  
+**Status:** Post-Report Audit Sync Complete (`S1`–`S5`, `S9`); 2 Items Deferred (`I-013` partial, `A-012`)  
 
 ---
 
 ## 1. Executive Summary of Audit Remediation
 
-Following the comprehensive independent audit detailed in `docs/audit/AUDIT_REPORT.md`, all 43 CRITICAL (10) and HIGH (33) findings were formally assigned to dedicated subsystem engineering owners (F1–F8) and subjected to rigorous independent QA audit (Q1–Q3).
+Following the comprehensive independent audit detailed in `docs/audit/AUDIT_REPORT.md`, all 43 CRITICAL (10) and HIGH (33) findings were formally assigned to dedicated subsystem engineering owners (F1–F8), subjected to independent QA verification (Q1–Q3), and subsequently reconciled on `hush-sync` (`sync-after-report`) across tracks `S1`–`S5` and `S9` following the Control Panel merges (`#9`, `#10`).
 
-- **Total Assessed Findings:** 43 findings (10 Critical, 33 High)
-- **FIXED:** **39 findings** (90.7%)
+- **Total Assessed Critical + High Findings:** 43 findings (10 Critical, 33 High)
+- **FIXED:** **38 findings** (88.4% — 8 Critical, 30 High)
+- **PARTIAL (Deferred):** **1 finding** (2.3%) — `I-013` (`compute_genesis_hash()` and `AuditLog(..., genesis_seed=...)` are implemented and unit-tested in `agent/core/audit.py`, but `agent/core/cli.py` does not wire `genesis_seed` when instantiating `AuditLog`; DPAPI/TPM/remote-syslog signing is also deferred).
 - **DISPUTED (Documented Platform / OS Boundary):** **2 findings** (4.7%) — `I-001` (Win32 UIPI/UAC Secure Desktop OS limitation) and `I-009` (Allowlist operational filter boundary vs OS virtualization container).
 - **OPEN (Preserved Git History):** **2 findings** (4.7%) — `F-001` and `C-002`. Both items exist strictly within historical git commits on `origin/main` / `real-desktop`. In accordance with Hard Rules (*"Do not rewrite git history. Do not delete branches"*), historical commits were intentionally not rewritten. Zero secrets, tokens, or competition acronyms exist in the working trees.
-- **Unit Test Suite:** Expanded from 285 to **348 unit tests** across 39 test files — **100% deterministic (0 failures, 0 skips)** across 3 consecutive pytest runs.
-- **Command Safety:** 76 out of 76 adversarial command injection and bypass attacks blocked.
-- **Live Interruption:** Live `KeyboardInterrupt` test confirms immediate termination in **0.0012s** with 0 retries and 0 sleep calls.
-- **Licensing:** Harmonized to Apache 2.0 across root `LICENSE`, `package.json`, `README.md`, and all frontend component copy in both repositories.
+- **Medium / Low Follow-Ups & New `S1`–`S5` / `S9` Items (`sync-after-report`):**
+  - `S1`–`S5` delivered expanded secret redaction (`audit.py`), pipeline artifact-dependency validation (`pipeline.py`, `pipeline.json`), control-server step bounds & secret scrubbing (`runner.py`, `app.py`, `SettingsView.tsx`, `ControlApp.tsx`), exact server dependency pins & `site-build.yml` CI workflow (`requirements.txt`), and strict `physical_human` verification provenance (`generate_verification_data.py`, `real_desktop_results.json`, `verification.ts`, `QA_REPORT.md`).
+  - `S9` fixed `C-006` (untracked `qa/secret_scan_results.json` from git index while preserving it on disk), fixed `H-008` (HTTP security response headers in `vercel.json`), and synced `.env*` (`.gitignore`) and `"license": "Apache-2.0"` (`package-lock.json`) from `jolly-hawking`.
+  - `C-005` (Medium) is **FIXED** (all `file:///c:/Users/...` hyperlinks converted to repository-relative links across `README.md`, `docs/ARCHITECTURE_MAP.md`, `docs/TROUBLESHOOTING.md`, and `docs/QA_REPORT.md`; `0` `file:///` links remain); `A-012` (Medium) remains **DEFERRED** (`AntigravityDriver.wait_completion()` lacks `KillSwitch` check).
+- **Unit Test Suite:** Expanded from 285 (`audit-report`) to 348 (`4bf5f31`, 39 files) and **391 passed** on `sync-after-report` across 41 test files in `agent/tests/` in S4's clean temporary virtual environment.
+- **Command Safety (`4bf5f31` baseline):** 76 out of 76 adversarial command injection and bypass attacks blocked.
+- **Live Interruption (`4bf5f31` baseline):** Live `KeyboardInterrupt` test confirms immediate termination in **0.0012s** with 0 retries and 0 sleep calls.
+- **Licensing:** Harmonized to Apache 2.0 across root `LICENSE`, `package.json`, `package-lock.json`, `README.md`, and all frontend component copy in both repositories.
 
 ---
 
 ## 2. Status Counts by Severity
 
-| Severity Level | Total Assigned | FIXED | DISPUTED (By-Design/OS) | OPEN (History Preserved) |
+### Critical & High Audit Baseline (43 Findings)
+
+| Severity Level | Total Assigned | FIXED | PARTIAL (Deferred) | DISPUTED (By-Design/OS) | OPEN (History Preserved) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **CRITICAL** | **10** | **8** | **0** | **1** (`I-009`) | **1** (`F-001`) |
+| **HIGH** | **33** | **30** | **1** (`I-013`) | **1** (`I-001`) | **1** (`C-002`) |
+| **TOTAL** | **43** | **38** | **1** | **2** | **2** |
+
+### Tracked Medium/Low Follow-Ups & `sync-after-report` Streams (`S1`–`S5`, `S9`)
+
+| Category | Tracked Items | FIXED | PARTIAL | DEFERRED |
 | :--- | :---: | :---: | :---: | :---: |
-| **CRITICAL** | **10** | **8** | **1** (`I-009`) | **1** (`F-001`) |
-| **HIGH** | **33** | **31** | **1** (`I-001`) | **1** (`C-002`) |
-| **TOTAL** | **43** | **39** | **2** | **2** |
+| **Audit Report Medium / Low (`A-012`, `C-005`, `C-006`, `H-008`)** | **4** | **3** (`C-005`, `C-006`, `H-008`) | **0** | **1** (`A-012`) |
+| **New `sync-after-report` Streams (`S1`–`S5`, `S9` Hygiene)** | **6** | **6** (`S1`–`S5`, `S9`) | **0** | **0** |
 
 ---
 
@@ -76,7 +91,7 @@ Following the comprehensive independent audit detailed in `docs/audit/AUDIT_REPO
 | **D-004** | `test_notepad.py` tautological clipboard check<br>`agent/tests_real/test_notepad.py:65-72` | F5 | **FIXED** | Clipboard flushed prior to copy; window text read and verified via Win32 API | `4bf5f31` |
 | **D-006** | `test_ntfy.py` auto-passes notification gate without human confirmation<br>`agent/tests_real/test_ntfy.py:28-46` | F5 | **FIXED** | Mock fallback removed; requires interactive operator confirmation (`[Y/n]`) | `4bf5f31` |
 | **D-008** | `test_retry.py` does not verify 400 errors containing "timeout" are blocked<br>`agent/tests/test_retry.py:318-338` | F5 | **FIXED** | `test_retryable_substring_with_non_retryable_status_is_blocked` | `4bf5f31` |
-| **E-001** | `docs/QA_REPORT.md` overclaims physical desktop hardware completion<br>`docs/QA_REPORT.md:7, 71-85, 173, 247` | F6 | **FIXED** | Explicitly stated that 0 of 8 checks have physical verification (`TOTAL_VERIFIED_COUNT = 0`), relabeled to "Unit-tested / Injected (Physical hardware verification pending)" | `4bf5f31` |
+| **E-001** | `docs/QA_REPORT.md` overclaims physical desktop hardware completion<br>`docs/QA_REPORT.md:7, 71-85, 173, 247` | F6 / S5 | **FIXED** | Explicitly stated that 0 of 8 checks have physical verification (`TOTAL_VERIFIED_COUNT = 0`); on `sync-after-report` (`S5`), `scripts/generate_verification_data.py` enforces strict `physical_human` + `human_present` + SHA-256 artifact proof and `docs/QA_REPORT.md` / `src/data/verification.ts` label all 8 checks `"Tests pass; not verified on a real desktop"` | `4bf5f31`<br>`sync-after-report` (`S5`) |
 | **F-002** | `src/data/safety.ts` hardcodes `desktopVerified: true` for 6 controls<br>`src/data/safety.ts:11-99` in both repos | F7 | **FIXED** | `desktopVerified: false` set across all 8 controls in both `jolly-hawking` and `hush-landing-v2` | `4bf5f31`<br>`4c2b2db` |
 | **F-003** | `EmergencyGuardrailsCard.tsx` displays "Active in Real Desktop Runs"<br>`EmergencyGuardrailsCard.tsx:25` in both repos | F7 | **FIXED** | Header pill updated to `Configured for Desktop Runs (Hardware Verification Pending)` in both repos | `4bf5f31`<br>`4c2b2db` |
 | **I-001** | `GetAsyncKeyState` UIPI elevation / UAC Secure Desktop bypass<br>`agent/core/killswitch.py:1-35` | F1 | **DISPUTED** | Documented as Windows platform security architecture limitation in `killswitch.py` and `docs/SECURITY.md:121-124`. Tested by `test_killswitch_docstring_explains_uipi_and_uac_limitations` | `4bf5f31` |
@@ -86,16 +101,42 @@ Following the comprehensive independent audit detailed in `docs/audit/AUDIT_REPO
 | **I-008** | `finish` tool exits with code 0 without validation<br>`agent/core/loop.py:241-262` | F1 | **FIXED** | `validate_finish()` rejects empty summary or invalid status. Tested by `test_loop_finish_empty_summary_rejected`, `test_loop_finish_invalid_status_rejected` | `4bf5f31` |
 | **I-010** | `AccountSwitcher.switch()` clipboard credential carryover across profiles<br>`agent/core/accounts.py:118-127` | F5 | **FIXED** | `AccountSwitcher.switch()` automatically flushes clipboard (`pyperclip.copy("")`). Tested by `test_switch_clears_clipboard_on_profile_switch` | `4bf5f31` |
 | **I-012** | `Notifier.push()` sends alerts to public unauthenticated ntfy.sh topics<br>`agent/core/notify.py:8-85` | F5 | **FIXED** | `auth_token` header support, `generate_random_topic()` cryptographic entropy, and public topic warnings. Tested by `test_warns_on_default_public_topic` | `4bf5f31` |
-| **I-013** | `AuditLog` unkeyed SHA-256 hash chain vulnerable to local suffix tampering<br>`agent/core/audit.py:15-225` | F5 | **FIXED** | `compute_genesis_hash` adds deterministic session-specific seed binding chain genesis. Tested by `test_deterministic_session_seeded_genesis_digest` | `4bf5f31` |
+| **I-013** | `AuditLog` unkeyed SHA-256 hash chain vulnerable to local suffix tampering<br>`agent/core/audit.py:16-20, 154-164`; `agent/core/cli.py:217-219, 241-243` | F5 | **PARTIAL (Deferred)** | `compute_genesis_hash()` and `AuditLog(..., genesis_seed=...)` are implemented and unit-tested (`test_deterministic_session_seeded_genesis_digest`), **but `agent/core/cli.py` instantiates `AuditLog(...)` without passing `genesis_seed`** (and DPAPI/TPM/remote-syslog signing is unimplemented); deferred | `4bf5f31`<br>(partial; deferred) |
 | **J-002** | `requirements.txt` omits pytest, breaking clean-clone test execution<br>`README.md:290-297`, `agent/requirements-dev.txt` | F6 | **FIXED** | Documented `pip install -r requirements-dev.txt` in root README quickstart; `pytest==9.1.1` pinned | `4bf5f31` |
 | **J-003** | Licensing ambiguity between MIT and Apache 2.0<br>Root `LICENSE`, `package.json`, `README.md` | F6 | **FIXED** | Canonical Apache 2.0 license restored; `"license": "Apache-2.0"` in `package.json`; all frontend copy harmonized in both repos | `4bf5f31`<br>`a0abe23` |
 
 ---
 
-## 4. Verification Evidence & Artifact References
+## 4. Medium/Low Follow-Ups & `sync-after-report` Remediations (`S1`–`S5`, `S9`)
 
-1. **Pytest Determinism**: 348 unit tests passed cleanly across 3 consecutive runs in `agent/.venv` (`exit code 0`, 0 failed, 0 skipped).
-2. **Command Safety Verification**: 76 / 76 attack vectors blocked by `check_command` in adversarial regression suite (`test_command_bypass.py`).
-3. **Live Interrupt Verification**: Live throwaway test confirmed `KeyboardInterrupt` bubbles up in 0.0012s with zero retries.
-4. **Secret Scanning**: 0 live secrets or JWT tokens found in working trees or git history.
-5. **Site Build Verification**: `npm run build` succeeds cleanly in both `jolly-hawking` and `hush-landing-v2` (`tsc && vite build`, exit code 0).
+### 4.1 Audit Report Medium & Low Follow-Ups (plus Deferred `I-013`)
+
+| ID | Severity | Title & Location | Owner | Status | Resolution / Remaining Gap |
+| :--- | :---: | :--- | :---: | :---: | :--- |
+| **I-013** | **HIGH** | `AuditLog` genesis seed not wired in CLI<br>`agent/core/audit.py:16-20, 154-164`, `agent/core/cli.py:217-219, 241-243` | F5 | **PARTIAL (Deferred)** | `compute_genesis_hash()` and `AuditLog(..., genesis_seed=...)` exist and pass `test_deterministic_session_seeded_genesis_digest`, but `cli.py` still calls `AuditLog(run_dir, run_id, mode=mode, log_text=args.log_text)` without `genesis_seed`; deferred |
+| **A-012** | **MEDIUM** | `AntigravityDriver.wait_completion` 600s poll ignores `KillSwitch`<br>`agent/core/antigravity_driver.py:105-133` | — | **DEFERRED** | Polling loop (`time.sleep(1.0)` up to `timeout_seconds=600`) still does not accept or poll `KillSwitch.is_set()`; deferred |
+| **C-005** | **MEDIUM** | Personal Windows `file:///c:/Users/...` hyperlinks in docs<br>`README.md`, `docs/ARCHITECTURE_MAP.md`, `docs/TROUBLESHOOTING.md`, `docs/QA_REPORT.md` | S5 / Docs Sync | **FIXED** | All `file:///c:/Users/...` markdown hyperlinks converted to repository-relative links across `README.md`, `docs/ARCHITECTURE_MAP.md`, `docs/TROUBLESHOOTING.md`, and `docs/QA_REPORT.md` (`0` `file:///` links remain across all four files; `0` `c:/Users`/`jolly-hawking`/`aksha` matches in `docs/ARCHITECTURE_MAP.md`, `docs/TROUBLESHOOTING.md`, and `docs/QA_REPORT.md`) |
+| **H-008** | **MEDIUM** | Missing HTTP security response headers in Vercel config<br>`vercel.json:1-28` | S9 | **FIXED** | Added `headers` rule for `"source": "/(.*)"` setting `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, and `Permissions-Policy: camera=(), microphone=(), geolocation=()` (no `Content-Security-Policy` in this round); valid JSON verified |
+| **C-006** | **LOW** | Tracked secret scan JSON artifact triggers external scanners<br>`qa/secret_scan_results.json`, `.gitignore:9` | S9 | **FIXED** | Added `qa/secret_scan_results.json` to `.gitignore` and removed from git index via `git rm --cached -- qa/secret_scan_results.json`; file remains on disk (`Test-Path` = `True`), `git ls-files` empty, and `git check-ignore -v` verified |
+
+### 4.2 New Items Fixed on `sync-after-report` (`S1`–`S5`, `S9`)
+
+| Stream | Title & Modified Files | Status | Summary & Verification Evidence |
+| :--- | :--- | :---: | :--- |
+| **S1** | Expanded secret redaction & notification/runner audit<br>`agent/core/audit.py`, `agent/core/notify.py`, `agent/server/runner.py`, `agent/tests/test_audit.py` | **FIXED** | Expanded `SECRET_PATTERNS` / `redact()` in `agent/core/audit.py` to scrub `sk-proj-` / `sk[-_]...`, `[rp]k[-_](?:live\|test)[-_]...`, `AQ.<20+ chars>`, JWTs (`eyJ...`), `gh[pousr]_...`, `github_pat_...`, `AIza...`, and `Bearer` / lowercase `bearer` headers while preserving `DEFAULT_REDACT_LIMIT = 200`; audited `notify.py` and `runner.py`. Verified by `test_audit.py` (**10 passed**). |
+| **S2** | Default pipeline stage ordering & artifact-dependency validation<br>`agent/config/pipeline.json`, `agent/core/pipeline.py`, `agent/tests/test_pipeline.py` | **FIXED** | Placed `deep_research` before `build_spec` in `agent/config/pipeline.json` so `research_report` is produced before `build_spec` consumes it; added `PipelineValidationError` and dependency checks (`_coerce_artifact_names`, `_extract_stage_artifacts`, `_validate_stage_dependencies`) in `agent/core/pipeline.py`. Verified by `test_pipeline.py` (**16 passed**). |
+| **S3** | Control-server step bounds, secret scrubbing & UI alignment<br>`agent/server/runner.py`, `agent/server/app.py`, `src/app/SettingsView.tsx`, `src/app/ControlApp.tsx`, `agent/tests/test_server.py` | **FIXED** | Unified `MIN_STEPS_LIMIT = 5` / `MAX_STEPS_LIMIT = 200` with `SettingsError` / `validate_settings()` in `runner.py` and `/api/settings` validation (`HTTP 422`) in `app.py`; wired `SettingsView.tsx` slider `max` to `/api/settings` `max_steps_limit`; updated `ControlApp.tsx` `Back to site` link to `CANONICAL_URL`; applied `redact_text()` across console output, `idea`, `_pending_question()`, and `/api/doctor`; added `pytest.importorskip` guards and updated `test_pipeline_put_get_and_validation` + bounds/redaction tests in `test_server.py` (**9 passed**). |
+| **S4** | Control-server dependency pinning & site build CI workflow<br>`agent/requirements.txt`, `.github/workflows/site-build.yml` | **FIXED** | Pinned `fastapi==0.165.2`, `starlette==1.10.0`, `uvicorn==0.55.0`, and `httpx==0.28.1` in `agent/requirements.txt`; added `.github/workflows/site-build.yml` (`permissions: contents: read`, SHA-pinned `actions/checkout` & `actions/setup-node`, `npm ci`, `npx tsc --noEmit`, `npm run build`). Full suite verified in fresh clean temp venv (**391 passed**). |
+| **S5** | Strict physical desktop provenance gate & honest verification data<br>`verification/real_desktop_results.json`, `scripts/generate_verification_data.py`, `src/data/verification.ts`, `docs/QA_REPORT.md`, `agent/tests/test_verification_data.py` | **FIXED** | Added `evidence_kind`, `human_present`, `artifact_path`, and `artifact_sha256` across all 8 entries in `verification/real_desktop_results.json` and restored honest notes (`tool_automated`: 2, `in_memory_unit`: 2, `injected_input`: 3, `http_probe`: 1; `physical_human`: 0); enforced strict `is_physically_verified()` gate in `scripts/generate_verification_data.py`; regenerated `src/data/verification.ts` (`TOTAL_VERIFIED_COUNT = 0`, `IS_REAL_DESKTOP_VERIFIED = false`, all 8 labeled `"Tests pass; not verified on a real desktop"`); updated `docs/QA_REPORT.md`; added `test_verification_data.py` (**16 passed**). |
+| **S9** | Repository hygiene sync from `jolly-hawking` dirty worktree<br>`.gitignore`, `package-lock.json` | **FIXED** | Reproduced `.env*` in `.gitignore` (`git check-ignore -v` verified across `.env`, `.env.production`, `.env.local`) and `"license": "Apache-2.0"` in `package-lock.json` root `packages[""]` entry (valid JSON verified). |
+
+---
+
+## 5. Verification Evidence & Artifact References
+
+1. **Pytest Full Suite (`sync-after-report`, S4 Clean Temp Venv)**: **391 passed** across 41 test files in `agent/tests/` in S4's fresh temporary virtual environment (including `test_audit.py`: 10 passed, `test_pipeline.py`: 16 passed, `test_server.py`: 9 passed, `test_verification_data.py`: 16 passed). *(Historical `4bf5f31` baseline: 348 tests across 39 files.)*
+2. **Command Safety Verification (`4bf5f31` baseline)**: 76 / 76 attack vectors blocked by `check_command` in adversarial regression suite (`test_command_bypass.py`).
+3. **Live Interrupt Verification (`4bf5f31` baseline)**: Live throwaway test confirmed `KeyboardInterrupt` bubbles up in 0.0012s with zero retries.
+4. **Hygiene & Config Verification (`sync-after-report`, S9)**: `qa/secret_scan_results.json` removed from git index (`git ls-files` empty) while preserved on disk (`Test-Path` = `True`), `.gitignore` rules verified via `git check-ignore -v`, and `vercel.json` + `package-lock.json` validated as valid JSON.
+5. **Physical Verification Provenance (`sync-after-report`, S5)**: `scripts/generate_verification_data.py` + `src/data/verification.ts` enforce `TOTAL_VERIFIED_COUNT = 0` and `IS_REAL_DESKTOP_VERIFIED = false` across all 8 non-physical checks (`"Tests pass; not verified on a real desktop"`).
+6. **Remaining / Deferred Gaps**: `I-013` (`agent/core/cli.py` does not pass `genesis_seed` into `AuditLog`; deferred), `A-012` (`AntigravityDriver.wait_completion()` lacks `KillSwitch` polling; deferred), plus preserved historical commits `F-001` / `C-002` and documented boundaries `I-001` / `I-009`.
