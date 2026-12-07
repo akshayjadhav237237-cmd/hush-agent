@@ -14,7 +14,7 @@
 **An autonomous Windows desktop agent orchestrator powered by Google Gemma 4.**  
 Hush coordinates Claude for system architecture, Gemini Deep Research for investigation, and Antigravity for code generation. Safe operations run completely in the background; Hush pauses to alert you only when human judgment is strictly required.
 
-[**Explore Live Showcase**](https://akshayjadhav237237-cmd.github.io/hush-agent/) • [**Preview Mirror (Vercel)**](https://hush-agent-alpha.vercel.app) • [**Control Panel**](https://akshayjadhav237237-cmd.github.io/hush-agent/app.html) • [**Interactive Simulator**](https://akshayjadhav237237-cmd.github.io/hush-agent/v1.html#simulator) • [**Agent Runner Guide**](agent/README.md) • [**Troubleshooting Guide**](docs/TROUBLESHOOTING.md) • [**Architecture Diagram**](https://akshayjadhav237237-cmd.github.io/hush-agent/v1.html#architecture-diagram)
+[**Explore Live Showcase**](https://akshayjadhav237237-cmd.github.io/hush-agent/) • [**Preview Mirror (Vercel)**](https://hush-agent-alpha.vercel.app) • [**Control Panel**](https://akshayjadhav237237-cmd.github.io/hush-agent/app.html) • [**Interactive Simulator**](https://akshayjadhav237237-cmd.github.io/hush-agent/v1.html#simulator) • [**Agent Runner Guide**](agent/README.md) • [**Real Run Guide**](docs/REAL_RUN.md) • [**Troubleshooting Guide**](docs/TROUBLESHOOTING.md) • [**Architecture Diagram**](https://akshayjadhav237237-cmd.github.io/hush-agent/v1.html#architecture-diagram)
 
 ---
 
@@ -43,7 +43,7 @@ Hush coordinates Claude for system architecture, Gemini Deep Research for invest
   - [5. Verifying Cryptographic Audit Trail](#5-verifying-cryptographic-audit-trail)
 - [Emergency Kill Controls](#-emergency-kill-controls)
 - [Troubleshooting & Real-Desktop Edge Cases](#-troubleshooting--real-desktop-edge-cases)
-- [Tool Registry (22 Base Tools / 23 with Account Switching)](#-tool-registry-22-base-tools--23-with-account-switching)
+- [Tool Registry (32 Declared Tools: 22 Base / 23 Account Switch / 31 Real Workflow)](#-tool-registry-32-declared-tools-22-base--23-account-switch--31-real-workflow)
 - [Web Showcase](#-web-showcase)
 - [Known Limitations & Truth in Engineering](#-known-limitations--truth-in-engineering)
 - [License](#-license)
@@ -174,17 +174,17 @@ Hush includes **13 defense-in-depth safety gates** implemented across [`agent/co
 |:-:|:---|:---|:---:|
 | 1 | **Command Allowlist** | Permits only 10 binaries: `git`, `npm`, `node`, `python`, `pip`, `dir`, `type`, `echo`, `mkdir`, `cd`. Operator chaining (`&&`, `;`, `\|`) and redirection (`>`, `<`) are strictly blocked ([`agent/core/command_safety.py`](agent/core/command_safety.py#L35-L79)). | *Implemented, unit-tested (44 showcase vectors + adversarial bypass suite)* |
 | 2 | **Filesystem Confinement** | Target paths and command cwd are normalized via `os.path.realpath` and checked against `os.path.commonpath`. Traversal (`..`), drive hopping (`C:\Windows`), ADS colons, and UNC paths (`\\`) are blocked ([`agent/core/command_safety.py`](agent/core/command_safety.py#L273-L372)). | *Implemented, unit-tested* |
-| 3 | **Hard Step Ceiling** | `MAX_STEPS_DEFAULT = 80` terminates loop execution with exit code 4 (`EXIT_MAX_STEPS`) to avoid runaway billing or unbounded execution ([`agent/core/constants.py`](agent/core/constants.py#L19), [`agent/core/loop.py`](agent/core/loop.py#L111)). | *Implemented, unit-tested* |
-| 4 | **Global Kill Hotkey** | Background daemon thread polls Win32 `GetAsyncKeyState` at 20 Hz for `Ctrl+Alt+K`, exiting immediately with exit code 3 (`EXIT_KILL`) ([`agent/core/killswitch.py`](agent/core/killswitch.py#L49-L141)). | *Implemented, tested via synthetic injection (INJECTED); physical hardware verification pending* |
-| 5 | **Hardware Mouse-Corner Abort** | Instant PyAutoGUI hardware failsafe trips when pointer reaches `(0, 0)`, intercepted and routed to exit code 2 (`EXIT_FAILSAFE`) ([`agent/core/desktop_tools.py`](agent/core/desktop_tools.py#L47), [`agent/core/loop.py`](agent/core/loop.py#L271-L277)). | *Implemented, tested via synthetic injection (INJECTED); physical hardware verification pending* |
-| 6 | **Perceptual Loop Breaker** | Difference hashing (`dhash`) tuned (`DEFAULT_MAX_DISTANCE=4`, `DEFAULT_SAME_THRESHOLD=3`, `DEFAULT_WAIT_THRESHOLD=15`) plus alternating 2-step cycle detection (`deque(maxlen=6)`) and repeating non-screenshot tool sequence checks ([`agent/core/loopbreaker.py`](agent/core/loopbreaker.py#L8-L125)). | *Implemented, unit-tested (WEAK); physical hardware verification pending* |
-| 7 | **Cryptographic Audit Log** | Tamper-evident JSONL audit record with SHA-256 hash chaining (`prev` field) and optional session-seeded genesis (`compute_genesis_hash`) verifiable via `verify_chain()` ([`agent/core/audit.py`](agent/core/audit.py#L149-L266)). | *Implemented, unit-tested* |
-| 8 | **Automated Secret Redaction** | `redact()` strips `AIza...`, `AQ.<20+ chars>`, `sk-proj-` / `sk[-_]...`, `[rp]k[-_](live\|test)...`, JWTs (`eyJ...`), `gh[pousr]_...` / `github_pat_...`, and `Bearer`/`bearer` tokens (200-char limit, without false positives on `"task"`) from audit logs and `ntfy.sh` push alerts ([`agent/core/audit.py`](agent/core/audit.py#L22-L78), [`agent/core/notify.py`](agent/core/notify.py#L65-L67)); `runner.redact_text()` also scrubs console, status/`idea`, question, and `/api/doctor` HTTP outputs (direct `print()` in [`notify.py:95`](agent/core/notify.py#L95) emits raw text when run outside `runner.py`). | *Implemented, unit-tested* |
+| 3 | **Hard Step Ceiling** | `MAX_STEPS_DEFAULT = 80` (`--max-steps` positive integer; `5–200` in Control Panel) terminates loop execution with exit code 4 (`EXIT_MAX_STEPS`) to avoid runaway billing or unbounded execution ([`agent/core/constants.py`](agent/core/constants.py#L19), [`agent/core/loop.py`](agent/core/loop.py#L182)). | *Implemented, unit-tested* |
+| 4 | **Global Kill Hotkey** | Background daemon thread polls Win32 `GetAsyncKeyState` at 20 Hz for `Ctrl+Alt+K` (subject to Windows UIPI/UAC/lock-screen boundaries), triggers `ProcessTracker` cleanup, and exits immediately with exit code 3 (`EXIT_KILL`) ([`agent/core/killswitch.py`](agent/core/killswitch.py#L124-L216), [`agent/core/process_tracker.py`](agent/core/process_tracker.py#L270-L640)). | *Implemented, tested via synthetic injection (INJECTED); physical hardware verification pending* |
+| 5 | **Hardware Mouse-Corner Abort** | Instant PyAutoGUI hardware failsafe trips when pointer reaches `(0, 0)` (checked on actions, screenshots, and `interruptible_sleep` wait loops), intercepted and routed to exit code 2 (`EXIT_FAILSAFE`) ([`agent/core/desktop_tools.py`](agent/core/desktop_tools.py#L53), [`agent/core/loop.py`](agent/core/loop.py#L332-L338)). | *Implemented, tested via synthetic injection (INJECTED); physical hardware verification pending* |
+| 6 | **Perceptual Loop Breaker** | Difference hashing (`dhash`) tuned (`DEFAULT_MAX_DISTANCE=4`, `DEFAULT_SAME_THRESHOLD=3`, `DEFAULT_WAIT_THRESHOLD=15`) plus alternating 2-step cycle detection (`deque(maxlen=6)`) and repeating non-screenshot tool sequence checks ([`agent/core/loopbreaker.py`](agent/core/loopbreaker.py#L8-L125), [`agent/core/loop.py`](agent/core/loop.py#L400-L428)). | *Implemented, unit-tested (WEAK); physical hardware verification pending* |
+| 7 | **Cryptographic Audit Log** | Tamper-evident JSONL audit record with SHA-256 hash chaining (`prev` field) and per-session `genesis_seed` (`audit.seed`, `I-013`) verifiable via `verify_chain()` ([`agent/core/audit.py`](agent/core/audit.py#L18-L34), [`agent/core/audit.py`](agent/core/audit.py#L165-L311)). | *Implemented, unit-tested* |
+| 8 | **Automated Secret Redaction** | `redact()` strips `AIza...`, `AQ.<20+ chars>`, `sk-proj-` / `sk[-_]...`, `[rp]k[-_](live\|test)...`, JWTs (`eyJ...`), `gh[pousr]_...` / `github_pat_...`, and `Bearer`/`bearer` tokens (200-char limit, without false positives on `"task"`) from audit logs, `browser_get_reply` previews, `selftest` outputs, and `ntfy.sh` push alerts ([`agent/core/audit.py`](agent/core/audit.py#L36-L94), [`agent/core/notify.py`](agent/core/notify.py#L65-L67)); `runner.redact_text()` also scrubs console, status/`idea`, question, and `/api/doctor` HTTP outputs (direct `print()` in [`notify.py:95`](agent/core/notify.py#L95) emits raw text when run outside `runner.py`). | *Implemented, unit-tested* |
 | 9 | **Atomic Checkpoints & Resume** | Clean atomic serialization (`checkpoint.json.tmp` -> `checkpoint.json`) after every step allows resuming with `--resume latest` ([`agent/core/checkpoint.py`](agent/core/checkpoint.py#L52-L95)). | *Implemented, unit-tested (WEAK); physical hardware verification pending* |
 | 10 | **Deterministic Demo World** | Offline simulated environment (`--demo`) with synthetic 1280x720 PNG screenshots and mock workflows for safe evaluation ([`agent/core/demo/`](agent/core/demo/)). | *Implemented, unit-tested* |
 | 11 | **Graph Stall Detection** | SHA-256 hashing of `GRAPH_REPORT.md` detects zero-progress coding loops across 2 consecutive rounds and alerts operator ([`agent/core/graph_tools.py`](agent/core/graph_tools.py#L68-L93)). | *Implemented, unit-tested, not verified on real runs* |
-| 12 | **Service Limit Cooldown** | Automated countdown timer pausing operations when rate limits occur while polling the kill switch every 1 second (`DEFAULT_CHUNK_SECONDS = 1`) ([`agent/core/limits.py`](agent/core/limits.py#L8-L46)). | *Implemented, unit-tested* |
-| 13 | **Multi-Profile Account Switch** | Chrome profile rotation bounded by a hard cap of 2 switches, 120s cooldown, clipboard clearing on switch, and operator consent token ([`agent/core/accounts.py`](agent/core/accounts.py#L13-L142)). | *Implemented, unit-tested (offline)* |
+| 12 | **Service Limit Cooldown** | Automated countdown timer pausing operations when rate limits occur while polling the kill switch every 1 second (`DEFAULT_CHUNK_SECONDS = 1`) ([`agent/core/limits.py`](agent/core/limits.py#L7-L46)). | *Implemented, unit-tested* |
+| 13 | **Multi-Profile Account Switch** | Chrome profile rotation bounded by a hard cap of 2 switches, 120s cooldown, clipboard clearing on switch, and operator consent token (`--demo` or `--plan-only` only; blocked in real CDP runs by [`cli.py:213-218`](agent/core/cli.py#L213-L218)) ([`agent/core/accounts.py`](agent/core/accounts.py#L13-L142)). | *Implemented, unit-tested (offline)* |
 
 > [!NOTE]
 > *The command allowlist is an operational guardrail, not an operating system sandbox; permitted interpreters like `python` and `node` can execute user-level code within the workspace context.*
@@ -233,15 +233,26 @@ Calibrates mouse coordinates for physical desktop automation:
 ```bash
 python orchestrator.py --calibrate
 ```
-- Guides the operator to hover over target interface elements (such as Antigravity prompt input and central editor area).
-- Captures exact coordinates after a 5-second countdown and serializes configuration to `config/calibration.json`.
+- Guides the operator to hover over target interface elements (`agent_input` and `editor_area`).
+- Captures raw physical pixel coordinates after a 5-second countdown and serializes configuration to `config/calibration.json` (used via `click_physical()` only when `calibrated: true`).
 
-### 4. Architectural Plan Dry-Run (`--plan-only`)
+### 4. Stage-by-Stage Capability Self-Test (`--selftest`)
+Runs opt-in checks for individual real-desktop components before a live workflow (`basic`, `model`, `chrome`, `claude`, `gemini`, `antigravity`, or `all`):
+```bash
+python orchestrator.py --selftest basic
+python orchestrator.py --selftest all
+```
+- Prints `PASS` / `FAIL` / `SKIP` with fix hints and saves JSON results to `verification/selftest_<stage>_<timestamp>.json`. See [**docs/REAL_RUN.md**](docs/REAL_RUN.md) for the full supervised Windows setup checklist.
+
+### 5. Architectural Plan Dry-Run (`--plan-only`)
 Generates the end-to-end multi-agent execution plan without triggering any desktop, mouse, keyboard, or browser actions:
 ```bash
 python orchestrator.py --plan-only "Build an offline kanban board with SQLite"
 ```
 - Enables review of architecture and decomposition steps before committing compute or interacting with local workspaces.
+
+> [!NOTE]
+> Diagnostic flags (`--doctor`, `--doctor-ui`, `--calibrate`, `--selftest`) are mutually exclusive and cannot be combined with `--demo`, `--resume`, `--plan-only`, or `--account-switch`.
 
 ---
 
@@ -293,7 +304,7 @@ pip install -r requirements.txt
 # Install development & test dependencies (required for pytest)
 pip install -r requirements-dev.txt
 
-# Run unit test suite (391 tests across 41 test files)
+# Run unit test suite (517 tests across 47 test files)
 python -m pytest tests/ -q
 ```
 
@@ -416,16 +427,23 @@ For comprehensive resolution steps on real-desktop failure modes, see [**docs/TR
 
 ---
 
-## 🧰 Tool Registry (22 Base Tools / 23 with Account Switching)
+## 🧰 Tool Registry (32 Declared Tools: 22 Base / 23 Account Switch / 31 Real Workflow)
+
+[`agent/core/tool_schema.py`](agent/core/tool_schema.py) declares **32 total tools** (`total_declared = 32`: `22` base + `1` `switch_account` + `9` `BROWSER_TOOL_NAMES`). `screenshot` and `finish` are handled directly inside `core/loop.py` (`loop_handled = 2`), while all other active tools are registered in [`agent/core/tool_registry.py`](agent/core/tool_registry.py):
+- **`default`** (`--demo` or `--plan-only`): `active_schema = 22`, `active_registry = 20`, `loop_handled = 2`
+- **`account_switch`** (`--account-switch` in `--demo`/`--plan-only`): `active_schema = 23`, `active_registry = 21`, `loop_handled = 2`
+- **`browser`** (real workflow, `not --plan-only`): `active_schema = 31`, `active_registry = 29`, `loop_handled = 2`
+- **`browser_account_switch`**: `active_schema = 32`, `active_registry = 30`, `loop_handled = 2` *(blocked at runtime by [`cli.py:213-218`](agent/core/cli.py#L213-L218) on real CDP browser runs)*
 
 | Category | Native Function Names | Description |
 |:---|:---|:---|
-| **Vision & Mouse** | `screenshot`, `click`, `scroll` | High-res full-screen capture, coordinate clicking, and scrolling. |
+| **Vision & Mouse** | `screenshot`, `click`, `scroll` | High-res full-screen capture, DPI-scaled coordinate clicking, and scrolling. |
 | **Keyboard & Window** | `paste_text`, `press_keys`, `focus_window`, `open_app`, `open_url` | Text entry via clipboard, shortcut chords, and window targeting. |
-| **System & Shell** | `read_clipboard`, `run_cmd`, `wait` | Clipboard extraction, allowlisted command execution, and pauses. |
+| **System & Shell** | `read_clipboard`, `run_cmd`, `wait` | Clipboard extraction, allowlisted command execution, and chunked pauses. |
 | **Artifacts** | `save_artifact`, `paste_artifact` | Zero-truncation storage and pasting for massive source code files. |
 | **Knowledge Graph** | `graph_build`, `graph_update`, `graph_report`, `graph_query`, `graph_explain`, `graph_path` | Local AST parsing, relationship tracing, and stall detection. |
-| **Policy & Gates** | `report_limit`, `notify_human`, `finish`, `switch_account` | Cooldown management, human escalation, and Chrome profile rotation. |
+| **Browser & IDE (Real Workflow)** | `browser_send_prompt`, `browser_send_artifact`, `browser_wait_done`, `browser_get_reply`, `browser_select_mode`, `antigravity_open_workspace`, `antigravity_send_artifact`, `antigravity_wait_done`, `snapshot_project` | Dedicated Chrome CDP drivers for Claude/Gemini (`NEEDS_HUMAN` auto-escalation), Antigravity IDE automation, and workspace snapshots. |
+| **Policy & Gates** | `report_limit`, `notify_human`, `finish`, `switch_account` | Cooldown management, human escalation, completion gate, and Chrome profile rotation (demo/plan-only). |
 
 ---
 
@@ -450,7 +468,8 @@ npm run build
 ## 🎛️ Editable Pipeline & Control Panel Architecture
 
 ### Custom Stage Pipeline (`--pipeline` & [`agent/core/pipeline.py`](agent/core/pipeline.py))
-- Run with your saved pipeline (`agent/config/pipeline.json`, falling back to `DEFAULT_PIPELINE`):
+- [`agent/config/pipeline.default.json`](agent/config/pipeline.default.json) is the tracked, read-only default 5-stage pipeline (`save_pipeline()` refuses to overwrite it); user customizations save to the gitignored `agent/config/pipeline.json`.
+- Real workflow runs (`not --plan-only`) automatically use the default pipeline (`--pipeline default`) unless overridden. Run explicitly with your saved/default pipeline:
   ```bash
   python orchestrator.py --pipeline "Build an offline kanban board"
   ```
@@ -458,8 +477,13 @@ npm run build
   ```bash
   python orchestrator.py --pipeline path/to/pipeline.json "Build an offline kanban board"
   ```
-- `validate_pipeline()` enforces 1–20 stages (`MAX_STAGES = 20`), unique stage IDs, `max_build_rounds` between 1 and 10 (`MAX_ROUNDS_CAP = 10`, default `3`), `agent` in `{"claude", "gemini", "antigravity", "graphify", "hush"}`, and at least one enabled stage. In both `DEFAULT_PIPELINE` and [`agent/config/pipeline.json`](agent/config/pipeline.json), `deep_research` runs before `build_spec`, and `validate_pipeline()` rejects any configuration where an enabled stage reads an artifact not produced by an earlier enabled stage (`PipelineValidationError`, returned as HTTP `422` by the control server).
+- `validate_pipeline()` enforces 1–20 stages (`MAX_STAGES = 20`), unique stage IDs, `max_build_rounds` between 1 and 10 (`MAX_ROUNDS_CAP = 10`, default `3`), `agent` in `{"claude", "gemini", "antigravity", "graphify", "hush"}`, and at least one enabled stage. Each stage provides `instructions` (real workflow) and optional `demo_instructions` (`build_playbook(pipe, mode=mode)`). In both `DEFAULT_PIPELINE` and [`agent/config/pipeline.default.json`](agent/config/pipeline.default.json), `deep_research` runs before `build_spec`, and `validate_pipeline()` rejects any configuration where an enabled stage reads an artifact not produced by an earlier enabled stage (`PipelineValidationError`, returned as HTTP `422` by the control server).
 - `build_playbook()` compiles enabled stages in order and **always appends `_SAFETY_TAIL` verbatim** (human escalation, `report_limit`, `finish`) so custom edits cannot weaken safety rules.
+
+### Tracked Process Cleanup, DPI Scaling & CLI Flags
+- **Tracked Process Lifecycle ([`agent/core/process_tracker.py`](agent/core/process_tracker.py))**: `ProcessTracker` tracks only PIDs explicitly launched or registered by Hush and performs bottom-up child tree cleanup on exit, exceptions, `KillSwitch`, `FailSafeException`, and `atexit` without touching personal browser windows.
+- **DPI Awareness ([`agent/core/dpi.py`](agent/core/dpi.py))**: `make_dpi_aware()` enables per-monitor DPI awareness on Windows, `screenshot_to_screen()` maps screenshot coordinates to physical pixels, and `click_physical()` handles raw calibrated pixels.
+- **Complete CLI Flags ([`agent/core/cli.py`](agent/core/cli.py#L33-L144))**: `idea`, `--provider`, `--model`, `--pipeline`, `--plan-only`, `--selftest`, `--doctor`, `--doctor-ui`, `--calibrate`, `--demo`, `--demo-limit`, `--demo-answer`, `--resume`, `--max-steps`, `--account-switch`, `--i-accept-account-switch-terms`, `--log-text`, `-h`/`--help`.
 
 ### Local Control Panel Server ([`agent/server/`](agent/server/app.py))
 - [`agent/server/app.py`](agent/server/app.py) serves a FastAPI API bound strictly to `127.0.0.1` (port `8765`, configurable via `HUSH_PORT`) with `local_only` middleware blocking non-loopback `Host`/`Origin` headers (`403`).
@@ -467,17 +491,18 @@ npm run build
 - **Simulated Hosted/In-Browser Backend:** Static deployments (such as GitHub Pages) and `?demo=1` views use [`src/app/mock.ts`](src/app/mock.ts), which simulates `/api/*` endpoints entirely in the browser.
 
 ### Model Fallback & Process Exit Codes
-- **Fallback Model (`FALLBACK_MODEL`):** [`agent/core/constants.py`](agent/core/constants.py#L16) defines `FALLBACK_MODEL = os.getenv("GEMMA_FALLBACK_MODEL", "gemma-4-31b-it")` and [`agent/core/model_client.py`](agent/core/model_client.py#L75) supports `fallback_model` (unit-tested in `agent/tests/test_reliability.py`), **but `agent/core/cli.py` does not wire `fallback_model=FALLBACK_MODEL` into `ModelClient(...)`**, so CLI runs do not automatically fall back on primary model failure.
+- **Fallback Model (`FALLBACK_MODEL`):** [`agent/core/constants.py`](agent/core/constants.py#L16) defines `FALLBACK_MODEL = os.getenv("GEMMA_FALLBACK_MODEL", "gemma-4-31b-it")` and [`agent/core/model_client.py`](agent/core/model_client.py#L75) supports `fallback_model` (unit-tested in `agent/tests/test_reliability.py`), **but [`agent/core/cli.py:447`](agent/core/cli.py#L447) does not wire `fallback_model=FALLBACK_MODEL` into `ModelClient(...)`**, so CLI runs do not automatically fall back on primary model failure.
 - **Exact Exit Codes ([`agent/core/constants.py`](agent/core/constants.py#L8-L13) & [`agent/core/cli.py`](agent/core/cli.py#L19-L29)):** `0` (`EXIT_OK` / alias `EXIT_SUCCESS`), `1` (`EXIT_ERROR`), `2` (`EXIT_FAILSAFE`), `3` (`EXIT_KILL`), `4` (`EXIT_MAX_STEPS`), `5` (`EXIT_MODEL_FAILURE` / alias `EXIT_HUMAN_TIMEOUT`).
 
 ---
 
 ## ⚖️ Known Limitations & Truth in Engineering
 
-- **Windows Platform Target**: Physical automation drivers require Windows 10/11 APIs (simulated demo mode and test suites run cross-platform on Linux/macOS).
-- **Physical Coordinate Calibration**: Display scaling (e.g. 125% or 150% DPI) and non-standard taskbar layouts require initial coordinate tuning on physical hardware via `python orchestrator.py --calibrate`.
+- **Real Workflow Has No Human-Run Evidence Yet**: End-to-end physical execution of the browser-driven real workflow on Windows has not yet been verified by a human operator; all current verification comes from offline unit tests, mocked e2e runs, and synthetic/injected checks. Run your first real workflow supervised using test accounts (see [**docs/REAL_RUN.md**](docs/REAL_RUN.md)).
+- **Windows Platform Target**: Physical automation drivers require Windows 10/11 APIs (simulated demo mode and unit test suites run cross-platform on Linux/macOS).
+- **Physical Coordinate Calibration**: Display scaling and non-standard taskbar layouts may still benefit from `100%` display scaling or raw coordinate calibration via `python orchestrator.py --calibrate`.
 - **Cloud Vision Transmission**: Desktop screenshots are transmitted to the configured model API endpoint (Google Gemini or OpenAI).
-- **Interactive Platform Terms**: Scripting consumer chat UIs (Claude, Gemini) may conflict with platform terms of service. Use only your own accounts and ensure compliance with all applicable policies.
+- **Interactive Platform Terms**: Scripting consumer chat UIs (Claude, Gemini) can conflict with platform terms of service and risk account restrictions. Use dedicated test accounts you own and ensure compliance with all applicable policies.
 
 ---
 

@@ -9,3 +9,6 @@ export const GRAPH_STALL_VERIFIED = false;
 export const DESKTOP_VERIFIED = false;
 export const BASE_TOOL_COUNT = 22;
 export const SWITCHING_TOOL_COUNT = 23;
+export const BROWSER_TOOL_COUNT = 9;
+export const REAL_WORKFLOW_TOOL_COUNT = 31;
+export const TOTAL_DECLARED_TOOL_COUNT = 32;

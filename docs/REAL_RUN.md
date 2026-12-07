@@ -1,54 +1,87 @@
 # Real run on Windows: step by step
 
-Hush drives Claude and Gemini through a dedicated Chrome window (Playwright over CDP) and Antigravity through
-the desktop. Test one piece at a time with `--selftest`, then do a full run.
+> [!WARNING]
+> **Read Before Running:**
+> 1. **No human-run evidence yet:** The real browser-driven workflow is verified only via unit tests, synthetic inputs, and offline mocks. End-to-end physical execution on a live Windows desktop has **not** been human-verified yet.
+> 2. **First run must be supervised:** Stay at the keyboard, keep your hands off the mouse and keyboard while Hush is driving the browser or IDE, and monitor escalations (`notify_human`).
+> 3. **Use a test account:** Sign in to Claude and Gemini in the dedicated Chrome profile using dedicated test accounts rather than primary accounts.
+> 4. **Terms of Service risk:** Automating consumer web interfaces (Claude, Gemini) can break their terms of service and risk account restrictions or bans. Use at your own risk.
+
+Hush drives Claude and Gemini through a dedicated Chrome window (Playwright over CDP, `agent/core/browser_driver.py`) and Antigravity through the desktop (`agent/core/antigravity_driver.py`). Test one piece at a time with `--selftest`, then run a supervised build.
+
+---
 
 ## 0. One-time setup
-1. Windows 10/11, Python 3.10+, Google Chrome, Antigravity, and Node (only for the web UI).
-2. `cd agent` then `pip install -r requirements.txt`, and `python -m playwright install chromium` is **not** needed
-   (Hush uses your installed Chrome).
-3. `uv tool install graphifyy` (code memory).
-4. Get a Gemini API key at https://aistudio.google.com and set it:
+
+1. **Prerequisites:** Windows 10/11, Python 3.10+, Google Chrome, Antigravity IDE, and Node.js (only needed if you build/run the web UI).
+2. **Install Python dependencies:**
+   ```powershell
+   cd agent
+   pip install -r requirements.txt
    ```
+   `python -m playwright install chromium` is **not** required — Hush connects to your installed Google Chrome via CDP on `127.0.0.1:9222` using an isolated profile (`%LOCALAPPDATA%\Hush\chrome-profile`).
+3. **Install Graphify (code memory):**
+   ```powershell
+   uv tool install graphifyy
+   ```
+4. **Set API key:** Get a Gemini API key at `https://aistudio.google.com` and set it (or set `OPENAI_API_KEY` if using `--provider openai`):
+   ```powershell
    set GEMINI_API_KEY=your_key
    ```
-5. Optional but recommended: set Windows display scaling to **100%** (Settings, System, Display). Hush handles
-   other scales, but 100% removes a whole class of click-position problems.
+5. **Display scaling (recommended 100%):** Hush enables per-monitor DPI awareness (`core/dpi.py:make_dpi_aware()`) and scales screenshot-space coordinates (`screenshot_to_screen()`), while `--calibrate` records raw screen pixels (`click_physical()`). Setting Windows display scaling to **100%** (Settings → System → Display) is still recommended on your first supervised run to minimize coordinate surprises.
+
+---
 
 ## 1. Self-test, one stage at a time
-Run these in order from the `agent` folder. Each prints PASS/FAIL with a hint and saves
-`verification/selftest_*.json`. Send me any FAIL lines.
+
+Run these opt-in checks in order from the `agent/` folder. Each prints `PASS` / `FAIL` / `SKIP` with a fix hint and writes JSON output to `verification/selftest_<stage>_<timestamp>.json` (note: diagnostic flags `--selftest`, `--doctor`, `--doctor-ui`, and `--calibrate` cannot be combined with each other or with `--demo`, `--resume`, `--plan-only`, or `--account-switch`).
 
 | Command | Checks |
 |---|---|
-| `python orchestrator.py --selftest basic` | display scaling, clipboard, screenshot, Chrome / Antigravity / Graphify installed, API key |
-| `python orchestrator.py --selftest model` | model replies, supports tool calls, understands images |
-| `python orchestrator.py --selftest chrome` | dedicated Chrome starts and Playwright connects |
-| `python orchestrator.py --selftest claude` | you log in once, Hush sends a prompt and reads the reply |
-| `python orchestrator.py --selftest gemini` | same for Gemini |
-| `python orchestrator.py --calibrate` | records where Antigravity's chat box is |
-| `python orchestrator.py --selftest antigravity` | opens a scratch folder, sends a prompt, a file appears |
+| `python orchestrator.py --selftest basic` | Per-monitor DPI awareness & screen size check, clipboard round-trip, screenshot capture, Chrome / Antigravity / Graphify installation, `GEMINI_API_KEY` present |
+| `python orchestrator.py --selftest model` | Model text reply (`DEFAULT_MODEL` / `FALLBACK_MODEL`), function calling, and image vision understanding |
+| `python orchestrator.py --selftest chrome` | Dedicated Chrome launches on `127.0.0.1:9222` with `%LOCALAPPDATA%\Hush\chrome-profile` and Playwright connects over CDP |
+| `python orchestrator.py --selftest claude` | Prompts you to sign in (test account), sends `PONG` prompt, and reads the reply via `selectors.json` |
+| `python orchestrator.py --selftest gemini` | Same live selector & reply check for Gemini |
+| `python orchestrator.py --calibrate` | Records raw physical pixel coordinates for Antigravity's `agent_input` and `editor_area` into `agent/config/calibration.json` |
+| `python orchestrator.py --selftest antigravity` | Opens a temporary scratch folder in Antigravity, submits a prompt, and checks that `hello.txt` is created |
+| `python orchestrator.py --selftest all` | Runs all six stages above in sequence (`basic` → `model` → `chrome` → `claude` → `gemini` → `antigravity`) |
 
-First time for `claude` and `gemini`: a Chrome window opens. Log in there yourself (2FA, CAPTCHA included). The
-login is kept in `%LOCALAPPDATA%\Hush\chrome-profile`.
+- **First-time Chrome login (`claude` / `gemini`):** A dedicated Chrome window opens. Complete login (including any 2FA or CAPTCHA) manually using a **test account**. Cookies persist in `%LOCALAPPDATA%\Hush\chrome-profile`.
+- **Stale web selectors:** If Claude or Gemini UI markup changes, run `python orchestrator.py --doctor-ui` to check every selector in `agent/config/selectors.json` as `VALID`, `IN_DOM`, or `STALE`.
 
-If chat selectors are stale (claude.ai and gemini change their pages): `python orchestrator.py --doctor-ui`
-lists each selector as VALID / IN_DOM / STALE. Fix them in `agent/config/selectors.json`.
+---
 
-## 2. Full run
-```
+## 2. Supervised full run
+
+```powershell
+cd agent
 python orchestrator.py --doctor
 python orchestrator.py "A single-page to-do app with local storage"
 ```
-Or start it from the control panel with Demo mode switched **off**. Keep your hands off the mouse and keyboard
-while it works. Emergency stop: **Ctrl+Alt+K**, or move the mouse to the top-left corner.
 
-What happens, in order: Claude writes a research prompt, Gemini Deep Research investigates, Claude writes build
-prompt 1, Antigravity builds in `agent/workspace/project`, Hush snapshots the project (file tree plus Graphify
-report) and asks Claude for the next prompt or `DONE`, up to the build-round limit (default 3).
+- Or start from the local Control Panel (`python -m server.app`) with **Demo mode** switched **off**.
+- **Pipeline files:** Real browser runs automatically use the stage pipeline (`--pipeline default` unless you pass a custom path). The tracked default lives at `agent/config/pipeline.default.json` (read-only); user customizations from the Control Panel save to the gitignored `agent/config/pipeline.json`.
+- **Account switching restriction:** `--account-switch` cannot be combined with a real CDP browser run (`cli.py` exits with code `1`). Use `--demo` or `--plan-only`, or manage the dedicated Hush Chrome profile directly.
+- **Stay supervised:** Keep your hands off the mouse and keyboard while Hush is running.
+- **Emergency stops:**
+  - Press **`Ctrl + Alt + K`** (global 20 Hz Win32 hotkey, exit code `3` / `EXIT_KILL`; note that Windows UIPI blocks standard-privilege hotkeys when an elevated/Admin window has focus, and UAC Secure Desktop / lock screen suspend hotkey delivery).
+  - Move the mouse pointer to the top-left corner **`(0, 0)`** (`pyautogui.FAILSAFE`, checked during desktop actions, `screenshot`, and `interruptible_sleep` wait loops, exit code `2` / `EXIT_FAILSAFE`).
+
+### What happens during a real run (31 active schema tools)
+1. **Claude (`research_prompt`)**: `cli.py` seeds `claude_bootstrap`; Gemma sends it via `browser_send_artifact`, waits via `browser_wait_done`, and saves `research_prompt` via `browser_get_reply`. Replies starting with `NEEDS_HUMAN` automatically escalate to `notify_human` in `tool_registry.py`.
+2. **Gemini (`deep_research`)**: `browser_select_mode(app="gemini", mode="Deep Research")` selects Deep Research (handling both direct buttons and two-step model/mode dropdowns, plus optional confirmation buttons), sends `research_prompt`, waits (`wait_done` defaults to 2400s in Deep Research mode and holds while the confirmation button remains visible), and saves `research_report` via `browser_get_reply`.
+3. **Claude (`build_spec`)**: Sends `research_report` and saves `build_prompt_1`.
+4. **Antigravity (`build`)**: `antigravity_open_workspace` opens `agent/workspace/project`, `antigravity_send_artifact` verifies the target Antigravity window title before focusing/pasting (`hotkey` plus `click_physical` only if `calibrated: true`), and `antigravity_wait_done` polls workspace file modification times. Take a screenshot afterwards to review any pending approval dialog — approve project-scoped edits only, and escalate anything else via `notify_human`.
+5. **Graphify & next rounds (`graph_review`)**: `graph_build` / `graph_update` + `snapshot_project` saves `build_report_N` and asks Claude for `DONE` or `build_prompt_N+1` (up to `max_build_rounds`, default `3`).
+6. **Clean process cleanup:** `ProcessTracker` (`core/process_tracker.py`) tracks only PIDs explicitly launched by Hush (such as the dedicated Chrome process tree) and terminates them on exit, unhandled exceptions, kill switch, failsafe, or `atexit` without touching your personal browser windows.
+
+---
 
 ## 3. If something goes wrong
-- Run folder: `agent/runs/<id>/` has `audit.jsonl`, `checkpoint.json` and `artifacts/` (the prompts and reports).
-- Resume: `python orchestrator.py --resume latest`.
-- Antigravity asks for a permission: approve edits inside the project; anything else, Hush will ask you.
-- Gemini Deep Research reply not captured: Hush falls back to clicking the copy button and reading the clipboard.
+
+- **Inspect run artifacts & audit trail:** Check `agent/runs/<run_id>/` for `audit.jsonl`, `audit.seed` (session genesis seed), `checkpoint.json`, and `artifacts/`.
+- **Resume from last checkpoint:** `python orchestrator.py --resume latest` (or pass a specific `<run_id>`).
+- **Antigravity approval prompts:** Approve edits strictly inside `agent/workspace/project`; for installs outside the project, deletions, or sign-in prompts, Hush should escalate to you via `notify_human`.
+- **Deep Research side-panel text:** `browser_get_reply` extracts the newest visible block matching `reply_text` selectors in `agent/config/selectors.json` and raises an error if none is visible (there is no automatic copy-button/clipboard fallback in `browser_driver.py`). If selectors fail on a Deep Research side panel, update `agent/config/selectors.json` after checking `--doctor-ui`, or copy/save manually as instructed in the stage prompt.
+- **Process exit codes:** `0` (`EXIT_OK` / `EXIT_SUCCESS`), `1` (`EXIT_ERROR`), `2` (`EXIT_FAILSAFE`), `3` (`EXIT_KILL`), `4` (`EXIT_MAX_STEPS`), `5` (`EXIT_MODEL_FAILURE` / `EXIT_HUMAN_TIMEOUT`).
