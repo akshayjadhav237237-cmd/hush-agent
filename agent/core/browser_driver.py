@@ -243,44 +243,154 @@ class BrowserDriver:
                 pass
         return ""
 
-    def send_prompt(self, app: str, prompt: str) -> str:
-        """Send a prompt to the specified app using selector fallbacks."""
-        page = self.navigate_app(app)
+    def _resolve_target(
+        self,
+        page: Any,
+        selectors: list[str],
+        *,
+        require_enabled: bool = False,
+        kill: Optional[Any] = None,
+    ) -> Optional[Any]:
+        """Resolve a selector list in priority order, preferring a unique visible match."""
+        active_kill = kill if kill is not None else self.kill
+        ambiguous_fallback: Optional[Any] = None
+
+        for sel in selectors:
+            if is_killed(active_kill):
+                return None
+            try:
+                loc = page.locator(sel)
+                raw_count = loc.count() if hasattr(loc, "count") else None
+                count = raw_count if isinstance(raw_count, int) else None
+
+                if count is not None:
+                    if count == 0:
+                        continue
+                    if count == 1:
+                        cand = loc.first
+                        if cand.is_visible(timeout=1000) and (
+                            not require_enabled or cand.is_enabled(timeout=1000)
+                        ):
+                            return cand
+                        continue
+
+                    visible_matches: list[Any] = []
+                    has_nth = callable(getattr(loc, "nth", None))
+                    indices = range(count) if has_nth else range(1)
+                    for idx in indices:
+                        cand = loc.nth(idx) if has_nth else loc.first
+                        if cand.is_visible(timeout=1000) and (
+                            not require_enabled or cand.is_enabled(timeout=1000)
+                        ):
+                            visible_matches.append(cand)
+                    if len(visible_matches) == 1:
+                        return visible_matches[0]
+                    if len(visible_matches) > 1 and ambiguous_fallback is None:
+                        ambiguous_fallback = visible_matches[0]
+                else:
+                    cand = loc.first
+                    if cand.is_visible(timeout=1000) and (
+                        not require_enabled or cand.is_enabled(timeout=1000)
+                    ):
+                        return cand
+            except Exception as exc:
+                if is_failsafe(exc):
+                    raise
+
+        return ambiguous_fallback
+
+    def _locate_target_with_retry(
+        self,
+        page: Any,
+        selectors: list[str],
+        *,
+        target_name: str,
+        app: str,
+        require_enabled: bool = False,
+        kill: Optional[Any] = None,
+    ) -> Any:
+        """Locate a UI target; if missing, take a fresh screenshot and retry ONCE, then fail closed."""
+        active_kill = kill if kill is not None else self.kill
+        if is_killed(active_kill):
+            raise RuntimeError(f"Locating {target_name} for {app} aborted by kill switch.")
+
+        target = self._resolve_target(page, selectors, require_enabled=require_enabled, kill=active_kill)
+        if target is not None:
+            return target
+
+        if is_killed(active_kill):
+            raise RuntimeError(f"Locating {target_name} for {app} aborted by kill switch.")
+
+        # Missing target -> capture a fresh screenshot/re-inspect and retry ONCE.
+        shot_fn = getattr(page, "screenshot", None)
+        if callable(shot_fn):
+            try:
+                shot_fn()
+            except Exception as exc:
+                if is_failsafe(exc):
+                    raise
+
+        _, aborted = interruptible_sleep(
+            0.2,
+            kill=active_kill,
+            sleep=self._sleep_fn(),
+            clock=self._clock_fn(),
+            chunk_seconds=0.2,
+        )
+        if aborted or is_killed(active_kill):
+            raise RuntimeError(f"Locating {target_name} for {app} aborted by kill switch.")
+
+        target = self._resolve_target(page, selectors, require_enabled=require_enabled, kill=active_kill)
+        if target is not None:
+            return target
+
+        if self.audit:
+            self.audit.log("browser_target_missing", app=app, target=target_name)
+        msg = f"Could not locate {target_name} for {app}. Please check the browser window."
+        if self.ask_human is not None:
+            self.ask_human(msg)
+        raise RuntimeError(msg)
+
+    def send_prompt(self, app: str, prompt: str, kill: Optional[Any] = None) -> str:
+        """Send a prompt to the specified app using role/label selector fallbacks."""
+        active_kill = kill if kill is not None else self.kill
+        page = self.navigate_app(app, kill=active_kill)
         app_cfg = self.selectors[app.lower()]
         # Remember the previous reply so wait_done can tell a new answer from an old one.
         self._baseline[app.lower()] = self._latest_reply_text(page, app_cfg)
 
-        # Find prompt box
-        prompt_box = None
-        for sel in app_cfg.get("prompt_box", []):
-            loc = page.locator(sel).first
-            try:
-                if loc.is_visible(timeout=1000):
-                    prompt_box = loc
-                    break
-            except Exception:
-                pass
-
-        if not prompt_box:
-            raise RuntimeError(f"Could not locate active prompt input for {app}.")
+        prompt_box = self._locate_target_with_retry(
+            page,
+            app_cfg.get("prompt_box", []),
+            target_name="prompt input",
+            app=app,
+            kill=active_kill,
+        )
 
         prompt_box.click()
         prompt_box.fill(prompt)
-        time.sleep(0.5)
+        _, aborted = interruptible_sleep(
+            0.5,
+            kill=active_kill,
+            sleep=self._sleep_fn(),
+            clock=self._clock_fn(),
+            chunk_seconds=0.25,
+        )
+        if aborted or is_killed(active_kill):
+            raise RuntimeError(f"Sending prompt to {app} aborted by kill switch.")
 
-        # Find send button or press Enter
-        send_clicked = False
-        for sel in app_cfg.get("send_button", []):
-            btn = page.locator(sel).first
-            try:
-                if btn.is_visible(timeout=1000) and btn.is_enabled(timeout=1000):
-                    btn.click()
-                    send_clicked = True
-                    break
-            except Exception:
-                pass
-
-        if not send_clicked:
+        send_selectors = app_cfg.get("send_button", [])
+        if send_selectors:
+            send_btn = self._locate_target_with_retry(
+                page,
+                send_selectors,
+                target_name="send button",
+                app=app,
+                require_enabled=True,
+                kill=active_kill,
+            )
+            send_btn.click()
+        else:
             page.keyboard.press("Enter")
 
         if self.audit:
@@ -447,33 +557,49 @@ class BrowserDriver:
         summary = f"Retrieved {len(reply_text)} characters from {app} and saved to artifact '{artifact_name}'."
         return summary, art_path
 
-    def select_mode(self, app: str, mode: str) -> str:
+    def select_mode(self, app: str, mode: str, kill: Optional[Any] = None) -> str:
         """Select specialized mode (e.g., Deep Research in Gemini)."""
-        page = self.navigate_app(app)
+        active_kill = kill if kill is not None else self.kill
+        page = self.navigate_app(app, kill=active_kill)
         app_cfg = self.selectors.get(app.lower(), {})
 
         if app.lower() == "gemini" and "deep" in mode.lower():
             # Trigger Deep Research mode
-            for sel in app_cfg.get("mode_selector", []):
-                try:
-                    loc = page.locator(sel).first
-                    if loc.is_visible(timeout=1000):
-                        loc.click()
-                        time.sleep(0.5)
-                        break
-                except Exception:
-                    pass
+            mode_btn = self._locate_target_with_retry(
+                page,
+                app_cfg.get("mode_selector", []),
+                target_name="mode selector",
+                app=app,
+                require_enabled=True,
+                kill=active_kill,
+            )
+            mode_btn.click()
+            _, aborted = interruptible_sleep(
+                0.5,
+                kill=active_kill,
+                sleep=self._sleep_fn(),
+                clock=self._clock_fn(),
+                chunk_seconds=0.25,
+            )
+            if aborted or is_killed(active_kill):
+                raise RuntimeError(f"Mode selection for {app} aborted by kill switch.")
 
             # Check for Deep Research confirmation modal
-            for sel in app_cfg.get("deep_research_confirm", []):
-                try:
-                    btn = page.locator(sel).first
-                    if btn.is_visible(timeout=1000):
-                        btn.click()
-                        time.sleep(0.5)
-                        break
-                except Exception:
-                    pass
+            confirm_btn = self._resolve_target(
+                page,
+                app_cfg.get("deep_research_confirm", []),
+                require_enabled=True,
+                kill=active_kill,
+            )
+            if confirm_btn is not None:
+                confirm_btn.click()
+                interruptible_sleep(
+                    0.5,
+                    kill=active_kill,
+                    sleep=self._sleep_fn(),
+                    clock=self._clock_fn(),
+                    chunk_seconds=0.25,
+                )
 
             return "Selected Gemini Deep Research mode."
         return f"Mode selection '{mode}' applied for {app}."
