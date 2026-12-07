@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import time
 from typing import Any, Callable, Optional
+from urllib.parse import urlparse
 
 from core.artifacts import save_artifact
 from core.audit import redact
@@ -68,6 +69,11 @@ class BrowserDriver:
         self._browser: Optional[Any] = None
         self.selectors = load_selectors()
         self._baseline: dict[str, str] = {}
+        self._baseline_count: dict[str, Optional[int]] = {}
+        self._active_mode: dict[str, str] = {}
+        self._awaiting_reply: dict[str, bool] = {}
+        self._completed_wait: dict[str, bool] = {}
+        self._last_matched_selector: Optional[str] = None
 
     def _sleep_fn(self) -> Callable[[float], None]:
         return self._sleep if self._sleep is not None else time.sleep
@@ -135,12 +141,30 @@ class BrowserDriver:
                     pass
             self._proc = None
 
+    @staticmethod
+    def _url_matches_target(page_url: Any, target_url: str) -> bool:
+        """Return True if page_url matches target_url's origin and optional path prefix."""
+        if not isinstance(page_url, str) or not page_url:
+            return False
+        target = urlparse(target_url)
+        parsed = urlparse(page_url)
+        if not target.scheme or not target.netloc:
+            return page_url == target_url
+        if parsed.scheme.lower() != target.scheme.lower():
+            return False
+        if parsed.netloc.lower() != target.netloc.lower():
+            return False
+        target_path = target.path.rstrip("/")
+        if not target_path:
+            return True
+        return parsed.path == target_path or parsed.path.startswith(target_path + "/")
+
     def get_or_create_page(self, url: str) -> Any:
-        """Find an existing tab matching URL or create a new page."""
+        """Find an existing tab matching URL origin/path or create a new page."""
         browser = self.ensure_browser()
         context = browser.contexts[0]
         for p in context.pages:
-            if url in p.url:
+            if self._url_matches_target(getattr(p, "url", None), url):
                 p.bring_to_front()
                 return p
         page = context.new_page()
@@ -148,7 +172,7 @@ class BrowserDriver:
         return page
 
     def _is_logged_out(self, page: Any, app_cfg: dict[str, Any]) -> bool:
-        """Return True if any logged-out indicator selector is visible."""
+        """Return True if any logged-out indicator selector is visible or URL redirected to auth."""
         for sel in app_cfg.get("login_indicators", []):
             try:
                 if page.locator(sel).first.is_visible(timeout=1000):
@@ -156,6 +180,17 @@ class BrowserDriver:
             except Exception as exc:
                 if is_failsafe(exc):
                     raise
+
+        page_url = getattr(page, "url", None)
+        app_url = app_cfg.get("url", "")
+        if isinstance(page_url, str) and page_url and isinstance(app_url, str) and app_url:
+            parsed = urlparse(page_url)
+            target = urlparse(app_url)
+            if target.netloc and parsed.netloc and parsed.netloc.lower() != target.netloc.lower():
+                return True
+            path_low = parsed.path.lower()
+            if path_low.startswith("/login") or path_low.startswith("/signin"):
+                return True
         return False
 
     def navigate_app(
@@ -208,7 +243,11 @@ class BrowserDriver:
                         self.audit.log("browser_login_aborted_kill", app=app)
                     raise RuntimeError(f"Login wait for {app} aborted by kill switch.")
                 page.reload()
-                page.wait_for_load_state("domcontentloaded")
+                page.wait_for_load_state("domcontentloaded", timeout=15000)
+                cur_url = getattr(page, "url", None)
+                if isinstance(cur_url, str) and cur_url and not self._url_matches_target(cur_url, url):
+                    page.goto(url)
+                    page.wait_for_load_state("domcontentloaded", timeout=15000)
                 if not self._is_logged_out(page, app_cfg):
                     break
 
@@ -230,18 +269,30 @@ class BrowserDriver:
 
         return page
 
-    def _latest_reply_text(self, page: Any, app_cfg: dict[str, Any]) -> str:
-        """Return the text of the newest reply block, or an empty string."""
+    def _latest_reply_state(self, page: Any, app_cfg: dict[str, Any]) -> tuple[str, Optional[int]]:
+        """Return (text, count) for the newest visible reply block."""
+        best_count: Optional[int] = None
         for sel in app_cfg.get("reply_text", []):
             try:
-                loc = page.locator(sel).last
-                if loc.is_visible(timeout=500):
-                    text = loc.inner_text()
+                loc = page.locator(sel)
+                raw_count = loc.count() if hasattr(loc, "count") else None
+                count = raw_count if isinstance(raw_count, int) and not isinstance(raw_count, bool) else None
+                if count is not None and best_count is None:
+                    best_count = count
+                last_loc = loc.last
+                if last_loc.is_visible(timeout=500):
+                    text = last_loc.inner_text()
                     if text.strip():
-                        return text
-            except Exception:
-                pass
-        return ""
+                        return text, count
+            except Exception as exc:
+                if is_failsafe(exc):
+                    raise
+        return "", best_count
+
+    def _latest_reply_text(self, page: Any, app_cfg: dict[str, Any]) -> str:
+        """Return the text of the newest reply block, or an empty string."""
+        text, _ = self._latest_reply_state(page, app_cfg)
+        return text
 
     def _resolve_target(
         self,
@@ -254,6 +305,8 @@ class BrowserDriver:
         """Resolve a selector list in priority order, preferring a unique visible match."""
         active_kill = kill if kill is not None else self.kill
         ambiguous_fallback: Optional[Any] = None
+        ambiguous_sel: Optional[str] = None
+        self._last_matched_selector = None
 
         for sel in selectors:
             if is_killed(active_kill):
@@ -271,6 +324,7 @@ class BrowserDriver:
                         if cand.is_visible(timeout=1000) and (
                             not require_enabled or cand.is_enabled(timeout=1000)
                         ):
+                            self._last_matched_selector = sel
                             return cand
                         continue
 
@@ -284,19 +338,24 @@ class BrowserDriver:
                         ):
                             visible_matches.append(cand)
                     if len(visible_matches) == 1:
+                        self._last_matched_selector = sel
                         return visible_matches[0]
                     if len(visible_matches) > 1 and ambiguous_fallback is None:
                         ambiguous_fallback = visible_matches[0]
+                        ambiguous_sel = sel
                 else:
                     cand = loc.first
                     if cand.is_visible(timeout=1000) and (
                         not require_enabled or cand.is_enabled(timeout=1000)
                     ):
+                        self._last_matched_selector = sel
                         return cand
             except Exception as exc:
                 if is_failsafe(exc):
                     raise
 
+        if ambiguous_fallback is not None:
+            self._last_matched_selector = ambiguous_sel
         return ambiguous_fallback
 
     def _locate_target_with_retry(
@@ -355,9 +414,14 @@ class BrowserDriver:
         """Send a prompt to the specified app using role/label selector fallbacks."""
         active_kill = kill if kill is not None else self.kill
         page = self.navigate_app(app, kill=active_kill)
-        app_cfg = self.selectors[app.lower()]
+        app_key = app.lower()
+        app_cfg = self.selectors[app_key]
         # Remember the previous reply so wait_done can tell a new answer from an old one.
-        self._baseline[app.lower()] = self._latest_reply_text(page, app_cfg)
+        base_text, base_count = self._latest_reply_state(page, app_cfg)
+        self._baseline[app_key] = base_text
+        self._baseline_count[app_key] = base_count
+        self._awaiting_reply[app_key] = True
+        self._completed_wait[app_key] = False
 
         prompt_box = self._locate_target_with_retry(
             page,
@@ -411,7 +475,8 @@ class BrowserDriver:
         """
         app_key = app.lower()
         app_cfg = self.selectors.get(app_key, {})
-        default_timeout = 2400 if "deep" in app_key else 600
+        active_mode = self._active_mode.get(app_key, "")
+        default_timeout = 2400 if "deep" in active_mode else 600
         timeout = max(0.0, float(timeout_seconds if timeout_seconds is not None else default_timeout))
         active_kill = kill if kill is not None else self.kill
         clock_fn = self._clock_fn()
@@ -423,7 +488,7 @@ class BrowserDriver:
             return False
 
         try:
-            page = self.navigate_app(app)
+            page = self.navigate_app(app) if kill is None else self.navigate_app(app, kill=active_kill)
         except Exception as exc:
             if is_failsafe(exc):
                 raise
@@ -433,11 +498,20 @@ class BrowserDriver:
                 return False
             raise
 
+        # If entering wait_done after a prior completed wait without a new send_prompt
+        # (e.g., manual click on "Start research"), snapshot current text as baseline.
+        if self._completed_wait.get(app_key) and not self._awaiting_reply.get(app_key):
+            entry_text, entry_count = self._latest_reply_state(page, app_cfg)
+            self._baseline[app_key] = entry_text
+            self._baseline_count[app_key] = entry_count
+            self._completed_wait[app_key] = False
+
         start_time = clock_fn()
         deadline = start_time + timeout
         last_text = ""
         stable_count = 0
         stable_since: Optional[float] = None
+        saw_stop = False
 
         while True:
             if is_killed(active_kill):
@@ -455,6 +529,7 @@ class BrowserDriver:
                 try:
                     if page.locator(sel).first.is_visible(timeout=500):
                         stop_visible = True
+                        saw_stop = True
                         break
                 except Exception as exc:
                     if is_failsafe(exc):
@@ -465,36 +540,54 @@ class BrowserDriver:
                     self.audit.log("browser_wait_aborted_kill", app=app)
                 return False
 
-            # 2. Extract current reply text
-            current_text = ""
-            for sel in app_cfg.get("reply_text", []):
-                try:
-                    loc = page.locator(sel).last
-                    if loc.is_visible(timeout=500):
-                        current_text = loc.inner_text()
-                        if current_text.strip():
-                            break
-                except Exception as exc:
-                    if is_failsafe(exc):
-                        raise
+            # 2. Extract current reply text and block count
+            current_text, current_count = self._latest_reply_state(page, app_cfg)
 
-            baseline = self._baseline.get(app_key, "")
-            started = not baseline or current_text != baseline
-            now = clock_fn()
-            if not stop_visible and current_text and started:
-                if current_text == last_text:
-                    stable_count += 1
-                    if stable_since is None:
-                        stable_since = now
-                    if stable_count >= stable_seconds or (now - stable_since) >= stable_seconds:
-                        return True
-                else:
-                    stable_count = 0
-                    stable_since = now
-                    last_text = current_text
-            else:
+            # 3. In Deep Research mode, do not resolve while plan confirmation button is visible
+            confirm_visible = False
+            if "deep" in active_mode:
+                for sel in app_cfg.get("deep_research_confirm", []):
+                    try:
+                        if page.locator(sel).first.is_visible(timeout=500):
+                            confirm_visible = True
+                            break
+                    except Exception as exc:
+                        if is_failsafe(exc):
+                            raise
+
+            if confirm_visible:
+                if current_text:
+                    self._baseline[app_key] = current_text
+                    self._baseline_count[app_key] = current_count
+                saw_stop = False
                 stable_count = 0
                 stable_since = None
+            else:
+                baseline = self._baseline.get(app_key, "")
+                baseline_count = self._baseline_count.get(app_key)
+                count_increased = (
+                    baseline_count is not None
+                    and current_count is not None
+                    and current_count > baseline_count
+                )
+                started = not baseline or current_text != baseline or count_increased or saw_stop
+                now = clock_fn()
+                if not stop_visible and current_text and started:
+                    if current_text == last_text:
+                        stable_count += 1
+                        if stable_since is None:
+                            stable_since = now
+                        if stable_count >= stable_seconds or (now - stable_since) >= stable_seconds:
+                            self._awaiting_reply[app_key] = False
+                            self._completed_wait[app_key] = True
+                            return True
+                    else:
+                        stable_count = 0
+                        stable_since = now
+                        last_text = current_text
+                else:
+                    stable_count = 0
+                    stable_since = None
 
             # Responsive chunked sleep (<= 1.0s) checking kill state and failsafe
             step_budget = min(1.0, deadline - clock_fn())
@@ -558,21 +651,55 @@ class BrowserDriver:
         return summary, art_path
 
     def select_mode(self, app: str, mode: str, kill: Optional[Any] = None) -> str:
-        """Select specialized mode (e.g., Deep Research in Gemini)."""
+        """Select specialized mode (e.g., Deep Research or Start research confirm in Gemini)."""
+        if not mode or not mode.strip():
+            raise ValueError("Mode must be a non-empty string.")
+        app_key = app.lower()
+        mode_low = mode.strip().lower()
         active_kill = kill if kill is not None else self.kill
         page = self.navigate_app(app, kill=active_kill)
-        app_cfg = self.selectors.get(app.lower(), {})
+        app_cfg = self.selectors.get(app_key, {})
 
-        if app.lower() == "gemini" and "deep" in mode.lower():
-            # Trigger Deep Research mode
+        if app_key == "gemini" and ("start" in mode_low or "confirm" in mode_low):
+            cur_text, cur_count = self._latest_reply_state(page, app_cfg)
+            self._baseline[app_key] = cur_text
+            self._baseline_count[app_key] = cur_count
+            self._awaiting_reply[app_key] = True
+            self._completed_wait[app_key] = False
+
+            confirm_btn = self._locate_target_with_retry(
+                page,
+                app_cfg.get("deep_research_confirm", []),
+                target_name="deep research confirm button",
+                app=app,
+                require_enabled=True,
+                kill=active_kill,
+            )
+            confirm_btn.click()
+            _, aborted = interruptible_sleep(
+                0.5,
+                kill=active_kill,
+                sleep=self._sleep_fn(),
+                clock=self._clock_fn(),
+                chunk_seconds=0.25,
+            )
+            if aborted or is_killed(active_kill):
+                raise RuntimeError(f"Deep Research confirmation for {app} aborted by kill switch.")
+
+            self._active_mode[app_key] = "deep_research"
+            return "Confirmed Gemini Deep Research plan."
+
+        if app_key == "gemini" and "deep" in mode_low:
+            mode_selectors = list(app_cfg.get("mode_selector", []))
             mode_btn = self._locate_target_with_retry(
                 page,
-                app_cfg.get("mode_selector", []),
+                mode_selectors,
                 target_name="mode selector",
                 app=app,
                 require_enabled=True,
                 kill=active_kill,
             )
+            matched_sel = (self._last_matched_selector or "").lower()
             mode_btn.click()
             _, aborted = interruptible_sleep(
                 0.5,
@@ -584,7 +711,43 @@ class BrowserDriver:
             if aborted or is_killed(active_kill):
                 raise RuntimeError(f"Mode selection for {app} aborted by kill switch.")
 
-            # Check for Deep Research confirmation modal
+            if "deep" not in matched_sel and "research" not in matched_sel:
+                option_selectors: list[str] = []
+                for cand in (
+                    list(app_cfg.get("mode_option", []))
+                    + [s for s in mode_selectors if "deep" in s.lower() or "research" in s.lower()]
+                    + [
+                        "[role='option']:has-text('Deep Research')",
+                        "[role='menuitem']:has-text('Deep Research')",
+                        "[role='menuitemradio']:has-text('Deep Research')",
+                        "button[aria-label*='Deep Research' i]",
+                        "[role='button'][aria-label*='Deep Research' i]",
+                        "button:has-text('Deep Research')",
+                    ]
+                ):
+                    if cand not in option_selectors:
+                        option_selectors.append(cand)
+
+                option_btn = self._locate_target_with_retry(
+                    page,
+                    option_selectors,
+                    target_name="Deep Research option",
+                    app=app,
+                    require_enabled=True,
+                    kill=active_kill,
+                )
+                option_btn.click()
+                _, aborted = interruptible_sleep(
+                    0.5,
+                    kill=active_kill,
+                    sleep=self._sleep_fn(),
+                    clock=self._clock_fn(),
+                    chunk_seconds=0.25,
+                )
+                if aborted or is_killed(active_kill):
+                    raise RuntimeError(f"Mode selection for {app} aborted by kill switch.")
+
+            # Check for optional Deep Research confirmation modal
             confirm_btn = self._resolve_target(
                 page,
                 app_cfg.get("deep_research_confirm", []),
@@ -592,17 +755,30 @@ class BrowserDriver:
                 kill=active_kill,
             )
             if confirm_btn is not None:
+                cur_text, cur_count = self._latest_reply_state(page, app_cfg)
+                self._baseline[app_key] = cur_text
+                self._baseline_count[app_key] = cur_count
+                self._awaiting_reply[app_key] = True
+                self._completed_wait[app_key] = False
                 confirm_btn.click()
-                interruptible_sleep(
+                _, aborted = interruptible_sleep(
                     0.5,
                     kill=active_kill,
                     sleep=self._sleep_fn(),
                     clock=self._clock_fn(),
                     chunk_seconds=0.25,
                 )
+                if aborted or is_killed(active_kill):
+                    raise RuntimeError(f"Mode selection for {app} aborted by kill switch.")
 
+            self._active_mode[app_key] = "deep_research"
             return "Selected Gemini Deep Research mode."
-        return f"Mode selection '{mode}' applied for {app}."
+
+        if mode_low in ("default", "normal", "standard", "chat"):
+            self._active_mode.pop(app_key, None)
+            return f"Reset mode to '{mode}' for {app}."
+
+        raise ValueError(f"Unsupported mode '{mode}' for {app}.")
 
 
 def run_doctor_ui() -> int:
