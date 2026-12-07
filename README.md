@@ -242,7 +242,7 @@ Runs opt-in checks for individual real-desktop components before a live workflow
 python orchestrator.py --selftest basic
 python orchestrator.py --selftest all
 ```
-- Prints `PASS` / `FAIL` / `SKIP` with fix hints and saves JSON results to `verification/selftest_<stage>_<timestamp>.json`. See [**docs/REAL_RUN.md**](docs/REAL_RUN.md) for the full supervised Windows setup checklist.
+- Prints `PASS` / `FAIL` / `SKIP` with fix hints, supports `KillSwitch` (`EXIT_KILL = 3`) and `FailSafeException` (`EXIT_FAILSAFE = 2`) cancellation (`run_selftest(..., kill=...)`), and saves JSON results to `verification/selftest_{stamp}.json`. See [**docs/REAL_RUN.md**](docs/REAL_RUN.md) for the full supervised Windows setup checklist.
 
 ### 5. Architectural Plan Dry-Run (`--plan-only`)
 Generates the end-to-end multi-agent execution plan without triggering any desktop, mouse, keyboard, or browser actions:
@@ -304,7 +304,7 @@ pip install -r requirements.txt
 # Install development & test dependencies (required for pytest)
 pip install -r requirements-dev.txt
 
-# Run unit test suite (517 tests across 47 test files)
+# Run unit test suite (531 tests across 47 test files)
 python -m pytest tests/ -q
 ```
 

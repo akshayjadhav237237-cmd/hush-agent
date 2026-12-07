@@ -34,7 +34,7 @@ Hush drives Claude and Gemini through a dedicated Chrome window (Playwright over
 
 ## 1. Self-test, one stage at a time
 
-Run these opt-in checks in order from the `agent/` folder. Each prints `PASS` / `FAIL` / `SKIP` with a fix hint and writes JSON output to `verification/selftest_<stage>_<timestamp>.json` (note: diagnostic flags `--selftest`, `--doctor`, `--doctor-ui`, and `--calibrate` cannot be combined with each other or with `--demo`, `--resume`, `--plan-only`, or `--account-switch`).
+Run these opt-in checks in order from the `agent/` folder. Each prints `PASS` / `FAIL` / `SKIP` with a fix hint, supports `KillSwitch` (`EXIT_KILL = 3`) and `FailSafeException` (`EXIT_FAILSAFE = 2`) cancellation inside `run_selftest()`, and writes JSON output to `verification/selftest_{stamp}.json` (note: diagnostic flags `--selftest`, `--doctor`, `--doctor-ui`, and `--calibrate` cannot be combined with each other or with `--demo`, `--resume`, `--plan-only`, or `--account-switch`).
 
 | Command | Checks |
 |---|---|

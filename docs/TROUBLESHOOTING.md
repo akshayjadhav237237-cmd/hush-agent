@@ -51,7 +51,7 @@ Tests individual real-desktop components step-by-step before running a full work
 python orchestrator.py --selftest basic
 python orchestrator.py --selftest all
 ```
-Writes JSON evidence to `verification/selftest_<stage>_<timestamp>.json`. Note that `--doctor`, `--doctor-ui`, `--calibrate`, and `--selftest` are mutually exclusive diagnostic flags and cannot be combined with `--demo`, `--resume`, `--plan-only`, or `--account-switch`.
+Writes JSON evidence to `verification/selftest_{stamp}.json` and supports `KillSwitch` (`EXIT_KILL = 3`) and `FailSafeException` (`EXIT_FAILSAFE = 2`) cancellation inside `run_selftest(..., kill=...)`. Note that `--doctor`, `--doctor-ui`, `--calibrate`, and `--selftest` are mutually exclusive diagnostic flags and cannot be combined with `--demo`, `--resume`, `--plan-only`, or `--account-switch`.
 
 ---
 
@@ -60,7 +60,7 @@ Writes JSON evidence to `verification/selftest_<stage>_<timestamp>.json`. Note t
 ### 1. PyAutoGUI Failsafe Trips at `(0, 0)` in Background / Headless Sessions
 
 #### The Issue
-Hush enables hardware failsafes by default (`pyautogui.FAILSAFE = True` in [`agent/core/desktop_tools.py`](../agent/core/desktop_tools.py#L47)). When the mouse cursor reaches the extreme top-left corner `(0, 0)`, PyAutoGUI immediately raises `pyautogui.FailSafeException`, which Hush catches via `is_failsafe()` to abort execution with exit code `2` (`EXIT_FAILSAFE`).
+Hush enables hardware failsafes by default (`pyautogui.FAILSAFE = True` in [`agent/core/desktop_tools.py`](../agent/core/desktop_tools.py#L53)). When the mouse cursor reaches the extreme top-left corner `(0, 0)`, PyAutoGUI immediately raises `pyautogui.FailSafeException`, which Hush catches via `is_failsafe()` to abort execution with exit code `2` (`EXIT_FAILSAFE`).
 
 In background automation, remote desktop (RDP) sessions, virtual machines, or right after screen unlocking, Windows frequently parks or initializes the mouse pointer at coordinate `(0, 0)`. When Hush attempts to paste text, click, or switch windows, PyAutoGUI evaluates the cursor coordinate, sees `(0, 0)`, and immediately trips an accidental failsafe abort.
 
@@ -217,7 +217,7 @@ Reload Page, Verify Active Session, & Resume Silently
    ```
 3. **Multi-Channel Alert**: Hush prints the prompt to the active console and sends an immediate push notification to your phone via `ntfy.sh` (if `NTFY_TOPIC` is configured).
 4. **Clean Resume**: The operator brings the dedicated Chrome window into focus, completes the login/CAPTCHA manually, and presses Enter in the console. Hush reloads the page (`page.reload()`), redirects back to the app URL if still on an auth origin, verifies that prompt inputs are available, and resumes execution seamlessly (up to `login_timeout_seconds=300.0`).
-5. **Missing UI Target Fail-Closed (`_locate_target_with_retry`)**: If a prompt box, send button, or mode control is not found in `browser_driver.py` ([`agent/core/browser_driver.py#L461-L511`](../agent/core/browser_driver.py#L461-L511)), Hush captures a fresh screenshot, retries once, and if still missing logs `browser_target_missing`, alerts the operator via `ask_human`, and raises `RuntimeError` instead of clicking blindly. Similarly, [`agent/core/antigravity_driver.py#L174-L206`](../agent/core/antigravity_driver.py#L174-L206) verifies the focused window title (`_is_target_window_focused`), retries once after a screenshot, and fails closed if Antigravity cannot be focused.
+5. **Missing UI Target Fail-Closed (`_locate_target_with_retry`)**: If a prompt box, send button, or mode control is not found in `browser_driver.py` ([`agent/core/browser_driver.py#L461-L511`](../agent/core/browser_driver.py#L461-L511)), Hush captures a fresh screenshot, retries once, and if still missing logs `browser_target_missing`, alerts the operator via `ask_human`, and raises `RuntimeError` instead of clicking blindly. Similarly, [`agent/core/antigravity_driver.py#L194-L225`](../agent/core/antigravity_driver.py#L194-L225) verifies the focused window title (`_is_target_window_focused`), retries once after a screenshot, and fails closed if Antigravity cannot be focused.
 
 ---
 
