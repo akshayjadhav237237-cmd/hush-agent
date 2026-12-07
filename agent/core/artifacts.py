@@ -151,12 +151,13 @@ def build_resume_message(
     if state is not None and getattr(state, "phase", None):
         phase_str = f"- Current phase: {getattr(state, 'phase')}\n"
 
-    browser_directive = ""
     if browser:
-        browser_directive = (
-            "\n- In browser workflow mode, use browser_send_artifact, "
-            "antigravity_send_artifact, and snapshot_project for handoffs."
+        handoff_directive = (
+            "- Use browser_send_artifact, antigravity_send_artifact, and snapshot_project "
+            "instead of re-typing long text."
         )
+    else:
+        handoff_directive = "- Use paste_artifact instead of re-typing long text."
 
     return (
         f"Resuming interrupted run:\n"
@@ -168,8 +169,7 @@ def build_resume_message(
         f"Directives:\n"
         f"- Finished stages MUST NOT be redone.\n"
         f"- Take a screenshot first to inspect current screen state.\n"
-        f"- Use paste_artifact instead of re-typing long text."
-        f"{browser_directive}"
+        f"{handoff_directive}"
     )
 
 

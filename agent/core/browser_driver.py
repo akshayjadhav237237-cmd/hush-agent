@@ -12,7 +12,13 @@ from urllib.parse import urlparse
 
 from core.artifacts import save_artifact
 from core.audit import redact
-from core.killswitch import interruptible_sleep, is_failsafe, is_killed
+from core.killswitch import (
+    check_failsafe,
+    interruptible_sleep,
+    is_failsafe,
+    is_killed,
+    resolve_live_pyautogui,
+)
 from core.process_tracker import ProcessTracker
 
 DEFAULT_PROFILE_DIR = os.path.expandvars(r"%LOCALAPPDATA%\Hush\chrome-profile")
@@ -59,6 +65,7 @@ class BrowserDriver:
         sleep: Optional[Callable[[float], None]] = None,
         clock: Optional[Callable[[], float]] = None,
         process_tracker: Optional[ProcessTracker] = None,
+        pyautogui: Optional[Any] = None,
     ) -> None:
         self.profile_dir = profile_dir
         self.port = port
@@ -67,6 +74,9 @@ class BrowserDriver:
         self.kill = kill
         self._sleep = sleep
         self._clock = clock
+        self._pyautogui_disabled = pyautogui is False
+        self._pyautogui_injected = pyautogui is not None and pyautogui is not False
+        self._pyautogui_mod = None if pyautogui is False else pyautogui
         self._proc: Optional[subprocess.Popen[Any]] = None
         self._playwright: Optional[Any] = None
         self._browser: Optional[Any] = None
@@ -94,6 +104,30 @@ class BrowserDriver:
 
     def _clock_fn(self) -> Callable[[], float]:
         return self._clock if self._clock is not None else time.time
+
+    def _pyautogui(self) -> Optional[Any]:
+        return resolve_live_pyautogui(
+            self._pyautogui_mod,
+            injected=self._pyautogui_injected,
+            disabled=self._pyautogui_disabled,
+        )
+
+    def _sleep_chunked(
+        self,
+        seconds: float,
+        *,
+        kill: Optional[Any] = None,
+        chunk_seconds: float = 0.5,
+    ) -> tuple[float, bool]:
+        active_kill = kill if kill is not None else self.kill
+        return interruptible_sleep(
+            seconds,
+            kill=active_kill,
+            sleep=self._sleep_fn(),
+            clock=self._clock_fn(),
+            chunk_seconds=chunk_seconds,
+            pyautogui=self._pyautogui(),
+        )
 
     def __enter__(self) -> BrowserDriver:
         self._tracker.__enter__()
@@ -169,13 +203,7 @@ class BrowserDriver:
             self._proc = subprocess.Popen(cmd, **popen_kwargs)
             self._tracker.track(self._proc, label="chrome", own_pgroup=own_pgroup)
 
-            _, aborted = interruptible_sleep(
-                1.5,
-                kill=self.kill,
-                sleep=self._sleep_fn(),
-                clock=self._clock_fn(),
-                chunk_seconds=0.25,
-            )
+            _, aborted = self._sleep_chunked(1.5, chunk_seconds=0.25)
             if aborted or is_killed(self.kill):
                 raise RuntimeError("Browser startup aborted by kill switch.")
 
@@ -320,12 +348,12 @@ class BrowserDriver:
             return page
 
         clock_fn = self._clock_fn()
-        sleep_fn = self._sleep_fn()
         timeout = max(0.0, float(login_timeout_seconds))
         deadline = clock_fn() + timeout
         prompted = False
 
         while self._is_logged_out(page, app_cfg):
+            check_failsafe(self._pyautogui())
             if is_killed(active_kill):
                 if self.audit:
                     self.audit.log("browser_login_aborted_kill", app=app)
@@ -355,11 +383,9 @@ class BrowserDriver:
             if remaining <= 1e-9:
                 raise TimeoutError(f"Timed out waiting for {app} login after {int(timeout)}s.")
 
-            _, aborted = interruptible_sleep(
+            _, aborted = self._sleep_chunked(
                 min(1.0, remaining),
                 kill=active_kill,
-                sleep=sleep_fn,
-                clock=clock_fn,
                 chunk_seconds=0.5,
             )
             if aborted:
@@ -489,13 +515,7 @@ class BrowserDriver:
                 if is_failsafe(exc):
                     raise
 
-        _, aborted = interruptible_sleep(
-            0.2,
-            kill=active_kill,
-            sleep=self._sleep_fn(),
-            clock=self._clock_fn(),
-            chunk_seconds=0.2,
-        )
+        _, aborted = self._sleep_chunked(0.2, kill=active_kill, chunk_seconds=0.2)
         if aborted or is_killed(active_kill):
             raise RuntimeError(f"Locating {target_name} for {app} aborted by kill switch.")
 
@@ -533,13 +553,7 @@ class BrowserDriver:
 
         prompt_box.click()
         prompt_box.fill(prompt)
-        _, aborted = interruptible_sleep(
-            0.5,
-            kill=active_kill,
-            sleep=self._sleep_fn(),
-            clock=self._clock_fn(),
-            chunk_seconds=0.25,
-        )
+        _, aborted = self._sleep_chunked(0.5, kill=active_kill, chunk_seconds=0.25)
         if aborted or is_killed(active_kill):
             raise RuntimeError(f"Sending prompt to {app} aborted by kill switch.")
 
@@ -580,8 +594,8 @@ class BrowserDriver:
         timeout = max(0.0, float(timeout_seconds if timeout_seconds is not None else default_timeout))
         active_kill = kill if kill is not None else self.kill
         clock_fn = self._clock_fn()
-        sleep_fn = self._sleep_fn()
 
+        check_failsafe(self._pyautogui())
         if is_killed(active_kill):
             if self.audit:
                 self.audit.log("browser_wait_aborted_kill", app=app)
@@ -614,6 +628,7 @@ class BrowserDriver:
         saw_stop = False
 
         while True:
+            check_failsafe(self._pyautogui())
             if is_killed(active_kill):
                 if self.audit:
                     self.audit.log("browser_wait_aborted_kill", app=app)
@@ -693,11 +708,9 @@ class BrowserDriver:
             step_budget = min(1.0, deadline - clock_fn())
             if step_budget <= 1e-9:
                 break
-            _, aborted = interruptible_sleep(
+            _, aborted = self._sleep_chunked(
                 step_budget,
                 kill=active_kill,
-                sleep=sleep_fn,
-                clock=clock_fn,
                 chunk_seconds=0.2,
             )
             if aborted:
@@ -721,6 +734,7 @@ class BrowserDriver:
 
     def get_reply(self, app: str, run_dir: str, artifact_name: str) -> tuple[str, str]:
         """Extract latest response text, store full reply as artifact, and log redacted preview."""
+        check_failsafe(self._pyautogui())
         page = self.navigate_app(app)
         app_cfg = self.selectors.get(app.lower(), {})
 
@@ -732,8 +746,9 @@ class BrowserDriver:
                     reply_text = loc.inner_text()
                     if reply_text.strip():
                         break
-            except Exception:
-                pass
+            except Exception as exc:
+                if is_failsafe(exc):
+                    raise
 
         if not reply_text:
             raise RuntimeError(f"No reply text found in {app} window.")
@@ -776,13 +791,7 @@ class BrowserDriver:
                 kill=active_kill,
             )
             confirm_btn.click()
-            _, aborted = interruptible_sleep(
-                0.5,
-                kill=active_kill,
-                sleep=self._sleep_fn(),
-                clock=self._clock_fn(),
-                chunk_seconds=0.25,
-            )
+            _, aborted = self._sleep_chunked(0.5, kill=active_kill, chunk_seconds=0.25)
             if aborted or is_killed(active_kill):
                 raise RuntimeError(f"Deep Research confirmation for {app} aborted by kill switch.")
 
@@ -801,13 +810,7 @@ class BrowserDriver:
             )
             matched_sel = (self._last_matched_selector or "").lower()
             mode_btn.click()
-            _, aborted = interruptible_sleep(
-                0.5,
-                kill=active_kill,
-                sleep=self._sleep_fn(),
-                clock=self._clock_fn(),
-                chunk_seconds=0.25,
-            )
+            _, aborted = self._sleep_chunked(0.5, kill=active_kill, chunk_seconds=0.25)
             if aborted or is_killed(active_kill):
                 raise RuntimeError(f"Mode selection for {app} aborted by kill switch.")
 
@@ -837,13 +840,7 @@ class BrowserDriver:
                     kill=active_kill,
                 )
                 option_btn.click()
-                _, aborted = interruptible_sleep(
-                    0.5,
-                    kill=active_kill,
-                    sleep=self._sleep_fn(),
-                    clock=self._clock_fn(),
-                    chunk_seconds=0.25,
-                )
+                _, aborted = self._sleep_chunked(0.5, kill=active_kill, chunk_seconds=0.25)
                 if aborted or is_killed(active_kill):
                     raise RuntimeError(f"Mode selection for {app} aborted by kill switch.")
 
@@ -861,13 +858,7 @@ class BrowserDriver:
                 self._awaiting_reply[app_key] = True
                 self._completed_wait[app_key] = False
                 confirm_btn.click()
-                _, aborted = interruptible_sleep(
-                    0.5,
-                    kill=active_kill,
-                    sleep=self._sleep_fn(),
-                    clock=self._clock_fn(),
-                    chunk_seconds=0.25,
-                )
+                _, aborted = self._sleep_chunked(0.5, kill=active_kill, chunk_seconds=0.25)
                 if aborted or is_killed(active_kill):
                     raise RuntimeError(f"Mode selection for {app} aborted by kill switch.")
 

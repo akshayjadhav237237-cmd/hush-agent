@@ -7,7 +7,7 @@ from typing import Any, Callable, Optional
 
 from core.constants import SHOT_WIDTH
 from core.dpi import screenshot_to_screen
-from core.killswitch import interruptible_sleep, is_failsafe
+from core.killswitch import interruptible_sleep, is_failsafe, resolve_live_pyautogui
 from core.types import ToolFunc
 
 MAX_READ_CLIPBOARD_CHARS: int = 4000
@@ -45,8 +45,11 @@ class DesktopTools:
         clock: Optional[Callable[[], float]] = None,
     ) -> None:
         """Initialize desktop tools with optional injected dependencies."""
-        self._pyautogui_injected = pyautogui is not None
-        if pyautogui is None:
+        self._pyautogui_disabled = pyautogui is False
+        self._pyautogui_injected = pyautogui is not None and pyautogui is not False
+        if pyautogui is False:
+            pyautogui = None
+        elif pyautogui is None:
             try:
                 import pyautogui as _pyautogui
 
@@ -85,7 +88,7 @@ class DesktopTools:
         self.gw = gw
         self.webbrowser = webbrowser
         self.sleep = sleep
-        self.clock = clock if clock is not None else time.monotonic
+        self.clock = clock
         self.kill = kill
         self.enforce_escalation = enforce_escalation
         self._scale: float = 1.0
@@ -109,7 +112,9 @@ class DesktopTools:
         if self.pyautogui is None:
             return "pyautogui unavailable."
         self.pyautogui.hotkey("ctrl", "v")
-        self.sleep(0.5)
+        _, aborted = self._sleep_chunked(0.5)
+        if aborted:
+            return f"Aborted pasting {len(text)} characters (kill switch triggered)."
         if press_enter:
             self.pyautogui.press("enter")
         return f"Pasted {len(text)} characters" + (" and pressed Enter." if press_enter else ".")
@@ -129,6 +134,14 @@ class DesktopTools:
         resized.save(buf, format="PNG")
         return buf.getvalue()
 
+    def _active_pyautogui(self) -> Optional[Any]:
+        """Return active pyautogui for wait-loop corner-slam checks."""
+        return resolve_live_pyautogui(
+            self.pyautogui,
+            injected=self._pyautogui_injected,
+            disabled=self._pyautogui_disabled or self.pyautogui is None,
+        )
+
     def _sleep_chunked(
         self,
         seconds: float,
@@ -144,7 +157,7 @@ class DesktopTools:
             sleep=self.sleep,
             clock=self.clock,
             chunk_seconds=chunk_seconds,
-            pyautogui=self.pyautogui if self._pyautogui_injected else None,
+            pyautogui=self._active_pyautogui(),
         )
 
     def open_app(self, name: str) -> str:

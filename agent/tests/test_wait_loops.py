@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import sys
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -14,6 +15,7 @@ from core.browser_driver import BrowserDriver
 from core.constants import EXIT_KILL
 from core.desktop_tools import MAX_WAIT_SECONDS, DesktopTools
 from core.killswitch import interruptible_sleep
+from core.limits import wait_for_reset
 
 
 class FailSafeException(Exception):
@@ -406,3 +408,98 @@ def test_desktop_tools_open_app_and_open_url_chunked_kill_and_failsafe() -> None
     )
     with pytest.raises(FailSafeException):
         dt_fs.open_url("https://example.com")
+
+
+# --- Live-mode corner-slam FailSafe checks (outside PYTEST_CURRENT_TEST) -----
+
+
+def test_live_mode_desktop_tools_wait_and_paste_any_trigger_failsafe(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """In live mode (PYTEST_CURRENT_TEST unset), DesktopTools(kill=...) resolves sys.modules['pyautogui']."""
+    monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
+    fake_pya = _make_fake_pyautogui(corner_after=2)
+    monkeypatch.setitem(sys.modules, "pyautogui", fake_pya)
+
+    clock = FakeClock()
+    dt = DesktopTools(pyperclip=MagicMock(), gw=MagicMock(), webbrowser=MagicMock(), sleep=clock.sleep, kill=FakeKill(), clock=clock.time)
+    with pytest.raises(FailSafeException):
+        dt.wait(10)
+
+    fake_pya_paste = _make_fake_pyautogui(corner_after=1)
+    monkeypatch.setitem(sys.modules, "pyautogui", fake_pya_paste)
+    dt_paste = DesktopTools(pyperclip=MagicMock(), gw=MagicMock(), webbrowser=MagicMock(), sleep=FakeClock().sleep, kill=FakeKill(), clock=FakeClock().time)
+    with pytest.raises(FailSafeException):
+        dt_paste.paste_any("hello", press_enter=True)
+
+
+def test_live_mode_antigravity_wait_completion_triggers_failsafe(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+) -> None:
+    """In live mode, AntigravityDriver(DesktopTools(kill=...)) checks pyautogui corner failsafe."""
+    monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
+    fake_pya = _make_fake_pyautogui(corner_after=2)
+    monkeypatch.setitem(sys.modules, "pyautogui", fake_pya)
+
+    clock = FakeClock()
+    desktop = DesktopTools(pyperclip=MagicMock(), gw=MagicMock(), webbrowser=MagicMock(), sleep=clock.sleep, kill=FakeKill(), clock=clock.time)
+    ag = AntigravityDriver(desktop)
+    with pytest.raises(FailSafeException):
+        ag.wait_completion(str(tmp_path), stable_seconds=10, timeout_seconds=60)
+
+
+def test_live_mode_browser_wait_done_and_get_reply_trigger_failsafe(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+) -> None:
+    """In live mode, BrowserDriver.wait_done() and get_reply() propagate FailSafeException."""
+    monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
+    fake_pya = _make_fake_pyautogui(corner_after=2)
+    monkeypatch.setitem(sys.modules, "pyautogui", fake_pya)
+
+    clock = FakeClock()
+    driver = BrowserDriver(kill=FakeKill(), sleep=clock.sleep, clock=clock.time)
+    driver.selectors = {"claude": {"stop_control": [], "reply_text": ["REPLY"]}}
+    mock_page = MagicMock()
+    mock_page.locator.return_value.last.is_visible.return_value = False
+    driver.navigate_app = MagicMock(return_value=mock_page)  # type: ignore[method-assign]
+
+    with pytest.raises(FailSafeException):
+        driver.wait_done("claude", timeout_seconds=30)
+
+    # get_reply() triggers live check_failsafe too
+    fake_pya_reply = _make_fake_pyautogui(corner_after=1)
+    monkeypatch.setitem(sys.modules, "pyautogui", fake_pya_reply)
+    driver_reply = BrowserDriver(kill=FakeKill(), sleep=clock.sleep, clock=clock.time)
+    driver_reply.selectors = {"claude": {"reply_text": ["REPLY"]}}
+    driver_reply.navigate_app = MagicMock(return_value=mock_page)  # type: ignore[method-assign]
+    with pytest.raises(FailSafeException):
+        driver_reply.get_reply("claude", str(tmp_path), "build_prompt_1")
+
+    # get_reply() never swallows FailSafeException raised inside locator lookup
+    driver_loc_fs = BrowserDriver(kill=FakeKill(), sleep=clock.sleep, clock=clock.time, pyautogui=False)
+    driver_loc_fs.selectors = {"claude": {"reply_text": ["REPLY"]}}
+    mock_page_fs = MagicMock()
+    mock_page_fs.locator.return_value.last.is_visible.side_effect = FailSafeException("Corner slam in get_reply")
+    driver_loc_fs.navigate_app = MagicMock(return_value=mock_page_fs)  # type: ignore[method-assign]
+    with pytest.raises(FailSafeException):
+        driver_loc_fs.get_reply("claude", str(tmp_path), "build_prompt_1")
+
+
+def test_live_mode_limits_wait_for_reset_triggers_failsafe(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """In live mode, limits.wait_for_reset() resolves live pyautogui and propagates FailSafeException."""
+    monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
+    fake_pya = _make_fake_pyautogui(corner_after=2)
+    monkeypatch.setitem(sys.modules, "pyautogui", fake_pya)
+
+    clock = FakeClock()
+    with pytest.raises(FailSafeException):
+        wait_for_reset(
+            1,
+            notify=lambda _msg: None,
+            kill=FakeKill(),
+            sleep=clock.sleep,
+            clock=clock.time,
+            chunk_seconds=1,
+        )

@@ -30,6 +30,7 @@ Operators and engineers must be aware of the following architectural boundaries:
 """
 from __future__ import annotations
 
+import os
 import sys
 import threading
 import time
@@ -61,6 +62,35 @@ def is_killed(kill: Optional[Any]) -> bool:
     return False
 
 
+def resolve_live_pyautogui(
+    pyautogui_mod: Optional[Any] = None,
+    *,
+    injected: bool = False,
+    disabled: bool = False,
+) -> Optional[Any]:
+    """Return active pyautogui module for wait-loop corner-slam checks.
+
+    Uses ``pyautogui_mod`` when explicitly injected, or imports/returns live
+    ``pyautogui`` outside pytest when not explicitly disabled.
+    """
+    if disabled:
+        return None
+    if injected and pyautogui_mod is not None:
+        return pyautogui_mod
+    if os.environ.get("PYTEST_CURRENT_TEST"):
+        return None
+    if pyautogui_mod is not None:
+        return pyautogui_mod
+    try:
+        import pyautogui as _pyautogui
+
+        return _pyautogui
+    except Exception as exc:
+        if is_failsafe(exc):
+            raise
+        return None
+
+
 def check_failsafe(pyautogui_mod: Optional[Any] = None) -> None:
     """Invoke PyAutoGUI corner-slam fail-safe check when available and enabled.
 
@@ -82,24 +112,26 @@ def interruptible_sleep(
     sleep: Optional[Callable[[float], None]] = None,
     clock: Optional[Callable[[], float]] = None,
     chunk_seconds: float = 0.5,
+    max_chunk_seconds: float = MAX_SLEEP_CHUNK_SECONDS,
     pyautogui: Optional[Any] = None,
 ) -> tuple[float, bool]:
-    """Sleep up to ``seconds`` in chunks <= 1.0s, aborting promptly on kill or failsafe.
+    """Sleep up to ``seconds`` in chunks <= max_chunk_seconds (default 1.0s).
 
-    Returns ``(elapsed_slept, aborted_by_kill)``.
+    Aborts promptly on kill or failsafe. Returns ``(elapsed_slept, aborted_by_kill)``.
     Any ``FailSafeException`` raised by ``check_failsafe`` or ``sleep`` propagates uncaught.
     """
     duration = max(0.0, float(seconds))
-    chunk = min(max(0.01, float(chunk_seconds)), MAX_SLEEP_CHUNK_SECONDS)
+    chunk_cap = max(0.01, float(max_chunk_seconds))
+    chunk = min(max(0.01, float(chunk_seconds)), chunk_cap)
     sleep_fn = sleep if sleep is not None else time.sleep
+    use_clock = clock is not None or sleep is None or sleep is time.sleep
     clock_fn = clock if clock is not None else time.monotonic
 
     if duration <= 0.0:
         check_failsafe(pyautogui)
         return 0.0, is_killed(kill)
 
-    start_t = clock_fn()
-    deadline = start_t + duration
+    deadline = (clock_fn() + duration) if use_clock else 0.0
     elapsed = 0.0
     remaining = duration
 
@@ -107,10 +139,13 @@ def interruptible_sleep(
         check_failsafe(pyautogui)
         if is_killed(kill):
             return elapsed, True
-        clock_remaining = deadline - clock_fn()
-        if clock_remaining <= 1e-9:
-            break
-        step = min(remaining, clock_remaining, chunk)
+        if use_clock:
+            clock_remaining = deadline - clock_fn()
+            if clock_remaining <= 1e-9:
+                break
+            step = min(remaining, clock_remaining, chunk)
+        else:
+            step = min(remaining, chunk)
         sleep_fn(step)
         remaining -= step
         elapsed += step

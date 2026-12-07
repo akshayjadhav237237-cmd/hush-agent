@@ -13,6 +13,7 @@ Run one stage at a time so a failure points at exactly one thing:
 from __future__ import annotations
 
 import datetime
+import inspect
 import io
 import json
 import os
@@ -20,10 +21,11 @@ import shutil
 import sys
 import tempfile
 from dataclasses import asdict, dataclass
-from typing import Any, Callable
+from typing import Any, Callable, Optional
 
 from core.audit import redact
-from core.constants import AGENT_DIR, DEFAULT_MODEL, FALLBACK_MODEL
+from core.constants import AGENT_DIR, DEFAULT_MODEL, EXIT_FAILSAFE, EXIT_KILL, FALLBACK_MODEL
+from core.killswitch import is_failsafe, is_killed
 
 PASS, FAIL, SKIP = "PASS", "FAIL", "SKIP"
 STAGES = ("basic", "model", "chrome", "claude", "gemini", "antigravity")
@@ -41,6 +43,17 @@ def _ask(message: str) -> str:
     return input(f"\n>>> {message}\n    (press Enter when done) ")
 
 
+def _call_with_kill(fn: Callable[..., Any], *args: Any, kill: Optional[Any] = None, **kwargs: Any) -> Any:
+    """Invoke ``fn`` passing ``kill=kill`` only if its signature accepts ``kill``."""
+    try:
+        params = inspect.signature(fn).parameters
+        if "kill" in params or any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()):
+            return fn(*args, kill=kill, **kwargs)
+    except (TypeError, ValueError):
+        pass
+    return fn(*args, **kwargs)
+
+
 # --- basic -------------------------------------------------------------------
 def check_display() -> Result:
     from core.dpi import make_dpi_aware
@@ -51,6 +64,8 @@ def check_display() -> Result:
 
         w, h = pyautogui.size()
     except Exception as exc:
+        if is_failsafe(exc):
+            raise
         return Result("display", FAIL, f"pyautogui unavailable: {redact(str(exc), limit=200)}", "pip install pyautogui")
     detail = f"{status}; Python sees {w}x{h}"
     if sys.platform == "win32":
@@ -78,16 +93,20 @@ def check_clipboard() -> Result:
         return Result("clipboard", PASS if ok else FAIL, "round trip " + ("ok" if ok else "mismatch"),
                       "" if ok else "Close clipboard managers and retry.")
     except Exception as exc:
+        if is_failsafe(exc):
+            raise
         return Result("clipboard", FAIL, redact(str(exc), limit=200), "pip install pyperclip")
 
 
-def check_screenshot() -> Result:
+def check_screenshot(kill: Optional[Any] = None) -> Result:
+    if is_killed(kill):
+        return Result("screenshot", FAIL, "aborted by kill switch")
     try:
         from core.desktop_tools import DesktopTools
         from core.dpi import make_dpi_aware
 
         make_dpi_aware()
-        png = DesktopTools().screenshot_png()
+        png = _call_with_kill(DesktopTools, kill=kill).screenshot_png()
         from PIL import Image
 
         img = Image.open(io.BytesIO(png)).convert("L")
@@ -96,6 +115,8 @@ def check_screenshot() -> Result:
             return Result("screenshot", FAIL, "image is a flat colour", "Screen may be locked or capture blocked.")
         return Result("screenshot", PASS, f"{img.size[0]}x{img.size[1]} PNG captured")
     except Exception as exc:
+        if is_failsafe(exc):
+            raise
         return Result("screenshot", FAIL, redact(str(exc), limit=200), "Check pyautogui and Pillow are installed.")
 
 
@@ -121,12 +142,31 @@ def check_api_key() -> Result:
                   "" if ok else "set GEMINI_API_KEY=your_key (get one free at aistudio.google.com)")
 
 
-def basic() -> list[Result]:
-    return [check_display(), check_clipboard(), check_screenshot(), *check_tools(), check_api_key()]
+def basic(kill: Optional[Any] = None) -> list[Result]:
+    results: list[Result] = []
+    checks: list[Callable[[], Any]] = [
+        check_display,
+        check_clipboard,
+        lambda: check_screenshot(kill=kill),
+        check_tools,
+        check_api_key,
+    ]
+    for fn in checks:
+        if is_killed(kill):
+            results.append(Result("basic", FAIL, "aborted by kill switch"))
+            break
+        res = fn()
+        if isinstance(res, list):
+            results.extend(res)
+        else:
+            results.append(res)
+    return results
 
 
 # --- model -------------------------------------------------------------------
-def check_model() -> list[Result]:
+def check_model(kill: Optional[Any] = None) -> list[Result]:
+    if is_killed(kill):
+        return [Result("model", FAIL, "aborted by kill switch")]
     if not os.getenv("GEMINI_API_KEY"):
         return [Result("model", SKIP, "no GEMINI_API_KEY", "Set it first.")]
     from google import genai
@@ -177,30 +217,42 @@ def check_model() -> list[Result]:
 
 
 # --- browser -----------------------------------------------------------------
-def _driver() -> Any:
+def _driver(kill: Optional[Any] = None) -> Any:
     from core.browser_driver import BrowserDriver
 
-    return BrowserDriver(ask_human=_ask)
+    return BrowserDriver(ask_human=_ask, kill=kill)
 
 
-def check_chrome() -> list[Result]:
-    d = _driver()
+def check_chrome(kill: Optional[Any] = None) -> list[Result]:
+    if is_killed(kill):
+        return [Result("chrome CDP", FAIL, "aborted by kill switch")]
+    d = _call_with_kill(_driver, kill=kill)
     try:
         d.ensure_browser()
+        if is_killed(kill):
+            return [Result("chrome CDP", FAIL, "aborted by kill switch")]
         return [Result("chrome CDP", PASS, f"connected on port {d.port}, profile {d.profile_dir}")]
     except Exception as exc:
+        if is_failsafe(exc):
+            raise
         return [Result("chrome CDP", FAIL, redact(str(exc), limit=200),
                        "Close all Chrome windows using that profile, then retry. Make sure Playwright is installed.")]
     finally:
         d.close()
 
 
-def _check_chat(app: str) -> list[Result]:
-    d = _driver()
+def _check_chat(app: str, kill: Optional[Any] = None) -> list[Result]:
+    if is_killed(kill):
+        return [Result(f"{app} chat", FAIL, "aborted by kill switch")]
+    d = _call_with_kill(_driver, kill=kill)
     try:
         d.navigate_app(app)
+        if is_killed(kill):
+            return [Result(f"{app} chat", FAIL, "aborted by kill switch")]
         d.send_prompt(app, "Reply with the single word PONG and nothing else.")
         done = d.wait_done(app, timeout_seconds=180)
+        if is_killed(kill):
+            return [Result(f"{app} chat", FAIL, "aborted by kill switch")]
         page = d.navigate_app(app)
         text = d._latest_reply_text(page, d.selectors[app])
         ok = done and "pong" in text.lower()
@@ -208,64 +260,98 @@ def _check_chat(app: str) -> list[Result]:
         return [Result(f"{app} chat", PASS if ok else FAIL, f"reply: {excerpt!r}",
                        "" if ok else f"Run: python orchestrator.py --doctor-ui   (shows which {app} selectors are stale)")]
     except Exception as exc:
+        if is_failsafe(exc):
+            raise
         return [Result(f"{app} chat", FAIL, redact(str(exc), limit=200), f"Run: python orchestrator.py --doctor-ui")]
     finally:
         d.close()
 
 
+def check_claude(kill: Optional[Any] = None) -> list[Result]:
+    return _check_chat("claude", kill=kill)
+
+
+def check_gemini(kill: Optional[Any] = None) -> list[Result]:
+    return _check_chat("gemini", kill=kill)
+
+
 # --- antigravity -------------------------------------------------------------
-def check_antigravity() -> list[Result]:
+def check_antigravity(kill: Optional[Any] = None) -> list[Result]:
     from core.antigravity_driver import AntigravityDriver, find_antigravity_exe
     from core.desktop_tools import DesktopTools
     from core.dpi import make_dpi_aware
 
+    if is_killed(kill):
+        return [Result("antigravity", FAIL, "aborted by kill switch")]
     if not find_antigravity_exe():
         return [Result("antigravity", SKIP, "not installed", "Install Antigravity first.")]
     folder = tempfile.mkdtemp(prefix="hush-ag-")
     try:
         make_dpi_aware()
-        desk = DesktopTools()
-        ag = AntigravityDriver(desk, ask_human=_ask)
+        desk = _call_with_kill(DesktopTools, kill=kill)
+        ag = _call_with_kill(AntigravityDriver, desk, ask_human=_ask, kill=kill)
+        if is_killed(kill):
+            return [Result("antigravity prompt", FAIL, "aborted by kill switch")]
         ag.open_workspace(folder)
+        if is_killed(kill):
+            return [Result("antigravity prompt", FAIL, "aborted by kill switch")]
         _ask("Antigravity should now be open. Sign in if asked, and make sure the agent chat panel is visible.")
+        if is_killed(kill):
+            return [Result("antigravity prompt", FAIL, "aborted by kill switch")]
         ag.submit_prompt("Create a file named hello.txt in this folder containing exactly: hi")
         ag.wait_completion(folder, stable_seconds=15, timeout_seconds=240)
+        if is_killed(kill):
+            return [Result("antigravity prompt", FAIL, "aborted by kill switch")]
         made = os.path.isfile(os.path.join(folder, "hello.txt"))
         return [Result("antigravity prompt", PASS if made else FAIL,
                        "hello.txt was created" if made else "no file appeared",
                        "" if made else "Run: python orchestrator.py --calibrate  (re-record the agent input position), "
                                        "or approve any permission dialog in Antigravity.")]
     except Exception as exc:
+        if is_failsafe(exc):
+            raise
         return [Result("antigravity prompt", FAIL, redact(str(exc), limit=200), "Run: python orchestrator.py --calibrate")]
     finally:
         shutil.rmtree(folder, ignore_errors=True)
 
 
 # --- runner ------------------------------------------------------------------
-RUNNERS: dict[str, Callable[[], list[Result]]] = {
+RUNNERS: dict[str, Callable[..., list[Result]]] = {
     "basic": basic,
     "model": check_model,
     "chrome": check_chrome,
-    "claude": lambda: _check_chat("claude"),
-    "gemini": lambda: _check_chat("gemini"),
+    "claude": check_claude,
+    "gemini": check_gemini,
     "antigravity": check_antigravity,
 }
 
 
-def run_selftest(stage: str = "basic", out_dir: str | None = None) -> int:
+def run_selftest(stage: str = "basic", out_dir: str | None = None, kill: Optional[Any] = None) -> int:
     """Run the requested stage(s), print results, save JSON evidence. Returns 0 if nothing failed."""
     if stage != "all" and stage not in RUNNERS:
         print(f"Unknown stage '{stage}'. Choose from: {', '.join(RUNNERS)}, all")
         return 1
     stages = list(STAGES) if stage == "all" else [stage]
     results: list[Result] = []
+    aborted_exit: Optional[int] = None
     print("\n" + "=" * 70 + "\n HUSH SELF-TEST\n" + "=" * 70)
     for name in stages:
+        if is_killed(kill):
+            r = Result(name, FAIL, "aborted by kill switch")
+            print(f"\n--- {name} ---")
+            print(f"[{r.status}] {r.name}: {r.detail}")
+            results.append(r)
+            aborted_exit = EXIT_KILL
+            break
         print(f"\n--- {name} ---")
         try:
-            batch = RUNNERS[name]()
+            batch = _call_with_kill(RUNNERS[name], kill=kill)
         except Exception as exc:
-            batch = [Result(name, FAIL, f"crashed: {redact(str(exc), limit=200)}")]
+            if is_failsafe(exc):
+                batch = [Result(name, FAIL, f"aborted by failsafe: {redact(str(exc), limit=200)}")]
+                aborted_exit = EXIT_FAILSAFE
+            else:
+                batch = [Result(name, FAIL, f"crashed: {redact(str(exc), limit=200)}")]
         sanitized = [
             Result(r.name, r.status, redact(r.detail, limit=200), redact(r.hint, limit=200))
             for r in batch
@@ -275,6 +361,11 @@ def run_selftest(stage: str = "basic", out_dir: str | None = None) -> int:
             if r.hint and r.status != PASS:
                 print(f"       -> {r.hint}")
         results.extend(sanitized)
+        if aborted_exit is not None:
+            break
+        if is_killed(kill):
+            aborted_exit = EXIT_KILL
+            break
 
     failed = [r for r in results if r.status == FAIL]
     print("\n" + "-" * 70)
@@ -290,4 +381,6 @@ def run_selftest(stage: str = "basic", out_dir: str | None = None) -> int:
         print(f"Evidence saved: {path}")
     except OSError:
         pass
+    if aborted_exit is not None:
+        return aborted_exit
     return 1 if failed else 0

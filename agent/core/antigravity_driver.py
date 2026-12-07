@@ -10,7 +10,13 @@ from typing import Any, Callable, Optional
 
 from core.constants import EXIT_KILL
 from core.dpi import make_dpi_aware
-from core.killswitch import check_failsafe, interruptible_sleep, is_failsafe, is_killed
+from core.killswitch import (
+    check_failsafe,
+    interruptible_sleep,
+    is_failsafe,
+    is_killed,
+    resolve_live_pyautogui,
+)
 
 CALIBRATION_PATH = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config", "calibration.json"
@@ -61,6 +67,7 @@ class AntigravityDriver:
         kill: Optional[Any] = None,
         sleep: Optional[Callable[[float], None]] = None,
         clock: Optional[Callable[[], float]] = None,
+        pyautogui: Optional[Any] = None,
     ) -> None:
         self.desktop = desktop_tools
         self.ask_human = ask_human
@@ -68,6 +75,9 @@ class AntigravityDriver:
         self.kill = kill if kill is not None else getattr(desktop_tools, "kill", None)
         self._sleep = sleep
         self._clock = clock
+        self._pyautogui_disabled = pyautogui is False
+        self._pyautogui_injected = pyautogui is not None and pyautogui is not False
+        self._pyautogui_override = None if pyautogui is False else pyautogui
         self.calibration = load_calibration()
         self._workspace_dir: Optional[str] = None
         self._workspace_name: Optional[str] = None
@@ -85,9 +95,19 @@ class AntigravityDriver:
         return desktop_clock if callable(desktop_clock) else time.monotonic
 
     def _pyautogui(self) -> Optional[Any]:
-        if not getattr(self.desktop, "_pyautogui_injected", True):
+        if self._pyautogui_disabled:
             return None
-        return getattr(self.desktop, "pyautogui", None)
+        if self._pyautogui_injected:
+            return self._pyautogui_override
+        active_fn = getattr(self.desktop, "_active_pyautogui", None)
+        if callable(active_fn) and isinstance(getattr(self.desktop, "_pyautogui_injected", None), bool):
+            return active_fn()
+        desk_pya = getattr(self.desktop, "pyautogui", None)
+        return resolve_live_pyautogui(
+            desk_pya,
+            injected=(desk_pya is not None),
+            disabled=bool(getattr(self.desktop, "_pyautogui_disabled", False) is True),
+        )
 
     def _sleep_chunked(
         self,

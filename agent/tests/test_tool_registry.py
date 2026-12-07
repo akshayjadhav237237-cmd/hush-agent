@@ -326,6 +326,8 @@ def test_build_resume_message_supports_bootstrap_and_build_reports() -> None:
     assert "claude_bootstrap" in msg_boot
     assert "research prompt" in msg_boot
     assert "browser_send_artifact" in msg_boot
+    assert "antigravity_send_artifact" in msg_boot
+    assert "paste_artifact" not in msg_boot
 
     msg_rep = build_resume_message(
         "my app",
@@ -336,6 +338,11 @@ def test_build_resume_message_supports_bootstrap_and_build_reports() -> None:
     assert "build_report_1" in msg_rep
     assert "build prompt 2 for Antigravity" in msg_rep
     assert "Current phase: build" in msg_rep
+    assert "paste_artifact" not in msg_rep
+
+    msg_non_browser = build_resume_message("my app", ["research_prompt"], state=None, browser=False)
+    assert "Use paste_artifact instead of re-typing long text." in msg_non_browser
+    assert "browser_send_artifact" not in msg_non_browser
 
 
 def test_loop_phase_tracking_across_browser_antigravity_snapshot_tools(tmp_path: Any) -> None:

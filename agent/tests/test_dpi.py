@@ -268,3 +268,320 @@ def test_selftest_redacts_chat_excerpt_and_json_output(tmp_path, monkeypatch: py
     assert secret not in detail
     assert "[REDACTED]" in detail
     assert len(detail) <= 200
+
+
+def test_desktop_tools_click_physical_ignores_scaling_and_offsets() -> None:
+    """DesktopTools.click_physical(x, y) clicks raw physical coordinates without scaling or offsets."""
+    from PIL import Image
+
+    mock_pyautogui = MagicMock()
+    mock_pyautogui.screenshot.return_value = Image.new("RGB", (2560, 1440), color="blue")
+
+    dt = DesktopTools(
+        pyautogui=mock_pyautogui,
+        dpi_scale=1.5,
+        offset_x=-1920,
+        offset_y=200,
+    )
+    dt.screenshot_png()
+    assert dt._scale == 2.0
+
+    res = dt.click_physical(1050, 800)
+    assert res == "Clicked physical (1050,800)"
+    mock_pyautogui.click.assert_called_once_with(1050, 800)
+
+    dt_no_gui = DesktopTools(pyautogui=None)
+    dt_no_gui.pyautogui = None
+    assert dt_no_gui.click_physical(10, 20) == "pyautogui unavailable."
+
+
+def test_selftest_check_display_pass_and_mismatch(monkeypatch: pytest.MonkeyPatch) -> None:
+    """check_display() passes when pyautogui matches Windows metrics and fails on mismatch."""
+    import sys
+    import types
+    import core.dpi as dpi_mod
+    import core.selftest as st
+
+    monkeypatch.setattr(dpi_mod, "make_dpi_aware", lambda: "per-monitor DPI aware")
+
+    fake_pyautogui = types.SimpleNamespace(size=lambda: (1920, 1080))
+    monkeypatch.setitem(sys.modules, "pyautogui", fake_pyautogui)
+
+    fake_user32 = types.SimpleNamespace(GetSystemMetrics=lambda idx: 1920 if idx == 0 else 1080)
+    fake_ctypes = types.SimpleNamespace(windll=types.SimpleNamespace(user32=fake_user32))
+    monkeypatch.setitem(sys.modules, "ctypes", fake_ctypes)
+    monkeypatch.setattr(st.sys, "platform", "win32")
+
+    res_ok = st.check_display()
+    assert res_ok.status == st.PASS
+    assert "1920x1080" in res_ok.detail
+
+    # Mismatch with Windows metrics -> FAIL
+    fake_user32_mismatch = types.SimpleNamespace(GetSystemMetrics=lambda idx: 2560 if idx == 0 else 1440)
+    monkeypatch.setitem(
+        sys.modules,
+        "ctypes",
+        types.SimpleNamespace(windll=types.SimpleNamespace(user32=fake_user32_mismatch)),
+    )
+    res_fail = st.check_display()
+    assert res_fail.status == st.FAIL
+    assert "2560x1440" in res_fail.detail
+
+
+def test_selftest_check_clipboard_pass_and_fail(monkeypatch: pytest.MonkeyPatch) -> None:
+    """check_clipboard() verifies round-trip copy/paste using fake pyperclip."""
+    import sys
+    import types
+    import core.selftest as st
+
+    store = {"val": ""}
+    fake_pyperclip = types.SimpleNamespace(
+        copy=lambda text: store.__setitem__("val", text),
+        paste=lambda: store["val"],
+    )
+    monkeypatch.setitem(sys.modules, "pyperclip", fake_pyperclip)
+    assert st.check_clipboard().status == st.PASS
+
+    fake_pyperclip_bad = types.SimpleNamespace(copy=lambda text: None, paste=lambda: "wrong")
+    monkeypatch.setitem(sys.modules, "pyperclip", fake_pyperclip_bad)
+    assert st.check_clipboard().status == st.FAIL
+
+
+def test_selftest_check_screenshot_pass_and_flat(monkeypatch: pytest.MonkeyPatch) -> None:
+    """check_screenshot() calls make_dpi_aware() and detects non-flat vs flat images."""
+    import io
+    from PIL import Image, ImageDraw
+    import core.desktop_tools as dt_mod
+    import core.dpi as dpi_mod
+    import core.selftest as st
+
+    dpi_calls: list[str] = []
+    monkeypatch.setattr(dpi_mod, "make_dpi_aware", lambda: dpi_calls.append("dpi") or "ok")
+
+    varied = Image.new("RGB", (100, 50), (0, 0, 0))
+    ImageDraw.Draw(varied).rectangle([10, 10, 80, 40], fill=(255, 255, 255))
+    buf_ok = io.BytesIO()
+    varied.save(buf_ok, format="PNG")
+
+    class FakeDeskOk:
+        def __init__(self, kill=None) -> None:
+            self.kill = kill
+
+        def screenshot_png(self) -> bytes:
+            return buf_ok.getvalue()
+
+    monkeypatch.setattr(dt_mod, "DesktopTools", FakeDeskOk)
+    res_ok = st.check_screenshot()
+    assert res_ok.status == st.PASS
+    assert dpi_calls == ["dpi"]
+
+    flat = Image.new("RGB", (100, 50), (128, 128, 128))
+    buf_flat = io.BytesIO()
+    flat.save(buf_flat, format="PNG")
+
+    class FakeDeskFlat:
+        def __init__(self, kill=None) -> None:
+            pass
+
+        def screenshot_png(self) -> bytes:
+            return buf_flat.getvalue()
+
+    monkeypatch.setattr(dt_mod, "DesktopTools", FakeDeskFlat)
+    res_flat = st.check_screenshot()
+    assert res_flat.status == st.FAIL
+    assert "flat colour" in res_flat.detail
+
+
+def test_selftest_check_tools(monkeypatch: pytest.MonkeyPatch) -> None:
+    """check_tools() reports PASS/FAIL for chrome, antigravity, and graphify."""
+    import core.antigravity_driver as ag_mod
+    import core.browser_driver as bd_mod
+    import core.selftest as st
+
+    monkeypatch.setattr(bd_mod, "find_chrome_binary", lambda: r"C:\Fake\chrome.exe")
+    monkeypatch.setattr(ag_mod, "find_antigravity_exe", lambda: None)
+    monkeypatch.setattr(st.shutil, "which", lambda name: r"C:\Fake\graphify.exe" if name == "graphify" else None)
+
+    results = {r.name: r for r in st.check_tools()}
+    assert results["chrome installed"].status == st.PASS
+    assert results["antigravity installed"].status == st.FAIL
+    assert results["graphify installed"].status == st.PASS
+
+
+def test_selftest_check_model_skip_and_pass(monkeypatch: pytest.MonkeyPatch) -> None:
+    """check_model() skips without GEMINI_API_KEY and passes text/tool/vision with fake genai."""
+    import sys
+    import types
+    import core.selftest as st
+
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    skipped = st.check_model()
+    assert len(skipped) == 1 and skipped[0].status == st.SKIP
+
+    monkeypatch.setenv("GEMINI_API_KEY", "fake-key")
+
+    class FakeModels:
+        def generate_content(self, model: str, contents: object, config: object = None) -> object:
+            if config is not None:
+                part = types.SimpleNamespace(function_call=types.SimpleNamespace(name="echo"))
+                cand = types.SimpleNamespace(content=types.SimpleNamespace(parts=[part]))
+                return types.SimpleNamespace(candidates=[cand])
+            if isinstance(contents, list):
+                return types.SimpleNamespace(text="red")
+            return types.SimpleNamespace(text="OK")
+
+    class FakeClient:
+        def __init__(self, api_key: str) -> None:
+            self.models = FakeModels()
+
+    fake_types = types.SimpleNamespace(
+        Tool=lambda **kw: kw,
+        FunctionDeclaration=lambda **kw: kw,
+        GenerateContentConfig=lambda **kw: kw,
+        Part=types.SimpleNamespace(from_bytes=lambda **kw: kw),
+    )
+    fake_genai = types.SimpleNamespace(Client=FakeClient, types=fake_types)
+    fake_google = types.SimpleNamespace(genai=fake_genai)
+    monkeypatch.setitem(sys.modules, "google", fake_google)
+    monkeypatch.setitem(sys.modules, "google.genai", fake_genai)
+    monkeypatch.setitem(sys.modules, "google.genai.types", fake_types)
+
+    results = st.check_model()
+    assert len(results) == 3
+    assert all(r.status == st.PASS for r in results)
+
+
+def test_selftest_check_chrome_and_kill_propagation(monkeypatch: pytest.MonkeyPatch) -> None:
+    """check_chrome() passes kill=kill to BrowserDriver, closes driver, and handles errors."""
+    import core.selftest as st
+
+    seen: dict[str, object] = {"closed": False, "kill": None}
+
+    class FakeBrowser:
+        port = 9222
+        profile_dir = "fake-profile"
+
+        def ensure_browser(self) -> None:
+            pass
+
+        def close(self) -> None:
+            seen["closed"] = True
+
+    def fake_driver(kill=None) -> FakeBrowser:
+        seen["kill"] = kill
+        return FakeBrowser()
+
+    sentinel_kill = object()
+    monkeypatch.setattr(st, "_driver", fake_driver)
+    res = st.check_chrome(kill=sentinel_kill)
+    assert res[0].status == st.PASS
+    assert seen["kill"] is sentinel_kill
+    assert seen["closed"] is True
+
+
+def test_selftest_aborts_cleanly_on_kill_switch_and_failsafe(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """run_selftest() stops remaining stages and returns EXIT_KILL / EXIT_FAILSAFE on abort."""
+    from core.constants import EXIT_FAILSAFE, EXIT_KILL
+    import core.selftest as st
+
+    class FakeKill:
+        def __init__(self, initial: bool = False) -> None:
+            self.flag = initial
+
+        def is_set(self) -> bool:
+            return self.flag
+
+    class FailSafeException(Exception):
+        pass
+
+    # 1) Kill switch triggered mid-run after stage 1 -> stage 2 must not execute
+    kill = FakeKill(initial=False)
+    visited: list[str] = []
+
+    def stage_basic(kill=None):
+        visited.append("basic")
+        kill.flag = True
+        return [st.Result("basic", st.PASS, "ok")]
+
+    def stage_model(kill=None):
+        visited.append("model")
+        return [st.Result("model", st.PASS, "ok")]
+
+    monkeypatch.setitem(st.RUNNERS, "basic", stage_basic)
+    monkeypatch.setitem(st.RUNNERS, "model", stage_model)
+    code_kill = st.run_selftest("all", out_dir=str(tmp_path), kill=kill)
+    assert code_kill == EXIT_KILL
+    assert visited == ["basic"]
+
+    # 2) FailSafeException raised inside check_chrome propagates out of check_chrome
+    #    and aborts run_selftest("all") cleanly with EXIT_FAILSAFE
+    class FailingBrowser:
+        def ensure_browser(self) -> None:
+            raise FailSafeException("corner slam")
+
+        def close(self) -> None:
+            pass
+
+    monkeypatch.setattr(st, "_driver", lambda kill=None: FailingBrowser())
+    with pytest.raises(FailSafeException):
+        st.check_chrome()
+
+    visited_fs: list[str] = []
+    monkeypatch.setitem(st.RUNNERS, "basic", lambda kill=None: visited_fs.append("basic") or [st.Result("basic", st.PASS, "ok")])
+    monkeypatch.setitem(st.RUNNERS, "model", lambda kill=None: visited_fs.append("model") or [st.Result("model", st.PASS, "ok")])
+    monkeypatch.setitem(st.RUNNERS, "chrome", st.check_chrome)
+    monkeypatch.setitem(st.RUNNERS, "claude", lambda kill=None: visited_fs.append("claude") or [st.Result("claude", st.PASS, "ok")])
+
+    code_fs = st.run_selftest("all", out_dir=str(tmp_path))
+    assert code_fs == EXIT_FAILSAFE
+    assert visited_fs == ["basic", "model"]
+
+
+def test_selftest_check_antigravity_passes_kill_to_drivers(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """check_antigravity() passes kill=kill into DesktopTools and AntigravityDriver."""
+    import core.antigravity_driver as ag_mod
+    import core.desktop_tools as dt_mod
+    import core.dpi as dpi_mod
+    import core.selftest as st
+
+    ag_dir = tmp_path / "hush-ag-kill"
+    ag_dir.mkdir()
+    seen: dict[str, object] = {}
+
+    class FakeKill:
+        def is_set(self) -> bool:
+            return False
+
+    fake_kill = FakeKill()
+    monkeypatch.setattr(ag_mod, "find_antigravity_exe", lambda: "fake-agy.exe")
+    monkeypatch.setattr(st.tempfile, "mkdtemp", lambda prefix="": str(ag_dir))
+    monkeypatch.setattr(dpi_mod, "make_dpi_aware", lambda: "ok")
+    monkeypatch.setattr(st, "_ask", lambda msg: "")
+
+    class FakeDesktop:
+        def __init__(self, kill=None) -> None:
+            seen["desktop_kill"] = kill
+
+    class FakeAG:
+        def __init__(self, desk, ask_human=None, kill=None) -> None:
+            seen["ag_kill"] = kill
+
+        def open_workspace(self, folder: str) -> str:
+            return "ok"
+
+        def submit_prompt(self, prompt: str) -> str:
+            return "ok"
+
+        def wait_completion(self, folder: str, stable_seconds: int = 15, timeout_seconds: int = 240) -> bool:
+            with open(os.path.join(folder, "hello.txt"), "w", encoding="utf-8") as f:
+                f.write("hi")
+            return True
+
+    monkeypatch.setattr(dt_mod, "DesktopTools", FakeDesktop)
+    monkeypatch.setattr(ag_mod, "AntigravityDriver", FakeAG)
+
+    res = st.check_antigravity(kill=fake_kill)
+    assert res[0].status == st.PASS
+    assert seen["desktop_kill"] is fake_kill
+    assert seen["ag_kill"] is fake_kill
+    assert not os.path.exists(ag_dir)

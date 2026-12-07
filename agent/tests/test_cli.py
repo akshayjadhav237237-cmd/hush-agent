@@ -628,3 +628,63 @@ def test_main_demo_account_switch_declined(monkeypatch: pytest.MonkeyPatch) -> N
     with patch("builtins.input", return_value="no"):
         code = main(["an", "idea", "--demo", "--account-switch"])
         assert code == EXIT_ERROR
+
+
+def test_main_default_real_mode_wires_dpi_bootstrap_pipeline_and_genesis_seed(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify default real mode calls make_dpi_aware, saves claude_bootstrap, uses default load_pipeline, and seeds AuditLog."""
+    import json
+    from core.artifacts import load_artifact
+    from core.audit import INITIAL_PREV_HASH, verify_chain
+    from core.pipeline import default_pipeline
+
+    fake_runs = str(tmp_path / "runs")
+    monkeypatch.setattr("core.cli.RUNS_DIR", fake_runs)
+    monkeypatch.setattr("core.constants.RUNS_DIR", fake_runs)
+    monkeypatch.setenv("PROJECT_DIR", str(tmp_path / "project"))
+
+    sentinel_pipe = default_pipeline()
+    sentinel_pipe["stages"][0]["instructions"] = (
+        "DEFAULT_PIPELINE_SENTINEL: call browser_send_artifact(app=\"claude\", artifact_name=\"claude_bootstrap\")"
+    )
+    mock_browser = MagicMock()
+    mock_ag = MagicMock()
+
+    with patch("core.dpi.make_dpi_aware", return_value="per-monitor DPI aware") as mock_dpi, \
+         patch("core.pipeline.load_pipeline", return_value=sentinel_pipe) as mock_load_pipe, \
+         patch("core.browser_driver.BrowserDriver", return_value=mock_browser) as mock_browser_cls, \
+         patch("core.antigravity_driver.AntigravityDriver", return_value=mock_ag) as mock_ag_cls, \
+         patch("core.loop.run_loop", return_value=EXIT_OK) as mock_loop:
+        code = main(
+            ["Build an app"],
+            model_factory=lambda **kw: FakeModel(),
+            desktop_factory=lambda **kw: FakeDesktop(),
+        )
+
+    assert code == EXIT_OK
+    mock_dpi.assert_called_once()
+    mock_load_pipe.assert_called_once_with()
+    mock_browser_cls.assert_called_once()
+    mock_ag_cls.assert_called_once()
+    mock_browser.close.assert_called_once()
+
+    ctx = mock_loop.call_args[0][0]
+    first_msg = mock_loop.call_args[0][4]
+    assert ctx.mode == "real"
+    assert ctx.browser is mock_browser
+    assert ctx.antigravity is mock_ag
+    assert "DEFAULT_PIPELINE_SENTINEL" in first_msg
+    assert "claude_bootstrap" in first_msg
+
+    bootstrap_text = load_artifact(ctx.run_dir, "claude_bootstrap")
+    assert bootstrap_text is not None and "Build an app" in bootstrap_text
+
+    audit_file = os.path.join(ctx.run_dir, "audit.jsonl")
+    seed_file = os.path.join(ctx.run_dir, "audit.seed")
+    assert os.path.isfile(audit_file)
+    assert os.path.isfile(seed_file)
+    with open(audit_file, "r", encoding="utf-8") as f:
+        first_entry = json.loads(f.readline())
+    assert first_entry["prev"] != INITIAL_PREV_HASH
+    assert verify_chain(audit_file) == (True, 1, None)
