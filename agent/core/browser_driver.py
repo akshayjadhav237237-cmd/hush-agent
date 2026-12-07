@@ -315,7 +315,7 @@ class BrowserDriver:
         return False
 
     def get_reply(self, app: str, run_dir: str, artifact_name: str) -> tuple[str, str]:
-        """Extract latest response text, redact sensitive tokens, and store as artifact."""
+        """Extract latest response text, store full reply as artifact, and log redacted preview."""
         page = self.navigate_app(app)
         app_cfg = self.selectors.get(app.lower(), {})
 
@@ -333,10 +333,16 @@ class BrowserDriver:
         if not reply_text:
             raise RuntimeError(f"No reply text found in {app} window.")
 
-        # Redact any credentials that might appear
-        cleaned = redact(reply_text)
-        art_path = save_artifact(run_dir, artifact_name, cleaned)
-        summary = f"Retrieved {len(cleaned)} characters from {app} and saved to artifact '{artifact_name}'."
+        art_path = save_artifact(run_dir, artifact_name, reply_text)
+        if self.audit:
+            self.audit.log(
+                "browser_get_reply",
+                app=app,
+                artifact=artifact_name,
+                chars=len(reply_text),
+                preview=redact(reply_text, limit=200),
+            )
+        summary = f"Retrieved {len(reply_text)} characters from {app} and saved to artifact '{artifact_name}'."
         return summary, art_path
 
     def select_mode(self, app: str, mode: str) -> str:

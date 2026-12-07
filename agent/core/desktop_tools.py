@@ -5,10 +5,11 @@ import io
 import time
 from typing import Any, Callable, Optional
 
+from core.constants import SHOT_WIDTH
+from core.dpi import screenshot_to_screen
 from core.killswitch import is_failsafe
 from core.types import ToolFunc
 
-SHOT_WIDTH: int = 1280
 MAX_READ_CLIPBOARD_CHARS: int = 4000
 MAX_PASTE_TEXT_CHARS: int = 2000
 MAX_WAIT_SECONDS: int = 120
@@ -38,6 +39,9 @@ class DesktopTools:
         sleep: Callable[[float], None] = time.sleep,
         kill: Optional[Any] = None,
         enforce_escalation: bool = False,
+        dpi_scale: float = 1.0,
+        offset_x: int = 0,
+        offset_y: int = 0,
     ) -> None:
         """Initialize desktop tools with optional injected dependencies."""
         if pyautogui is None:
@@ -82,6 +86,11 @@ class DesktopTools:
         self.kill = kill
         self.enforce_escalation = enforce_escalation
         self._scale: float = 1.0
+        self._dpi_scale: float = dpi_scale
+        self._offset_x: int = offset_x
+        self._offset_y: int = offset_y
+        self._screen_size: Optional[tuple[int, int]] = None
+        self._shot_size: Optional[tuple[int, int]] = None
 
     def clipboard_full(self) -> str:
         """Return complete unfiltered clipboard content."""
@@ -110,6 +119,8 @@ class DesktopTools:
         w, h = img.size
         self._scale = w / SHOT_WIDTH
         new_h = int(h / self._scale)
+        self._screen_size = (w, h)
+        self._shot_size = (SHOT_WIDTH, new_h)
         resized = img.resize((SHOT_WIDTH, new_h))
         buf = io.BytesIO()
         resized.save(buf, format="PNG")
@@ -171,12 +182,38 @@ class DesktopTools:
         self.pyautogui.hotkey(*parts)
         return f"Pressed {keys}"
 
+    def _to_screen_coords(self, x: int | float, y: int | float) -> tuple[int, int]:
+        """Convert screenshot-space coordinates to physical screen coordinates."""
+        if (
+            self._screen_size is not None
+            and self._shot_size is not None
+            and self._scale == self._screen_size[0] / self._shot_size[0]
+        ):
+            return screenshot_to_screen(
+                x,
+                y,
+                dpi_scale=self._dpi_scale,
+                screenshot_width=self._shot_size[0],
+                screenshot_height=self._shot_size[1],
+                screen_width=self._screen_size[0],
+                screen_height=self._screen_size[1],
+                offset_x=self._offset_x,
+                offset_y=self._offset_y,
+            )
+        return screenshot_to_screen(
+            x,
+            y,
+            scale=self._scale,
+            dpi_scale=self._dpi_scale,
+            offset_x=self._offset_x,
+            offset_y=self._offset_y,
+        )
+
     def click(self, x: int, y: int) -> str:
         """Click at scaled coordinates."""
         if self.pyautogui is None:
             return "pyautogui unavailable."
-        scaled_x = int(x * self._scale)
-        scaled_y = int(y * self._scale)
+        scaled_x, scaled_y = self._to_screen_coords(x, y)
         self.pyautogui.click(scaled_x, scaled_y)
         return f"Clicked ({x},{y})"
 

@@ -16,6 +16,7 @@ from typing import Any, Optional
 from core.constants import AGENT_DIR
 
 PIPELINE_PATH: str = os.path.join(AGENT_DIR, "config", "pipeline.json")
+PIPELINE_DEFAULT_PATH: str = os.path.join(AGENT_DIR, "config", "pipeline.default.json")
 
 MAX_STAGES: int = 20
 MAX_TEXT: int = 4000
@@ -312,21 +313,38 @@ def validate_pipeline(data: Any) -> dict[str, Any]:
     return {"version": 1, "max_build_rounds": rounds, "stages": stages}
 
 
-def load_pipeline(path: Optional[str] = None) -> dict[str, Any]:
-    """Load the saved pipeline, falling back to the default if missing or invalid."""
-    target = path or PIPELINE_PATH
+def _load_pipeline_file(target: str) -> dict[str, Any]:
+    """Read, parse, and validate a pipeline JSON file."""
     try:
         with open(target, "r", encoding="utf-8") as f:
-            return validate_pipeline(json.load(f))
-    except (OSError, ValueError):
-        return default_pipeline()
+            raw = json.load(f)
+    except OSError as exc:
+        raise PipelineError(f"Cannot read pipeline file '{target}': {exc}") from exc
+    except json.JSONDecodeError as exc:
+        raise PipelineError(f"Invalid JSON in pipeline file '{target}': {exc}") from exc
+    return validate_pipeline(raw)
+
+
+def load_pipeline(path: Optional[str] = None) -> dict[str, Any]:
+    """Load a pipeline from an explicit path, user override, tracked default, or built-in default."""
+    if path is not None:
+        return _load_pipeline_file(path)
+    if os.path.lexists(PIPELINE_PATH):
+        return _load_pipeline_file(PIPELINE_PATH)
+    if os.path.lexists(PIPELINE_DEFAULT_PATH):
+        return _load_pipeline_file(PIPELINE_DEFAULT_PATH)
+    return default_pipeline()
 
 
 def save_pipeline(data: Any, path: Optional[str] = None) -> dict[str, Any]:
     """Validate then atomically persist a pipeline. Returns the normalized pipeline."""
     clean = validate_pipeline(data)
-    target = path or PIPELINE_PATH
-    os.makedirs(os.path.dirname(target), exist_ok=True)
+    target = PIPELINE_PATH if path is None else path
+    if os.path.abspath(target) == os.path.abspath(PIPELINE_DEFAULT_PATH):
+        raise PipelineError("Cannot overwrite the read-only default pipeline file.")
+    parent = os.path.dirname(target)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
     tmp = target + ".tmp"
     with open(tmp, "w", encoding="utf-8", newline="\n") as f:
         json.dump(clean, f, indent=2)

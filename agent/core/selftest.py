@@ -22,6 +22,7 @@ import tempfile
 from dataclasses import asdict, dataclass
 from typing import Any, Callable
 
+from core.audit import redact
 from core.constants import AGENT_DIR, DEFAULT_MODEL, FALLBACK_MODEL
 
 PASS, FAIL, SKIP = "PASS", "FAIL", "SKIP"
@@ -50,7 +51,7 @@ def check_display() -> Result:
 
         w, h = pyautogui.size()
     except Exception as exc:
-        return Result("display", FAIL, f"pyautogui unavailable: {exc}", "pip install pyautogui")
+        return Result("display", FAIL, f"pyautogui unavailable: {redact(str(exc), limit=200)}", "pip install pyautogui")
     detail = f"{status}; Python sees {w}x{h}"
     if sys.platform == "win32":
         try:
@@ -77,13 +78,15 @@ def check_clipboard() -> Result:
         return Result("clipboard", PASS if ok else FAIL, "round trip " + ("ok" if ok else "mismatch"),
                       "" if ok else "Close clipboard managers and retry.")
     except Exception as exc:
-        return Result("clipboard", FAIL, str(exc), "pip install pyperclip")
+        return Result("clipboard", FAIL, redact(str(exc), limit=200), "pip install pyperclip")
 
 
 def check_screenshot() -> Result:
     try:
         from core.desktop_tools import DesktopTools
+        from core.dpi import make_dpi_aware
 
+        make_dpi_aware()
         png = DesktopTools().screenshot_png()
         from PIL import Image
 
@@ -93,7 +96,7 @@ def check_screenshot() -> Result:
             return Result("screenshot", FAIL, "image is a flat colour", "Screen may be locked or capture blocked.")
         return Result("screenshot", PASS, f"{img.size[0]}x{img.size[1]} PNG captured")
     except Exception as exc:
-        return Result("screenshot", FAIL, str(exc), "Check pyautogui and Pillow are installed.")
+        return Result("screenshot", FAIL, redact(str(exc), limit=200), "Check pyautogui and Pillow are installed.")
 
 
 def check_tools() -> list[Result]:
@@ -146,7 +149,7 @@ def check_model() -> list[Result]:
             working = name
             break
         except Exception as exc:
-            out.append(Result(f"model text ({name})", FAIL, str(exc)[:200],
+            out.append(Result(f"model text ({name})", FAIL, redact(str(exc), limit=200),
                               "Check the model name (GEMMA_MODEL env var) and that your key can use it."))
     if not working:
         return out
@@ -159,17 +162,17 @@ def check_model() -> list[Result]:
         out.append(Result("model tool calls", PASS if calls else FAIL, "function call returned" if calls else "no function call",
                           "" if calls else "This model may not support tool calling; set GEMMA_MODEL to one that does."))
     except Exception as exc:
-        out.append(Result("model tool calls", FAIL, str(exc)[:200]))
+        out.append(Result("model tool calls", FAIL, redact(str(exc), limit=200)))
 
     try:
         resp = client.models.generate_content(model=working, contents=[
             types.Part.from_bytes(data=red.getvalue(), mime_type="image/png"),
             "What single colour fills this image? Answer with one word."])
         text = (resp.text or "").strip().lower()
-        out.append(Result("model vision", PASS if "red" in text else FAIL, f"answered: {text[:40]!r}",
+        out.append(Result("model vision", PASS if "red" in text else FAIL, f"answered: {redact(text, limit=40)!r}",
                           "" if "red" in text else "Model may not accept images; Hush needs vision."))
     except Exception as exc:
-        out.append(Result("model vision", FAIL, str(exc)[:200]))
+        out.append(Result("model vision", FAIL, redact(str(exc), limit=200)))
     return out
 
 
@@ -186,7 +189,7 @@ def check_chrome() -> list[Result]:
         d.ensure_browser()
         return [Result("chrome CDP", PASS, f"connected on port {d.port}, profile {d.profile_dir}")]
     except Exception as exc:
-        return [Result("chrome CDP", FAIL, str(exc)[:300],
+        return [Result("chrome CDP", FAIL, redact(str(exc), limit=200),
                        "Close all Chrome windows using that profile, then retry. Make sure Playwright is installed.")]
     finally:
         d.close()
@@ -201,10 +204,11 @@ def _check_chat(app: str) -> list[Result]:
         page = d.navigate_app(app)
         text = d._latest_reply_text(page, d.selectors[app])
         ok = done and "pong" in text.lower()
-        return [Result(f"{app} chat", PASS if ok else FAIL, f"reply: {text.strip()[:60]!r}",
+        excerpt = redact(text.strip(), limit=200)
+        return [Result(f"{app} chat", PASS if ok else FAIL, f"reply: {excerpt!r}",
                        "" if ok else f"Run: python orchestrator.py --doctor-ui   (shows which {app} selectors are stale)")]
     except Exception as exc:
-        return [Result(f"{app} chat", FAIL, str(exc)[:300], f"Run: python orchestrator.py --doctor-ui")]
+        return [Result(f"{app} chat", FAIL, redact(str(exc), limit=200), f"Run: python orchestrator.py --doctor-ui")]
     finally:
         d.close()
 
@@ -213,13 +217,15 @@ def _check_chat(app: str) -> list[Result]:
 def check_antigravity() -> list[Result]:
     from core.antigravity_driver import AntigravityDriver, find_antigravity_exe
     from core.desktop_tools import DesktopTools
+    from core.dpi import make_dpi_aware
 
     if not find_antigravity_exe():
         return [Result("antigravity", SKIP, "not installed", "Install Antigravity first.")]
     folder = tempfile.mkdtemp(prefix="hush-ag-")
-    desk = DesktopTools()
-    ag = AntigravityDriver(desk, ask_human=_ask)
     try:
+        make_dpi_aware()
+        desk = DesktopTools()
+        ag = AntigravityDriver(desk, ask_human=_ask)
         ag.open_workspace(folder)
         _ask("Antigravity should now be open. Sign in if asked, and make sure the agent chat panel is visible.")
         ag.submit_prompt("Create a file named hello.txt in this folder containing exactly: hi")
@@ -230,7 +236,9 @@ def check_antigravity() -> list[Result]:
                        "" if made else "Run: python orchestrator.py --calibrate  (re-record the agent input position), "
                                        "or approve any permission dialog in Antigravity.")]
     except Exception as exc:
-        return [Result("antigravity prompt", FAIL, str(exc)[:300], "Run: python orchestrator.py --calibrate")]
+        return [Result("antigravity prompt", FAIL, redact(str(exc), limit=200), "Run: python orchestrator.py --calibrate")]
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 # --- runner ------------------------------------------------------------------
@@ -257,12 +265,16 @@ def run_selftest(stage: str = "basic", out_dir: str | None = None) -> int:
         try:
             batch = RUNNERS[name]()
         except Exception as exc:
-            batch = [Result(name, FAIL, f"crashed: {exc}")]
-        for r in batch:
+            batch = [Result(name, FAIL, f"crashed: {redact(str(exc), limit=200)}")]
+        sanitized = [
+            Result(r.name, r.status, redact(r.detail, limit=200), redact(r.hint, limit=200))
+            for r in batch
+        ]
+        for r in sanitized:
             print(f"[{r.status}] {r.name}: {r.detail}")
             if r.hint and r.status != PASS:
                 print(f"       -> {r.hint}")
-        results.extend(batch)
+        results.extend(sanitized)
 
     failed = [r for r in results if r.status == FAIL]
     print("\n" + "-" * 70)
