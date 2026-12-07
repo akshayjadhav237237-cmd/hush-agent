@@ -5,6 +5,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import time
 from typing import Any, Callable, Optional
 from urllib.parse import urlparse
@@ -12,6 +13,7 @@ from urllib.parse import urlparse
 from core.artifacts import save_artifact
 from core.audit import redact
 from core.killswitch import interruptible_sleep, is_failsafe, is_killed
+from core.process_tracker import ProcessTracker
 
 DEFAULT_PROFILE_DIR = os.path.expandvars(r"%LOCALAPPDATA%\Hush\chrome-profile")
 DEFAULT_PORT = 9222
@@ -56,6 +58,7 @@ class BrowserDriver:
         kill: Optional[Any] = None,
         sleep: Optional[Callable[[float], None]] = None,
         clock: Optional[Callable[[], float]] = None,
+        process_tracker: Optional[ProcessTracker] = None,
     ) -> None:
         self.profile_dir = profile_dir
         self.port = port
@@ -74,6 +77,17 @@ class BrowserDriver:
         self._awaiting_reply: dict[str, bool] = {}
         self._completed_wait: dict[str, bool] = {}
         self._last_matched_selector: Optional[str] = None
+        if process_tracker is not None:
+            self._tracker = process_tracker
+            if kill is not None:
+                self._tracker.attach_killswitch(kill)
+        else:
+            self._tracker = ProcessTracker(
+                kill=kill,
+                audit=audit,
+                sleep=lambda dt: self._sleep_fn()(dt),
+                clock=lambda: self._clock_fn()(),
+            )
 
     def _sleep_fn(self) -> Callable[[float], None]:
         return self._sleep if self._sleep is not None else time.sleep
@@ -81,10 +95,47 @@ class BrowserDriver:
     def _clock_fn(self) -> Callable[[], float]:
         return self._clock if self._clock is not None else time.time
 
+    def __enter__(self) -> BrowserDriver:
+        self._tracker.__enter__()
+        return self
+
+    def __exit__(
+        self,
+        exc_type: Optional[type[BaseException]],
+        exc_val: Optional[BaseException],
+        exc_tb: Any,
+    ) -> bool:
+        if exc_val is not None:
+            reason = "failsafe" if is_failsafe(exc_val) else "exception"
+        elif is_killed(self.kill):
+            reason = "kill_switch"
+        else:
+            reason = "normal_exit"
+        self.close(reason=reason)
+        return False
+
     def ensure_browser(self) -> Any:
         """Launch dedicated Chrome instance bound to 127.0.0.1 and connect over CDP."""
-        if self._browser is not None:
-            return self._browser
+        if self._browser is not None or self._proc is not None:
+            proc_exited = self._proc is not None and self._proc.poll() is not None
+            is_conn_fn = (
+                getattr(self._browser, "is_connected", None)
+                if self._browser is not None
+                else None
+            )
+            browser_disconnected = (
+                self._browser is None
+                or (callable(is_conn_fn) and not is_conn_fn())
+            )
+            if proc_exited or browser_disconnected:
+                self.close(reason="stale_reconnect")
+            else:
+                return self._browser
+
+        if is_killed(self.kill):
+            if self.audit:
+                self.audit.log("browser_launch_aborted_kill")
+            raise RuntimeError("Browser launch aborted by kill switch.")
 
         chrome_exe = find_chrome_binary()
         if not chrome_exe:
@@ -100,46 +151,95 @@ class BrowserDriver:
             "--remote-debugging-address=127.0.0.1",
             "--no-first-run",
             "--no-default-browser-check",
+            "--hide-crash-restore-bubble",
             "about:blank",
         ]
-        self._proc = subprocess.Popen(cmd)
-        time.sleep(1.5)
+        popen_kwargs: dict[str, Any] = {}
+        own_pgroup = False
+        if sys.platform == "win32":
+            new_group_flag = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+            if new_group_flag:
+                popen_kwargs["creationflags"] = new_group_flag
+                own_pgroup = True
+        else:
+            popen_kwargs["start_new_session"] = True
+            own_pgroup = True
 
         try:
+            self._proc = subprocess.Popen(cmd, **popen_kwargs)
+            self._tracker.track(self._proc, label="chrome", own_pgroup=own_pgroup)
+
+            _, aborted = interruptible_sleep(
+                1.5,
+                kill=self.kill,
+                sleep=self._sleep_fn(),
+                clock=self._clock_fn(),
+                chunk_seconds=0.25,
+            )
+            if aborted or is_killed(self.kill):
+                raise RuntimeError("Browser startup aborted by kill switch.")
+
             from playwright.sync_api import sync_playwright
+
             self._playwright = sync_playwright().start()
-            self._browser = self._playwright.chromium.connect_over_cdp(f"http://127.0.0.1:{self.port}")
+            self._browser = self._playwright.chromium.connect_over_cdp(
+                f"http://127.0.0.1:{self.port}"
+            )
             return self._browser
-        except Exception:
-            self.close()
+        except BaseException as exc:
+            reason = (
+                "failsafe"
+                if is_failsafe(exc)
+                else ("kill_switch" if is_killed(self.kill) else "startup_error")
+            )
+            self.close(reason=reason)
             raise
 
-    def close(self) -> None:
-        """Close browser CDP connection and terminate dedicated process."""
+    def close(self, reason: str = "close") -> None:
+        """Close browser CDP connection and terminate ONLY tracked dedicated process tree."""
+        failsafe_exc: Optional[BaseException] = None
+
         if self._browser is not None:
             try:
                 self._browser.close()
-            except Exception:
-                pass
-            self._browser = None
+            except BaseException as exc:
+                if is_failsafe(exc) and failsafe_exc is None:
+                    failsafe_exc = exc
+            finally:
+                self._browser = None
 
         if self._playwright is not None:
             try:
                 self._playwright.stop()
-            except Exception:
-                pass
-            self._playwright = None
+            except BaseException as exc:
+                if is_failsafe(exc) and failsafe_exc is None:
+                    failsafe_exc = exc
+            finally:
+                self._playwright = None
 
-        if self._proc is not None:
-            try:
-                self._proc.terminate()
-                self._proc.wait(timeout=2)
-            except Exception:
+        proc = self._proc
+        self._proc = None
+        try:
+            tracked_pids = self._tracker.tracked_pids
+            proc_pid = getattr(proc, "pid", None) if proc is not None else None
+            proc_was_tracked = (
+                isinstance(proc_pid, int)
+                and not isinstance(proc_pid, bool)
+                and proc_pid in tracked_pids
+            )
+            self._tracker.close(reason=reason)
+            if proc is not None and not proc_was_tracked:
                 try:
-                    self._proc.kill()
+                    proc.terminate()
+                    proc.wait(timeout=2)
                 except Exception:
-                    pass
-            self._proc = None
+                    try:
+                        proc.kill()
+                    except Exception:
+                        pass
+        finally:
+            if failsafe_exc is not None:
+                raise failsafe_exc
 
     @staticmethod
     def _url_matches_target(page_url: Any, target_url: str) -> bool:
@@ -790,19 +890,21 @@ def run_doctor_ui() -> int:
     driver = BrowserDriver()
     selectors = load_selectors()
 
-    try:
-        driver.ensure_browser()
-    except Exception as exc:
-        print(f"[FAIL] Could not launch Chrome or connect via CDP: {exc}")
-        return 1
-
-    print(f"Connected to dedicated Chrome on 127.0.0.1:{driver.port}")
-    print(f"Profile: {driver.profile_dir}\n")
-
     total_selectors = 0
     valid_selectors = 0
 
     try:
+        try:
+            driver.ensure_browser()
+        except Exception as exc:
+            if is_failsafe(exc):
+                raise
+            print(f"[FAIL] Could not launch Chrome or connect via CDP: {exc}")
+            return 1
+
+        print(f"Connected to dedicated Chrome on 127.0.0.1:{driver.port}")
+        print(f"Profile: {driver.profile_dir}\n")
+
         for app, cfg in selectors.items():
             url = cfg.get("url", "")
             print(f"--- Checking {app.upper()} ({url}) ---")
