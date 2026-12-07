@@ -4,8 +4,10 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Callable, Optional
 
 from core.artifacts import load_artifact, save_artifact
+from core.audit import redact
 from core.graph_tools import GraphTools
 from core.shell_tool import make_run_cmd
+from core.tool_schema import LOOP_HANDLED_TOOL_NAMES
 
 if TYPE_CHECKING:
     from core.types import Desktop, RunContext, ToolFunc
@@ -23,8 +25,8 @@ def build_registry(ctx: RunContext, desktop: Desktop) -> dict[str, ToolFunc]:
     registry.update(desktop.funcs())
 
     # Ensure loop-handled tools are excluded even if Desktop exposes them
-    registry.pop("screenshot", None)
-    registry.pop("finish", None)
+    for loop_tool in LOOP_HANDLED_TOOL_NAMES:
+        registry.pop(loop_tool, None)
 
     # 2. Shell tool confined to project_dir
     registry["run_cmd"] = make_run_cmd(ctx.project_dir)
@@ -109,14 +111,14 @@ def build_registry(ctx: RunContext, desktop: Desktop) -> dict[str, ToolFunc]:
             return "Generation completed." if done else "Timed out waiting for completion."
 
         def _browser_get_reply(app: str, artifact_name: str) -> str:
-            summary, path = browser_inst.get_reply(app, ctx.run_dir, artifact_name)
+            summary, _path = browser_inst.get_reply(app, ctx.run_dir, artifact_name)
             text = load_artifact(ctx.run_dir, artifact_name) or ""
             # Code-enforced escalation: Claude asked for a human decision.
             if text.lstrip().upper().startswith("NEEDS_HUMAN"):
-                question = text.strip()[:500]
+                question = redact(text.strip(), limit=500)
                 reply = ctx.notifier.ask_human(f"Claude needs a human decision: {question}")
                 return f"{summary} Claude flagged NEEDS_HUMAN. {reply}"
-            preview = text.strip().replace("\n", " ")[:300]
+            preview = redact(text.strip().replace("\n", " "), limit=300)
             return f"{summary} Starts with: {preview}"
 
         def _browser_select_mode(app: str, mode: str) -> str:

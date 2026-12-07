@@ -382,3 +382,249 @@ def test_main_unknown_provider_bypassing_parse_args(tmp_path: Any, monkeypatch: 
         assert code == EXIT_ERROR
         captured = capsys.readouterr()
         assert "Error: Unknown provider 'invalid_provider'" in captured.out
+
+
+# --- PR #11 / R8 CLI Validation, Genesis Seed, DPI, Plan-Only, and Kill Wiring Tests ---
+
+
+def test_help_includes_selftest_and_pr11_flags(capsys: pytest.CaptureFixture[str]) -> None:
+    """Verify --help documents --selftest stages and all PR #11 flags clearly."""
+    with pytest.raises(SystemExit) as exc_info:
+        main(["--help"])
+    assert exc_info.value.code == 0
+    out = " ".join(capsys.readouterr().out.split())
+    for flag in ("--doctor", "--doctor-ui", "--calibrate", "--plan-only", "--pipeline", "--selftest"):
+        assert flag in out
+    for stage in ("basic", "model", "chrome", "claude", "gemini", "antigravity", "all"):
+        assert stage in out
+    assert "pipeline.default.json" in out
+    assert "pipeline.json" in out
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["--unknown-flag"],
+        ["--selftest", "invalid-stage"],
+        ["--selftest", "--demo"],
+        ["--selftest", "--resume"],
+        ["--selftest", "--doctor"],
+        ["--calibrate", "--demo"],
+        ["--doctor", "--demo"],
+        ["--doctor-ui", "--resume"],
+        ["an", "idea", "--account-switch"],
+        ["an", "idea", "--max-steps", "0"],
+    ],
+)
+def test_invalid_and_conflicting_cli_flags_fail_nonzero(
+    argv: list[str], capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Verify unknown flags, invalid selftest stage, and conflicting flags fail with EXIT_ERROR."""
+    code = main(argv)
+    assert code == EXIT_ERROR
+    captured = capsys.readouterr()
+    assert (captured.out + captured.err).strip() != ""
+
+
+def test_selftest_invalid_stage_bypassing_parse_args(capsys: pytest.CaptureFixture[str]) -> None:
+    """Verify invalid --selftest stage fails early even if parse_args is bypassed."""
+    fake_args = MagicMock(
+        demo=False,
+        provider="gemma",
+        model=None,
+        doctor=False,
+        doctor_ui=False,
+        calibrate=False,
+        selftest="bogus",
+        resume=None,
+        plan_only=False,
+        account_switch=False,
+        max_steps=10,
+        idea=["test"],
+        log_text=False,
+    )
+    with patch("core.cli.parse_args", return_value=fake_args):
+        code = main(["--selftest", "bogus"])
+        assert code == EXIT_ERROR
+        assert "Unknown --selftest stage 'bogus'" in capsys.readouterr().out
+
+
+def test_selftest_is_opt_in_and_never_runs_on_normal_invocation(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify run_selftest is never invoked during normal CLI runs and runs only when --selftest is given."""
+    fake_runs = str(tmp_path / "runs")
+    monkeypatch.setattr("core.cli.RUNS_DIR", fake_runs)
+    monkeypatch.setattr("core.constants.RUNS_DIR", fake_runs)
+
+    with patch("core.selftest.run_selftest") as mock_selftest, \
+         patch("core.loop.run_loop", return_value=EXIT_OK):
+        code = main(
+            ["build", "app", "--demo"],
+            model_factory=lambda **kw: FakeModel(),
+            desktop_factory=lambda **kw: FakeDesktop(),
+        )
+        assert code == EXIT_OK
+        mock_selftest.assert_not_called()
+
+    with patch("core.dpi.make_dpi_aware", return_value="dpi-ok") as mock_dpi, \
+         patch("core.selftest.run_selftest", return_value=0) as mock_selftest:
+        code = main(["--selftest", "model"])
+        assert code == EXIT_SUCCESS
+        mock_dpi.assert_called_once()
+        mock_selftest.assert_called_once_with("model")
+
+
+def test_diagnostic_modes_call_make_dpi_aware(tmp_path: Any) -> None:
+    """Verify --calibrate, --doctor, and --doctor-ui call make_dpi_aware before executing."""
+    with patch("core.dpi.make_dpi_aware", return_value="dpi-ok") as mock_dpi, \
+         patch("core.antigravity_driver.run_calibration", return_value=0) as mock_cal:
+        assert main(["--calibrate"]) == 0
+        mock_dpi.assert_called_once()
+        mock_cal.assert_called_once()
+
+    with patch("core.dpi.make_dpi_aware", return_value="dpi-ok") as mock_dpi, \
+         patch("core.doctor.run_doctor", return_value=(0, [])) as mock_doc:
+        assert main(["--doctor"]) == 0
+        mock_dpi.assert_called_once()
+        mock_doc.assert_called_once()
+
+    with patch("core.dpi.make_dpi_aware", return_value="dpi-ok") as mock_dpi, \
+         patch("core.browser_driver.run_doctor_ui", return_value=0) as mock_doc_ui:
+        assert main(["--doctor-ui"]) == 0
+        mock_dpi.assert_called_once()
+        mock_doc_ui.assert_called_once()
+
+
+def test_plan_only_aligns_schema_and_playbook(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify --plan-only disables browser tools and omits browser_send_artifact instructions (F6)."""
+    fake_runs = str(tmp_path / "runs")
+    monkeypatch.setattr("core.cli.RUNS_DIR", fake_runs)
+    monkeypatch.setattr("core.constants.RUNS_DIR", fake_runs)
+
+    with patch("core.tool_schema.build_tools", return_value=MagicMock()) as mock_build_tools, \
+         patch("core.loop.run_loop", return_value=EXIT_OK) as mock_loop:
+        code = main(
+            ["a", "notes", "app", "--plan-only"],
+            model_factory=lambda **kw: FakeModel(),
+            desktop_factory=lambda **kw: FakeDesktop(),
+        )
+        assert code == EXIT_OK
+        mock_build_tools.assert_called_once_with(switch_enabled=False, browser_enabled=False)
+        ctx = mock_loop.call_args[0][0]
+        first_msg = mock_loop.call_args[0][4]
+        assert ctx.plan_only is True
+        assert ctx.browser is None
+        assert ctx.antigravity is None
+        assert "browser_send_artifact" not in first_msg
+        assert "BOOTSTRAP prompt to paste into Claude" in first_msg
+
+
+def test_cli_pipeline_flag_loads_custom_and_rejects_invalid(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Verify --pipeline loads custom pipeline via load_pipeline and fails cleanly on invalid files."""
+    fake_runs = str(tmp_path / "runs")
+    monkeypatch.setattr("core.cli.RUNS_DIR", fake_runs)
+    monkeypatch.setattr("core.constants.RUNS_DIR", fake_runs)
+
+    custom_pipe = tmp_path / "custom_pipeline.json"
+    custom_pipe.write_text(
+        '{"version": 1, "max_build_rounds": 2, "stages": [{"id": "s1", "title": "Stage 1", "agent": "hush", "enabled": true, "instructions": "Do work"}]}',
+        encoding="utf-8",
+    )
+    with patch("core.loop.run_loop", return_value=EXIT_OK) as mock_loop:
+        code = main(
+            ["custom", "app", "--demo", "--pipeline", str(custom_pipe)],
+            model_factory=lambda **kw: FakeModel(),
+            desktop_factory=lambda **kw: FakeDesktop(),
+        )
+        assert code == EXIT_OK
+        assert "Stage 1" in mock_loop.call_args[0][4]
+
+    missing_pipe = tmp_path / "missing_pipeline.json"
+    code_err = main(
+        ["custom", "app", "--demo", "--pipeline", str(missing_pipe)],
+        model_factory=lambda **kw: FakeModel(),
+        desktop_factory=lambda **kw: FakeDesktop(),
+    )
+    assert code_err == EXIT_ERROR
+    assert "Error: invalid pipeline:" in capsys.readouterr().out
+
+
+def test_cli_wires_genesis_seed_on_new_runs_and_preserves_on_resume(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify all new runs pass genesis_seed into AuditLog and verify_chain passes across new & resume runs (I-013)."""
+    import json
+    from core.audit import INITIAL_PREV_HASH, verify_chain
+
+    fake_runs = str(tmp_path / "runs")
+    monkeypatch.setattr("core.cli.RUNS_DIR", fake_runs)
+    monkeypatch.setattr("core.constants.RUNS_DIR", fake_runs)
+
+    with patch("core.loop.run_loop", return_value=EXIT_OK) as mock_loop:
+        code = main(
+            ["seeded", "demo", "app", "--demo"],
+            model_factory=lambda **kw: FakeModel(),
+            desktop_factory=lambda **kw: FakeDesktop(),
+        )
+        assert code == EXIT_OK
+        ctx = mock_loop.call_args[0][0]
+        audit_file = os.path.join(ctx.run_dir, "audit.jsonl")
+        seed_file = os.path.join(ctx.run_dir, "audit.seed")
+        assert os.path.isfile(audit_file)
+        assert os.path.isfile(seed_file)
+
+        with open(audit_file, "r", encoding="utf-8") as f:
+            first = json.loads(f.readline())
+        assert first["prev"] != INITIAL_PREV_HASH
+
+        assert verify_chain(audit_file) == (True, 1, None)
+        ok_wrong, _, _ = verify_chain(audit_file, genesis_seed="wrong-seed")
+        assert ok_wrong is False
+
+        # Resume the same run and confirm chain stays valid across both sessions
+        code_res = main(
+            ["--resume", ctx.run_id, "--demo"],
+            model_factory=lambda **kw: FakeModel(),
+            desktop_factory=lambda **kw: FakeDesktop(),
+        )
+        assert code_res == EXIT_OK
+        assert verify_chain(audit_file) == (True, 2, None)
+
+
+def test_cli_passes_kill_to_antigravity_driver_when_supported(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify cli passes kill=kill into AntigravityDriver when accepted (F3b)."""
+    fake_runs = str(tmp_path / "runs")
+    monkeypatch.setattr("core.cli.RUNS_DIR", fake_runs)
+    monkeypatch.setattr("core.constants.RUNS_DIR", fake_runs)
+
+    captured_kwargs: dict[str, Any] = {}
+
+    class _FakeAGWithKill:
+        def __init__(self, desktop_tools: Any, ask_human: Any = None, audit: Any = None, kill: Any = None) -> None:
+            captured_kwargs["kill"] = kill
+
+    with patch("core.antigravity_driver.AntigravityDriver", _FakeAGWithKill), \
+         patch("core.browser_driver.BrowserDriver", return_value=MagicMock()), \
+         patch("core.loop.run_loop", return_value=EXIT_OK):
+        code = main(
+            ["real", "app"],
+            model_factory=lambda **kw: FakeModel(),
+            desktop_factory=lambda **kw: FakeDesktop(),
+        )
+        assert code == EXIT_OK
+        assert captured_kwargs.get("kill") is not None
+
+
+def test_main_demo_account_switch_declined(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify --demo --account-switch exits with error when terms are declined."""
+    monkeypatch.setenv("HUSH_CHROME_PROFILES", "Profile 1, Profile 2")
+    with patch("builtins.input", return_value="no"):
+        code = main(["an", "idea", "--demo", "--account-switch"])
+        assert code == EXIT_ERROR

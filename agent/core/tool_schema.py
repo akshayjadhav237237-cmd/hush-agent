@@ -42,6 +42,18 @@ BROWSER_TOOL_NAMES: list[str] = [
 
 SWITCH_TOOL_NAME: str = "switch_account"
 
+LOOP_HANDLED_TOOL_NAMES: frozenset[str] = frozenset({
+    "screenshot",
+    "finish",
+})
+
+ACTIVE_TOOL_SETS: dict[str, tuple[str, ...]] = {
+    "base": tuple(BASE_TOOL_NAMES),
+    "account_switch": (SWITCH_TOOL_NAME,),
+    "browser": tuple(BROWSER_TOOL_NAMES),
+    "loop_handled": tuple(sorted(LOOP_HANDLED_TOOL_NAMES)),
+}
+
 TOOL_METADATA: dict[str, dict[str, Any]] = {
     "open_app": {
         "description": "Open a desktop app through the Start menu.",
@@ -249,14 +261,60 @@ BROWSER_TOOL_METADATA: dict[str, dict[str, Any]] = {
 }
 
 
+ALL_TOOL_METADATA: dict[str, dict[str, Any]] = {
+    **TOOL_METADATA,
+    **BROWSER_TOOL_METADATA,
+}
+
+ALL_TOOL_NAMES: tuple[str, ...] = (
+    tuple(BASE_TOOL_NAMES) + (SWITCH_TOOL_NAME,) + tuple(BROWSER_TOOL_NAMES)
+)
+
+
 def _get_tool_names(switch_enabled: bool = False, browser_enabled: bool = False) -> list[str]:
-    """Return tool names, including switch_account if switch_enabled is True."""
+    """Return tool names, including switch_account and browser tools when enabled."""
     names = list(BASE_TOOL_NAMES)
     if switch_enabled:
         names.append(SWITCH_TOOL_NAME)
     if browser_enabled:
         names.extend(BROWSER_TOOL_NAMES)
     return names
+
+
+def get_tool_counts(
+    account_switch: bool = False,
+    browser_enabled: bool = False,
+) -> dict[str, Any]:
+    """Return exact declared and active schema/registry tool counts per mode."""
+    active_names = _get_tool_names(
+        switch_enabled=account_switch,
+        browser_enabled=browser_enabled,
+    )
+    callable_names = [n for n in active_names if n not in LOOP_HANDLED_TOOL_NAMES]
+
+    def _counts_for(sw: bool, br: bool) -> dict[str, int]:
+        names = _get_tool_names(switch_enabled=sw, browser_enabled=br)
+        reg_names = [n for n in names if n not in LOOP_HANDLED_TOOL_NAMES]
+        return {
+            "active_schema": len(names),
+            "active_registry": len(reg_names),
+            "loop_handled": len(names) - len(reg_names),
+        }
+
+    return {
+        "total_declared": len(ALL_TOOL_METADATA),
+        "active_schema": len(active_names),
+        "active_registry": len(callable_names),
+        "loop_handled": len(active_names) - len(callable_names),
+        "account_switch": bool(account_switch),
+        "browser_enabled": bool(browser_enabled),
+        "modes": {
+            "default": _counts_for(False, False),
+            "account_switch": _counts_for(True, False),
+            "browser": _counts_for(False, True),
+            "browser_account_switch": _counts_for(True, True),
+        },
+    }
 
 
 class _ToolNamesCaller:
@@ -300,8 +358,7 @@ def build_tools(switch_enabled: bool = False, browser_enabled: bool = False) -> 
     """Build GenAI Tool instance containing function declarations."""
     from google.genai import types
 
-    meta = dict(TOOL_METADATA)
-    meta.update(BROWSER_TOOL_METADATA)
+    meta = ALL_TOOL_METADATA
 
     names = TOOL_NAMES(switch_enabled=switch_enabled, browser_enabled=browser_enabled)
     declarations = [

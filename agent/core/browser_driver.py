@@ -10,6 +10,7 @@ from typing import Any, Callable, Optional
 
 from core.artifacts import save_artifact
 from core.audit import redact
+from core.killswitch import interruptible_sleep, is_failsafe, is_killed
 
 DEFAULT_PROFILE_DIR = os.path.expandvars(r"%LOCALAPPDATA%\Hush\chrome-profile")
 DEFAULT_PORT = 9222
@@ -52,17 +53,27 @@ class BrowserDriver:
         ask_human: Optional[Callable[[str], str]] = None,
         audit: Optional[Any] = None,
         kill: Optional[Any] = None,
+        sleep: Optional[Callable[[float], None]] = None,
+        clock: Optional[Callable[[], float]] = None,
     ) -> None:
         self.profile_dir = profile_dir
         self.port = port
         self.ask_human = ask_human
         self.audit = audit
         self.kill = kill
+        self._sleep = sleep
+        self._clock = clock
         self._proc: Optional[subprocess.Popen[Any]] = None
         self._playwright: Optional[Any] = None
         self._browser: Optional[Any] = None
         self.selectors = load_selectors()
         self._baseline: dict[str, str] = {}
+
+    def _sleep_fn(self) -> Callable[[float], None]:
+        return self._sleep if self._sleep is not None else time.sleep
+
+    def _clock_fn(self) -> Callable[[], float]:
+        return self._clock if self._clock is not None else time.time
 
     def ensure_browser(self) -> Any:
         """Launch dedicated Chrome instance bound to 127.0.0.1 and connect over CDP."""
@@ -136,36 +147,86 @@ class BrowserDriver:
         page.goto(url)
         return page
 
-    def navigate_app(self, app: str) -> Any:
+    def _is_logged_out(self, page: Any, app_cfg: dict[str, Any]) -> bool:
+        """Return True if any logged-out indicator selector is visible."""
+        for sel in app_cfg.get("login_indicators", []):
+            try:
+                if page.locator(sel).first.is_visible(timeout=1000):
+                    return True
+            except Exception as exc:
+                if is_failsafe(exc):
+                    raise
+        return False
+
+    def navigate_app(
+        self,
+        app: str,
+        *,
+        login_timeout_seconds: float = 300.0,
+        kill: Optional[Any] = None,
+    ) -> Any:
         """Open app tab (claude or gemini) and ensure logged-in state."""
         app_key = app.lower()
         if app_key not in self.selectors:
             raise ValueError(f"Unknown browser app: {app}. Available: claude, gemini")
+
+        active_kill = kill if kill is not None else self.kill
+        if is_killed(active_kill):
+            if self.audit:
+                self.audit.log("browser_login_aborted_kill", app=app)
+            raise RuntimeError(f"Navigation to {app} aborted by kill switch.")
 
         app_cfg = self.selectors[app_key]
         url = app_cfg["url"]
         page = self.get_or_create_page(url)
         page.wait_for_load_state("domcontentloaded", timeout=15000)
 
-        # Check logged-out indicators
-        is_logged_out = False
-        for sel in app_cfg.get("login_indicators", []):
-            try:
-                if page.locator(sel).first.is_visible(timeout=1000):
-                    is_logged_out = True
-                    break
-            except Exception:
-                pass
+        if not self._is_logged_out(page, app_cfg):
+            return page
 
-        if is_logged_out and self.ask_human:
-            prompt = (
-                f"Please log in to {app.title()} in the Hush Chrome browser window, "
-                "then press Enter to continue..."
+        clock_fn = self._clock_fn()
+        sleep_fn = self._sleep_fn()
+        timeout = max(0.0, float(login_timeout_seconds))
+        deadline = clock_fn() + timeout
+        prompted = False
+
+        while self._is_logged_out(page, app_cfg):
+            if is_killed(active_kill):
+                if self.audit:
+                    self.audit.log("browser_login_aborted_kill", app=app)
+                raise RuntimeError(f"Login wait for {app} aborted by kill switch.")
+
+            if self.ask_human and not prompted:
+                prompt = (
+                    f"Please log in to {app.title()} in the Hush Chrome browser window, "
+                    "then press Enter to continue..."
+                )
+                self.ask_human(prompt)
+                prompted = True
+                if is_killed(active_kill):
+                    if self.audit:
+                        self.audit.log("browser_login_aborted_kill", app=app)
+                    raise RuntimeError(f"Login wait for {app} aborted by kill switch.")
+                page.reload()
+                page.wait_for_load_state("domcontentloaded")
+                if not self._is_logged_out(page, app_cfg):
+                    break
+
+            remaining = deadline - clock_fn()
+            if remaining <= 1e-9:
+                raise TimeoutError(f"Timed out waiting for {app} login after {int(timeout)}s.")
+
+            _, aborted = interruptible_sleep(
+                min(1.0, remaining),
+                kill=active_kill,
+                sleep=sleep_fn,
+                clock=clock_fn,
+                chunk_seconds=0.5,
             )
-            self.ask_human(prompt)
-            # Re-check login
-            page.reload()
-            page.wait_for_load_state("domcontentloaded")
+            if aborted:
+                if self.audit:
+                    self.audit.log("browser_login_aborted_kill", app=app)
+                raise RuntimeError(f"Login wait for {app} aborted by kill switch.")
 
         return page
 
@@ -241,19 +302,42 @@ class BrowserDriver:
         app_key = app.lower()
         app_cfg = self.selectors.get(app_key, {})
         default_timeout = 2400 if "deep" in app_key else 600
-        timeout = timeout_seconds or default_timeout
+        timeout = max(0.0, float(timeout_seconds if timeout_seconds is not None else default_timeout))
         active_kill = kill if kill is not None else self.kill
+        clock_fn = self._clock_fn()
+        sleep_fn = self._sleep_fn()
 
-        page = self.navigate_app(app)
-        start_time = time.time()
-        last_text = ""
-        stable_count = 0
+        if is_killed(active_kill):
+            if self.audit:
+                self.audit.log("browser_wait_aborted_kill", app=app)
+            return False
 
-        while time.time() - start_time < timeout:
-            if active_kill is not None and getattr(active_kill, "is_set", lambda: False)():
+        try:
+            page = self.navigate_app(app)
+        except Exception as exc:
+            if is_failsafe(exc):
+                raise
+            if is_killed(active_kill):
                 if self.audit:
                     self.audit.log("browser_wait_aborted_kill", app=app)
                 return False
+            raise
+
+        start_time = clock_fn()
+        deadline = start_time + timeout
+        last_text = ""
+        stable_count = 0
+        stable_since: Optional[float] = None
+
+        while True:
+            if is_killed(active_kill):
+                if self.audit:
+                    self.audit.log("browser_wait_aborted_kill", app=app)
+                return False
+
+            remaining = deadline - clock_fn()
+            if remaining <= 1e-9:
+                break
 
             # 1. Check if stop control is active
             stop_visible = False
@@ -262,10 +346,11 @@ class BrowserDriver:
                     if page.locator(sel).first.is_visible(timeout=500):
                         stop_visible = True
                         break
-                except Exception:
-                    pass
+                except Exception as exc:
+                    if is_failsafe(exc):
+                        raise
 
-            if active_kill is not None and getattr(active_kill, "is_set", lambda: False)():
+            if is_killed(active_kill):
                 if self.audit:
                     self.audit.log("browser_wait_aborted_kill", app=app)
                 return False
@@ -279,31 +364,48 @@ class BrowserDriver:
                         current_text = loc.inner_text()
                         if current_text.strip():
                             break
-                except Exception:
-                    pass
+                except Exception as exc:
+                    if is_failsafe(exc):
+                        raise
 
             baseline = self._baseline.get(app_key, "")
             started = not baseline or current_text != baseline
+            now = clock_fn()
             if not stop_visible and current_text and started:
                 if current_text == last_text:
                     stable_count += 1
-                    if stable_count >= stable_seconds:
+                    if stable_since is None:
+                        stable_since = now
+                    if stable_count >= stable_seconds or (now - stable_since) >= stable_seconds:
                         return True
                 else:
                     stable_count = 0
+                    stable_since = now
                     last_text = current_text
             else:
                 stable_count = 0
+                stable_since = None
 
-            # Responsive chunked sleep checking kill state
-            sleep_remaining = 1.0
-            while sleep_remaining > 0:
-                if active_kill is not None and getattr(active_kill, "is_set", lambda: False)():
-                    if self.audit:
-                        self.audit.log("browser_wait_aborted_kill", app=app)
-                    return False
-                time.sleep(min(0.2, sleep_remaining))
-                sleep_remaining -= 0.2
+            # Responsive chunked sleep (<= 1.0s) checking kill state and failsafe
+            step_budget = min(1.0, deadline - clock_fn())
+            if step_budget <= 1e-9:
+                break
+            _, aborted = interruptible_sleep(
+                step_budget,
+                kill=active_kill,
+                sleep=sleep_fn,
+                clock=clock_fn,
+                chunk_seconds=0.2,
+            )
+            if aborted:
+                if self.audit:
+                    self.audit.log("browser_wait_aborted_kill", app=app)
+                return False
+
+        if is_killed(active_kill):
+            if self.audit:
+                self.audit.log("browser_wait_aborted_kill", app=app)
+            return False
 
         # Timeout reached -> request operator attention
         if self.ask_human:

@@ -33,17 +33,92 @@ from __future__ import annotations
 import sys
 import threading
 import time
-from typing import Callable, Optional
+from typing import Any, Callable, Optional
 
 HOTKEY_DESCRIPTION: str = "Ctrl+Alt+K (polled at 20 Hz globally)"
+MAX_SLEEP_CHUNK_SECONDS: float = 1.0
 VK_CONTROL: int = 0x11
 VK_MENU: int = 0x12  # Alt
 VK_K: int = 0x4B
 
 
 def is_failsafe(exc: BaseException) -> bool:
-    """Return True if exception is a pyautogui FailSafeException."""
-    return type(exc).__name__ == "FailSafeException"
+    """Return True if exception (or its cause/subclass) is a pyautogui FailSafeException."""
+    if any(cls.__name__ == "FailSafeException" for cls in type(exc).__mro__):
+        return True
+    if exc.__cause__ is not None:
+        return is_failsafe(exc.__cause__)
+    return False
+
+
+def is_killed(kill: Optional[Any]) -> bool:
+    """Return True if a kill switch / cancellation event is currently triggered."""
+    if kill is None:
+        return False
+    fn = getattr(kill, "is_set", None)
+    if callable(fn):
+        return bool(fn())
+    return False
+
+
+def check_failsafe(pyautogui_mod: Optional[Any] = None) -> None:
+    """Invoke PyAutoGUI corner-slam fail-safe check when available and enabled.
+
+    Any FailSafeException raised by PyAutoGUI or a mock propagates uncaught.
+    """
+    if pyautogui_mod is None:
+        return
+    if not getattr(pyautogui_mod, "FAILSAFE", True):
+        return
+    fail_check = getattr(pyautogui_mod, "failSafeCheck", None)
+    if callable(fail_check):
+        fail_check()
+
+
+def interruptible_sleep(
+    seconds: float,
+    *,
+    kill: Optional[Any] = None,
+    sleep: Optional[Callable[[float], None]] = None,
+    clock: Optional[Callable[[], float]] = None,
+    chunk_seconds: float = 0.5,
+    pyautogui: Optional[Any] = None,
+) -> tuple[float, bool]:
+    """Sleep up to ``seconds`` in chunks <= 1.0s, aborting promptly on kill or failsafe.
+
+    Returns ``(elapsed_slept, aborted_by_kill)``.
+    Any ``FailSafeException`` raised by ``check_failsafe`` or ``sleep`` propagates uncaught.
+    """
+    duration = max(0.0, float(seconds))
+    chunk = min(max(0.01, float(chunk_seconds)), MAX_SLEEP_CHUNK_SECONDS)
+    sleep_fn = sleep if sleep is not None else time.sleep
+    clock_fn = clock if clock is not None else time.monotonic
+
+    if duration <= 0.0:
+        check_failsafe(pyautogui)
+        return 0.0, is_killed(kill)
+
+    start_t = clock_fn()
+    deadline = start_t + duration
+    elapsed = 0.0
+    remaining = duration
+
+    while remaining > 1e-9:
+        check_failsafe(pyautogui)
+        if is_killed(kill):
+            return elapsed, True
+        clock_remaining = deadline - clock_fn()
+        if clock_remaining <= 1e-9:
+            break
+        step = min(remaining, clock_remaining, chunk)
+        sleep_fn(step)
+        remaining -= step
+        elapsed += step
+
+    check_failsafe(pyautogui)
+    if is_killed(kill):
+        return elapsed, True
+    return elapsed, False
 
 
 class KillSwitch:

@@ -7,7 +7,7 @@ from typing import Any, Callable, Optional
 
 from core.constants import SHOT_WIDTH
 from core.dpi import screenshot_to_screen
-from core.killswitch import is_failsafe
+from core.killswitch import interruptible_sleep, is_failsafe
 from core.types import ToolFunc
 
 MAX_READ_CLIPBOARD_CHARS: int = 4000
@@ -42,8 +42,10 @@ class DesktopTools:
         dpi_scale: float = 1.0,
         offset_x: int = 0,
         offset_y: int = 0,
+        clock: Optional[Callable[[], float]] = None,
     ) -> None:
         """Initialize desktop tools with optional injected dependencies."""
+        self._pyautogui_injected = pyautogui is not None
         if pyautogui is None:
             try:
                 import pyautogui as _pyautogui
@@ -83,6 +85,7 @@ class DesktopTools:
         self.gw = gw
         self.webbrowser = webbrowser
         self.sleep = sleep
+        self.clock = clock if clock is not None else time.monotonic
         self.kill = kill
         self.enforce_escalation = enforce_escalation
         self._scale: float = 1.0
@@ -126,23 +129,49 @@ class DesktopTools:
         resized.save(buf, format="PNG")
         return buf.getvalue()
 
+    def _sleep_chunked(
+        self,
+        seconds: float,
+        *,
+        kill: Optional[Any] = None,
+        chunk_seconds: float = 0.5,
+    ) -> tuple[float, bool]:
+        """Sleep in <= 1.0s chunks via injected sleep/clock with kill and failsafe checks."""
+        active_kill = kill if kill is not None else self.kill
+        return interruptible_sleep(
+            seconds,
+            kill=active_kill,
+            sleep=self.sleep,
+            clock=self.clock,
+            chunk_seconds=chunk_seconds,
+            pyautogui=self.pyautogui if self._pyautogui_injected else None,
+        )
+
     def open_app(self, name: str) -> str:
         """Open an application via the Windows Start menu."""
         if self.pyautogui is None:
             return "pyautogui unavailable."
         self.pyautogui.press("win")
-        self.sleep(0.8)
+        _, aborted = self._sleep_chunked(0.8)
+        if aborted:
+            return f"Aborted opening '{name}' (kill switch triggered)."
         self.pyautogui.write(name, interval=0.03)
-        self.sleep(1.2)
+        _, aborted = self._sleep_chunked(1.2)
+        if aborted:
+            return f"Aborted opening '{name}' (kill switch triggered)."
         self.pyautogui.press("enter")
-        self.sleep(5.0)
+        _, aborted = self._sleep_chunked(5.0)
+        if aborted:
+            return f"Aborted opening '{name}' (kill switch triggered)."
         return f"Tried to open '{name}' via the Start menu. Take a screenshot to verify."
 
     def open_url(self, url: str) -> str:
         """Open a URL in the default browser."""
         if self.webbrowser is not None:
             self.webbrowser.open(url)
-        self.sleep(4.0)
+        _, aborted = self._sleep_chunked(4.0)
+        if aborted:
+            return f"Aborted opening {url} (kill switch triggered)."
         return f"Opened {url} in the default browser."
 
     def focus_window(self, title_contains: str) -> str:
@@ -157,7 +186,7 @@ class DesktopTools:
             if getattr(w, "isMinimized", False):
                 w.restore()
             w.activate()
-            self.sleep(0.8)
+            self._sleep_chunked(0.8)
             return f"Focused window: {getattr(w, 'title', title_contains)}"
         except Exception as exc:
             if is_failsafe(exc):
@@ -235,19 +264,10 @@ class DesktopTools:
         """Return clipboard content truncated to MAX_READ_CLIPBOARD_CHARS."""
         return self.clipboard_full()[:MAX_READ_CLIPBOARD_CHARS]
 
-    def wait(self, seconds: int) -> str:
+    def wait(self, seconds: int, kill: Optional[Any] = None) -> str:
         """Sleep for specified seconds capped at MAX_WAIT_SECONDS in responsive chunks (A-008)."""
-        duration = min(int(seconds), MAX_WAIT_SECONDS)
-        remaining = float(duration)
-        chunk = 0.5
-        elapsed = 0.0
-        while remaining > 0:
-            if self.kill is not None and getattr(self.kill, "is_set", lambda: False)():
-                break
-            step = min(remaining, chunk)
-            self.sleep(step)
-            remaining -= step
-            elapsed += step
+        duration = max(0, min(int(seconds), MAX_WAIT_SECONDS))
+        elapsed, _ = self._sleep_chunked(duration, kill=kill, chunk_seconds=0.5)
         return f"Waited {int(elapsed)}s"
 
     def funcs(self) -> dict[str, ToolFunc]:

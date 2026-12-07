@@ -79,24 +79,53 @@ def list_artifacts(run_dir: str) -> list[str]:
     return found
 
 
-def build_resume_message(idea: str, artifacts: list[str], state: Any) -> str:
+def build_resume_message(
+    idea: str,
+    artifacts: list[str],
+    state: Any,
+    browser: bool = False,
+) -> str:
     """Generate prompt text resuming an interrupted run."""
     build_nums = [
         int(m.group(1))
         for name in artifacts
         if (m := re.match(r"^build_prompt_([1-9])$", name))
     ]
+    report_nums = [
+        int(m.group(1))
+        for name in artifacts
+        if (m := re.match(r"^build_report_([1-9])$", name))
+    ]
 
-    if build_nums:
-        highest_build = max(build_nums)
-        if highest_build < 9:
-            next_stage = f"build prompt {highest_build + 1} for Antigravity"
+    highest_build = max(build_nums) if build_nums else 0
+    highest_report = max(report_nums) if report_nums else 0
+    highest_round = max(highest_build, highest_report)
+
+    if highest_round > 0:
+        if highest_report >= highest_build and highest_report > 0:
+            if highest_report < 9:
+                next_stage = (
+                    f"build prompt {highest_report + 1} for Antigravity "
+                    f"(reviewing build_report_{highest_report})"
+                )
+            else:
+                next_stage = "final verification and completion"
+        elif highest_build < 9:
+            if browser:
+                next_stage = (
+                    f"Antigravity build & snapshot build_report_{highest_build}, "
+                    f"then build prompt {highest_build + 1} for Antigravity"
+                )
+            else:
+                next_stage = f"build prompt {highest_build + 1} for Antigravity"
         else:
             next_stage = "final verification and completion"
     elif "research_report" in artifacts:
         next_stage = "build prompt 1 for Antigravity"
     elif "research_prompt" in artifacts:
         next_stage = "research report"
+    elif "claude_bootstrap" in artifacts:
+        next_stage = "research prompt (from claude_bootstrap)"
     else:
         next_stage = "research prompt"
 
@@ -114,13 +143,20 @@ def build_resume_message(idea: str, artifacts: list[str], state: Any) -> str:
             round_num = state
 
     if round_num is None:
-        round_num = max(build_nums) if build_nums else 1
+        round_num = highest_round if highest_round > 0 else 1
 
     existing_str = ", ".join(sorted(artifacts)) if artifacts else "none"
 
     phase_str = ""
     if state is not None and getattr(state, "phase", None):
         phase_str = f"- Current phase: {getattr(state, 'phase')}\n"
+
+    browser_directive = ""
+    if browser:
+        browser_directive = (
+            "\n- In browser workflow mode, use browser_send_artifact, "
+            "antigravity_send_artifact, and snapshot_project for handoffs."
+        )
 
     return (
         f"Resuming interrupted run:\n"
@@ -133,6 +169,7 @@ def build_resume_message(idea: str, artifacts: list[str], state: Any) -> str:
         f"- Finished stages MUST NOT be redone.\n"
         f"- Take a screenshot first to inspect current screen state.\n"
         f"- Use paste_artifact instead of re-typing long text."
+        f"{browser_directive}"
     )
 
 

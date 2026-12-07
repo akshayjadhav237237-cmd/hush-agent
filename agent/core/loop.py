@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import inspect
 import time
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Optional
 
 from core.audit import redact
 from core.checkpoint import save_checkpoint
@@ -89,6 +89,77 @@ def validate_finish(ctx: RunContext, tool_args: dict[str, Any]) -> tuple[bool, s
             return False, "Finish rejected: preconditions not met."
 
     return True, ""
+
+
+def _infer_phase(tool_name: str, tool_args: dict[str, Any]) -> Optional[str]:
+    """Infer high-level workflow phase ('research', 'plan', 'build') from a tool call."""
+    artifact_name = str(
+        tool_args.get("artifact_name") or tool_args.get("name") or ""
+    ).lower()
+
+    if tool_name in (
+        "antigravity_open_workspace",
+        "antigravity_send_artifact",
+        "antigravity_wait_done",
+        "snapshot_project",
+        "run_cmd",
+        "paste_text",
+        "graph_build",
+        "graph_update",
+        "graph_report",
+        "graph_query",
+        "graph_explain",
+        "graph_path",
+    ):
+        return "build"
+
+    if tool_name == "browser_select_mode":
+        mode = str(tool_args.get("mode", "")).lower()
+        if "deep" in mode or "research" in mode:
+            return "research"
+        return None
+
+    if tool_name in (
+        "save_artifact",
+        "paste_artifact",
+        "browser_send_artifact",
+        "browser_get_reply",
+    ):
+        if "claude_bootstrap" in artifact_name or "research_prompt" in artifact_name:
+            return "research"
+        if "research_report" in artifact_name or "research" in artifact_name:
+            if tool_name in ("paste_artifact", "browser_send_artifact"):
+                return "plan"
+            return "research"
+        if "plan" in artifact_name:
+            return "plan"
+        if "build_prompt" in artifact_name:
+            if tool_name in ("save_artifact", "browser_get_reply"):
+                return "plan"
+            return "build"
+        if "build_report" in artifact_name:
+            if tool_name in ("paste_artifact", "browser_send_artifact"):
+                return "plan"
+            return "build"
+        if "build" in artifact_name:
+            return "build"
+        return None
+
+    if tool_name == "browser_send_prompt":
+        app = str(tool_args.get("app", "")).lower()
+        prompt_low = str(tool_args.get("prompt", "")).lower()
+        if app == "gemini" or "research" in prompt_low or "bootstrap" in prompt_low:
+            return "research"
+        if "build prompt" in prompt_low or "plan" in prompt_low:
+            return "plan"
+        if "build" in prompt_low:
+            return "build"
+        return None
+
+    if tool_name == "open_url" and "research" in artifact_name:
+        return "research"
+
+    return None
 
 
 def run_loop(
@@ -214,19 +285,9 @@ def run_loop(
 
             # Update phase state machine based on tools invoked
             if hasattr(ctx, "state") and ctx.state:
-                if tool_name in ("run_cmd", "browser_send_prompt", "paste_text") or (
-                    tool_name == "save_artifact"
-                    and "build" in str(tool_args.get("name", ""))
-                ):
-                    ctx.state.phase = "build"
-                elif tool_name == "save_artifact" and "plan" in str(
-                    tool_args.get("name", "")
-                ):
-                    ctx.state.phase = "plan"
-                elif tool_name in ("save_artifact", "open_url") and "research" in str(
-                    tool_args.get("name", "")
-                ):
-                    ctx.state.phase = "research"
+                new_phase = _infer_phase(tool_name, tool_args)
+                if new_phase is not None:
+                    ctx.state.phase = new_phase
 
             # Kill switch check before every tool execution
             if ctx.kill.is_set():

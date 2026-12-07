@@ -188,3 +188,229 @@ def test_switch_account_delegates_and_audits(run_context: RunContext) -> None:
     assert res == "Switched to profile 2"
     run_context.audit.log.assert_called_with("switch", app="claude")
     assert run_context.state.switches_used == 1
+
+
+def test_registry_counts_match_tool_counts_all_four_modes(run_context: RunContext) -> None:
+    """Verify callable registry counts match get_tool_counts across all 4 modes."""
+    from core.tool_schema import LOOP_HANDLED_TOOL_NAMES, get_tool_counts
+
+    desktop = FakeDesktop()
+    fake_browser = MagicMock()
+    fake_ag = MagicMock()
+    fake_switcher = MagicMock()
+
+    for sw, br in ((False, False), (True, False), (False, True), (True, True)):
+        run_context.switcher = fake_switcher if sw else None
+        run_context.browser = fake_browser if br else None
+        run_context.antigravity = fake_ag if br else None
+        reg = build_registry(run_context, desktop)
+        counts = get_tool_counts(account_switch=sw, browser_enabled=br)
+        assert len(reg) == counts["active_registry"]
+        for excluded in LOOP_HANDLED_TOOL_NAMES:
+            assert excluded not in reg
+
+
+def test_browser_suppressed_tools_mask_sensitive_text_when_log_text_false(tmp_path: Any) -> None:
+    """Verify browser_send_prompt and browser_get_reply mask previews when log_text=False (F7)."""
+    import hashlib
+    from core.audit import AuditLog, SUPPRESSED_TOOLS, verify_chain
+
+    assert "browser_send_prompt" in SUPPRESSED_TOOLS
+    assert "browser_get_reply" in SUPPRESSED_TOOLS
+
+    run_dir = str(tmp_path / "suppressed_browser")
+    audit = AuditLog(run_dir, run_id="r-sup", mode="real", log_text=False, genesis_seed="seed-f7")
+
+    secret_prompt = "Confidential architectural prompt for private app"
+    secret_preview = "Private reply preview content from Claude"
+
+    e_call = audit.log("tool_call", tool="browser_send_prompt", args={"app": "claude", "prompt": secret_prompt})
+    e_res = audit.log("tool_result", tool="browser_get_reply", result=f"Retrieved 42 chars. Starts with: {secret_preview}")
+
+    assert e_call["fields"]["args"]["prompt"] == {
+        "len": len(secret_prompt),
+        "sha256": hashlib.sha256(secret_prompt.encode("utf-8")).hexdigest()[:12],
+    }
+    assert e_res["fields"]["result"] == {
+        "len": len(f"Retrieved 42 chars. Starts with: {secret_preview}"),
+        "sha256": hashlib.sha256(
+            f"Retrieved 42 chars. Starts with: {secret_preview}".encode("utf-8")
+        ).hexdigest()[:12],
+    }
+
+    with open(audit.path, "r", encoding="utf-8") as f:
+        raw = f.read()
+    assert secret_prompt not in raw
+    assert secret_preview not in raw
+
+    ok, count, err = verify_chain(audit.path)
+    assert ok is True and count == 2 and err is None
+
+
+def test_browser_get_reply_redacts_secrets_in_preview_and_escalation(run_context: RunContext) -> None:
+    """Verify _browser_get_reply scrubs secret tokens from both preview and NEEDS_HUMAN escalation."""
+    from core.artifacts import save_artifact
+
+    fake_secret = "sk" + "-proj-" + "FakeSecretToken_1234567890"
+    fake_browser = MagicMock()
+    fake_browser.get_reply.side_effect = lambda app, rdir, name: (
+        f"Retrieved reply into '{name}'.",
+        save_artifact(rdir, name, f"Here is key {fake_secret} for testing"),
+    )
+    run_context.browser = fake_browser
+    reg = build_registry(run_context, FakeDesktop())
+
+    out = reg["browser_get_reply"](app="claude", artifact_name="research_prompt")
+    assert fake_secret not in out
+    assert "[REDACTED]" in out
+
+    # Also test NEEDS_HUMAN escalation path
+    fake_browser.get_reply.side_effect = lambda app, rdir, name: (
+        f"Retrieved reply into '{name}'.",
+        save_artifact(rdir, name, f"NEEDS_HUMAN: provide token (not {fake_secret})"),
+    )
+    out_esc = reg["browser_get_reply"](app="claude", artifact_name="research_prompt")
+    assert fake_secret not in out_esc
+    asked_msg = run_context.notifier.ask_human.call_args[0][0]
+    assert fake_secret not in asked_msg
+    assert "[REDACTED]" in asked_msg
+
+
+def test_verify_chain_supports_seeded_and_legacy_unseeded_logs(tmp_path: Any) -> None:
+    """Verify verify_chain validates both new seeded runs and legacy unseeded runs."""
+    import json
+    from core.audit import AuditLog, GENESIS_HASH, INITIAL_PREV_HASH, verify_chain
+
+    # 1. Seeded log verified without passing genesis_seed (via audit.seed sidecar)
+    seeded_dir = str(tmp_path / "seeded")
+    seeded = AuditLog(seeded_dir, run_id="r-seed", mode="real", genesis_seed="session-seed-xyz")
+    e1 = seeded.log("run_start", idea="test")
+    seeded.log("finish", summary="ok")
+    assert e1["prev"] != INITIAL_PREV_HASH
+    assert verify_chain(seeded.path) == (True, 2, None)
+    assert verify_chain(seeded.path, genesis_seed="session-seed-xyz") == (True, 2, None)
+    ok_bad, line_bad, _ = verify_chain(seeded.path, genesis_seed="wrong-seed")
+    assert ok_bad is False and line_bad == 1
+
+    # 2. Legacy unseeded log (no audit.seed, prev == GENESIS_HASH)
+    legacy_dir = str(tmp_path / "legacy")
+    legacy = AuditLog(legacy_dir, run_id="r-legacy", mode="demo")
+    l1 = legacy.log("run_start", idea="legacy")
+    legacy.log("finish", summary="ok")
+    assert l1["prev"] == GENESIS_HASH
+    assert not os.path.exists(os.path.join(legacy_dir, "audit.seed"))
+    assert verify_chain(legacy.path) == (True, 2, None)
+
+    # 3. Missing seed file on a seeded log fails verification
+    os.remove(os.path.join(seeded_dir, "audit.seed"))
+    ok_missing, line_missing, err_missing = verify_chain(seeded.path)
+    assert ok_missing is False and line_missing == 1 and "Hash mismatch" in (err_missing or "")
+
+    # 4. Tampered prev on legacy log fails verification
+    with open(legacy.path, "r", encoding="utf-8") as f:
+        lines = f.readlines()
+    row0 = json.loads(lines[0])
+    row0["prev"] = "a" * 64
+    lines[0] = json.dumps(row0) + "\n"
+    with open(legacy.path, "w", encoding="utf-8") as f:
+        f.writelines(lines)
+    ok_t, line_t, err_t = verify_chain(legacy.path)
+    assert ok_t is False and line_t == 1 and "Hash mismatch" in (err_t or "")
+
+
+def test_build_resume_message_supports_bootstrap_and_build_reports() -> None:
+    """Verify build_resume_message handles claude_bootstrap, build_report_1..9, and browser flag."""
+    from core.artifacts import build_resume_message
+
+    msg_boot = build_resume_message("my app", ["claude_bootstrap"], state=None, browser=True)
+    assert "claude_bootstrap" in msg_boot
+    assert "research prompt" in msg_boot
+    assert "browser_send_artifact" in msg_boot
+
+    msg_rep = build_resume_message(
+        "my app",
+        ["claude_bootstrap", "research_prompt", "research_report", "build_prompt_1", "build_report_1"],
+        state=RunState(run_id="r1", idea="my app", step=10, phase="build"),
+        browser=True,
+    )
+    assert "build_report_1" in msg_rep
+    assert "build prompt 2 for Antigravity" in msg_rep
+    assert "Current phase: build" in msg_rep
+
+
+def test_loop_phase_tracking_across_browser_antigravity_snapshot_tools(tmp_path: Any) -> None:
+    """Verify loop.py updates RunState.phase accurately across real-workflow tools (F6)."""
+    from google.genai import types
+    from core.constants import EXIT_OK
+    from core.loop import run_loop
+    from core.loopbreaker import LoopBreaker
+
+    phases_seen: list[str] = []
+
+    def _record_and_return(label: str):
+        def _fn(**kwargs: Any) -> str:
+            return label
+        return _fn
+
+    turns = [
+        types.Content(role="model", parts=[types.Part.from_function_call(
+            name="browser_send_artifact", args={"app": "claude", "artifact_name": "claude_bootstrap"}
+        )]),
+        types.Content(role="model", parts=[types.Part.from_function_call(
+            name="browser_select_mode", args={"app": "gemini", "mode": "Deep Research"}
+        )]),
+        types.Content(role="model", parts=[types.Part.from_function_call(
+            name="browser_send_artifact", args={"app": "claude", "artifact_name": "research_report"}
+        )]),
+        types.Content(role="model", parts=[types.Part.from_function_call(
+            name="antigravity_open_workspace", args={}
+        )]),
+        types.Content(role="model", parts=[types.Part.from_function_call(
+            name="snapshot_project", args={"round": 1}
+        )]),
+        types.Content(role="model", parts=[types.Part.from_function_call(
+            name="finish", args={"summary": "All done"}
+        )]),
+    ]
+
+    state = RunState(run_id="phase-r", idea="test phases")
+
+    class _Model:
+        def __init__(self) -> None:
+            self._turns = list(turns)
+
+        def generate(self, contents: list[Any]) -> Any:
+            phases_seen.append(state.phase)
+            return self._turns.pop(0)
+
+    run_dir = str(tmp_path / "phase_run")
+    os.makedirs(run_dir, exist_ok=True)
+    ctx = RunContext(
+        run_id="phase-r",
+        run_dir=run_dir,
+        project_dir=str(tmp_path),
+        mode="real",
+        audit=MagicMock(),
+        kill=MagicMock(is_set=lambda: False),
+        breaker=LoopBreaker(),
+        notifier=MagicMock(),
+        switcher=None,
+        state=state,
+        max_steps=10,
+    )
+    registry = {
+        "browser_send_artifact": _record_and_return("sent"),
+        "browser_select_mode": _record_and_return("mode ok"),
+        "antigravity_open_workspace": _record_and_return("opened"),
+        "snapshot_project": _record_and_return("Saved build_report_1"),
+    }
+
+    code = run_loop(ctx, FakeDesktop(), registry, _Model(), "start")
+    assert code == EXIT_OK
+    assert state.phase == "done"
+    # Before turn 0: research; after browser_send_artifact(claude_bootstrap): research;
+    # after browser_select_mode(Deep Research): research;
+    # after browser_send_artifact(research_report): plan;
+    # after antigravity_open_workspace: build;
+    # after snapshot_project: build.
+    assert phases_seen == ["research", "research", "research", "plan", "build", "build"]

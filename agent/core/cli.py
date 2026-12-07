@@ -21,6 +21,7 @@ EXIT_FAILSAFE: int = getattr(_constants, "EXIT_FAILSAFE", 2)
 EXIT_KILL: int = getattr(_constants, "EXIT_KILL", 3)
 EXIT_MAX_STEPS: int = getattr(_constants, "EXIT_MAX_STEPS", 4)
 EXIT_HUMAN_TIMEOUT: int = getattr(_constants, "EXIT_HUMAN_TIMEOUT", getattr(_constants, "EXIT_MODEL_FAILURE", 5))
+SELFTEST_STAGES: tuple[str, ...] = ("basic", "model", "chrome", "claude", "gemini", "antigravity", "all")
 
 # Ensure standard exit code aliases exist on core.constants as required by A-018
 if not hasattr(_constants, "EXIT_SUCCESS"):
@@ -106,12 +107,12 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
     parser.add_argument(
         "--calibrate",
         action="store_true",
-        help="Calibrate UI coordinates for Antigravity desktop automation.",
+        help="Interactively calibrate UI coordinates for Antigravity desktop automation.",
     )
     parser.add_argument(
         "--plan-only",
         action="store_true",
-        help="Generate project plan without executing any actions on the desktop.",
+        help="Generate a dry-run execution plan without executing desktop or browser actions.",
     )
     parser.add_argument(
         "--pipeline",
@@ -119,15 +120,19 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
         const="default",
         default=None,
         metavar="PATH",
-        help="Use a custom stage pipeline JSON (no value = saved config/pipeline.json).",
+        help="Use a custom stage pipeline JSON (no value = user config/pipeline.json or default config/pipeline.default.json).",
     )
     parser.add_argument(
         "--selftest",
         nargs="?",
         const="basic",
         default=None,
+        choices=SELFTEST_STAGES,
         metavar="STAGE",
-        help="Test real-desktop capabilities one by one: basic, model, chrome, claude, gemini, antigravity, all.",
+        help=(
+            "Run opt-in desktop capability self-tests by stage "
+            "(basic, model, chrome, claude, gemini, antigravity, or all; default: basic)."
+        ),
     )
     parser.add_argument(
         "--max-steps",
@@ -160,12 +165,67 @@ def main(
         print(f"Error: Unknown provider '{provider}'. Supported providers: {', '.join(PROVIDERS)}")
         return EXIT_ERROR
 
+    selftest_stage = getattr(args, "selftest", None)
+    if selftest_stage is not None and selftest_stage not in SELFTEST_STAGES:
+        print(
+            f"Error: Unknown --selftest stage '{selftest_stage}'. "
+            f"Choose from: {', '.join(SELFTEST_STAGES)}"
+        )
+        return EXIT_ERROR
+
+    diag_flags = [
+        name
+        for name, active in (
+            ("--doctor", bool(getattr(args, "doctor", False))),
+            ("--doctor-ui", bool(getattr(args, "doctor_ui", False))),
+            ("--calibrate", bool(getattr(args, "calibrate", False))),
+            ("--selftest", selftest_stage is not None),
+        )
+        if active
+    ]
+    if len(diag_flags) > 1:
+        print(f"Error: Conflicting diagnostic flags cannot be combined: {', '.join(diag_flags)}")
+        return EXIT_ERROR
+
+    if diag_flags:
+        conflicts = [
+            name
+            for name, active in (
+                ("--demo", bool(getattr(args, "demo", False))),
+                ("--resume", getattr(args, "resume", None) is not None),
+                ("--plan-only", bool(getattr(args, "plan_only", False))),
+                ("--account-switch", bool(getattr(args, "account_switch", False))),
+            )
+            if active
+        ]
+        if conflicts:
+            print(f"Error: {diag_flags[0]} cannot be combined with {', '.join(conflicts)}.")
+            return EXIT_ERROR
+
+    max_steps = getattr(args, "max_steps", MAX_STEPS_DEFAULT)
+    if not isinstance(max_steps, int) or isinstance(max_steps, bool) or max_steps <= 0:
+        print("Error: --max-steps must be a positive integer.")
+        return EXIT_ERROR
+
+    plan_only = bool(getattr(args, "plan_only", False))
+    real_workflow = mode == "real" and not plan_only
+
+    if getattr(args, "account_switch", False) and real_workflow:
+        print(
+            "Error: --account-switch cannot be combined with a real CDP browser session; "
+            "use --demo or --plan-only, or manage accounts inside the dedicated Hush Chrome window."
+        )
+        return EXIT_ERROR
+
     model_name = getattr(args, "model", None)
     if not model_name:
         model_name = OPENAI_MODEL if provider == "openai" else DEFAULT_MODEL
 
     if getattr(args, "doctor", False):
         from core.doctor import run_doctor
+        from core.dpi import make_dpi_aware
+
+        print(f"DISPLAY: {make_dpi_aware()}")
         project_dir = resolve_project_dir("real", "")
         repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         verification_dir = os.path.join(repo_root, "verification")
@@ -174,39 +234,41 @@ def main(
 
     if getattr(args, "doctor_ui", False):
         from core.browser_driver import run_doctor_ui
+        from core.dpi import make_dpi_aware
+
+        print(f"DISPLAY: {make_dpi_aware()}")
         return int(run_doctor_ui())
 
     if getattr(args, "calibrate", False):
         from core.antigravity_driver import run_calibration
+        from core.dpi import make_dpi_aware
+
+        print(f"DISPLAY: {make_dpi_aware()}")
         return int(run_calibration())
 
     print(f"PROVIDER: {provider} / {model_name}")
 
-    if getattr(args, "selftest", None):
+    if selftest_stage is not None:
+        from core.dpi import make_dpi_aware
         from core.selftest import run_selftest
-        return int(run_selftest(args.selftest))
+
+        print(f"DISPLAY: {make_dpi_aware()}")
+        return int(run_selftest(selftest_stage))
 
     if mode == "real":
         from core.dpi import make_dpi_aware
         print(f"DISPLAY: {make_dpi_aware()}")
 
-    real_workflow = mode == "real" and not getattr(args, "plan_only", False)
-
     playbook = None
-    if mode == "real" and not getattr(args, "pipeline", None):
-        args.pipeline = "default"  # real runs always use the browser-driven pipeline
+    if real_workflow and not getattr(args, "pipeline", None):
+        args.pipeline = "default"  # real browser workflows use the browser-driven pipeline
     if getattr(args, "pipeline", None):
-        from core.pipeline import PipelineError, build_playbook, load_pipeline, validate_pipeline
+        from core.pipeline import PipelineError, build_playbook, load_pipeline
 
         try:
-            if args.pipeline == "default":
-                pipe = load_pipeline()
-            else:
-                import json as _json
-
-                with open(args.pipeline, "r", encoding="utf-8") as _f:
-                    pipe = validate_pipeline(_json.load(_f))
-            playbook = build_playbook(pipe, mode=mode)
+            pipe = load_pipeline() if args.pipeline == "default" else load_pipeline(args.pipeline)
+            playbook_mode = "real" if real_workflow else "demo"
+            playbook = build_playbook(pipe, mode=playbook_mode)
         except (PipelineError, OSError, ValueError) as exc:
             print(f"Error: invalid pipeline: {exc}")
             return EXIT_ERROR
@@ -232,7 +294,7 @@ def main(
         arts = list_artifacts(run_dir)
         first_message = (
             f"{playbook or SYSTEM_PLAYBOOK}\n\n"
-            f"{build_resume_message(state.idea, arts, state)}"
+            f"{build_resume_message(state.idea, arts, state, browser=real_workflow)}"
         )
         audit = AuditLog(
             run_dir, run_id, mode=mode, log_text=args.log_text
@@ -247,7 +309,7 @@ def main(
                 print("Error: Please provide a project idea or use --resume.")
                 return EXIT_ERROR
 
-        from core.audit import AuditLog
+        from core.audit import AuditLog, generate_genesis_seed
         from core.checkpoint import RunState, new_run_id, save_checkpoint
         from core.prompts import build_first_message
 
@@ -257,17 +319,22 @@ def main(
         state = RunState(run_id=run_id, idea=idea_text)
         save_checkpoint(run_dir, state)
 
-        if mode == "real":
+        if real_workflow:
             from core.artifacts import save_artifact
             from core.prompts import CLAUDE_BOOTSTRAP
 
             save_artifact(run_dir, "claude_bootstrap", CLAUDE_BOOTSTRAP.format(idea=idea_text))
 
         first_message = build_first_message(
-            idea_text, demo=args.demo, playbook=playbook, browser=(mode == "real")
+            idea_text, demo=args.demo, playbook=playbook, browser=real_workflow
         )
+        genesis_seed = generate_genesis_seed()
         audit = AuditLog(
-            run_dir, run_id, mode=mode, log_text=args.log_text
+            run_dir,
+            run_id,
+            mode=mode,
+            log_text=args.log_text,
+            genesis_seed=genesis_seed,
         )
         audit.log("run_start", idea=idea_text, mode=mode, provider=provider, model=model_name)
 
@@ -409,11 +476,25 @@ def main(
             plan_only=getattr(args, "plan_only", False),
         )
         if real_workflow:
+            import inspect as _inspect
             from core.antigravity_driver import AntigravityDriver
             from core.browser_driver import BrowserDriver
 
             ctx.browser = BrowserDriver(ask_human=notifier.ask_human, audit=audit, kill=kill)
-            ctx.antigravity = AntigravityDriver(desktop, ask_human=notifier.ask_human, audit=audit)
+            ag_kwargs: dict[str, Any] = {
+                "ask_human": notifier.ask_human,
+                "audit": audit,
+            }
+            try:
+                sig = _inspect.signature(AntigravityDriver)
+                if "kill" in sig.parameters or any(
+                    p.kind == _inspect.Parameter.VAR_KEYWORD
+                    for p in sig.parameters.values()
+                ):
+                    ag_kwargs["kill"] = kill
+            except (ValueError, TypeError):
+                ag_kwargs["kill"] = kill
+            ctx.antigravity = AntigravityDriver(desktop, **ag_kwargs)
         registry = build_registry(ctx, desktop)
 
         # Run loop
