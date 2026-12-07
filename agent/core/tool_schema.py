@@ -30,9 +30,14 @@ BASE_TOOL_NAMES: list[str] = [
 
 BROWSER_TOOL_NAMES: list[str] = [
     "browser_send_prompt",
+    "browser_send_artifact",
     "browser_wait_done",
     "browser_get_reply",
     "browser_select_mode",
+    "antigravity_open_workspace",
+    "antigravity_send_artifact",
+    "antigravity_wait_done",
+    "snapshot_project",
 ]
 
 SWITCH_TOOL_NAME: str = "switch_account"
@@ -178,6 +183,44 @@ BROWSER_TOOL_METADATA: dict[str, dict[str, Any]] = {
             "prompt": {"type": "string"},
         },
         "required": ["app", "prompt"],
+    },
+    "browser_send_artifact": {
+        "description": (
+            "Send a saved artifact to Claude or Gemini (no truncation, no retyping). "
+            "Optional 'preface' is short instruction text placed before the artifact."
+        ),
+        "properties": {
+            "app": {"type": "string"},
+            "artifact_name": {"type": "string"},
+            "preface": {"type": "string"},
+        },
+        "required": ["app", "artifact_name"],
+    },
+    "antigravity_open_workspace": {
+        "description": "Open the project folder in the Antigravity IDE (new window).",
+        "properties": {},
+        "required": [],
+    },
+    "antigravity_send_artifact": {
+        "description": "Paste a saved build prompt artifact into Antigravity's agent chat and submit it.",
+        "properties": {"artifact_name": {"type": "string"}},
+        "required": ["artifact_name"],
+    },
+    "antigravity_wait_done": {
+        "description": (
+            "Wait until Antigravity stops changing files in the project. "
+            "After it returns, take a screenshot to check for pending approval dialogs."
+        ),
+        "properties": {"timeout_seconds": {"type": "integer"}},
+        "required": [],
+    },
+    "snapshot_project": {
+        "description": (
+            "Save the project state (file tree plus Graphify report) as artifact "
+            "build_report_N so it can be sent to Claude for the next round."
+        ),
+        "properties": {"round": {"type": "integer"}},
+        "required": ["round"],
     },
     "browser_wait_done": {
         "description": "Wait until Claude or Gemini finishes generating response.",

@@ -22,70 +22,77 @@ MAX_TEXT: int = 4000
 MAX_ROUNDS_CAP: int = 10
 AGENTS: tuple[str, ...] = ("claude", "gemini", "antigravity", "graphify", "hush")
 
+def _stage(sid, title, agent, real, demo):
+    return {"id": sid, "title": title, "agent": agent, "enabled": True,
+            "instructions": real, "demo_instructions": demo}
+
+
 DEFAULT_PIPELINE: dict[str, Any] = {
     "version": 1,
     "max_build_rounds": 3,
     "stages": [
-        {
-            "id": "research_prompt",
-            "title": "Research brief",
-            "agent": "claude",
-            "enabled": True,
-            "instructions": (
-                "open_url https://claude.ai/new. Paste the BOOTSTRAP prompt into Claude and "
-                "press Enter. Wait until the reply finishes. Use the copy button on the reply, "
-                "then read_clipboard. That text is the research_prompt. Call "
-                "save_artifact(\"research_prompt\") to persist it."
-            ),
-        },
-        {
-            "id": "deep_research",
-            "title": "Deep research",
-            "agent": "gemini",
-            "enabled": True,
-            "instructions": (
-                "Open Gemini Deep Research: open_url https://gemini.google.com/app (take a "
-                "screenshot to find it). Paste research_prompt via paste_artifact(\"research_prompt\"), "
-                "submit, and confirm any start-research button. Poll with wait and screenshot "
-                "until complete. Copy the reply with the copy button and read_clipboard, then "
-                "call save_artifact(\"research_report\")."
-            ),
-        },
-        {
-            "id": "build_spec",
-            "title": "Architecture & build prompt",
-            "agent": "claude",
-            "enabled": True,
-            "instructions": (
-                "Return to the Claude chat. Paste the report via paste_artifact(\"research_report\"), "
-                "ask for build prompt 1 for Antigravity, wait until the reply finishes, copy the "
-                "reply, and call save_artifact(\"build_prompt_1\")."
-            ),
-        },
-        {
-            "id": "build",
-            "title": "Build in Antigravity",
-            "agent": "antigravity",
-            "enabled": True,
-            "instructions": (
-                "Open Antigravity with open_app. Paste the build prompt via "
-                "paste_artifact(\"build_prompt_1\"), submit, and wait until done. Inspect files "
-                "with run_cmd or screenshot if needed."
-            ),
-        },
-        {
-            "id": "graph_review",
-            "title": "Code graph review & next round",
-            "agent": "graphify",
-            "enabled": True,
-            "instructions": (
-                "Build the code graph with Graphify: call graph_build the first time, "
-                "graph_update after later rounds. Inspect with graph_report, graph_query, "
-                "graph_explain, graph_path. Paste a summary and the relevant graph findings "
-                "into Claude, ask for the next build prompt, and repeat the Antigravity build "
-                "stage."
-            ),
-        },
+        _stage(
+            "research_prompt", "Research brief", "claude",
+            "Send the saved bootstrap prompt to Claude: browser_send_artifact(app=\"claude\", "
+            "artifact_name=\"claude_bootstrap\"). Then browser_wait_done(app=\"claude\") and "
+            "browser_get_reply(app=\"claude\", artifact_name=\"research_prompt\"). The reply is the "
+            "research prompt. If Claude replies NEEDS_HUMAN, the tool asks the human for you.",
+            "open_url https://claude.ai/new. Paste the BOOTSTRAP prompt into Claude and "
+            "press Enter. Wait until the reply finishes. Use the copy button on the reply, "
+            "then read_clipboard. That text is the research_prompt. Call "
+            "save_artifact(\"research_prompt\") to persist it.",
+        ),
+        _stage(
+            "deep_research", "Deep research", "gemini",
+            "browser_select_mode(app=\"gemini\", mode=\"Deep Research\"), then "
+            "browser_send_artifact(app=\"gemini\", artifact_name=\"research_prompt\"). If Gemini shows a "
+            "research plan with a Start research button, take a screenshot and click it. Then "
+            "browser_wait_done(app=\"gemini\", timeout_seconds=1800) and "
+            "browser_get_reply(app=\"gemini\", artifact_name=\"research_report\"). If browser_get_reply "
+            "fails (Deep Research reports often render in a side panel), take a screenshot, click "
+            "the copy button, call read_clipboard, then save_artifact(\"research_report\").",
+            "Open Gemini Deep Research: open_url https://gemini.google.com/app (take a "
+            "screenshot to find it). Paste research_prompt via paste_artifact(\"research_prompt\"), "
+            "submit, and confirm any start-research button. Poll with wait and screenshot "
+            "until complete. Copy the reply with the copy button and read_clipboard, then "
+            "call save_artifact(\"research_report\").",
+        ),
+        _stage(
+            "build_spec", "Architecture & build prompt", "claude",
+            "browser_send_artifact(app=\"claude\", artifact_name=\"research_report\", preface=\"Using this "
+            "research, write build prompt 1 for the Antigravity coding agent: exact files, features and "
+            "acceptance criteria, no placeholder code.\"). Then browser_wait_done(app=\"claude\") and "
+            "browser_get_reply(app=\"claude\", artifact_name=\"build_prompt_1\").",
+            "Return to the Claude chat. Paste the report via paste_artifact(\"research_report\"), "
+            "ask for build prompt 1 for Antigravity, wait until the reply finishes, copy the "
+            "reply, and call save_artifact(\"build_prompt_1\").",
+        ),
+        _stage(
+            "build", "Build in Antigravity", "antigravity",
+            "Call antigravity_open_workspace once, then antigravity_send_artifact(artifact_name="
+            "\"build_prompt_1\") and antigravity_wait_done. Afterwards take a screenshot: if Antigravity "
+            "shows an approval dialog for edits inside the project, accept it; for anything else "
+            "(sign-in, installs outside the project, deletions) call notify_human. Inspect results "
+            "with run_cmd or screenshot.",
+            "Open Antigravity with open_app. Paste the build prompt via "
+            "paste_artifact(\"build_prompt_1\"), submit, and wait until done. Inspect files "
+            "with run_cmd or screenshot if needed.",
+        ),
+        _stage(
+            "graph_review", "Code graph review & next round", "graphify",
+            "Call graph_build the first time (graph_update later), then snapshot_project(round=N) "
+            "and browser_send_artifact(app=\"claude\", artifact_name=\"build_report_N\", preface=\"Antigravity "
+            "finished round N. Below is the project state. If the idea is fully built, reply with exactly "
+            "DONE. Otherwise write build prompt N+1.\"). Then browser_wait_done(app=\"claude\") and "
+            "browser_get_reply(app=\"claude\", artifact_name=\"build_prompt_N+1\"). If the reply is DONE, "
+            "call finish. Otherwise antigravity_send_artifact(\"build_prompt_N+1\"), "
+            "antigravity_wait_done, and repeat this stage.",
+            "Build the code graph with Graphify: call graph_build the first time, "
+            "graph_update after later rounds. Inspect with graph_report, graph_query, "
+            "graph_explain, graph_path. Paste a summary and the relevant graph findings "
+            "into Claude, ask for the next build prompt, and repeat the Antigravity build "
+            "stage.",
+        ),
     ],
 }
 
@@ -112,6 +119,12 @@ Antigravity (desktop IDE agent) = builder.
 Always call save_artifact and paste_artifact rather than re-typing long text."""
 
 
+_REAL_NOTE = """Claude and Gemini run in a dedicated Chrome window and are driven with the browser_* tools
+(never by clicking). Antigravity is driven with the antigravity_* tools. Use screenshot to verify the
+screen when something looks wrong. Artifact names you may use: research_prompt, research_report,
+claude_bootstrap, build_prompt_1..9, build_report_1..9."""
+
+
 class PipelineError(ValueError):
     """Raised when a pipeline definition is invalid."""
 
@@ -120,11 +133,14 @@ class PipelineValidationError(PipelineError):
     """Raised when a pipeline fails structural dependency validation."""
 
 
+_WRITE_TOOLS: frozenset[str] = frozenset({"save_artifact", "browser_get_reply"})
 _ARTIFACT_CALL_RE = re.compile(
-    r"\b(save_artifact|paste_artifact|load_artifact)\s*\(([^()]*)\)"
+    r"\b(save_artifact|paste_artifact|load_artifact|browser_get_reply|browser_send_artifact|antigravity_send_artifact)\s*\(([^()]*)\)"
 )
-_KW_NAME_RE = re.compile(r"\bname\s*=\s*(['\"])([^'\"]+)\1")
+_KW_NAME_RE = re.compile(r"\b(?:artifact_)?name\s*=\s*(['\"])([^'\"]+)\1")
 _POS_NAME_RE = re.compile(r"^\s*(['\"])([^'\"]+)\1")
+_TEMPLATE_ARTIFACT_RE = re.compile(r"(?:_N(?:\+\d+)?$|^N$)")
+_SEEDED_ARTIFACTS: frozenset[str] = frozenset({"claude_bootstrap"})
 
 _READ_DECL_KEYS: tuple[str, ...] = ("reads", "inputs", "requires")
 _WRITE_DECL_KEYS: tuple[str, ...] = ("writes", "outputs", "produces")
@@ -150,23 +166,26 @@ def _coerce_artifact_names(value: Any, sid: str, field: str) -> list[str]:
 
 
 def _extract_stage_artifacts(
-    raw: dict[str, Any], sid: str, instructions: str
+    raw: dict[str, Any], sid: str, instructions: str, demo_instructions: str = ""
 ) -> tuple[list[str], list[str]]:
     """Return deduplicated (reads, writes) artifact names for a stage."""
     reads: list[str] = []
     writes: list[str] = []
 
-    for tool, args_str in _ARTIFACT_CALL_RE.findall(instructions):
-        match = _KW_NAME_RE.search(args_str) or _POS_NAME_RE.match(args_str)
-        if not match:
+    for text in (instructions, demo_instructions):
+        if not text:
             continue
-        name = match.group(2).strip()
-        if not name:
-            continue
-        if tool == "save_artifact":
-            writes.append(name)
-        else:
-            reads.append(name)
+        for tool, args_str in _ARTIFACT_CALL_RE.findall(text):
+            match = _KW_NAME_RE.search(args_str) or _POS_NAME_RE.match(args_str)
+            if not match:
+                continue
+            name = match.group(2).strip()
+            if not name or _TEMPLATE_ARTIFACT_RE.search(name):
+                continue
+            if tool in _WRITE_TOOLS:
+                writes.append(name)
+            else:
+                reads.append(name)
 
     for key in _READ_DECL_KEYS:
         reads.extend(_coerce_artifact_names(raw.get(key), sid, key))
@@ -198,7 +217,7 @@ def _validate_stage_dependencies(
         for artifact in writes:
             producers.setdefault(artifact, []).append((idx, stage))
 
-    available: set[str] = set()
+    available: set[str] = set(_SEEDED_ARTIFACTS)
     for idx, (stage, reads, writes) in enumerate(stage_artifacts):
         if not stage["enabled"]:
             continue
@@ -271,7 +290,6 @@ def validate_pipeline(data: Any) -> dict[str, Any]:
         agent = str(raw.get("agent", "hush"))
         if agent not in AGENTS:
             raise PipelineError(f"Stage '{sid}' has unknown agent '{agent}'.")
-        reads, writes = _extract_stage_artifacts(raw, sid, instructions)
         stage = {
             "id": sid,
             "title": title,
@@ -279,6 +297,12 @@ def validate_pipeline(data: Any) -> dict[str, Any]:
             "enabled": bool(raw.get("enabled", True)),
             "instructions": instructions,
         }
+        demo_text = raw.get("demo_instructions")
+        demo_clean = ""
+        if isinstance(demo_text, str) and demo_text.strip() and len(demo_text) <= MAX_TEXT:
+            demo_clean = demo_text.strip()
+            stage["demo_instructions"] = demo_clean
+        reads, writes = _extract_stage_artifacts(raw, sid, instructions, demo_clean)
         stages.append(stage)
         stage_artifacts.append((stage, reads, writes))
 
@@ -310,7 +334,7 @@ def save_pipeline(data: Any, path: Optional[str] = None) -> dict[str, Any]:
     return clean
 
 
-def build_playbook(pipeline: dict[str, Any]) -> str:
+def build_playbook(pipeline: dict[str, Any], mode: str = "real") -> str:
     """Compile enabled stages, in order, into a numbered playbook with the fixed safety tail."""
     clean = validate_pipeline(pipeline)
     lines: list[str] = []
@@ -319,9 +343,13 @@ def build_playbook(pipeline: dict[str, Any]) -> str:
         if not stage["enabled"]:
             continue
         n += 1
-        lines.append(f"{n}. [{stage['title']}] {stage['instructions']}")
+        text = stage["instructions"]
+        if mode == "demo" and stage.get("demo_instructions"):
+            text = stage["demo_instructions"]
+        lines.append(f"{n}. [{stage['title']}] {text}")
     n += 1
     lines.append(f"{n}. Maximum {clean['max_build_rounds']} build rounds.")
     n += 1
     lines.append(f"{n}. {_SAFETY_TAIL}")
-    return f"{_PLAYBOOK_HEAD}\n\nPLAYBOOK\n" + "\n".join(lines)
+    note = f"\n\n{_REAL_NOTE}" if mode != "demo" else ""
+    return f"{_PLAYBOOK_HEAD}{note}\n\nPLAYBOOK\n" + "\n".join(lines)

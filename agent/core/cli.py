@@ -122,6 +122,14 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
         help="Use a custom stage pipeline JSON (no value = saved config/pipeline.json).",
     )
     parser.add_argument(
+        "--selftest",
+        nargs="?",
+        const="basic",
+        default=None,
+        metavar="STAGE",
+        help="Test real-desktop capabilities one by one: basic, model, chrome, claude, gemini, antigravity, all.",
+    )
+    parser.add_argument(
         "--max-steps",
         type=int,
         default=MAX_STEPS_DEFAULT,
@@ -174,7 +182,19 @@ def main(
 
     print(f"PROVIDER: {provider} / {model_name}")
 
+    if getattr(args, "selftest", None):
+        from core.selftest import run_selftest
+        return int(run_selftest(args.selftest))
+
+    if mode == "real":
+        from core.dpi import make_dpi_aware
+        print(f"DISPLAY: {make_dpi_aware()}")
+
+    real_workflow = mode == "real" and not getattr(args, "plan_only", False)
+
     playbook = None
+    if mode == "real" and not getattr(args, "pipeline", None):
+        args.pipeline = "default"  # real runs always use the browser-driven pipeline
     if getattr(args, "pipeline", None):
         from core.pipeline import PipelineError, build_playbook, load_pipeline, validate_pipeline
 
@@ -186,7 +206,7 @@ def main(
 
                 with open(args.pipeline, "r", encoding="utf-8") as _f:
                     pipe = validate_pipeline(_json.load(_f))
-            playbook = build_playbook(pipe)
+            playbook = build_playbook(pipe, mode=mode)
         except (PipelineError, OSError, ValueError) as exc:
             print(f"Error: invalid pipeline: {exc}")
             return EXIT_ERROR
@@ -237,7 +257,15 @@ def main(
         state = RunState(run_id=run_id, idea=idea_text)
         save_checkpoint(run_dir, state)
 
-        first_message = build_first_message(idea_text, demo=args.demo, playbook=playbook)
+        if mode == "real":
+            from core.artifacts import save_artifact
+            from core.prompts import CLAUDE_BOOTSTRAP
+
+            save_artifact(run_dir, "claude_bootstrap", CLAUDE_BOOTSTRAP.format(idea=idea_text))
+
+        first_message = build_first_message(
+            idea_text, demo=args.demo, playbook=playbook, browser=(mode == "real")
+        )
         audit = AuditLog(
             run_dir, run_id, mode=mode, log_text=args.log_text
         )
@@ -321,12 +349,12 @@ def main(
         else:
             from core.desktop_tools import DesktopTools
 
-            desktop = DesktopTools()
+            desktop = DesktopTools(kill=kill)
 
         # Tools Schema & Model
         from core.tool_schema import build_tools
 
-        tools = build_tools(switch_enabled=(switcher is not None))
+        tools = build_tools(switch_enabled=(switcher is not None), browser_enabled=real_workflow)
 
         if model_factory:
             try:
@@ -380,6 +408,12 @@ def main(
             log_text=args.log_text,
             plan_only=getattr(args, "plan_only", False),
         )
+        if real_workflow:
+            from core.antigravity_driver import AntigravityDriver
+            from core.browser_driver import BrowserDriver
+
+            ctx.browser = BrowserDriver(ask_human=notifier.ask_human, audit=audit, kill=kill)
+            ctx.antigravity = AntigravityDriver(desktop, ask_human=notifier.ask_human, audit=audit)
         registry = build_registry(ctx, desktop)
 
         # Run loop

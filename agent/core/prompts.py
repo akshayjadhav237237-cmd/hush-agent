@@ -77,7 +77,9 @@ PROMPT_TOOLS: frozenset[str] = frozenset({
 })
 
 
-def build_first_message(idea: str, demo: bool = False, playbook: str | None = None) -> str:
+def build_first_message(
+    idea: str, demo: bool = False, playbook: str | None = None, browser: bool = False
+) -> str:
     """Build the initial prompt message for the orchestrator.
 
     ``playbook`` overrides the default ``SYSTEM_PLAYBOOK`` (used for custom pipelines).
@@ -86,6 +88,13 @@ def build_first_message(idea: str, demo: bool = False, playbook: str | None = No
     if demo:
         parts.append(DEMO_NOTE)
     parts.append(playbook or SYSTEM_PLAYBOOK)
+    if browser:
+        parts.append(
+            "The BOOTSTRAP prompt for Claude is already saved as artifact 'claude_bootstrap'. "
+            "Send it with browser_send_artifact; do not retype it."
+        )
+        parts.append(f"User idea: {idea}\nStart now. Take a screenshot first.")
+        return "\n\n".join(parts)
     bootstrap_formatted = CLAUDE_BOOTSTRAP.format(idea=idea)
     parts.append(
         "BOOTSTRAP prompt to paste into Claude (fill-in already done):\n<<<\n"

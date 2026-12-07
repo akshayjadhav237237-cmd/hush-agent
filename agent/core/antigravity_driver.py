@@ -91,7 +91,9 @@ class AntigravityDriver:
         x = cal.get("x")
         y = cal.get("y")
         if x and y:
-            self.desktop.click(x, y)
+            # Calibrated coordinates are raw screen pixels, so they must not be rescaled.
+            click = getattr(self.desktop, "click_physical", self.desktop.click)
+            click(x, y)
             time.sleep(0.3)
 
     def submit_prompt(self, prompt: str) -> str:
