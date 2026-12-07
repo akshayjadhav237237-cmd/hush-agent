@@ -18,6 +18,8 @@
             if (c) c.setAttribute('href', window.location.origin + window.location.pathname);
             var og = document.querySelector('meta[property="og:url"]');
             if (og) og.setAttribute('content', window.location.origin + window.location.pathname);
+            var tw = document.querySelector('meta[name="twitter:url"]');
+            if (tw) tw.setAttribute('content', window.location.origin + window.location.pathname);
           }
         } catch (_) {}
       })();
@@ -47,6 +49,7 @@
       name="twitter:description"
       content="Hush is an autonomous desktop orchestrator driven by Gemma 4. It builds software quietly across Claude, Gemini, and Antigravity, speaking only when human judgment is strictly necessary."
     />
+    <meta name="twitter:url" content="https://akshayjadhav237237-cmd.github.io/hush-agent/" />
     <meta name="twitter:image" content="https://akshayjadhav237237-cmd.github.io/hush-agent/og.png" />
   </head>
   <body class="bg-black text-[#F5F0E8] antialiased selection:bg-[#2EF27A]/20 selection:text-[#EFFFE6]">

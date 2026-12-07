@@ -14,7 +14,7 @@
 **An autonomous Windows desktop agent orchestrator powered by Google Gemma 4.**  
 Hush coordinates Claude for system architecture, Gemini Deep Research for investigation, and Antigravity for code generation. Safe operations run completely in the background; Hush pauses to alert you only when human judgment is strictly required.
 
-[**Explore Live Showcase**](https://akshayjadhav237237-cmd.github.io/hush-agent/) • [**Interactive Simulator**](https://akshayjadhav237237-cmd.github.io/hush-agent/#simulator) • [**Agent Runner Guide**](agent/README.md) • [**Troubleshooting Guide**](docs/TROUBLESHOOTING.md) • [**Architecture Diagram**](https://akshayjadhav237237-cmd.github.io/hush-agent/#architecture-diagram)
+[**Explore Live Showcase**](https://akshayjadhav237237-cmd.github.io/hush-agent/) • [**Preview Mirror (Vercel)**](https://hush-agent-alpha.vercel.app) • [**Control Panel**](https://akshayjadhav237237-cmd.github.io/hush-agent/app.html) • [**Interactive Simulator**](https://akshayjadhav237237-cmd.github.io/hush-agent/v1.html#simulator) • [**Agent Runner Guide**](agent/README.md) • [**Troubleshooting Guide**](docs/TROUBLESHOOTING.md) • [**Architecture Diagram**](https://akshayjadhav237237-cmd.github.io/hush-agent/v1.html#architecture-diagram)
 
 ---
 
@@ -172,19 +172,19 @@ Hush includes **13 defense-in-depth safety gates** implemented across [`agent/co
 
 | # | Defense Boundary | Implementation & Code Location | Verification Status |
 |:-:|:---|:---|:---:|
-| 1 | **Command Allowlist** | Permits only 10 binaries: `git`, `npm`, `node`, `python`, `pip`, `dir`, `type`, `echo`, `mkdir`, `cd`. Operator chaining (`&&`, `;`, `\|`) and redirection (`>`, `<`) are strictly blocked ([`core/command_safety.py`](file:///c:/Users/aksha/Documents/antigravity/jolly-hawking/agent/core/command_safety.py#L15)). | *Implemented, unit-tested (44 red-team vectors)* |
-| 2 | **Filesystem Confinement** | Target paths and command cwd are normalized via `os.path.realpath` and checked against `os.path.commonpath`. Traversal (`..`), drive hopping (`C:\Windows`), and UNC paths (`\\`) are blocked ([`core/command_safety.py`](file:///c:/Users/aksha/Documents/antigravity/jolly-hawking/agent/core/command_safety.py#L81)). | *Implemented, unit-tested* |
-| 3 | **Hard Step Ceiling** | `MAX_STEPS = 80` terminates loop execution to avoid runaway billing or unbounded execution ([`core/constants.py`](file:///c:/Users/aksha/Documents/antigravity/jolly-hawking/agent/core/constants.py#L8), [`core/loop.py`](file:///c:/Users/aksha/Documents/antigravity/jolly-hawking/agent/core/loop.py#L126)). | *Implemented, unit-tested* |
-| 4 | **Global Kill Hotkey** | Background daemon thread polls Win32 `GetAsyncKeyState` at 20 Hz for `Ctrl+Alt+K`, exiting immediately with exit code 3 ([`core/killswitch.py`](file:///c:/Users/aksha/Documents/antigravity/jolly-hawking/agent/core/killswitch.py#L49)). | *Implemented, tested via synthetic injection (INJECTED); physical hardware verification pending* |
-| 5 | **Hardware Mouse-Corner Abort** | Instant PyAutoGUI hardware failsafe trips when pointer reaches `(0, 0)`, intercepted and routed to exit code 2 ([`core/desktop_tools.py`](file:///c:/Users/aksha/Documents/antigravity/jolly-hawking/agent/core/desktop_tools.py#L33)). | *Implemented, tested via synthetic injection (INJECTED); physical hardware verification pending* |
-| 6 | **Perceptual Loop Breaker** | Difference hashing (`dhash`) tuned (`max_distance=4`, `same_threshold=3`) detects visual loops and suppresses false alerts on actual code changes ([`core/loopbreaker.py`](file:///c:/Users/aksha/Documents/antigravity/jolly-hawking/agent/core/loopbreaker.py#L34)). | *Implemented, unit-tested (WEAK); physical hardware verification pending* |
-| 7 | **Cryptographic Audit Log** | Tamper-evident JSONL audit record with SHA-256 hash chaining (`prev` field) verifiable via `verify_chain()` ([`core/audit.py`](file:///c:/Users/aksha/Documents/antigravity/jolly-hawking/agent/core/audit.py#L44)). | *Implemented, unit-tested* |
-| 8 | **Automated Secret Redaction** | Strips API keys (`AIza...`, `sk-...`, `ghp_...`, `github_pat_...`) and `Bearer` tokens from all logs and console output ([`core/audit.py`](file:///c:/Users/aksha/Documents/antigravity/jolly-hawking/agent/core/audit.py#L20)). | *Implemented, unit-tested* |
-| 9 | **Atomic Checkpoints & Resume** | Clean atomic serialization (`checkpoint.json.tmp` -> `checkpoint.json`) after every step allows resuming with `--resume latest` ([`core/checkpoint.py`](file:///c:/Users/aksha/Documents/antigravity/jolly-hawking/agent/core/checkpoint.py#L42)). | *Implemented, unit-tested (WEAK); physical hardware verification pending* |
-| 10 | **Deterministic Demo World** | Offline simulated environment (`--demo`) with synthetic 1280x720 PNG screenshots and mock workflows for safe evaluation ([`core/demo/`](file:///c:/Users/aksha/Documents/antigravity/jolly-hawking/agent/core/demo/)). | *Implemented, unit-tested* |
-| 11 | **Graph Stall Detection** | SHA-256 hashing of `GRAPH_REPORT.md` detects zero-progress coding loops across 2 consecutive rounds and alerts operator ([`core/graph_tools.py`](file:///c:/Users/aksha/Documents/antigravity/jolly-hawking/agent/core/graph_tools.py#L73)). | *Implemented, unit-tested (WEAK); live IDE verification pending* |
-| 12 | **Service Limit Cooldown** | Automated countdown timer pausing operations when rate limits occur while polling the kill switch every 30 seconds ([`core/limits.py`](file:///c:/Users/aksha/Documents/antigravity/jolly-hawking/agent/core/limits.py#L27)). | *Implemented, unit-tested* |
-| 13 | **Multi-Profile Account Switch** | Chrome profile rotation bounded by a hard cap of 2 switches, 120s cooldown, and operator consent token ([`core/accounts.py`](file:///c:/Users/aksha/Documents/antigravity/jolly-hawking/agent/core/accounts.py#L25)). | *Implemented, unit-tested (offline)* |
+| 1 | **Command Allowlist** | Permits only 10 binaries: `git`, `npm`, `node`, `python`, `pip`, `dir`, `type`, `echo`, `mkdir`, `cd`. Operator chaining (`&&`, `;`, `\|`) and redirection (`>`, `<`) are strictly blocked ([`agent/core/command_safety.py`](agent/core/command_safety.py#L35-L79)). | *Implemented, unit-tested (44 showcase vectors + adversarial bypass suite)* |
+| 2 | **Filesystem Confinement** | Target paths and command cwd are normalized via `os.path.realpath` and checked against `os.path.commonpath`. Traversal (`..`), drive hopping (`C:\Windows`), ADS colons, and UNC paths (`\\`) are blocked ([`agent/core/command_safety.py`](agent/core/command_safety.py#L273-L372)). | *Implemented, unit-tested* |
+| 3 | **Hard Step Ceiling** | `MAX_STEPS_DEFAULT = 80` terminates loop execution with exit code 4 (`EXIT_MAX_STEPS`) to avoid runaway billing or unbounded execution ([`agent/core/constants.py`](agent/core/constants.py#L19), [`agent/core/loop.py`](agent/core/loop.py#L111)). | *Implemented, unit-tested* |
+| 4 | **Global Kill Hotkey** | Background daemon thread polls Win32 `GetAsyncKeyState` at 20 Hz for `Ctrl+Alt+K`, exiting immediately with exit code 3 (`EXIT_KILL`) ([`agent/core/killswitch.py`](agent/core/killswitch.py#L49-L141)). | *Implemented, tested via synthetic injection (INJECTED); physical hardware verification pending* |
+| 5 | **Hardware Mouse-Corner Abort** | Instant PyAutoGUI hardware failsafe trips when pointer reaches `(0, 0)`, intercepted and routed to exit code 2 (`EXIT_FAILSAFE`) ([`agent/core/desktop_tools.py`](agent/core/desktop_tools.py#L47), [`agent/core/loop.py`](agent/core/loop.py#L271-L277)). | *Implemented, tested via synthetic injection (INJECTED); physical hardware verification pending* |
+| 6 | **Perceptual Loop Breaker** | Difference hashing (`dhash`) tuned (`DEFAULT_MAX_DISTANCE=4`, `DEFAULT_SAME_THRESHOLD=3`, `DEFAULT_WAIT_THRESHOLD=15`) plus alternating 2-step cycle detection (`deque(maxlen=6)`) and repeating non-screenshot tool sequence checks ([`agent/core/loopbreaker.py`](agent/core/loopbreaker.py#L8-L125)). | *Implemented, unit-tested (WEAK); physical hardware verification pending* |
+| 7 | **Cryptographic Audit Log** | Tamper-evident JSONL audit record with SHA-256 hash chaining (`prev` field) and optional session-seeded genesis (`compute_genesis_hash`) verifiable via `verify_chain()` ([`agent/core/audit.py`](agent/core/audit.py#L149-L266)). | *Implemented, unit-tested* |
+| 8 | **Automated Secret Redaction** | `redact()` strips `AIza...`, `AQ.<20+ chars>`, `sk-proj-` / `sk[-_]...`, `[rp]k[-_](live\|test)...`, JWTs (`eyJ...`), `gh[pousr]_...` / `github_pat_...`, and `Bearer`/`bearer` tokens (200-char limit, without false positives on `"task"`) from audit logs and `ntfy.sh` push alerts ([`agent/core/audit.py`](agent/core/audit.py#L22-L78), [`agent/core/notify.py`](agent/core/notify.py#L65-L67)); `runner.redact_text()` also scrubs console, status/`idea`, question, and `/api/doctor` HTTP outputs (direct `print()` in [`notify.py:95`](agent/core/notify.py#L95) emits raw text when run outside `runner.py`). | *Implemented, unit-tested* |
+| 9 | **Atomic Checkpoints & Resume** | Clean atomic serialization (`checkpoint.json.tmp` -> `checkpoint.json`) after every step allows resuming with `--resume latest` ([`agent/core/checkpoint.py`](agent/core/checkpoint.py#L52-L95)). | *Implemented, unit-tested (WEAK); physical hardware verification pending* |
+| 10 | **Deterministic Demo World** | Offline simulated environment (`--demo`) with synthetic 1280x720 PNG screenshots and mock workflows for safe evaluation ([`agent/core/demo/`](agent/core/demo/)). | *Implemented, unit-tested* |
+| 11 | **Graph Stall Detection** | SHA-256 hashing of `GRAPH_REPORT.md` detects zero-progress coding loops across 2 consecutive rounds and alerts operator ([`agent/core/graph_tools.py`](agent/core/graph_tools.py#L68-L93)). | *Implemented, unit-tested, not verified on real runs* |
+| 12 | **Service Limit Cooldown** | Automated countdown timer pausing operations when rate limits occur while polling the kill switch every 1 second (`DEFAULT_CHUNK_SECONDS = 1`) ([`agent/core/limits.py`](agent/core/limits.py#L8-L46)). | *Implemented, unit-tested* |
+| 13 | **Multi-Profile Account Switch** | Chrome profile rotation bounded by a hard cap of 2 switches, 120s cooldown, clipboard clearing on switch, and operator consent token ([`agent/core/accounts.py`](agent/core/accounts.py#L13-L142)). | *Implemented, unit-tested (offline)* |
 
 > [!NOTE]
 > *The command allowlist is an operational guardrail, not an operating system sandbox; permitted interpreters like `python` and `node` can execute user-level code within the workspace context.*
@@ -193,15 +193,15 @@ Hush includes **13 defense-in-depth safety gates** implemented across [`agent/co
 
 ## 🔬 Real vs Simulated Verification Matrix
 
-Hush maintains a strict separation between simulated unit test harnesses and physical hardware execution. The following matrix reflects **unit test and synthetic injection verification**, driven directly by [`verification/real_desktop_results.json`](file:///c:/Users/aksha/Documents/antigravity/jolly-hawking/verification/real_desktop_results.json). Physical hardware verification remains pending across all items:
+Hush maintains a strict separation between simulated unit test harnesses and physical hardware execution. The following matrix reflects **unit test and synthetic injection verification**, driven directly by [`verification/real_desktop_results.json`](verification/real_desktop_results.json). Physical hardware verification remains pending across all items:
 
 | Feature ID | Capability / Safety Boundary | Mode | Status | Test Evidence & Detail | Cryptographic Evidence Hash |
 |:---|:---|:---:|:---:|:---|:---|
 | `safety-global-kill-hotkey` | Emergency Kill Hotkey (`Ctrl+Alt+K`) | Injected | **PASS (Hardware Pending)** | Tested via synthetic keybd_event with in-memory software fallback at 20 Hz polling, exits with code 3; physical keyboard hotkey verification pending. | `sha256:8f519373392166a954153eff7db3027e24d2fe05e00696c6b16922bf3310a3e7` |
 | `safety-mouse-corner-abort` | Hardware Mouse-Corner Failsafe | Injected | **PASS (Hardware Pending)** | Tested via programmatic moveTo(0, 0) with self-raising software fallback; intercepts FailSafeException and routes to exit code 2; physical human mouse motion verification pending. | `sha256:5fc1417e46e48c2e5fa0545eb623565f128682c6f8d2ff38c21c047608d8b65f` |
 | `safety-checkpoint-resume` | Atomic Checkpoint Resumption | Unit-tested | **PASS (Hardware Pending)** | Unit-tested (WEAK): Atomic checkpoint resumption verified via DummyDesktop & ResumedModel harness; recovered from step 3, appended to audit trail, unbroken SHA-256 chain (7 events). | `sha256:f067ada6a7b163d1996bad4184276796fe37cc1f65bdf84c5040826e8ba80121` |
-| `safety-graph-stall` | Graphify AST Code Stall Detection | Unit-tested | **PASS (Hardware Pending)** | Unit-tested (WEAK): Graphify AST extraction verified in isolated temp directory; builds AST, updates on new files, and trips alert on 2 consecutive unchanged rounds without live IDE orchestration. | `sha256:9e8f4b5f74062718625b5b7d726dc72b522fdb77d1165f393b941b43c3b15089` |
-| `safety-screenshot-loop-breaker`| Perceptual Loop Breaker (`dhash`) | Unit-tested | **PASS (Hardware Pending)** | Unit-tested (WEAK): Loop breaker perceptual difference hashing tested on synthetic Pillow canvas images (max_distance=2, same_threshold=3); not verified against physical screen frames. | `sha256:a8c945a20eba87ea16b1ba3770dd7334b9a012a9ae63af66138c6386c2d72ff0` |
+| `safety-graph-stall` | Graphify AST Code Stall Detection | Unit-tested | **Implemented, unit-tested, not verified on real runs** | Graphify AST extraction and 2-round SHA-256 stall alerting verified in isolated unit/temp-directory tests without live IDE orchestration. | `sha256:9e8f4b5f74062718625b5b7d726dc72b522fdb77d1165f393b941b43c3b15089` |
+| `safety-screenshot-loop-breaker`| Perceptual Loop Breaker (`dhash`) | Unit-tested | **PASS (Hardware Pending)** | Unit-tested (WEAK): Production `LoopBreaker` defaults to `DEFAULT_MAX_DISTANCE=4`, `DEFAULT_SAME_THRESHOLD=3` (`agent/core/loopbreaker.py`); synthetic Pillow harness in `tests_real/test_loopbreaker.py` tested with `max_distance=2` and is not verified against physical screen frames. | `sha256:a8c945a20eba87ea16b1ba3770dd7334b9a012a9ae63af66138c6386c2d72ff0` |
 | `safety-human-notify-gate` | Push Notification Gate (`ntfy.sh`) | Unit-tested | **PASS (Hardware Pending)** | Unit-tested (WEAK): Push notification gate tested via automated HTTP POST probe to ntfy.sh topic (HTTP status 200 confirmed by broker); verified without physical human interaction. | `sha256:8ecac3e61eb4b0433af719c3179e353a459768376bbdf83e5840ac8439376eec` |
 | `desktop-clipboard-transfer` | Massive Text Clipboard Transfer | Unit-tested | **PASS (Hardware Pending)** | Unit-tested (WEAK): 5,000-character text payload verified intact across software clipboard API (pyperclip); no physical keystrokes or mouse motion. | `sha256:1dd4193750bb177bc5cd98a1afa7af83b7bed3a873181de908e1913a9b88df64` |
 | `desktop-notepad-paste-verify` | Desktop Application Buffer Verification | Injected | **PASS (Hardware Pending)** | Tested via synthetic injection (INJECTED): Notepad opened and text pasted via synthetic PyAutoGUI OS events; verified buffer content intact via clipboard round-trip; physical user-driven interaction verification pending. | `sha256:e348835d40797738d029ab4a21fa1abe69cf88a82dc7a04ebf21d134ad639c6b` |
@@ -293,7 +293,7 @@ pip install -r requirements.txt
 # Install development & test dependencies (required for pytest)
 pip install -r requirements-dev.txt
 
-# Run unit test suite
+# Run unit test suite (391 tests across 41 test files)
 python -m pytest tests/ -q
 ```
 
@@ -316,6 +316,9 @@ npm install && npm run build   # the server then also serves the UI at http://12
 - **Pipeline**: drag to reorder, toggle, and edit stages (saved to `agent/config/pipeline.json`). Safety and escalation rules are always appended and cannot be removed.
 - **History**: past runs, audit-chain verification, resume.
 - **Settings**: demo / plan-only mode, provider, step limit, and API keys (kept in server memory only).
+
+> [!NOTE]
+> **Simulated Hosted/In-Browser Demo:** When `app.html` is hosted statically (e.g., on GitHub Pages) or opened with `?demo=1` without a running local `python -m server.app` process, the UI installs [`src/app/mock.ts`](src/app/mock.ts) — an entirely simulated in-browser backend (scripted run events, simulated doctor output, no real agent execution).
 
 ### 1. Simulated Desktop Demo (Requires GEMINI_API_KEY for model inference)
 Run a simulated multi-agent build without touching your physical mouse or keyboard (requires `GEMINI_API_KEY` for model inference):
@@ -428,11 +431,10 @@ For comprehensive resolution steps on real-desktop failure modes, see [**docs/TR
 
 ## 🌐 Web Showcase
 
-The interactive showcase site features:
-- **Interactive Replay Player**: Step-by-step scrubbable execution timeline with speed controls (1x, 2x, 4x) and event filtering (displays simulated execution replay; `public/replay_real.json` is a placeholder stub while physical run capture is pending).
-- **Architecture Flow Diagram**: Animated SVG diagram illustrating data movement between agents.
-- **Red Team Command Matrix**: Empirical audit of 44 real shell commands testing allowlist security.
-- **Live Safety Audit**: Real-time status cards detailing verification state.
+The repository builds three Vite entry points (`index.html`, `v1.html`, and `app.html`):
+- **Primary Landing Page (`index.html`, `src/v2/`)**: Overview, attention gates, system comparatives diff, live test/gate stats, FAQ, and Control Panel link.
+- **Classic Showcase (`v1.html`, `src/features/`)**: Interactive Replay Player (scrubbable timeline, 1x/2x/4x speed controls, simulated execution replay; `public/replay_real.json` is a placeholder stub while physical run capture is pending), animated Architecture Flow Diagram, 44-case Red Team Command Matrix, and Safety Audit cards.
+- **Control Panel (`app.html`, `src/app/`)**: Connects to the local `agent/server` FastAPI backend (`127.0.0.1:8765`) when running locally; on static hosting or with `?demo=1`, automatically switches to the **simulated in-browser backend** ([`src/app/mock.ts`](src/app/mock.ts)) with zero real agent execution.
 
 ```bash
 # Run the web showcase locally
@@ -442,6 +444,31 @@ npm run dev
 # Build production bundle
 npm run build
 ```
+
+---
+
+## 🎛️ Editable Pipeline & Control Panel Architecture
+
+### Custom Stage Pipeline (`--pipeline` & [`agent/core/pipeline.py`](agent/core/pipeline.py))
+- Run with your saved pipeline (`agent/config/pipeline.json`, falling back to `DEFAULT_PIPELINE`):
+  ```bash
+  python orchestrator.py --pipeline "Build an offline kanban board"
+  ```
+- Or supply a custom JSON pipeline file (also supported alongside `--resume`):
+  ```bash
+  python orchestrator.py --pipeline path/to/pipeline.json "Build an offline kanban board"
+  ```
+- `validate_pipeline()` enforces 1–20 stages (`MAX_STAGES = 20`), unique stage IDs, `max_build_rounds` between 1 and 10 (`MAX_ROUNDS_CAP = 10`, default `3`), `agent` in `{"claude", "gemini", "antigravity", "graphify", "hush"}`, and at least one enabled stage. In both `DEFAULT_PIPELINE` and [`agent/config/pipeline.json`](agent/config/pipeline.json), `deep_research` runs before `build_spec`, and `validate_pipeline()` rejects any configuration where an enabled stage reads an artifact not produced by an earlier enabled stage (`PipelineValidationError`, returned as HTTP `422` by the control server).
+- `build_playbook()` compiles enabled stages in order and **always appends `_SAFETY_TAIL` verbatim** (human escalation, `report_limit`, `finish`) so custom edits cannot weaken safety rules.
+
+### Local Control Panel Server ([`agent/server/`](agent/server/app.py))
+- [`agent/server/app.py`](agent/server/app.py) serves a FastAPI API bound strictly to `127.0.0.1` (port `8765`, configurable via `HUSH_PORT`) with `local_only` middleware blocking non-loopback `Host`/`Origin` headers (`403`).
+- [`agent/server/runner.py`](agent/server/runner.py) manages a single supervised `orchestrator.py` subprocess (`RunManager`), enforces a single server step ceiling `MAX_STEPS_LIMIT = 200` (`MIN_STEPS_LIMIT = 5`, exposed in `GET /api/settings`, validated in `PUT /api/settings`, and read dynamically by the Settings slider in [`src/app/SettingsView.tsx`](src/app/SettingsView.tsx)), whitelists settings (`agent/config/settings.json`), validates run IDs (`^[0-9]{8}-[0-9]{6}$`), stores secrets only in server memory, scrubs active secrets and token patterns from console, status/`idea`, pending question, and `/api/doctor` HTTP outputs via `runner.redact_text()` (while direct `print()` in [`agent/core/notify.py:95`](agent/core/notify.py#L95) emits raw text when run outside `runner.py`), and relays operator replies from the UI prompt card to subprocess `stdin`.
+- **Simulated Hosted/In-Browser Backend:** Static deployments (such as GitHub Pages) and `?demo=1` views use [`src/app/mock.ts`](src/app/mock.ts), which simulates `/api/*` endpoints entirely in the browser.
+
+### Model Fallback & Process Exit Codes
+- **Fallback Model (`FALLBACK_MODEL`):** [`agent/core/constants.py`](agent/core/constants.py#L16) defines `FALLBACK_MODEL = os.getenv("GEMMA_FALLBACK_MODEL", "gemma-4-31b-it")` and [`agent/core/model_client.py`](agent/core/model_client.py#L75) supports `fallback_model` (unit-tested in `agent/tests/test_reliability.py`), **but `agent/core/cli.py` does not wire `fallback_model=FALLBACK_MODEL` into `ModelClient(...)`**, so CLI runs do not automatically fall back on primary model failure.
+- **Exact Exit Codes ([`agent/core/constants.py`](agent/core/constants.py#L8-L13) & [`agent/core/cli.py`](agent/core/cli.py#L19-L29)):** `0` (`EXIT_OK` / alias `EXIT_SUCCESS`), `1` (`EXIT_ERROR`), `2` (`EXIT_FAILSAFE`), `3` (`EXIT_KILL`), `4` (`EXIT_MAX_STEPS`), `5` (`EXIT_MODEL_FAILURE` / alias `EXIT_HUMAN_TIMEOUT`).
 
 ---
 

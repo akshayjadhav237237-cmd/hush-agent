@@ -1,9 +1,9 @@
 # Hush Security Policy and Operational Hygiene
 
-**Document Version:** 1.0.0  
-**Repository:** `jolly-hawking` / `hush-landing-v2`  
+**Document Version:** 1.1.0  
+**Repository:** `hush-agent`  
 **Classification:** Public Security Specification  
-**Last Updated:** 2026-11-15  
+**Last Updated:** 2026-12-05  
 
 ---
 
@@ -17,12 +17,12 @@ Hush is designed around the principles of **least privilege**, **defense-in-dept
 
 ### 2.1 Environment Variables Only
 - **Zero Secrets in Code or Logs:** API keys, access tokens, service credentials, and OIDC tokens must never be hardcoded in application source code, configuration files, prompt templates, unit tests, or documentation.
-- **Runtime Injection:** All credentials (including `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `NTFY_TOPIC`, `VERCEL_OIDC_TOKEN`, etc.) are passed exclusively through process environment variables at runtime.
+- **Runtime Injection:** All credentials and runtime configuration (including `GEMINI_API_KEY`, `OPENAI_API_KEY`, `NTFY_TOPIC`, and optional deployment tokens such as `VERCEL_OIDC_TOKEN`) are passed exclusively through process environment variables at runtime (or held strictly in memory by the local control server via `/api/secrets`).
 - **Memory-Only Processing:** Model clients and network drivers load keys into memory on startup and do not persist them into workspace files, checkpoints, or serialized output artifacts.
 
 ### 2.2 Working Tree and Disk Hygiene
 - **Strict Exclusion via Git and Deployment Ignore Rules:**
-  Local configuration files containing secrets (`.env`, `.env.*`, `.env.local`) are strictly excluded from version control and deployment uploads via `.gitignore` and `.vercelignore` across all repositories (`jolly-hawking` and `hush-landing-v2`).
+  Local configuration files containing secrets (`.env`, `.env.*`, `.env.local`) are strictly excluded from version control and deployment uploads via `.gitignore` and `.vercelignore`.
 - **No Disk Storage of Ephemeral Tokens:**
   Active deployment tokens or temporary CI/CD credentials must never be written to plaintext files on local disk. If generated during automated workflows, they must be stored in secure operating system credential stores or ephemeral in-memory environment variables.
 
@@ -56,12 +56,14 @@ To guarantee tamper detection, audit logs employ cryptographic SHA-256 hash chai
 
 ### 3.3 Automated Secret Redaction and Suppression
 Before writing any event to disk, the audit subsystem passes all fields through recursive redaction (`agent.core.audit.redact`):
-- **Pattern-Based Masking:** Strings are scanned against `SECRET_PATTERNS` regular expressions:
-  - Google API Keys (`AIza[0-9A-Za-z-_]{35}`)
-  - OpenAI / Anthropic Keys (`sk-[a-zA-Z0-9]{20,}`)
-  - GitHub Personal Access Tokens (`ghp_[a-zA-Z0-9]{20,}`, `github_pat_[a-zA-Z0-9_]{20,}`)
-  - HTTP Authorization Headers (`Bearer\s+[a-zA-Z0-9_\-\.]+`)
-  Matched patterns are replaced with `[REDACTED]` and truncated to `DEFAULT_REDACT_LIMIT` characters.
+- **Pattern-Based Masking:** Strings are scanned against `SECRET_PATTERNS` regular expressions in `agent/core/audit.py`:
+  - Google API Keys (`AIza[0-9A-Za-z_-]{20,}`) and Gemini `AQ.` Tokens (`AQ\.[A-Za-z0-9_-]{20,}`)
+  - `sk-proj-` / `sk[-_]` / `[rp]k[-_](live|test)` Keys (`sk[-_](?:proj|ant|svcacct|admin|live|test)[-_][A-Za-z0-9_-]{8,}`, `sk[-_][A-Za-z0-9_-]{16,}`, `[rp]k[-_](?:live|test)[-_][A-Za-z0-9_-]{16,}`)
+  - JSON Web Tokens (`eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+=*`)
+  - GitHub Personal Access Tokens (`gh[pousr]_[A-Za-z0-9_-]{20,}`, `github_pat_[A-Za-z0-9_-]{20,}`)
+  - HTTP Authorization Bearer Tokens (`Bearer[ \t]+[A-Za-z0-9_.\-~+/=]+` and lowercase `bearer[ \t]+[A-Za-z0-9_.\-~+/=]{20,}`)
+  Matched patterns are replaced with `[REDACTED]` and truncated to `DEFAULT_REDACT_LIMIT` (200) characters without false-positives on normal words such as `"task"`. `Notifier.push()` (`agent/core/notify.py:67`) also runs `redact(message, limit=200)` before posting to `ntfy.sh`, warns on well-known public topics (`DEFAULT_PUBLIC_TOPICS`), and supports `auth_token` (`Authorization: Bearer ...`) and `generate_random_topic()`.
+- **HTTP & Console Surface Redaction (`agent/server/runner.py`):** `runner.redact_text()` scrubs active in-memory/environment `SECRET_KEYS` (`GEMINI_API_KEY`, `OPENAI_API_KEY`, `NTFY_TOPIC`) plus `redact(..., limit=-1)` and `_EXTRA_SECRET_RE` from subprocess console lines (`_reader`), `status()`/`list_runs()` `idea`, `_pending_question()`, and `POST /api/doctor` HTTP outputs. Note that direct stdout `print()` in `Notifier.ask_human()` (`agent/core/notify.py:95`) emits raw text when run outside `runner.py`.
 - **Sensitive Tool Suppression:** Tools handling user input or clipboard state (`paste_text`, `read_clipboard`, `paste_artifact`) have their payloads masked when `log_text=False`. Instead of plaintext, the audit log records the character length and SHA-256 digest prefix (`_mask_value`), ensuring sensitive credentials copied to the system clipboard never leak into log files.
 
 ---
@@ -74,14 +76,14 @@ If an API key, deployment token, or credential is suspected of being exposed or 
 Revoke the credential immediately at the source identity provider:
 - **Vercel OIDC / Deployment Tokens:** Revoke via Vercel Dashboard -> Project Settings -> Security / Access Tokens.
 - **Google Cloud / AI Studio:** Delete the compromised key in Google Cloud Console Credentials or Google AI Studio API Key Manager.
-- **Anthropic / OpenAI:** Revoke the affected key in Anthropic Console / OpenAI Platform API Keys.
+- **OpenAI (or exposed `sk-...` Keys):** Revoke the affected key in the OpenAI Platform API Keys dashboard (or the issuing provider console).
 - **GitHub Tokens:** Revoke under GitHub Settings -> Developer Settings -> Personal Access Tokens.
 
 ### Step 2: Verification of Invalidation
 Test the revoked token using a command-line request (e.g. `curl -I -H "Authorization: Bearer <TOKEN>" ...`) to confirm the provider returns `401 Unauthorized` or `403 Forbidden`.
 
 ### Step 3: Local Disk Clean-up
-Delete any untracked credential files on disk (e.g., `hush-landing-v2/.env.local` or `.env` files). Never leave inactive or compromised keys on filesystem storage.
+Delete any untracked credential files on disk (e.g., `.env.local` or `.env` files). Never leave inactive or compromised keys on filesystem storage.
 
 ### Step 4: Repository and Git Assessment
 Inspect git status and local history. If the token was never committed to git (e.g. uncommitted file on disk), deleting the file and verifying `.gitignore` prevents future exposure. If a credential was ever committed into public or shared git history:
@@ -120,5 +122,17 @@ Certain operations exceed autonomous authority and mandate human approval:
 
 ### 5.3 Emergency Failsafe & Kill Switch
 Operators maintain continuous physical control over agent execution:
-- **Mouse Corner Failsafe:** Moving the mouse pointer to `(0, 0)` immediately triggers `pyautogui.FailSafeException`, terminating execution with `EXIT_FAILSAFE` (2).
-- **Global Hotkey Interrupt:** Pressing `Ctrl+Alt+K` sets the kill switch flag across all threads, terminating execution with `EXIT_KILL` (3).
+- **Mouse Corner Failsafe:** Moving the mouse pointer to `(0, 0)` immediately triggers `pyautogui.FailSafeException`, terminating execution with `EXIT_FAILSAFE` (`2`).
+- **Global Hotkey Interrupt:** Pressing `Ctrl+Alt+K` sets the kill switch flag across all threads, terminating execution with `EXIT_KILL` (`3`).
+
+---
+
+## 6. Local Control Panel Server (`agent/server/`) Security
+
+The local web control panel server (`python -m server.app`) enforces strict localhost isolation:
+
+- **Loopback-Only Binding & Host/Origin Filtering (`agent/server/app.py`):** Binds Uvicorn exclusively to `127.0.0.1` (default port `8765`, overridable via `HUSH_PORT`). The `local_only` HTTP middleware rejects any request whose `Host` or `Origin` hostname is not in `{"127.0.0.1", "localhost", "::1"}` with HTTP `403`, mitigating DNS-rebinding and cross-site request forgery (CSRF).
+- **Memory-Only Secret Handling:** Secrets submitted via `PUT /api/secrets` (`GEMINI_API_KEY`, `OPENAI_API_KEY`, `NTFY_TOPIC`) are stored only in `RunManager.secrets` in process memory and forwarded into the child subprocess environment; `/api/settings` returns only boolean presence flags, never key values, and never writes secrets to disk.
+- **Input & Path Validation (`agent/server/runner.py`):** `validate_settings()` and `clean_settings()` whitelist allowed fields (`provider`, `model` regex, bounded `max_steps` in `MIN_STEPS_LIMIT = 5` to `MAX_STEPS_LIMIT = 200` exposed via `GET /api/settings` and read dynamically by `src/app/SettingsView.tsx`, boolean mode flags, truncated `demo_answer`). `RUN_ID_RE` (`^[0-9]{8}-[0-9]{6}$`) rejects path traversal on `/api/runs/{run_id}/events` and `/api/runs/{run_id}/verify`, and `runner.redact_text()` scrubs active secrets and token patterns from console, status/`idea`, question, and `/api/doctor` HTTP responses.
+- **Non-Removable Pipeline Safety Rules (`agent/core/pipeline.py`):** Custom pipelines editable in the UI (`agent/config/pipeline.json`, where `deep_research` precedes `build_spec`) are validated by `validate_pipeline()`, which raises `PipelineValidationError` (HTTP `422`) if an enabled stage reads an artifact not produced by an earlier enabled stage; `build_playbook()` always appends `_SAFETY_TAIL` verbatim so escalation and kill-switch directives cannot be removed.
+- **Simulated Hosted/In-Browser Demo:** When `app.html` is served statically (for example on GitHub Pages) or launched with `?demo=1`, `src/app/main.tsx` installs `src/app/mock.ts`, which simulates API responses in the browser without starting `agent/server` or executing any commands.

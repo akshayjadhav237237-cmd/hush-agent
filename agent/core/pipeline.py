@@ -10,6 +10,7 @@ from __future__ import annotations
 import copy
 import json
 import os
+import re
 from typing import Any, Optional
 
 from core.constants import AGENT_DIR
@@ -115,6 +116,121 @@ class PipelineError(ValueError):
     """Raised when a pipeline definition is invalid."""
 
 
+class PipelineValidationError(PipelineError):
+    """Raised when a pipeline fails structural dependency validation."""
+
+
+_ARTIFACT_CALL_RE = re.compile(
+    r"\b(save_artifact|paste_artifact|load_artifact)\s*\(([^()]*)\)"
+)
+_KW_NAME_RE = re.compile(r"\bname\s*=\s*(['\"])([^'\"]+)\1")
+_POS_NAME_RE = re.compile(r"^\s*(['\"])([^'\"]+)\1")
+
+_READ_DECL_KEYS: tuple[str, ...] = ("reads", "inputs", "requires")
+_WRITE_DECL_KEYS: tuple[str, ...] = ("writes", "outputs", "produces")
+
+
+def _coerce_artifact_names(value: Any, sid: str, field: str) -> list[str]:
+    """Normalize an explicit artifact declaration field into a list of names."""
+    if value is None:
+        return []
+    if isinstance(value, str):
+        name = value.strip()
+        return [name] if name else []
+    if isinstance(value, (list, tuple)):
+        names: list[str] = []
+        for item in value:
+            if not isinstance(item, str) or not item.strip():
+                raise PipelineError(
+                    f"Stage '{sid}' field '{field}' must contain non-empty artifact names."
+                )
+            names.append(item.strip())
+        return names
+    raise PipelineError(f"Stage '{sid}' field '{field}' must be a list of artifact names.")
+
+
+def _extract_stage_artifacts(
+    raw: dict[str, Any], sid: str, instructions: str
+) -> tuple[list[str], list[str]]:
+    """Return deduplicated (reads, writes) artifact names for a stage."""
+    reads: list[str] = []
+    writes: list[str] = []
+
+    for tool, args_str in _ARTIFACT_CALL_RE.findall(instructions):
+        match = _KW_NAME_RE.search(args_str) or _POS_NAME_RE.match(args_str)
+        if not match:
+            continue
+        name = match.group(2).strip()
+        if not name:
+            continue
+        if tool == "save_artifact":
+            writes.append(name)
+        else:
+            reads.append(name)
+
+    for key in _READ_DECL_KEYS:
+        reads.extend(_coerce_artifact_names(raw.get(key), sid, key))
+    for key in _WRITE_DECL_KEYS:
+        writes.extend(_coerce_artifact_names(raw.get(key), sid, key))
+
+    artifacts_decl = raw.get("artifacts")
+    if artifacts_decl is not None:
+        if not isinstance(artifacts_decl, dict):
+            raise PipelineError(f"Stage '{sid}' field 'artifacts' must be an object.")
+        for key in _READ_DECL_KEYS:
+            reads.extend(
+                _coerce_artifact_names(artifacts_decl.get(key), sid, f"artifacts.{key}")
+            )
+        for key in _WRITE_DECL_KEYS:
+            writes.extend(
+                _coerce_artifact_names(artifacts_decl.get(key), sid, f"artifacts.{key}")
+            )
+
+    return list(dict.fromkeys(reads)), list(dict.fromkeys(writes))
+
+
+def _validate_stage_dependencies(
+    stage_artifacts: list[tuple[dict[str, Any], list[str], list[str]]],
+) -> None:
+    """Ensure every artifact read by an enabled stage is produced by an earlier enabled stage."""
+    producers: dict[str, list[tuple[int, dict[str, Any]]]] = {}
+    for idx, (stage, _reads, writes) in enumerate(stage_artifacts):
+        for artifact in writes:
+            producers.setdefault(artifact, []).append((idx, stage))
+
+    available: set[str] = set()
+    for idx, (stage, reads, writes) in enumerate(stage_artifacts):
+        if not stage["enabled"]:
+            continue
+        for artifact in reads:
+            if artifact in available:
+                continue
+            all_producers = producers.get(artifact, [])
+            later_enabled = [
+                p for p_idx, p in all_producers if p_idx > idx and p["enabled"]
+            ]
+            disabled_producers = [
+                p for _p_idx, p in all_producers if not p["enabled"]
+            ]
+            if later_enabled:
+                target = later_enabled[0]
+                raise PipelineValidationError(
+                    f"Stage '{stage['id']}' reads artifact '{artifact}' before it is "
+                    f"produced by later stage '{target['id']}'."
+                )
+            if disabled_producers:
+                target = disabled_producers[0]
+                raise PipelineValidationError(
+                    f"Stage '{stage['id']}' reads artifact '{artifact}', which is only "
+                    f"produced by disabled stage '{target['id']}'."
+                )
+            raise PipelineValidationError(
+                f"Stage '{stage['id']}' reads artifact '{artifact}', which is not "
+                "produced by any earlier enabled stage."
+            )
+        available.update(writes)
+
+
 def default_pipeline() -> dict[str, Any]:
     """Return a fresh copy of the default pipeline."""
     return copy.deepcopy(DEFAULT_PIPELINE)
@@ -135,6 +251,7 @@ def validate_pipeline(data: Any) -> dict[str, Any]:
         raise PipelineError(f"max_build_rounds must be an integer from 1 to {MAX_ROUNDS_CAP}.")
 
     stages: list[dict[str, Any]] = []
+    stage_artifacts: list[tuple[dict[str, Any], list[str], list[str]]] = []
     seen: set[str] = set()
     for idx, raw in enumerate(stages_in, start=1):
         if not isinstance(raw, dict):
@@ -154,18 +271,20 @@ def validate_pipeline(data: Any) -> dict[str, Any]:
         agent = str(raw.get("agent", "hush"))
         if agent not in AGENTS:
             raise PipelineError(f"Stage '{sid}' has unknown agent '{agent}'.")
-        stages.append(
-            {
-                "id": sid,
-                "title": title,
-                "agent": agent,
-                "enabled": bool(raw.get("enabled", True)),
-                "instructions": instructions,
-            }
-        )
+        reads, writes = _extract_stage_artifacts(raw, sid, instructions)
+        stage = {
+            "id": sid,
+            "title": title,
+            "agent": agent,
+            "enabled": bool(raw.get("enabled", True)),
+            "instructions": instructions,
+        }
+        stages.append(stage)
+        stage_artifacts.append((stage, reads, writes))
 
     if not any(s["enabled"] for s in stages):
         raise PipelineError("Enable at least one stage.")
+    _validate_stage_dependencies(stage_artifacts)
     return {"version": 1, "max_build_rounds": rounds, "stages": stages}
 
 

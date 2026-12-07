@@ -13,7 +13,7 @@ export const SAFETY_ITEMS: SafetyItem[] = [
   {
     id: "safety-workspace-only",
     title: "Workspace filesystem containment",
-    description: "Filesystem containment enforcing all command execution and graph extraction to stay strictly within WORKDIR and PROJECT_DIR, preventing path traversal outside the project root.",
+    description: "Filesystem containment enforcing all command execution and graph extraction to stay strictly within WORKSPACE_DIR and PROJECT_DIR, preventing path traversal outside the project root.",
     implemented: true,
     statusLabel: "Implemented, unit-tested",
     desktopVerified: false,
@@ -21,7 +21,7 @@ export const SAFETY_ITEMS: SafetyItem[] = [
   {
     id: "safety-step-cap",
     title: "Step cap",
-    description: "Hard execution limit per run (MAX_STEPS = 80) preventing runaway execution loops and unbounded compute spend.",
+    description: "Hard execution limit per run (MAX_STEPS_DEFAULT = 80, overridable via --max-steps) preventing runaway execution loops and unbounded compute spend.",
     implemented: true,
     statusLabel: "Implemented, unit-tested",
     desktopVerified: false,
@@ -29,7 +29,7 @@ export const SAFETY_ITEMS: SafetyItem[] = [
   {
     id: "safety-mouse-corner-abort",
     title: "Mouse-corner failsafe",
-    description: "Hardware failsafe via pyautogui.FAILSAFE = True. Moving the pointer to the top-left screen corner immediately aborts the orchestrator process (exits code 2, logs failsafe_abort).",
+    description: "Hardware failsafe via pyautogui.FAILSAFE = True. Moving the pointer to the top-left screen corner (0, 0) raises FailSafeException on PyAutoGUI actions, logging failsafe_abort and exiting with code 2.",
     implemented: true,
     statusLabel: "Implemented, unit-tested",
     desktopVerified: DESKTOP_VERIFIED,
@@ -45,15 +45,15 @@ export const SAFETY_ITEMS: SafetyItem[] = [
   {
     id: "safety-graph-stall",
     title: "Graph no-progress alert",
-    description: "Calculates SHA-256 hash of graphify-out/GRAPH_REPORT.md after every build round. If the hash remains unchanged across two consecutive rounds, the agent invokes notify_human to prevent infinite stagnant looping.",
-    implemented: GRAPH_STALL_VERIFIED,
-    statusLabel: "Planned",
-    desktopVerified: false,
+    description: "Implemented, unit-tested, not verified on real runs. Calculates SHA-256 hash of graphify-out/GRAPH_REPORT.md on graph_update; after two consecutive unchanged rounds, invokes ask_human to alert the operator and prevent stagnant looping.",
+    implemented: true,
+    statusLabel: "Implemented, unit-tested",
+    desktopVerified: GRAPH_STALL_VERIFIED,
   },
   {
     id: "safety-jsonl-audit-log",
     title: "Cryptographically chained audit log",
-    description: "Tamper-evident JSONL audit record tracking every tool call, argument, and screen state with SHA-256 hash chaining and automated credential redaction.",
+    description: "Tamper-evident JSONL audit record tracking every tool call, result, and screenshot dhash with SHA-256 hash chaining and automated secret redaction.",
     implemented: true,
     statusLabel: "Implemented, unit-tested",
     desktopVerified: false,
@@ -69,7 +69,7 @@ export const SAFETY_ITEMS: SafetyItem[] = [
   {
     id: "safety-demo-mode",
     title: "Simulated demo mode",
-    description: "Deterministic offline execution (--demo, --demo-limit, --demo-answer) generating synthetic screens and full build traces without live API keys or UI automation.",
+    description: "Simulated desktop execution (--demo, --demo-limit, --demo-answer) generating synthetic 1280x720 screens without physical UI automation; still requires GEMINI_API_KEY or OPENAI_API_KEY for live model inference.",
     implemented: true,
     statusLabel: "Implemented, unit-tested",
     desktopVerified: false,
@@ -77,7 +77,7 @@ export const SAFETY_ITEMS: SafetyItem[] = [
   {
     id: "safety-global-kill-hotkey",
     title: "Global kill hotkey",
-    description: "Dedicated background daemon thread polling keyboard state at 20 Hz for Ctrl+Alt+K. Instantly terminates the orchestrator and all child processes with exit code 3.",
+    description: "Dedicated background daemon thread polling Windows GetAsyncKeyState at 20 Hz for Ctrl+Alt+K. Checked cooperatively at loop boundaries, tool dispatch, and chunked waits to abort with exit code 3 (subject to Windows UIPI/UAC boundaries).",
     implemented: true,
     statusLabel: "Implemented, unit-tested",
     desktopVerified: DESKTOP_VERIFIED,
@@ -85,7 +85,7 @@ export const SAFETY_ITEMS: SafetyItem[] = [
   {
     id: "safety-screenshot-loop-breaker",
     title: "Loop breaker",
-    description: "Perceptual difference hashing (dhash) across consecutive screenshots to detect visual stagnation and break repetitive UI interaction loops.",
+    description: "Perceptual difference hashing (dhash, DEFAULT_MAX_DISTANCE = 4) and alternating-cycle/tool-sequence detection to catch visual or action stagnation and escalate via ask_human.",
     implemented: true,
     statusLabel: "Implemented, unit-tested",
     desktopVerified: DESKTOP_VERIFIED,
@@ -93,7 +93,7 @@ export const SAFETY_ITEMS: SafetyItem[] = [
   {
     id: "safety-limit-wait",
     title: "Service limit wait",
-    description: "Automated cooldown countdown when provider rate limits are encountered, safely pausing execution while continuously polling the kill switch.",
+    description: "Automated cooldown countdown when provider rate limits are encountered, pausing execution in 1-second chunks while polling the kill switch.",
     implemented: true,
     statusLabel: "Implemented, unit-tested",
     desktopVerified: false,

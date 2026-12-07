@@ -52,7 +52,7 @@ Interactively guides positioning over the chat prompt input and editor pane, sav
 ### 1. PyAutoGUI Failsafe Trips at `(0, 0)` in Background / Headless Sessions
 
 #### The Issue
-Hush enables hardware failsafes by default (`pyautogui.FAILSAFE = True` in [`core/desktop_tools.py`](file:///c:/Users/aksha/Documents/antigravity/jolly-hawking/agent/core/desktop_tools.py)). When the mouse cursor reaches the extreme top-left corner `(0, 0)`, PyAutoGUI immediately raises `pyautogui.FailSafeException`, which Hush catches via `is_failsafe()` to abort execution with exit code `2` (`EXIT_FAILSAFE`).
+Hush enables hardware failsafes by default (`pyautogui.FAILSAFE = True` in [`agent/core/desktop_tools.py`](../agent/core/desktop_tools.py#L47)). When the mouse cursor reaches the extreme top-left corner `(0, 0)`, PyAutoGUI immediately raises `pyautogui.FailSafeException`, which Hush catches via `is_failsafe()` to abort execution with exit code `2` (`EXIT_FAILSAFE`).
 
 In background automation, remote desktop (RDP) sessions, virtual machines, or right after screen unlocking, Windows frequently parks or initializes the mouse pointer at coordinate `(0, 0)`. When Hush attempts to paste text, click, or switch windows, PyAutoGUI evaluates the cursor coordinate, sees `(0, 0)`, and immediately trips an accidental failsafe abort.
 
@@ -201,7 +201,7 @@ Operator Solves Challenge in Browser & Hits Enter
 Reload Page, Verify Active Session, & Resume Silently
 ```
 
-1. **Automatic Detection**: [`core/browser_driver.py`](file:///c:/Users/aksha/Documents/antigravity/jolly-hawking/agent/core/browser_driver.py) continuously monitors `config/selectors.json` for known `login_indicators`.
+1. **Automatic Detection**: [`agent/core/browser_driver.py`](../agent/core/browser_driver.py#L149-L169) continuously monitors `config/selectors.json` for known `login_indicators`.
 2. **Execution Halt**: Rather than retrying or guessing coordinates, the driver halts turn progression and calls `ask_human`:
    ```
    "Please log in to Claude in the Hush Chrome browser window, then press Enter to continue..."
@@ -234,14 +234,25 @@ If the agent needs to be stopped immediately at any point:
 
 ### Process Exit Codes Reference
 
-All orchestrator termination paths map directly to standard exit codes defined in `agent/core/constants.py`:
+All orchestrator termination paths map to exit codes defined in [`agent/core/constants.py`](../agent/core/constants.py#L8-L13) and aliases exposed in [`agent/core/cli.py`](../agent/core/cli.py#L19-L29):
 
-| Exit Code | Constant | Description |
-|:---:|:---|:---|
-| `0` | `EXIT_OK` | Normal successful completion. |
-| `1` | `EXIT_ERROR` | Execution error, missing configuration, or fatal error. |
-| `2` | `EXIT_FAILSAFE` | Top-left mouse corner slam `(0, 0)` failsafe abort. |
-| `3` | `EXIT_KILL` | Emergency kill switch hotkey (`Ctrl+Alt+K`). |
-| `4` | `EXIT_MAX_STEPS` | Max step budget exceeded (`MAX_STEPS_DEFAULT = 80`). |
-| `5` | `EXIT_MODEL_FAILURE` | Model generation failure. |
+| Exit Code | `constants.py` Name | `cli.py` Alias | Description |
+|:---:|:---|:---|:---|
+| `0` | `EXIT_OK` | `EXIT_SUCCESS` | Normal successful completion (`finish` or `--plan-only`). |
+| `1` | `EXIT_ERROR` | `EXIT_ERROR` | Execution error, invalid flags/pipeline, missing configuration, or fatal error. |
+| `2` | `EXIT_FAILSAFE` | `EXIT_FAILSAFE` | Top-left mouse corner slam `(0, 0)` failsafe abort. |
+| `3` | `EXIT_KILL` | `EXIT_KILL` | Emergency kill switch hotkey (`Ctrl+Alt+K`). |
+| `4` | `EXIT_MAX_STEPS` | `EXIT_MAX_STEPS` | Max step budget exceeded (`MAX_STEPS_DEFAULT = 80`). |
+| `5` | `EXIT_MODEL_FAILURE` | `EXIT_HUMAN_TIMEOUT` | Unrecoverable model generation failure after retries/escalation. |
+
+---
+
+## 🎛️ Control Panel Server & Custom Pipeline Troubleshooting
+
+- **"Can't reach the Hush control server" on localhost:** Start the FastAPI server from `agent/`: `python -m server.app` (binds `127.0.0.1:8765`, overridable with `HUSH_PORT`). In Vite dev mode (`npm run dev`), requests to `/api/*` proxy to `http://127.0.0.1:8765`.
+- **Static / Hosted Preview (`[ DEMO ]` banner):** When opening `app.html` on GitHub Pages or with `?demo=1`, `src/app/main.tsx` intentionally activates `src/app/mock.ts` — an in-browser simulated backend with scripted events and fake doctor output. Use `python -m server.app` locally for real runs.
+- **HTTP `403 forbidden host` or `forbidden origin`:** `agent/server/app.py` restricts `Host` and `Origin` headers to `127.0.0.1`, `localhost`, and `::1`. Access the dashboard only through a loopback URL.
+- **API keys missing after server restart:** Credentials saved in the Control Panel Settings tab (`PUT /api/secrets`) are stored in server memory only and are never written to disk; re-enter them after restarting `server.app` or export `GEMINI_API_KEY` / `OPENAI_API_KEY` / `NTFY_TOPIC` in your terminal environment.
+- **Custom `--pipeline` rejected (`PipelineError` / `PipelineValidationError`):** Ensure `stages` is non-empty (`<= 20` stages), at least one stage has `enabled: true`, stage `id` values are unique and contain only letters/digits/`_`/`-` (`<= 64` chars), `agent` is one of `claude`, `gemini`, `antigravity`, `graphify`, `hush`, `instructions` is non-empty (`<= 4000` chars), `max_build_rounds` is an integer from `1` to `10`, and every artifact read by an enabled stage (`paste_artifact`/`load_artifact` or declared `reads`/`inputs`/`requires`) is produced by an earlier enabled stage (e.g., `deep_research` must remain enabled before `build_spec`).
+- **Settings `max_steps` rejected with HTTP `422`:** `agent/server/runner.py` enforces `MIN_STEPS_LIMIT = 5` and `MAX_STEPS_LIMIT = 200` (exposed via `GET /api/settings` and used dynamically by the Settings UI slider in `src/app/SettingsView.tsx`).
 

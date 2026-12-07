@@ -25,6 +25,8 @@
             if (c) c.setAttribute('href', window.location.origin + window.location.pathname);
             var og = document.querySelector('meta[property="og:url"]');
             if (og) og.setAttribute('content', window.location.origin + window.location.pathname);
+            var tw = document.querySelector('meta[name="twitter:url"]');
+            if (tw) tw.setAttribute('content', window.location.origin + window.location.pathname);
           }
         } catch (_) {}
       })();
@@ -38,7 +40,7 @@
       content="Autonomous Windows desktop orchestrator built with Google Gemma 4."
     />
     <meta property="og:url" content="https://akshayjadhav237237-cmd.github.io/hush-agent/v1.html" />
-    <meta property="og:image" content="./og.png" />
+    <meta property="og:image" content="https://akshayjadhav237237-cmd.github.io/hush-agent/og.png" />
 
     <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image" />
@@ -47,7 +49,8 @@
       name="twitter:description"
       content="Autonomous Windows desktop orchestrator built with Google Gemma 4."
     />
-    <meta name="twitter:image" content="./og.png" />
+    <meta name="twitter:url" content="https://akshayjadhav237237-cmd.github.io/hush-agent/v1.html" />
+    <meta name="twitter:image" content="https://akshayjadhav237237-cmd.github.io/hush-agent/og.png" />
   </head>
   <body>
     <a

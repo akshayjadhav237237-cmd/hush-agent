@@ -92,18 +92,21 @@ The tool schema defines **22 tools** by default, or **23 tools** when `--account
 ## Constants Quoted from Code
 
 - **Default Model**: `os.getenv("GEMMA_MODEL", "gemma-4-26b-a4b-it")`
+- **Fallback Model (defined in `core/constants.py`; not wired in `core/cli.py`)**: `FALLBACK_MODEL = os.getenv("GEMMA_FALLBACK_MODEL", "gemma-4-31b-it")` (`ModelClient` accepts `fallback_model` and falls back after primary retries fail, unit-tested in `tests/test_reliability.py`, but `core/cli.py` instantiates `ModelClient` without passing `fallback_model`)
 - **OpenAI Model**: `os.getenv("OPENAI_MODEL", "gpt-4o")`
 - **Supported Providers**: `PROVIDERS = ("gemma", "openai")`
 - **Default Max Steps**: `MAX_STEPS_DEFAULT = 80`
 - **Screenshot Width**: `SHOT_WIDTH = 1280`
 - **Context Screenshot Retention**: `KEEP_SCREENSHOTS = 2`
-- **Exit Codes**:
-  - `EXIT_OK = 0`: Run finished successfully via `finish` tool.
-  - `EXIT_ERROR = 1`: Invalid arguments, missing files, or runtime initialization failure.
-  - `EXIT_FAILSAFE = 2`: Hardware mouse-corner abort triggered (`pyautogui.FailSafeException`).
-  - `EXIT_KILL = 3`: Emergency abort via kill switch (`Ctrl+Alt+K` or signal).
-  - `EXIT_MAX_STEPS = 4`: Step limit reached without task completion.
-  - `EXIT_MODEL_FAILURE = 5`: Repeated unrecoverable model generation failures.
+- **Loop Breaker Defaults (`core/loopbreaker.py`)**: `DEFAULT_SAME_THRESHOLD = 3`, `DEFAULT_WAIT_THRESHOLD = 15`, `DEFAULT_MAX_DISTANCE = 4`
+- **Service Limit Wait Defaults (`core/limits.py`)**: `DEFAULT_MAX_MINUTES = 360`, `DEFAULT_CHUNK_SECONDS = 1`
+- **Exit Codes (`core/constants.py` & `core/cli.py` aliases)**:
+  - `EXIT_OK = 0` (aliased as `EXIT_SUCCESS = 0` in `core/cli.py`): Run finished successfully via `finish` tool or `--plan-only`.
+  - `EXIT_ERROR = 1` (`core/constants.py`, `core/cli.py`): Invalid arguments, invalid pipeline, missing files/API keys, or runtime initialization failure.
+  - `EXIT_FAILSAFE = 2` (`core/constants.py`, `core/cli.py`): Hardware mouse-corner abort triggered (`pyautogui.FailSafeException`).
+  - `EXIT_KILL = 3` (`core/constants.py`, `core/cli.py`): Emergency abort via kill switch (`Ctrl+Alt+K`).
+  - `EXIT_MAX_STEPS = 4` (`core/constants.py`, `core/cli.py`): Step limit reached without task completion.
+  - `EXIT_MODEL_FAILURE = 5` (aliased as `EXIT_HUMAN_TIMEOUT = 5` in `core/cli.py`): Unrecoverable model generation failure after retries/escalation.
 - **Emergency Abort Hotkey**: `HOTKEY_DESCRIPTION = "Ctrl+Alt+K (polled at 20 Hz globally)"`
 - **Command Allowlist**: `ALLOWED_COMMANDS = {"git", "npm", "node", "python", "pip", "dir", "type", "echo", "mkdir", "cd"}`
 - **Blocked Substrings**: `("rm -rf", "rmdir /s", "del /s", "format ", "shutdown", "reg delete", "diskpart", "powershell -enc", "curl ", "wget ", "invoke-webrequest", "&&", "||", "|", ">", "<", ";", "&", "%", "^", "`", "$(", "\n", "\r", "git push", "git remote", "git config", "git credential", "git -c", "pip install")`
@@ -116,9 +119,11 @@ The tool schema defines **22 tools** by default, or **23 tools** when `--account
 - **Emergency Kill Switch**: Asynchronous thread polling `Ctrl+Alt+K` at 20 Hz via Windows `GetAsyncKeyState`. Intercepts loop before and during tool calls and exits with code 3. *(Implemented, tested via synthetic injection; physical hardware verification pending)*
 - **Filesystem Path Confinement**: `run_cmd` resolves all path arguments against `project_dir` using `os.path.realpath` and `os.path.commonpath`. Blocks `..` traversal, drive escapes, and UNC network paths (`\\`). *(Implemented and unit-tested; not yet verified on a real desktop)*
 - **Command Operator Deny-List**: Rejects command separators (`&&`, `||`, `;`, `&`), redirection (`>`, `<`), string interpolation (`$()`, backticks, `%`), and dangerous administrative tools (`powershell -enc`, `curl`, `wget`). *(Implemented and unit-tested; not yet verified on a real desktop)*
-- **Loop Breaker**: Difference hash (`dhash`) compares consecutive screen captures. Trips alert if screen remains identical across 3 consecutive interactive actions (`act`) or 15 wait intervals (`wait`). *(Implemented and unit-tested; not yet verified on a real desktop)*
-- **Cryptographic Audit Trail**: Each event in `audit.jsonl` is linked to the previous line via SHA-256 hash chaining (`prev` field). Validated with `verify_chain()`. *(Implemented and unit-tested)*
-- **Secret Redaction**: Redacts patterns for Google API keys (`AIza...`), Anthropic/OpenAI keys (`sk-...`), GitHub tokens (`ghp_...`, `github_pat_...`), and HTTP Authorization headers (`Bearer ...`) from all audit logs and error messages. *(Implemented and unit-tested)*
+- **Loop Breaker**: Difference hash (`dhash`, `DEFAULT_MAX_DISTANCE = 4`) compares consecutive screen captures (plus a `deque(maxlen=6)` buffer for 2-step alternating screen cycles). Trips alert if screen remains within `max_distance` across 3 consecutive interactive actions (`act`) or 15 wait intervals (`wait`), and `core/loop.py` also detects repeating/alternating non-screenshot tool call sequences (periods 1, 2, 3). *(Implemented and unit-tested; not yet verified on a real desktop)*
+- **Graph Stall Detection**: SHA-256 digest of `graphify-out/GRAPH_REPORT.md` trips `notify_human` when unchanged across 2 consecutive `graph_update` rounds (`core/graph_tools.py`). *(Implemented, unit-tested, not verified on real runs)*
+- **Service Limit Cooldown**: `wait_for_reset()` counts down rate-limit wait intervals while polling the kill switch every 1 second (`DEFAULT_CHUNK_SECONDS = 1`). *(Implemented and unit-tested)*
+- **Cryptographic Audit Trail**: Each event in `audit.jsonl` is linked to the previous line via SHA-256 hash chaining (`prev` field), with optional session-seeded genesis digest (`compute_genesis_hash`). Validated with `verify_chain()`. *(Implemented and unit-tested)*
+- **Secret Redaction**: `core/audit.py` `redact()` redacts `AIza...`, `AQ.<20+ chars>`, `sk-proj-` / `sk[-_]...`, `[rp]k[-_](live|test)...`, JWTs (`eyJ...`), `gh[pousr]_...` / `github_pat_...`, and `Bearer`/`bearer` tokens (keeping the 200-char limit without false positives on `"task"`) from audit logs and `ntfy.sh` push payloads (`Notifier.push()` in `core/notify.py`). In control-server mode, `server/runner.py` `redact_text()` also scrubs active secrets and token patterns from console output, status/`idea`, pending questions, and `/api/doctor` HTTP outputs; note that direct stdout `print()` in `core/notify.py:95` emits raw text when run outside `runner.py`. *(Implemented and unit-tested)*
 - **Artifact Pipeline**: Tools `save_artifact` and `paste_artifact` transfer long text (reports, prompts) directly between disk and clipboard, preventing large text injection errors into model call arguments. *(Implemented and unit-tested)*
 - **Token Usage Auditing**: Records `prompt_tokens` and `completion_tokens` directly within `model_text` audit records for each interaction step. *(Implemented and unit-tested)*
 
@@ -145,7 +150,7 @@ Automated Chrome account switching allows alternating profiles when Claude or Ge
 ## Model Providers
 
 Hush supports two model execution providers:
-- **Gemma (Default)**: Driven via Google GenAI SDK (`DEFAULT_MODEL = os.getenv("GEMMA_MODEL", "gemma-4-26b-a4b-it")`). Requires `GEMINI_API_KEY`. Captures token usage metadata from API responses. *(Implemented and unit-tested; not yet verified on a real desktop)*
+- **Gemma (Default)**: Driven via Google GenAI SDK (`DEFAULT_MODEL = os.getenv("GEMMA_MODEL", "gemma-4-26b-a4b-it")`). Requires `GEMINI_API_KEY`. Captures token usage metadata from API responses. Note that `FALLBACK_MODEL = os.getenv("GEMMA_FALLBACK_MODEL", "gemma-4-31b-it")` is defined in `core/constants.py` and supported in `ModelClient(..., fallback_model=...)` (unit-tested in `tests/test_reliability.py`), **but is not wired in `core/cli.py`** (`ModelClient` is called without `fallback_model`). *(Implemented and unit-tested; not yet verified on a real desktop)*
 - **OpenAI**: Driven via OpenAI Chat Completions API (`OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o")`). Requires `OPENAI_API_KEY`. Automatically translates Google GenAI tool declarations and message history into OpenAI function calling format, with deterministic tool call ID pairing and 90-second request timeouts. Captures token usage metadata from API responses. *(Implemented and unit-tested; not yet verified on a real desktop)*
 
 ## Token Usage Tracking
@@ -241,8 +246,35 @@ Hush includes automated CI testing configured in `.github/workflows/agent-tests.
 
 - **Triggers**: Executes on `push` and `pull_request` targeting the `main` branch when changes are made to files in `agent/**` or `.github/workflows/agent-tests.yml`.
 - **Environment**: Matrix job running on `ubuntu-latest` with Python 3.12 (`actions/setup-python@v5`).
-- **Hermetic & Offline**: Installs dependencies from `agent/requirements.txt` and `agent/requirements-dev.txt` and executes `pytest -q` directly from the `agent` working directory.
+- **Hermetic & Offline**: Installs dependencies from `agent/requirements.txt` and `agent/requirements-dev.txt` and executes `python -m pytest tests/ -q` directly from the `agent` working directory (391 pytest tests across 41 test files).
 - **No Secrets Required**: The test suite runs entirely offline against mock desktops, simulated world states, and synthetic API responses without requiring external network connectivity or API credentials (`GEMINI_API_KEY`, `OPENAI_API_KEY`).
+
+## Custom Pipeline (`--pipeline` & `core/pipeline.py`)
+
+Hush supports an editable stage pipeline in `core/pipeline.py` (persisted by default to `agent/config/pipeline.json`): *(Implemented and unit-tested)*
+
+- **CLI Usage**:
+  - `python orchestrator.py --pipeline "a todo app"` loads `agent/config/pipeline.json` (or `DEFAULT_PIPELINE` if missing/invalid).
+  - `python orchestrator.py --pipeline path/to/custom.json "a todo app"` validates and compiles a custom pipeline JSON file (`--pipeline` also applies when combined with `--resume`).
+- **Schema & Constraints (`validate_pipeline`)**:
+  - `stages`: 1 to `MAX_STAGES` (`20`), at least one `enabled: true`, unique alphanumeric/`_`/`-` `id` (`<= 64` chars), `title` (`<= 120` chars), `instructions` (`<= 4000` chars), and `agent` in `("claude", "gemini", "antigravity", "graphify", "hush")`.
+  - `max_build_rounds`: integer from `1` to `MAX_ROUNDS_CAP` (`10`, default `3`).
+  - **Dependency Ordering (`PipelineValidationError`)**: In `DEFAULT_PIPELINE` and `agent/config/pipeline.json`, `deep_research` runs before `build_spec`. `validate_pipeline()` rejects any configuration where an enabled stage reads an artifact (via `paste_artifact`/`load_artifact` or declared `reads`/`inputs`/`requires`) not produced by an earlier enabled stage.
+- **Immutable Safety Tail (`build_playbook`)**: Enabled stages compile in order into a numbered playbook, and `_SAFETY_TAIL` (human escalation rules, `report_limit`, `finish`) is always appended verbatim so custom stage text cannot remove safety constraints.
+
+## Control Panel Server (`agent/server`)
+
+`agent/server/` provides a local FastAPI control panel (`server/app.py`) and subprocess supervisor (`server/runner.py`) for the browser dashboard (`app.html`, `src/app/`): *(Implemented and unit-tested)*
+
+```bash
+cd agent
+python -m server.app   # binds strictly to 127.0.0.1:8765 (configurable via HUSH_PORT)
+```
+
+- **Localhost Isolation**: `local_only` middleware blocks non-loopback `Host` and `Origin` headers (`127.0.0.1`, `localhost`, `::1`) with HTTP `403`.
+- **Settings Bounds & Redaction**: `server/runner.py` enforces `MIN_STEPS_LIMIT = 5` and `MAX_STEPS_LIMIT = 200` (exposed as `max_steps_limit` in `GET /api/settings`, validated in `PUT /api/settings`, and read dynamically by `src/app/SettingsView.tsx`). `runner.redact_text()` scrubs active secrets and token patterns from console output, status/`idea`, pending questions, and `/api/doctor` HTTP responses (direct `print()` in `core/notify.py:95` emits raw text when run outside `runner.py`).
+- **Endpoints**: `/api/status`, `/api/settings` (`agent/config/settings.json`), `/api/secrets` (held in server memory only, never written to disk or returned in plaintext), `/api/pipeline`, `/api/pipeline/preview`, `/api/runs`, `/api/runs/stop`, `/api/runs/answer`, `/api/runs/{run_id}/events`, `/api/runs/{run_id}/verify`, and `/api/doctor`. When `../dist/` exists, `server.app` serves `dist/app.html` at `/`.
+- **Simulated Hosted / In-Browser Demo (`src/app/mock.ts`)**: When `app.html` is hosted statically (e.g., GitHub Pages) or opened with `?demo=1` without a live local server, `src/app/main.tsx` installs `src/app/mock.ts`. That in-browser/hosted demo backend is **entirely simulated** (scripted timeline, simulated doctor output, no real agent execution).
 
 ## Known Limitations
 
@@ -252,6 +284,8 @@ Hush includes automated CI testing configured in `.github/workflows/agent-tests.
 - **Limit Detection**: Usage limit banners and cooldown times are recognized visually by the model from screenshots; the orchestrator handles countdown pauses and resume execution in code.
 - **Push Notification Privacy**: `ntfy.sh` topics are public by design; choose obscure, high-entropy topic names if using mobile push alerts.
 
-## Attribution
+## License & Attribution
+
+Hush is released under the [Apache 2.0 License](../LICENSE). Gemma 4 is released by Google under the Apache 2.0 license.
 
 Graphify is a separate open-source project by [Graphify Labs](https://graphify.com), used under its Apache 2.0 license ([GitHub](https://github.com/Graphify-Labs/graphify)).

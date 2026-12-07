@@ -109,7 +109,7 @@ export const COPY_V2 = {
       {
         label: '02 // INTERRUPTIONS',
         del: 'Watching a screen that mostly waits, in case something needs you.',
-        add: 'Silent until a login, captcha, missing key or unclear requirement. Then a phone push.',
+        add: 'Silent until a login, captcha, missing key or unclear requirement. Then a console prompt and optional phone push.',
       },
       {
         label: '03 // CONTEXT',
@@ -134,7 +134,7 @@ export const COPY_V2 = {
     eyebrow: '[ CONTROL PANEL ]',
     title: { plain: 'See it ', italic: 'in action.' },
     paragraph:
-      'Run Hush, rearrange the pipeline, answer its questions and review past runs from one place. This page uses simulated data so you can explore it safely.',
+      'Run Hush, rearrange the pipeline, answer its questions and review past runs from one place. Note: the hosted control panel runs a simulated demo backend in your browser — connect the local Python server for live agent runs.',
     cta: 'Open the control panel',
     href: './app.html',
   },

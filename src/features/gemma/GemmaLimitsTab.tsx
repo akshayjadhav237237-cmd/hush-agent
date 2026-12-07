@@ -20,18 +20,18 @@ const ITEMS: CapabilityLimitItem[] = [
     limitation:
       'Deeply nested schemas with optional arguments can lead to schema drift or improper type coercion under edge conditions.',
     mitigation:
-      'Hush uses flat tool signatures validated with strict schemas before execution. Malformed payloads are rejected prior to execution.',
+      'Hush uses flat scalar tool signatures defined by typed schemas; deterministic argument errors are caught without retrying and returned to the model.',
   },
   {
     id: 'multimodality',
     title: 'Multimodal Vision and Screenshot Analysis',
     icon: <Eye className="w-5 h-5 text-accent" strokeWidth={1.5} aria-hidden="true" />,
     capability:
-      'Gemma processes image tokens to evaluate page layout, alignment, and basic visual structure from rendered frames.',
+      'Gemma processes image tokens from full-screen desktop screenshots to evaluate application layout, visual state, and screen output.',
     limitation:
       'High-resolution screenshots consume substantial context token budgets and increase response latency.',
     mitigation:
-      'Hush captures standardized 1080p frames and crops regions around modified sections to conserve context.',
+      'Hush captures the full screen and resizes each screenshot proportionally to 1280 px width (SHOT_WIDTH = 1280), retaining only the 2 most recent screenshots in context (KEEP_SCREENSHOTS = 2).',
   },
   {
     id: 'coordinate-accuracy',
@@ -42,7 +42,7 @@ const ITEMS: CapabilityLimitItem[] = [
     limitation:
       "Gemma's direct UI click coordinate accuracy is unverified. Hush does not claim any spatial grounding capability.",
     mitigation:
-      'Desktop workflows avoid raw pixel clicks entirely. Automation relies on terminal execution, key combinations, and system clipboard transfer.',
+      'Desktop workflows prioritize terminal execution, key combinations, and clipboard artifact transfer over pointer clicks; when click(x, y) is used, coordinates are scaled back from the 1280 px screenshot space.',
   },
   {
     id: 'offline-execution',

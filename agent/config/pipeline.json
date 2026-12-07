@@ -10,18 +10,18 @@
       "instructions": "open_url https://claude.ai/new. Paste the BOOTSTRAP prompt into Claude and press Enter. Wait until the reply finishes. Use the copy button on the reply, then read_clipboard. That text is the research_prompt. Call save_artifact(\"research_prompt\") to persist it."
     },
     {
-      "id": "build_spec",
-      "title": "Architecture & build prompt",
-      "agent": "claude",
-      "enabled": true,
-      "instructions": "Return to the Claude chat. Paste the report via paste_artifact(\"research_report\"), ask for build prompt 1 for Antigravity, wait until the reply finishes, copy the reply, and call save_artifact(\"build_prompt_1\")."
-    },
-    {
       "id": "deep_research",
       "title": "Deep research",
       "agent": "gemini",
       "enabled": true,
       "instructions": "Open Gemini Deep Research: open_url https://gemini.google.com/app (take a screenshot to find it). Paste research_prompt via paste_artifact(\"research_prompt\"), submit, and confirm any start-research button. Poll with wait and screenshot until complete. Copy the reply with the copy button and read_clipboard, then call save_artifact(\"research_report\")."
+    },
+    {
+      "id": "build_spec",
+      "title": "Architecture & build prompt",
+      "agent": "claude",
+      "enabled": true,
+      "instructions": "Return to the Claude chat. Paste the report via paste_artifact(\"research_report\"), ask for build prompt 1 for Antigravity, wait until the reply finishes, copy the reply, and call save_artifact(\"build_prompt_1\")."
     },
     {
       "id": "build",
