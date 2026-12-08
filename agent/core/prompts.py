@@ -1,6 +1,8 @@
 """System prompts and bootstrap templates for orchestrating the Hush build pipeline."""
 from __future__ import annotations
 
+from core.tool_schema import ALL_TOOL_NAMES, TOOL_NAMES
+
 CLAUDE_BOOTSTRAP = """You are the architect and prompt-writer for an automated build pipeline.
 You do NOT write or run code yourself. You produce precise, self-contained instruction prompts
 that a separate coding agent (Antigravity) will execute.
@@ -56,25 +58,17 @@ PLAYBOOK
 
 DEMO_NOTE = """NOTE: You are operating in a simulated demo environment. The screen displays mock applications and visual shortcuts (e.g. [F1], [F2]). Use these controls to complete the build workflow."""
 
-PROMPT_TOOLS: frozenset[str] = frozenset({
-    "finish",
-    "graph_build",
-    "graph_explain",
-    "graph_path",
-    "graph_query",
-    "graph_report",
-    "graph_update",
-    "notify_human",
-    "open_app",
-    "open_url",
-    "paste_artifact",
-    "read_clipboard",
-    "report_limit",
-    "run_cmd",
-    "save_artifact",
-    "screenshot",
-    "wait",
-})
+PROMPT_TOOLS: frozenset[str] = frozenset(ALL_TOOL_NAMES)
+
+
+def prompt_tools_for_mode(
+    switch_enabled: bool = False,
+    browser_enabled: bool = False,
+) -> frozenset[str]:
+    """Return active tool names from core.tool_schema for the given run mode."""
+    return frozenset(
+        TOOL_NAMES(switch_enabled=switch_enabled, browser_enabled=browser_enabled)
+    )
 
 
 def build_first_message(
