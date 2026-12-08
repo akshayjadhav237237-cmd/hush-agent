@@ -1,10 +1,10 @@
 # 🛡️ Hush Independent QA Audit Report
 
-**Auditor**: Independent QA Auditor (Phase 7 Audit, Updated Post-R1–R8)  
-**Date**: 2026-12-07  
+**Auditor**: Independent QA Auditor (Phase 7 Audit, Updated Post-Hardening)  
+**Date**: 2026-12-08  
 **Target Repository**: `hush-agent` (Windows Desktop Autonomous Agent Orchestrator)  
-**Target Branch**: `fix-real-workflow`  
-**Overall Quality Verdict**: **PASS** (Zero critical defects; all safety and architecture claims verified in code and unit tests; 0 of 8 checks satisfy physical human verification, `TOTAL_VERIFIED_COUNT = 0`, `IS_REAL_DESKTOP_VERIFIED = false`, labeled `"Tests pass; not verified on a real desktop"`; real browser-driven workflow has **no human-run evidence yet**)
+**Target Branch**: `fix-bootstrap-and-sync`  
+**Overall Quality Verdict**: **PASS** (Zero critical defects; all safety and architecture claims verified in code and offline tests; 0 of 8 checks satisfy physical human verification, `TOTAL_VERIFIED_COUNT = 0`, `IS_REAL_DESKTOP_VERIFIED = false`, labeled `"Tests pass; not verified on a real desktop"`; real browser-driven workflow has **no human-run evidence yet**)
 
 ---
 
@@ -14,12 +14,12 @@ An independent end-to-end quality assurance and security audit was conducted on 
 
 | Audit Pillar | Scope | Results | Status |
 |:---|:---|:---:|:---:|
-| **Unit Test Suite** | Full suite (`agent/tests/`, 47 files) | **531 tests collected** (`525 passed, 6 setup errors` in system Python on `tests/test_server.py` due to `starlette`/`httpx` `TestClient` `TypeError`; `0` failed in `12.51s`) | **PASS (non-server)** |
+| **Unit Test Suite** | Full suite (`agent/tests/`, 49 files) | **557 tests collected** (**557 passed** in fresh pinned venv from `agent/requirements.txt` + `agent/requirements-dev.txt`: 556 mocked unit tests + 1 real subprocess/pipe test, no browser/desktop) | **PASS** |
 | **Desktop Verification Suite** | Non-physical suite (`agent/tests_real/`) | **8 passed** (`tool_automated`: 2, `in_memory_unit`: 2, `injected_input`: 3, `http_probe`: 1), 0 failed; **0 `physical_human`** (`TOTAL_VERIFIED_COUNT = 0`); real workflow has **no human-run evidence yet** | **Tests pass; not verified on a real desktop** |
 | **Claim-versus-Code Audit** | `README.md`, `docs/`, `verification/`, `src/` vs code | 20/20 claims verified | **PASS** |
 | **Secret Scan (Tree & Git)** | Regex scan for API keys, tokens, `.env` | 0 leaked secrets | **PASS** |
 | **Chrome Debugging Port** | Port binding & process lifecycle | Bound strictly to `127.0.0.1`, tracked cleanup via `ProcessTracker` | **PASS** |
-| **Showcase Web Application** | `src/` TypeScript & Vite app | Static `npx tsc --noEmit` / `npm run build` requires `npm install` (`node_modules` not present in this worktree) | **Pending `npm install`** |
+| **Showcase Web Application** | `src/` TypeScript & Vite app | `npx tsc --noEmit` & `npm run build` exit 0 | **PASS** |
 
 ---
 
@@ -34,17 +34,17 @@ python -m pytest tests/ -q
 ```
 
 ### Exact Test Counts & Collection Results
-- **Test Files**: `47` (`agent/tests/test_*.py`)
-- **Total Tests Collected**: `531` (`python -m pytest tests --collect-only -q`; expanded from earlier `285`, `391`, and `517` baselines)
-- **Observed Run (System Python, `starlette`/`httpx` mismatch)**: `525 passed, 6 errors` (`tests/test_server.py` `TestClient` setup `TypeError: Client.__init__() got an unexpected keyword argument 'app'`; `0` failed) in `12.51s`
+- **Test Files**: `49` (`agent/tests/test_*.py`)
+- **Total Tests Collected**: `557` (`python -m pytest tests --collect-only -q`; expanded from earlier `285`, `391`, `517`, `531`, `537`, `542`, `548`, and `556` baselines)
+- **Observed Run (Fresh pinned venv from `requirements.txt` + `requirements-dev.txt`)**: `557 passed` (`0` failed, `0` skipped)
 
-### Unit Test Breakdown by Subsystem (47 Files, 531 Collected Tests)
+### Unit Test Breakdown by Subsystem (49 Files, 557 Collected Tests)
 - **Chrome Account Switching** ([`agent/tests/test_accounts.py`](../agent/tests/test_accounts.py)): 12 tests (cooldown timers, profile parsing, switch cap of 2, user consent gates, binary resolution).
 - **Run Artifacts & Clipboard Storage** ([`agent/tests/test_artifacts.py`](../agent/tests/test_artifacts.py)): 10 tests (artifact naming, cap enforcement, prompt injection prevention, atomic replace, resume directives).
 - **Tamper-Evident Audit Logging** ([`agent/tests/test_audit.py`](../agent/tests/test_audit.py)): 10 tests (cryptographic SHA-256 hash chaining, deterministic session-seeded `genesis_seed` I-013, `verify_chain()`, automated redaction of Google, OpenAI, Anthropic, and GitHub keys).
 - **Browser Automation Driver & Modes (CDP)** ([`agent/tests/test_browser_driver.py`](../agent/tests/test_browser_driver.py): 4, [`agent/tests/test_browser_modes_tabs.py`](../agent/tests/test_browser_modes_tabs.py): 14): 18 tests (process cleanup on Playwright failure, killswitch polling during `wait_done`, 20,000-char reply capture with audit redaction, origin/subpath tab reuse, login reload/redirect checks, Deep Research mode dropdown/confirm handling, follow-up reply count/stop detection).
 - **Atomic Checkpoints & State Recovery** ([`agent/tests/test_checkpoint.py`](../agent/tests/test_checkpoint.py)): 6 tests (atomic `.tmp` write before rename, discovery of latest run ID, corrupt/missing handling).
-- **CLI Parsing & Execution Bootstrap** ([`agent/tests/test_cli.py`](../agent/tests/test_cli.py)): 42 tests (default model flags, `--demo`, `--resume`, `--provider`, `--selftest`, diagnostic flag mutual exclusion, `--max-steps` validation, `--account-switch` blocked on real CDP runs, `genesis_seed` wiring).
+- **CLI Parsing & Execution Bootstrap** ([`agent/tests/test_cli.py`](../agent/tests/test_cli.py)): 44 tests (default model flags, `--demo`, `--resume`, `--provider`, `--selftest`, diagnostic `KillSwitch` wiring & abort handling, diagnostic flag mutual exclusion, `--max-steps` validation, `--account-switch` blocked on real CDP runs, `enforce_escalation` real-mode wiring, `genesis_seed` wiring).
 - **Click Targeting & DPI Scaling** ([`agent/tests/test_click_targeting.py`](../agent/tests/test_click_targeting.py): 13, [`agent/tests/test_dpi.py`](../agent/tests/test_dpi.py): 28): 41 tests (unique visible target selection, single-screenshot retry fail-closed behavior, Antigravity window title verification, `click_physical()` vs `screenshot_to_screen()` scaling, `make_dpi_aware()`).
 - **Command Safety, Bypass Hardening & Filesystem Confinement** ([`agent/tests/test_command_safety.py`](../agent/tests/test_command_safety.py): 20, [`agent/tests/test_command_bypass.py`](../agent/tests/test_command_bypass.py): 17): 37 tests (10-binary allowlist, traversal/ADS/8.3/device-name/Unicode blocks, UNC path blocks, command operator chaining blocks, git/pip/npm/node/python subcommand hardening).
 - **Side-by-Side Run Comparator** ([`agent/tests/test_compare_runs.py`](../agent/tests/test_compare_runs.py)): 8 tests (token spend analysis, tool execution breakdown, pricing models).
@@ -59,13 +59,13 @@ python -m pytest tests/ -q
 - **Main Execution Loop & Safety Gates** ([`agent/tests/test_loop.py`](../agent/tests/test_loop.py)): 22 tests (tool dispatch, vision attachment, step ceiling, model error escalation, repeating tool loop guards).
 - **Perceptual Loop Breaker** ([`agent/tests/test_loopbreaker.py`](../agent/tests/test_loopbreaker.py)): 10 tests (difference hashing, Hamming distance, 3-action static & 2-step alternating cycle breaks).
 - **Google GenAI Client & Retries** ([`agent/tests/test_model_client.py`](../agent/tests/test_model_client.py): 9, [`agent/tests/test_retry.py`](../agent/tests/test_retry.py): 10): 19 tests (exponential backoff with jitter, fallback model routing, non-retryable error classification).
-- **Human Escalation Handler** ([`agent/tests/test_notify.py`](../agent/tests/test_notify.py)): 11 tests (interactive console fallback, push notification payload formatting and redaction).
+- **Human Escalation & Gate Halt** ([`agent/tests/test_notify.py`](../agent/tests/test_notify.py): 15, [`agent/tests/test_escalation.py`](../agent/tests/test_escalation.py): 6, [`agent/tests/test_gate_halt.py`](../agent/tests/test_gate_halt.py): 6): 27 tests (fail-closed non-TTY reader with timeout/EOF/missing-stdin/KillSwitch/failsafe polling, stale-reader drain, escalation approval across drivers/prompt tools, exact/safe-slot bootstrap exemption, and clean halt on `DENIED:`/`ABORTED:` across every non-approval caller).
 - **OpenAI Fallback Provider** ([`agent/tests/test_openai_client.py`](../agent/tests/test_openai_client.py): 8, [`agent/tests/test_openai_history.py`](../agent/tests/test_openai_history.py): 8, [`agent/tests/test_openai_e2e.py`](../agent/tests/test_openai_e2e.py): 1): 17 tests (schema translation, function call ID alignment, 90s request timeout).
 - **Editable Stage Pipeline** ([`agent/tests/test_pipeline.py`](../agent/tests/test_pipeline.py)): 20 tests (stage ordering, dependency validation, `pipeline.default.json` read-only protection, `mode` playbook compilation, safety tail preservation, persistence).
-- **Tracked Process Lifecycle** ([`agent/tests/test_process_tracker.py`](../agent/tests/test_process_tracker.py)): 16 tests (bottom-up tree cleanup, tracked-PID-only isolation, KillSwitch/FailSafe/atexit cleanup).
-- **System Prompts & Playbook** ([`agent/tests/test_prompts.py`](../agent/tests/test_prompts.py)): 9 tests (prompt formatting, escalation keywords, instructions).
+- **Tracked Process Lifecycle** ([`agent/tests/test_process_tracker.py`](../agent/tests/test_process_tracker.py)): 18 tests (bottom-up tree cleanup, tracked-PID-only isolation, `AntigravityDriver.open_workspace()` tracking & `selftest` cleanup, KillSwitch/FailSafe/atexit cleanup).
+- **System Prompts & Playbook** ([`agent/tests/test_prompts.py`](../agent/tests/test_prompts.py)): 10 tests (prompt formatting, escalation keywords, derived `PROMPT_TOOLS` synced across `22`/`23`/`31` modes).
 - **Real Desktop Reliability** ([`agent/tests/test_reliability.py`](../agent/tests/test_reliability.py)): 4 tests (DPI compensation, window title fuzzy search, UWP process discovery).
-- **Local Control Panel Server** ([`agent/tests/test_server.py`](../agent/tests/test_server.py)): 9 tests (host/origin CSRF guard, pipeline/settings validation, secret non-disclosure, run lifecycle endpoints).
+- **Local Control Panel Server** ([`agent/tests/test_server.py`](../agent/tests/test_server.py)): 14 tests (host/origin CSRF guard, pipeline/settings validation, secret non-disclosure, `RunManager.stop()` tree cleanup, `_pending_question()` backward scan, and real-subprocess pipe/answer/stop test).
 - **Shell Tool** ([`agent/tests/test_shell_tool.py`](../agent/tests/test_shell_tool.py)): 10 tests (cwd confinement, timeout termination, output truncation, active process cleanup).
 - **Tool Registry & Declarations** ([`agent/tests/test_tool_registry.py`](../agent/tests/test_tool_registry.py): 15, [`agent/tests/test_tool_schema.py`](../agent/tests/test_tool_schema.py): 10): 25 tests (32 total declared tools; `22`/`23`/`31`/`32` schema counts and `20`/`21`/`29`/`30` registry counts across modes; schema validation).
 - **Token Usage Tracking** ([`agent/tests/test_usage_gemma.py`](../agent/tests/test_usage_gemma.py): 11, [`agent/tests/test_usage_openai.py`](../agent/tests/test_usage_openai.py): 13): 24 tests (metadata extraction from response objects).
@@ -265,8 +265,8 @@ cmd = [
 
 ## 6. Final QA Conclusion
 
-The Hush codebase on `fix-real-workflow` exhibits high structural integrity, defensive software engineering practices, and adherence to safety invariants:
-- **Unit test suite**: `531` unit tests collected across `47` `agent/tests/test_*.py` files (`525 passed, 6 test_server.py setup errors` in system Python due to `starlette`/`httpx` `TestClient` `TypeError`; `0` failed in `12.51s`).
+The Hush codebase on `fix-bootstrap-and-sync` exhibits high structural integrity, defensive software engineering practices, and adherence to safety invariants:
+- **Unit test suite**: `557` tests collected across `49` `agent/tests/test_*.py` files (**557 passed** in fresh pinned venv; `556` mocked unit tests + `1` real subprocess/pipe test with no browser/desktop).
 - **Desktop smoke test suite**: `8` tests passed across non-physical evidence kinds (`tool_automated`: 2, `in_memory_unit`: 2, `injected_input`: 3, `http_probe`: 1; 0 of 8 `physical_human`, `TOTAL_VERIFIED_COUNT = 0`, `IS_REAL_DESKTOP_VERIFIED = false`; labeled `"Tests pass; not verified on a real desktop"`). Real browser-driven workflow has **no human-run evidence yet**.
 - **Security posture**: Zero credential exposures in tree or history; command execution strictly confined; remote debugging isolated to localhost; tracked process cleanup isolated to Hush-launched PIDs.
 - **Architecture**: 20/20 core claims verified against running code.

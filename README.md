@@ -304,7 +304,7 @@ pip install -r requirements.txt
 # Install development & test dependencies (required for pytest)
 pip install -r requirements-dev.txt
 
-# Run unit test suite (531 tests across 47 test files)
+# Run unit test suite (557 tests across 49 test files)
 python -m pytest tests/ -q
 ```
 

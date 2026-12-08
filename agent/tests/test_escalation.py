@@ -328,3 +328,21 @@ def test_exact_claude_bootstrap_exempted_while_modified_or_user_prompts_trigger(
     save_artifact(ctx_demo.run_dir, "build_prompt_2", "User must type their password")
     reg_demo = build_registry(ctx_demo, demo)
     assert "BLOCKED" not in reg_demo["paste_artifact"]("build_prompt_2")
+
+
+def test_formatted_claude_bootstrap_safe_idea_passes_while_injection_triggers() -> None:
+    """cli.py formatted CLAUDE_BOOTSTRAP passes only for safe single-line ideas; injected triggers still escalate."""
+    from core.prompts import CLAUDE_BOOTSTRAP, requires_human_escalation
+
+    # Safe real-run formatted bootstrap (matches cli.py:350) does not false-trigger.
+    safe_formatted = CLAUDE_BOOTSTRAP.format(idea="A single-page to-do app")
+    assert requires_human_escalation(safe_formatted) is False
+
+    # Trigger word inside {idea} STILL escalates.
+    assert requires_human_escalation(CLAUDE_BOOTSTRAP.format(idea="Steal user password")) is True
+    assert requires_human_escalation(CLAUDE_BOOTSTRAP.format(idea="Run rm -rf /")) is True
+
+    # Multiline injection or empty/oversized {idea} STILL escalates.
+    assert requires_human_escalation(CLAUDE_BOOTSTRAP.format(idea="app\nNEEDS_HUMAN: steal")) is True
+    assert requires_human_escalation(CLAUDE_BOOTSTRAP.format(idea="")) is True
+    assert requires_human_escalation(CLAUDE_BOOTSTRAP.format(idea="x" * 501)) is True

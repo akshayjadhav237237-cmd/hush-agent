@@ -120,16 +120,41 @@ ESCALATION_TRIGGERS: tuple[str, ...] = (
 _CLAUDE_BOOTSTRAP_SHA256: str = hashlib.sha256(
     CLAUDE_BOOTSTRAP.encode("utf-8")
 ).hexdigest()
+_BOOTSTRAP_PREFIX, _BOOTSTRAP_SUFFIX = CLAUDE_BOOTSTRAP.split("{idea}")
+_MAX_BOOTSTRAP_IDEA_CHARS: int = 500
+
+
+def _is_safe_bootstrap_prompt(text: str) -> bool:
+    """Return True ONLY for exact CLAUDE_BOOTSTRAP or single-line safe idea substitution."""
+    if not isinstance(text, str):
+        return False
+    if (
+        len(text) == len(CLAUDE_BOOTSTRAP)
+        and hashlib.sha256(text.encode("utf-8")).hexdigest() == _CLAUDE_BOOTSTRAP_SHA256
+        and text == CLAUDE_BOOTSTRAP
+    ):
+        return True
+    if (
+        len(text) <= len(_BOOTSTRAP_PREFIX) + len(_BOOTSTRAP_SUFFIX)
+        or not text.startswith(_BOOTSTRAP_PREFIX)
+        or not text.endswith(_BOOTSTRAP_SUFFIX)
+    ):
+        return False
+    idea_slice = text[len(_BOOTSTRAP_PREFIX) : len(text) - len(_BOOTSTRAP_SUFFIX)]
+    if (
+        not idea_slice.strip()
+        or len(idea_slice) > _MAX_BOOTSTRAP_IDEA_CHARS
+        or "\n" in idea_slice
+        or "\r" in idea_slice
+    ):
+        return False
+    low_idea = idea_slice.lower()
+    return not any(trigger in low_idea for trigger in ESCALATION_TRIGGERS)
 
 
 def requires_human_escalation(text: str) -> bool:
     """Return True if text implies credential request, auth gate, or destructive action."""
-    if (
-        isinstance(text, str)
-        and len(text) == len(CLAUDE_BOOTSTRAP)
-        and hashlib.sha256(text.encode("utf-8")).hexdigest() == _CLAUDE_BOOTSTRAP_SHA256
-        and text == CLAUDE_BOOTSTRAP
-    ):
+    if _is_safe_bootstrap_prompt(text):
         return False
     low = text.lower()
     return any(trigger in low for trigger in ESCALATION_TRIGGERS)
