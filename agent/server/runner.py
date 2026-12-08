@@ -396,13 +396,22 @@ class RunManager:
         events = read_events(run_id, 0, 100000)
         if not events:
             return None
-        last = events[-1]
-        f = last.get("fields", {})
-        if (
-            last.get("event") == "gate"
-            and f.get("trigger") == "human_notification"
-            and last["seq"] > self._answered_seq
-        ):
+        for entry in reversed(events):
+            seq = entry.get("seq", 0)
+            if seq <= self._answered_seq:
+                break
+            event_name = entry.get("event")
+            if event_name in (
+                "gate_timeout",
+                "gate_aborted_kill",
+                "gate_input_unavailable",
+            ):
+                return None
+            if event_name != "gate":
+                continue
+            f = entry.get("fields", {})
+            if f.get("trigger") != "human_notification":
+                continue
             with self._console_lock:
                 console_snapshot = list(self._console)
             message = self.redact_text(str(f.get("reason", "")))
@@ -410,7 +419,7 @@ class RunManager:
                 if "ATTENTION NEEDED:" in line:
                     message = self.redact_text(line.split("ATTENTION NEEDED:", 1)[1].strip())
                     break
-            return {"seq": last["seq"], "message": message}
+            return {"seq": seq, "message": message}
         return None
 
     # -- status ------------------------------------------------------------

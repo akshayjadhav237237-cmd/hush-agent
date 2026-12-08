@@ -348,3 +348,83 @@ def test_api_runs_stop_triggers_manager_stop(client, monkeypatch):
     fake_mgr.stop.side_effect = runner.RunnerError("No run is active.")
     assert client.post("/api/runs/stop").status_code == 409
 
+
+def test_pending_question_survives_later_events_and_tracks_answered_seq(tmp_path, monkeypatch):
+    """_pending_question() scans backward past later events, clears on answer, and surfaces new gates."""
+    import io
+    from unittest.mock import MagicMock
+
+    from core.audit import AuditLog
+
+    runs = tmp_path / "runs"
+    monkeypatch.setattr(runner, "RUNS_DIR", str(runs))
+    run_id = "20261208-120000"
+    audit = AuditLog(str(runs / run_id), run_id, mode="real", genesis_seed="seed-q")
+    audit.log("run_start", idea="test")
+    gate1 = audit.log("gate", trigger="human_notification", reason="Approve deploy?")
+    # Later audit events after the open gate must not hide it.
+    audit.log("checkpoint", step=1)
+    audit.log("escalation_prompted", target="browser:claude", preview="...")
+
+    mgr = runner.RunManager()
+    mgr._run_id = run_id
+    proc = MagicMock()
+    proc.poll.return_value = None
+    proc.stdin = io.StringIO()
+    mgr._proc = proc  # type: ignore[assignment]
+
+    q1 = mgr.status()["question"]
+    assert q1 == {"seq": gate1["seq"], "message": "Approve deploy?"}
+
+    # Answering marks gate1's seq answered and is not re-surfaced even with later events.
+    mgr.answer("yes")
+    assert proc.stdin.getvalue() == "yes\n"
+    assert mgr.status()["question"] is None
+    audit.log("checkpoint", step=2)
+    assert mgr.status()["question"] is None
+
+    # A new gate after an answer is surfaced cleanly (even if followed by another event).
+    gate2 = audit.log("gate", trigger="human_notification", reason="Confirm database backup?")
+    audit.log("checkpoint", step=3)
+    q2 = mgr.status()["question"]
+    assert q2 == {"seq": gate2["seq"], "message": "Confirm database backup?"}
+
+
+def test_api_runs_answer_marks_gate_answered_after_later_events(client, tmp_path, monkeypatch):
+    """POST /api/runs/answer resolves a gate even when later audit events exist and returns 409 afterward."""
+    import io
+    from unittest.mock import MagicMock
+
+    from core.audit import AuditLog
+
+    runs = tmp_path / "runs"
+    monkeypatch.setattr(runner, "RUNS_DIR", str(runs))
+    run_id = "20261208-130000"
+    audit = AuditLog(str(runs / run_id), run_id, mode="real", genesis_seed="seed-api-q")
+    audit.log("run_start", idea="test")
+    gate = audit.log("gate", trigger="human_notification", reason="Approve production push?")
+    audit.log("checkpoint", step=1)
+
+    mgr = runner.RunManager()
+    mgr._run_id = run_id
+    proc = MagicMock()
+    proc.poll.return_value = None
+    proc.stdin = io.StringIO()
+    mgr._proc = proc  # type: ignore[assignment]
+    monkeypatch.setattr("server.app.manager", mgr)
+
+    res_status = client.get("/api/status")
+    assert res_status.status_code == 200
+    assert res_status.json()["question"] == {
+        "seq": gate["seq"],
+        "message": "Approve production push?",
+    }
+
+    res_answer = client.post("/api/runs/answer", json={"text": "yes"})
+    assert res_answer.status_code == 200
+    assert res_answer.json()["question"] is None
+    assert proc.stdin.getvalue() == "yes\n"
+
+    # Second answer attempt when no open gate remains returns 409.
+    assert client.post("/api/runs/answer", json={"text": "yes"}).status_code == 409
+
