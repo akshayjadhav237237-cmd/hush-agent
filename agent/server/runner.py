@@ -5,15 +5,17 @@ import collections
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import threading
 import time
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from core.audit import redact, verify_chain
 from core.checkpoint import load_checkpoint
 from core.constants import AGENT_DIR, MAX_STEPS_DEFAULT, RUNS_DIR
+from core.process_tracker import ProcessTracker, _collect_tree_bottom_up, _extract_pid
 
 RUN_ID_RE = re.compile(r"^[0-9]{8}-[0-9]{6}$")
 SETTINGS_PATH = os.path.join(AGENT_DIR, "config", "settings.json")
@@ -180,7 +182,10 @@ def list_runs() -> list[dict[str, Any]]:
 class RunManager:
     """Owns at most one orchestrator subprocess."""
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        tracker_factory: Optional[Callable[[], ProcessTracker]] = None,
+    ) -> None:
         self._lock = threading.Lock()
         self._console_lock = threading.Lock()
         self._proc: Optional[subprocess.Popen[str]] = None
@@ -192,6 +197,13 @@ class RunManager:
         self._answered_seq = 0
         self._stopped_by_user = False
         self.secrets: dict[str, str] = {}
+        self._tracker_factory = tracker_factory
+        self._tracker: Optional[ProcessTracker] = None
+
+    def _new_tracker(self) -> ProcessTracker:
+        if self._tracker_factory is not None:
+            return self._tracker_factory()
+        return ProcessTracker(grace_seconds=0.0, register_atexit=False)
 
     # -- helpers -----------------------------------------------------------
     def redact_text(self, text: str) -> str:
@@ -210,6 +222,8 @@ class RunManager:
                     self._console.append(clean_line)
         finally:
             proc.wait()
+            if self._tracker is not None:
+                self._tracker.untrack(proc)
             if self._proc is proc:
                 self._exit_code = proc.returncode
 
@@ -276,6 +290,7 @@ class RunManager:
             kwargs: dict[str, Any] = {}
             if os.name == "nt":
                 kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+            self._tracker = self._new_tracker()
             self._proc = subprocess.Popen(
                 args,
                 cwd=AGENT_DIR,
@@ -289,6 +304,11 @@ class RunManager:
                 bufsize=1,
                 **kwargs,
             )
+            self._tracker.track(
+                self._proc,
+                label="orchestrator",
+                own_pgroup=(os.name == "nt"),
+            )
             threading.Thread(target=self._reader, args=(self._proc,), daemon=True).start()
 
     def stop(self) -> None:
@@ -296,16 +316,64 @@ class RunManager:
             if not self.running():
                 raise RunnerError("No run is active.")
             assert self._proc is not None
+            proc = self._proc
             self._stopped_by_user = True
-            self._proc.terminate()
+            tracker = self._tracker if self._tracker is not None else self._new_tracker()
+            self._tracker = tracker
+            root_pid = _extract_pid(proc)
+            tracker.track(proc, label="orchestrator", own_pgroup=(os.name == "nt"))
+
+            # Snapshot strict descendants BEFORE signaling so OS parent-exit reparenting
+            # cannot orphan run-owned Chrome or Antigravity children.
+            proc_pairs = tracker._safe_list_processes()
+            subtree_pids = (
+                _collect_tree_bottom_up([root_pid], proc_pairs)
+                if root_pid is not None
+                else []
+            )
+            descendant_pids = [pid for pid in subtree_pids if pid != root_pid]
+            for child_pid in descendant_pids:
+                tracker.track(child_pid, label="orchestrator_child")
+
+            # Graceful shutdown signal first so cli.py's finally block runs ctx.browser.close().
             try:
-                self._proc.wait(timeout=5)
+                if os.name == "nt" and hasattr(signal, "CTRL_BREAK_EVENT"):
+                    proc.send_signal(signal.CTRL_BREAK_EVENT)
+                else:
+                    proc.terminate()
+            except (ProcessLookupError, OSError, ValueError):
+                if proc.poll() is None:
+                    try:
+                        proc.terminate()
+                    except (ProcessLookupError, OSError):
+                        pass
+
+            timed_out = False
+            try:
+                proc.wait(timeout=5)
             except subprocess.TimeoutExpired:
-                self._proc.kill()
+                timed_out = True
+
+            if timed_out:
+                tracker.cleanup(reason="stop_timeout")
                 try:
-                    self._proc.wait(timeout=2)
-                except subprocess.TimeoutExpired:
+                    proc.wait(timeout=2)
+                except (subprocess.TimeoutExpired, OSError):
                     pass
+                return
+
+            surviving = [
+                pid for pid in descendant_pids if tracker._is_pid_alive(pid)
+            ]
+            tracker.untrack(proc)
+            if surviving:
+                for child_pid in descendant_pids:
+                    if child_pid not in surviving:
+                        tracker.untrack(child_pid)
+                tracker.cleanup(reason="stop_orphaned_children")
+            else:
+                for child_pid in descendant_pids:
+                    tracker.untrack(child_pid)
 
     def answer(self, text: str) -> None:
         with self._lock:

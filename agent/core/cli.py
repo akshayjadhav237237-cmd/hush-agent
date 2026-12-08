@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import argparse
 import os
+import signal
+import threading
 from typing import Any, Callable, Optional
 
 import core.constants as _constants
@@ -390,6 +392,21 @@ def main(
     if not kill.start():
         audit.log("kill_switch_unavailable")
 
+    prev_sig_handlers: list[tuple[int, Any]] = []
+    if threading.current_thread() is threading.main_thread():
+        def _on_stop_signal(_signum: int, _frame: Any) -> None:
+            kill.trigger()
+
+        for sig_name in ("SIGBREAK", "SIGTERM"):
+            sig_num = getattr(signal, sig_name, None)
+            if sig_num is not None:
+                try:
+                    prev = signal.getsignal(sig_num)
+                    signal.signal(sig_num, _on_stop_signal)
+                    prev_sig_handlers.append((sig_num, prev))
+                except (ValueError, OSError):
+                    pass
+
     ctx = None
     try:
         # Loop Breaker
@@ -534,6 +551,11 @@ def main(
         )
         return int(exit_code)
     finally:
+        for sig_num, prev in prev_sig_handlers:
+            try:
+                signal.signal(sig_num, prev)
+            except (ValueError, OSError):
+                pass
         kill.stop()
         if ctx is not None and getattr(ctx, "browser", None):
             try:

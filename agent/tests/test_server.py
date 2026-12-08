@@ -200,3 +200,149 @@ def test_runner_console_and_paths_redact_and_guard(tmp_path, monkeypatch):
 
     assert runner.read_events("../escape") == []
     assert mgr.verify("../escape")["ok"] is False
+
+
+def test_runner_stop_graceful_timeout_tree_kill_and_already_exited():
+    """Verify RunManager.stop() tries graceful signal first, falls back to tree kill on timeout, and skips unrelated PIDs."""
+    import os
+    import signal
+    import subprocess
+    from unittest.mock import MagicMock
+
+    from core.process_tracker import ProcessTracker
+
+    unrelated_chrome_pid = 9999
+    terminated: list[int] = []
+    killed: list[int] = []
+    proc_table = [
+        (1000, 1),     # orchestrator.py
+        (2001, 1000),  # launched Chrome root
+        (2002, 2001),  # Chrome renderer child
+        (unrelated_chrome_pid, 1),  # user's personal Chrome
+    ]
+
+    # 1. Graceful exit path: CTRL_BREAK/SIGTERM succeeds and children exit on their own.
+    alive_graceful = {1000: True, 2001: True, 2002: True, unrelated_chrome_pid: True}
+    tracker_graceful = ProcessTracker(
+        list_processes=lambda: proc_table,
+        is_alive=lambda pid: alive_graceful.get(pid, False),
+        terminate_pid=lambda pid: terminated.append(pid),
+        kill_pid=lambda pid: killed.append(pid),
+        sleep=lambda _dt: None,
+        clock=lambda: 0.0,
+        grace_seconds=0.0,
+        register_atexit=False,
+    )
+    proc_graceful = MagicMock()
+    proc_graceful.pid = 1000
+    proc_graceful.poll.return_value = None
+
+    def _graceful_signal(_sig):
+        alive_graceful[1000] = False
+        alive_graceful[2001] = False
+        alive_graceful[2002] = False
+
+    proc_graceful.send_signal.side_effect = _graceful_signal
+    proc_graceful.terminate.side_effect = lambda: _graceful_signal(signal.SIGTERM)
+    proc_graceful.wait.return_value = 0
+
+    mgr = runner.RunManager(tracker_factory=lambda: tracker_graceful)
+    mgr._proc = proc_graceful  # type: ignore[assignment]
+    mgr.stop()
+
+    if os.name == "nt" and hasattr(signal, "CTRL_BREAK_EVENT"):
+        proc_graceful.send_signal.assert_called_once_with(signal.CTRL_BREAK_EVENT)
+    else:
+        proc_graceful.terminate.assert_called_once()
+    assert terminated == []
+    assert killed == []
+    assert tracker_graceful.tracked_pids == frozenset()
+    assert unrelated_chrome_pid not in terminated + killed
+
+    # 2. Timeout-then-tree-kill path: orchestrator ignores graceful signal -> strictly kills run subtree bottom-up.
+    terminated.clear()
+    killed.clear()
+    alive_stuck = {1000: True, 2001: True, 2002: True, unrelated_chrome_pid: True}
+    tracker_timeout = ProcessTracker(
+        list_processes=lambda: proc_table,
+        is_alive=lambda pid: alive_stuck.get(pid, False),
+        terminate_pid=lambda pid: terminated.append(pid),
+        kill_pid=lambda pid: (killed.append(pid), alive_stuck.__setitem__(pid, False))[0],
+        sleep=lambda _dt: None,
+        clock=lambda: 0.0,
+        grace_seconds=0.0,
+        register_atexit=False,
+    )
+    proc_stuck = MagicMock()
+    proc_stuck.pid = 1000
+    proc_stuck.poll.return_value = None
+    proc_stuck.wait.side_effect = lambda timeout=None: (
+        (_ for _ in ()).throw(subprocess.TimeoutExpired("orchestrator.py", 5))
+        if timeout == 5
+        else 0
+    )
+
+    mgr_stuck = runner.RunManager(tracker_factory=lambda: tracker_timeout)
+    mgr_stuck._proc = proc_stuck  # type: ignore[assignment]
+    mgr_stuck.stop()
+
+    # Children are killed bottom-up before orchestrator; unrelated Chrome PID 9999 is untouched.
+    assert terminated == [2002, 2001, 1000]
+    assert killed == [2002, 2001, 1000]
+    assert unrelated_chrome_pid not in terminated + killed
+    assert tracker_timeout.last_cleanup_reason == "stop_timeout"
+
+    # 3. Already-exited before stop() raises RunnerError; mid-stop exit avoids any kills.
+    terminated.clear()
+    killed.clear()
+    proc_done = MagicMock()
+    proc_done.pid = 1000
+    proc_done.poll.return_value = 0
+    mgr_done = runner.RunManager(tracker_factory=lambda: tracker_timeout)
+    mgr_done._proc = proc_done  # type: ignore[assignment]
+    with pytest.raises(runner.RunnerError):
+        mgr_done.stop()
+    proc_done.send_signal.assert_not_called()
+    proc_done.terminate.assert_not_called()
+    assert terminated == [] and killed == []
+
+    # Mid-stop race: poll() was None, then process exits right before send_signal().
+    alive_race = {1000: False, 2001: False, 2002: False, unrelated_chrome_pid: True}
+    tracker_race = ProcessTracker(
+        list_processes=lambda: proc_table,
+        is_alive=lambda pid: alive_race.get(pid, False),
+        terminate_pid=lambda pid: terminated.append(pid),
+        kill_pid=lambda pid: killed.append(pid),
+        sleep=lambda _dt: None,
+        clock=lambda: 0.0,
+        grace_seconds=0.0,
+        register_atexit=False,
+    )
+    proc_race = MagicMock()
+    proc_race.pid = 1000
+    proc_race.poll.side_effect = [None, 0]
+    proc_race.send_signal.side_effect = ProcessLookupError("already gone")
+    proc_race.terminate.side_effect = ProcessLookupError("already gone")
+    proc_race.wait.return_value = 0
+
+    mgr_race = runner.RunManager(tracker_factory=lambda: tracker_race)
+    mgr_race._proc = proc_race  # type: ignore[assignment]
+    mgr_race.stop()
+    assert terminated == [] and killed == []
+    assert tracker_race.tracked_pids == frozenset()
+    assert unrelated_chrome_pid not in terminated + killed
+
+
+def test_api_runs_stop_triggers_manager_stop(client, monkeypatch):
+    """Verify POST /api/runs/stop invokes RunManager.stop() cleanly and returns 409 when idle."""
+    from unittest.mock import MagicMock
+
+    fake_mgr = MagicMock()
+    monkeypatch.setattr("server.app.manager", fake_mgr)
+    res = client.post("/api/runs/stop")
+    assert res.status_code == 200
+    fake_mgr.stop.assert_called_once()
+
+    fake_mgr.stop.side_effect = runner.RunnerError("No run is active.")
+    assert client.post("/api/runs/stop").status_code == 409
+
