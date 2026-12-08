@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Callable, Optional
 from core.artifacts import load_artifact, save_artifact
 from core.audit import redact
 from core.graph_tools import GraphTools
+from core.notify import raise_if_denied_or_aborted
 from core.shell_tool import make_run_cmd
 from core.tool_schema import LOOP_HANDLED_TOOL_NAMES
 
@@ -42,7 +43,7 @@ def build_registry(ctx: RunContext, desktop: Desktop) -> dict[str, ToolFunc]:
 
     # 4. Human notification
     def _notify_human(message: str) -> str:
-        return ctx.notifier.ask_human(message)
+        return raise_if_denied_or_aborted(ctx.notifier.ask_human(message))
 
     registry["notify_human"] = _notify_human
 
@@ -94,8 +95,10 @@ def build_registry(ctx: RunContext, desktop: Desktop) -> dict[str, ToolFunc]:
                 return LIMIT_NOTED_MSG
 
         if mins <= 0:
-            return ctx.notifier.ask_human(
-                f"Usage limit reached for {app}. How long should I wait?"
+            return raise_if_denied_or_aborted(
+                ctx.notifier.ask_human(
+                    f"Usage limit reached for {app}. How long should I wait?"
+                )
             )
 
         from core.limits import wait_for_reset
@@ -138,7 +141,9 @@ def build_registry(ctx: RunContext, desktop: Desktop) -> dict[str, ToolFunc]:
             # Code-enforced escalation: Claude asked for a human decision.
             if text.lstrip().upper().startswith("NEEDS_HUMAN"):
                 question = redact(text.strip(), limit=500)
-                reply = ctx.notifier.ask_human(f"Claude needs a human decision: {question}")
+                reply = raise_if_denied_or_aborted(
+                    ctx.notifier.ask_human(f"Claude needs a human decision: {question}")
+                )
                 return f"{summary} Claude flagged NEEDS_HUMAN. {reply}"
             preview = redact(text.strip().replace("\n", " "), limit=300)
             return f"{summary} Starts with: {preview}"

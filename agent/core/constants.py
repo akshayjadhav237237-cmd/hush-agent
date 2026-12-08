@@ -11,6 +11,7 @@ EXIT_FAILSAFE: int = 2
 EXIT_KILL: int = 3
 EXIT_MAX_STEPS: int = 4
 EXIT_MODEL_FAILURE: int = 5
+EXIT_HUMAN_TIMEOUT: int = 5
 
 DEFAULT_MODEL: str = os.getenv("GEMMA_MODEL", "gemma-4-26b-a4b-it")
 FALLBACK_MODEL: str = os.getenv("GEMMA_FALLBACK_MODEL", "gemma-4-31b-it")

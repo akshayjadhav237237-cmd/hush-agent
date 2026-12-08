@@ -19,6 +19,7 @@ from core.killswitch import (
     is_killed,
     resolve_live_pyautogui,
 )
+from core.notify import raise_if_denied_or_aborted
 from core.process_tracker import ProcessTracker
 
 DEFAULT_PROFILE_DIR = os.path.expandvars(r"%LOCALAPPDATA%\Hush\chrome-profile")
@@ -366,7 +367,7 @@ class BrowserDriver:
                     f"Please log in to {app.title()} in the Hush Chrome browser window, "
                     "then press Enter to continue..."
                 )
-                self.ask_human(prompt)
+                raise_if_denied_or_aborted(self.ask_human(prompt))
                 prompted = True
                 if is_killed(active_kill):
                     if self.audit:
@@ -529,7 +530,7 @@ class BrowserDriver:
             self.audit.log("browser_target_missing", app=app, target=target_name)
         msg = f"Could not locate {target_name} for {app}. Please check the browser window."
         if self.ask_human is not None:
-            self.ask_human(msg)
+            raise_if_denied_or_aborted(self.ask_human(msg))
         raise RuntimeError(msg)
 
     def send_prompt(self, app: str, prompt: str, kill: Optional[Any] = None) -> str:
@@ -740,9 +741,11 @@ class BrowserDriver:
 
         # Timeout reached -> request operator attention
         if self.ask_human:
-            reply = self.ask_human(
-                f"{app.title()} has been generating for {int(timeout / 60)} minutes. "
-                "Has it completed? [y/N]: "
+            reply = raise_if_denied_or_aborted(
+                self.ask_human(
+                    f"{app.title()} has been generating for {int(timeout / 60)} minutes. "
+                    "Has it completed? [y/N]: "
+                )
             )
             return reply.strip().lower() in ("y", "yes")
         return False

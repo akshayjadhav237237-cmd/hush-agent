@@ -18,6 +18,7 @@ from core.killswitch import (
     is_killed,
     resolve_live_pyautogui,
 )
+from core.notify import raise_if_denied_or_aborted
 from core.process_tracker import ProcessTracker
 
 CALIBRATION_PATH = os.path.join(
@@ -297,7 +298,7 @@ class AntigravityDriver:
                 self.audit.log("antigravity_focus_failed", target=target_label)
             msg = f"Cannot focus Antigravity window ({target_label}). Focus it manually and retry."
             if self.ask_human is not None:
-                self.ask_human(msg)
+                raise_if_denied_or_aborted(self.ask_human(msg))
                 return False
             raise RuntimeError(msg)
 
@@ -413,9 +414,11 @@ class AntigravityDriver:
             return False
 
         if self.ask_human:
-            reply = self.ask_human(
-                "Antigravity build has been running for 10 minutes. "
-                "Has it finished generating code? [y/N]: "
+            reply = raise_if_denied_or_aborted(
+                self.ask_human(
+                    "Antigravity build has been running for 10 minutes. "
+                    "Has it finished generating code? [y/N]: "
+                )
             )
             return reply.strip().lower() in ("y", "yes")
         return False

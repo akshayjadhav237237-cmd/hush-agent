@@ -15,6 +15,37 @@ from core.killswitch import check_failsafe, is_killed, resolve_live_pyautogui
 DEFAULT_ASK_HUMAN_TIMEOUT_SECONDS: float = 600.0
 MAX_ASK_HUMAN_POLL_SECONDS: float = 1.0
 
+
+def is_aborted_reply(reply: Optional[str]) -> bool:
+    """Return True if an ask_human() reply indicates a KillSwitch abort."""
+    return isinstance(reply, str) and reply.startswith("ABORTED:")
+
+
+def is_denied_reply(reply: Optional[str]) -> bool:
+    """Return True if an ask_human() reply indicates fail-closed denial (timeout/EOF/no stdin)."""
+    return isinstance(reply, str) and reply.startswith("DENIED:")
+
+
+def is_denied_or_aborted(reply: Optional[str]) -> bool:
+    """Return True if an ask_human() reply is either DENIED or ABORTED."""
+    return is_denied_reply(reply) or is_aborted_reply(reply)
+
+
+class HumanGateHalt(Exception):
+    """Raised by non-approval callers when ask_human() returns DENIED or ABORTED."""
+
+    def __init__(self, reply: str) -> None:
+        super().__init__(reply)
+        self.reply = reply
+        self.aborted = is_aborted_reply(reply)
+
+
+def raise_if_denied_or_aborted(reply: Optional[str]) -> str:
+    """Raise HumanGateHalt when reply is DENIED/ABORTED; otherwise return string safely."""
+    if is_denied_or_aborted(reply):
+        raise HumanGateHalt(str(reply))
+    return "" if reply is None else reply
+
 SECURITY_NOTICE: str = (
     "SECURITY NOTICE: ntfy.sh topics are public by default. Anyone who knows or guesses "
     "the topic name can read messages or publish fake prompts. Use a cryptographically secure "

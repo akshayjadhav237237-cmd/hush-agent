@@ -78,8 +78,10 @@ def request_escalation_approval(
         "Approve proceeding? (yes/no)"
     )
 
+    from core.notify import is_aborted_reply
+
     check_failsafe(pyautogui_mod)
-    if is_killed(kill):
+    if is_killed(kill) or is_aborted_reply(reply):
         if audit:
             audit.log("escalation_aborted_kill", target=target, stage="post_ask")
         return False, f"Aborted {target} (kill switch triggered)."
