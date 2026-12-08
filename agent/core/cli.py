@@ -440,7 +440,7 @@ def main(
         else:
             from core.desktop_tools import DesktopTools
 
-            desktop = DesktopTools(kill=kill)
+            desktop = DesktopTools(kill=kill, enforce_escalation=real_workflow)
 
         # Tools Schema & Model
         from core.tool_schema import build_tools

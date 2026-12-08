@@ -4,9 +4,9 @@
 - `jolly-hawking` on branch `audit-fix` (Fix Commit: `4bf5f31`)
 - `hush-landing-v2` on branch `audit-fix-site` (Fix Commits: `4c2b2db`, `a0abe23`)
 - `hush-sync` on branch `sync-after-report` (Post-Control-Panel Audit Sync `S1`–`S9`)
-- `hush-real` on branch `fix-real-workflow` (PR #11 `feat/real-workflow` merge & `F1`–`F8` / `R1`–`R9` remediation at `524158c`)
-**Date:** December 7, 2026 (initial audit remediation: November 17, 2026; `sync-after-report`: December 5, 2026)  
-**Status:** Post-Report Audit Sync & `fix-real-workflow` Closures Complete (`I-013` and `A-012` FIXED; 0 Deferred Items Remaining)
+- `hush-real` on branch `fix-kill-escalation` (branched from `fix-real-workflow` at `9f33691`, adding diagnostic `KillSwitch` + real-mode escalation enforcement)
+**Date:** December 8, 2026 (initial audit remediation: November 17, 2026; `sync-after-report`: December 5, 2026; `fix-real-workflow`: December 7, 2026)  
+**Status:** Post-Report Audit Sync, `fix-real-workflow`, & `fix-kill-escalation` Closures Complete (`I-013`, `A-012`, Diagnostic `KillSwitch`, & Real-Mode Escalation **FIXED** with mocked tests; 0 Human-Run Evidence; `TOTAL_VERIFIED_COUNT = 0`)
 
 ---
 
@@ -23,7 +23,7 @@ Following the comprehensive independent audit detailed in `docs/audit/AUDIT_REPO
   - `S1`–`S5` delivered expanded secret redaction (`audit.py`), pipeline artifact-dependency validation (`pipeline.py`, `pipeline.json`), control-server step bounds & secret scrubbing (`runner.py`, `app.py`, `SettingsView.tsx`, `ControlApp.tsx`), exact server dependency pins & `site-build.yml` CI workflow (`requirements.txt`), and strict `physical_human` verification provenance (`generate_verification_data.py`, `real_desktop_results.json`, `verification.ts`, `QA_REPORT.md`).
   - `S9` fixed `C-006` (untracked `qa/secret_scan_results.json` from git index while preserving it on disk), fixed `H-008` (HTTP security response headers in `vercel.json`), and synced `.env*` (`.gitignore`) and `"license": "Apache-2.0"` (`package-lock.json`) from `jolly-hawking`.
   - `C-005` (Medium) is **FIXED** (all `file:///c:/Users/...` hyperlinks converted to repository-relative links across `README.md`, `docs/ARCHITECTURE_MAP.md`, `docs/TROUBLESHOOTING.md`, and `docs/QA_REPORT.md`; `0` `file:///` links remain); `A-012` (Medium) is now **FIXED** on `fix-real-workflow` (`AntigravityDriver` accepts `kill` from `cli.py:488-497`, and `wait_completion()` uses `interruptible_sleep` + live corner `check_failsafe()` + `is_killed()` re-check before `ask_human()`).
-- **Unit Test Suite:** Expanded from 285 (`audit-report`) to 348 (`4bf5f31`, 39 files), **391** (`sync-after-report`, 41 files), and **531 tests collected across 47 files** in `agent/tests/` on `fix-real-workflow` (`524158c`, plus `8` checks in `agent/tests_real/`).
+- **Unit Test Suite:** Expanded from 285 (`audit-report`) to 348 (`4bf5f31`, 39 files), **391** (`sync-after-report`, 41 files), **531** (`fix-real-workflow`, 47 files), and **537 tests collected across 48 files** in `agent/tests/` on `fix-kill-escalation` (mocked / synthetic unit coverage; `8` checks in `agent/tests_real/` still have no human-run evidence yet).
 - **Command Safety (`4bf5f31` baseline):** 76 out of 76 adversarial command injection and bypass attacks blocked.
 - **Live Interruption (`4bf5f31` baseline):** Live `KeyboardInterrupt` test confirms immediate termination in **0.0012s** with 0 retries and 0 sleep calls.
 - **Licensing:** Harmonized to Apache 2.0 across root `LICENSE`, `package.json`, `package-lock.json`, `README.md`, and all frontend component copy in both repositories.
@@ -140,11 +140,18 @@ Following the merge of PR #11 (`feat/real-workflow`) into `fix-real-workflow`, t
 - **DPI & Self-Test Safety (`dpi.py`, `desktop_tools.py`, `selftest.py`, `cli.py`):** Per-monitor DPI awareness (`make_dpi_aware()`), `screenshot_to_screen()` scaling vs raw calibrated `click_physical()`, `run_selftest(..., kill=...)` supporting `KillSwitch`/`FailSafeException` and `verification/selftest_{stamp}.json`, mutually exclusive diagnostic flags, `--max-steps > 0` check, and blocking `--account-switch` in real CDP browser runs (`EXIT_ERROR`).
 - **Pipeline, Audit & Tool Schema Sync (`pipeline.py`, `pipeline.default.json`, `audit.py`, `tool_schema.py`):** Tracked read-only `agent/config/pipeline.default.json` vs gitignored `agent/config/pipeline.json`, `I-013` `genesis_seed` (`audit.seed`) wired in `cli.py`, and `get_tool_counts()` reporting `32` declared tools (`22`/`23` default/switching, `31` active in real browser workflow).
 
+### 4.4 `fix-kill-escalation` Closure Items (`537` Mocked Tests; `no human-run evidence yet`)
+
+| Item | Location | Status | Regression Tests & Scope | Commit |
+| :--- | :--- | :---: | :--- | :---: |
+| **KillSwitch active during `--calibrate` & `--selftest`** | `agent/core/cli.py:33-53, 264-280` | **FIXED** *(mocked)* | `_run_diagnostic_with_kill()` starts `KillSwitch()` before dispatch, passes `kill=k` into `run_calibration()` and `run_selftest()`, stops it in `finally`, and exits cleanly (`EXIT_FAILSAFE=2` / `EXIT_KILL=3`) without tracebacks.<br>Tests: `test_selftest_is_opt_in_and_never_runs_on_normal_invocation`, `test_diagnostic_modes_call_make_dpi_aware`, `test_diagnostics_abort_cleanly_on_kill_and_failsafe` (`agent/tests/test_cli.py`). | `623d147` |
+| **Escalation policy enforcement in real mode** | `agent/core/cli.py:443`<br>`agent/core/desktop_tools.py:36-107`<br>`agent/core/browser_driver.py:535-550`<br>`agent/core/antigravity_driver.py:251-271`<br>`agent/core/tool_registry.py:54-79` | **FIXED** *(mocked)* | `cli.py` sets `DesktopTools(kill=kill, enforce_escalation=real_workflow)` (`True` in real mode; `--demo` / `--plan-only` unchanged). `BrowserDriver.send_prompt()`, `AntigravityDriver.submit_prompt()`, and `_paste_artifact()` invoke `request_escalation_approval()` -> `requires_human_escalation()` before sending, call `ask_human()` when triggered with pre/post `check_failsafe()` and `is_killed()` re-checks, and block unless explicitly approved (`agent/server/runner.py` and `PROMPT_TOOLS` intentionally deferred to follow-up).<br>Tests: `test_real_mode_enables_enforce_escalation_while_plan_only_and_demo_do_not` (`agent/tests/test_cli.py`); `test_browser_send_prompt_escalation_blocks_and_never_navigates`, `test_browser_send_prompt_escalation_allows_yes_and_rechecks_kill`, `test_antigravity_submit_prompt_escalation_blocks_asks_and_rechecks_kill`, `test_prompt_tools_respect_escalation_in_real_and_demo_modes` (`agent/tests/test_escalation.py`). | `fix-kill-escalation` |
+
 ---
 
 ## 5. Verification Evidence & Artifact References
 
-1. **Pytest Full Suite (`fix-real-workflow`, `524158c`)**: **531 collected** across `47` test files in `agent/tests/` (`525 passed, 6 test_server.py setup errors` in system Python due to `starlette`/`httpx` `TestClient` `TypeError`; `0` failed in `12.51s`). *(Historical baselines: 285 -> 348 on `4bf5f31` -> 391 on `sync-after-report` -> 517 -> 531 on `fix-real-workflow`.)*
+1. **Pytest Full Suite (`fix-kill-escalation`)**: **537 collected** across `48` test files in `agent/tests/` (mocked unit suite verified 3x in a fresh temporary venv; live Windows desktop execution has no human-run evidence yet, and `TOTAL_VERIFIED_COUNT = 0` remains unchanged). *(Historical baselines: 285 -> 348 on `4bf5f31` -> 391 on `sync-after-report` -> 517 -> 531 on `fix-real-workflow` -> 537 on `fix-kill-escalation`.)*
 2. **Command Safety Verification (`4bf5f31` baseline)**: 76 / 76 attack vectors blocked by `check_command` in adversarial regression suite (`test_command_bypass.py`).
 3. **Live Interrupt Verification (`4bf5f31` baseline)**: Live throwaway test confirmed `KeyboardInterrupt` bubbles up in 0.0012s with zero retries.
 4. **Hygiene & Config Verification (`sync-after-report`, S9)**: `qa/secret_scan_results.json` removed from git index (`git ls-files` empty) while preserved on disk (`Test-Path` = `True`), `.gitignore` rules verified via `git check-ignore -v`, and `vercel.json` + `package-lock.json` validated as valid JSON.

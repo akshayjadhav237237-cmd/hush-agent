@@ -7,7 +7,13 @@ from typing import Any, Callable, Optional
 
 from core.constants import SHOT_WIDTH
 from core.dpi import screenshot_to_screen
-from core.killswitch import interruptible_sleep, is_failsafe, resolve_live_pyautogui
+from core.killswitch import (
+    check_failsafe,
+    interruptible_sleep,
+    is_failsafe,
+    is_killed,
+    resolve_live_pyautogui,
+)
 from core.types import ToolFunc
 
 MAX_READ_CLIPBOARD_CHARS: int = 4000
@@ -25,6 +31,71 @@ def check_safety_policy(text: str) -> Optional[str]:
             "Operator intervention required: call notify_human."
         )
     return None
+
+
+def request_escalation_approval(
+    text: str,
+    *,
+    target: str,
+    ask_human: Optional[Callable[[str], str]] = None,
+    kill: Optional[Any] = None,
+    audit: Optional[Any] = None,
+    pyautogui_mod: Optional[Any] = None,
+) -> tuple[bool, Optional[str]]:
+    """Enforce human escalation policy before sending text to an interactive target.
+
+    Returns ``(True, None)`` when no trigger matches or when the operator explicitly
+    approves via ``ask_human``; otherwise returns ``(False, message)`` on block or
+    kill-switch abort. Any ``FailSafeException`` raised by ``check_failsafe`` propagates.
+    """
+    from core.prompts import requires_human_escalation
+
+    if not requires_human_escalation(text):
+        return True, None
+
+    check_failsafe(pyautogui_mod)
+    if is_killed(kill):
+        if audit:
+            audit.log("escalation_aborted_kill", target=target, stage="pre_ask")
+        return False, f"Aborted {target} (kill switch triggered)."
+
+    blocked_msg = check_safety_policy(text) or (
+        "BLOCKED: Action involves login, credentials, or destructive behavior. "
+        "Operator intervention required: call notify_human."
+    )
+    if ask_human is None:
+        if audit:
+            audit.log("escalation_blocked", target=target, reason="no_ask_human")
+        return False, blocked_msg
+
+    from core.audit import redact
+
+    preview = redact(text.strip().replace("\n", " "), limit=120)
+    if audit:
+        audit.log("escalation_prompted", target=target, preview=preview)
+    reply = ask_human(
+        f"Escalation policy triggered before sending to {target} ({preview}). "
+        "Approve proceeding? (yes/no)"
+    )
+
+    check_failsafe(pyautogui_mod)
+    if is_killed(kill):
+        if audit:
+            audit.log("escalation_aborted_kill", target=target, stage="post_ask")
+        return False, f"Aborted {target} (kill switch triggered)."
+
+    raw = str(reply or "").strip()
+    prefix = "Human replied:"
+    if raw.lower().startswith(prefix.lower()):
+        raw = raw[len(prefix):].strip()
+    if raw.lower() in {"y", "yes", "approve", "approved", "allow", "proceed"}:
+        if audit:
+            audit.log("escalation_approved", target=target)
+        return True, None
+
+    if audit:
+        audit.log("escalation_blocked", target=target, reason="declined")
+    return False, blocked_msg
 
 
 class DesktopTools:

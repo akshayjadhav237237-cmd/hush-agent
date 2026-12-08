@@ -66,12 +66,14 @@ class BrowserDriver:
         clock: Optional[Callable[[], float]] = None,
         process_tracker: Optional[ProcessTracker] = None,
         pyautogui: Optional[Any] = None,
+        enforce_escalation: bool = True,
     ) -> None:
         self.profile_dir = profile_dir
         self.port = port
         self.ask_human = ask_human
         self.audit = audit
         self.kill = kill
+        self.enforce_escalation = enforce_escalation
         self._sleep = sleep
         self._clock = clock
         self._pyautogui_disabled = pyautogui is False
@@ -533,6 +535,19 @@ class BrowserDriver:
     def send_prompt(self, app: str, prompt: str, kill: Optional[Any] = None) -> str:
         """Send a prompt to the specified app using role/label selector fallbacks."""
         active_kill = kill if kill is not None else self.kill
+        if self.enforce_escalation:
+            from core.desktop_tools import request_escalation_approval
+
+            allowed, gate_msg = request_escalation_approval(
+                prompt,
+                target=f"browser:{app}",
+                ask_human=self.ask_human,
+                kill=active_kill,
+                audit=self.audit,
+                pyautogui_mod=self._pyautogui(),
+            )
+            if not allowed:
+                return gate_msg or "BLOCKED: Action requires human escalation."
         page = self.navigate_app(app, kill=active_kill)
         app_key = app.lower()
         app_cfg = self.selectors[app_key]

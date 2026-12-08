@@ -34,7 +34,7 @@ Hush drives Claude and Gemini through a dedicated Chrome window (Playwright over
 
 ## 1. Self-test, one stage at a time
 
-Run these opt-in checks in order from the `agent/` folder. Each prints `PASS` / `FAIL` / `SKIP` with a fix hint, supports `KillSwitch` (`EXIT_KILL = 3`) and `FailSafeException` (`EXIT_FAILSAFE = 2`) cancellation inside `run_selftest()`, and writes JSON output to `verification/selftest_{stamp}.json` (note: diagnostic flags `--selftest`, `--doctor`, `--doctor-ui`, and `--calibrate` cannot be combined with each other or with `--demo`, `--resume`, `--plan-only`, or `--account-switch`).
+Run these opt-in checks in order from the `agent/` folder. Each prints `PASS` / `FAIL` / `SKIP` with a fix hint; CLI `--calibrate` and `--selftest` activate `KillSwitch` before dispatch, pass `kill` through to `run_calibration()` / `run_selftest()`, stop `KillSwitch` in `finally`, exit cleanly without tracebacks on `KillSwitch` (`EXIT_KILL = 3`) or `FailSafeException` (`EXIT_FAILSAFE = 2`), and `--selftest` writes JSON output to `verification/selftest_{stamp}.json` (note: diagnostic flags `--selftest`, `--doctor`, `--doctor-ui`, and `--calibrate` cannot be combined with each other or with `--demo`, `--resume`, `--plan-only`, or `--account-switch`).
 
 | Command | Checks |
 |---|---|
@@ -64,11 +64,12 @@ python orchestrator.py "A single-page to-do app with local storage"
 - **Pipeline files:** Real browser runs automatically use the stage pipeline (`--pipeline default` unless you pass a custom path). The tracked default lives at `agent/config/pipeline.default.json` (read-only); user customizations from the Control Panel save to the gitignored `agent/config/pipeline.json`.
 - **Account switching restriction:** `--account-switch` cannot be combined with a real CDP browser run (`cli.py` exits with code `1`). Use `--demo` or `--plan-only`, or manage the dedicated Hush Chrome profile directly.
 - **Stay supervised:** Keep your hands off the mouse and keyboard while Hush is running.
-- **Emergency stops:**
-  - Press **`Ctrl + Alt + K`** (global 20 Hz Win32 hotkey, exit code `3` / `EXIT_KILL`; note that Windows UIPI blocks standard-privilege hotkeys when an elevated/Admin window has focus, and UAC Secure Desktop / lock screen suspend hotkey delivery).
-  - Move the mouse pointer to the top-left corner **`(0, 0)`** (`pyautogui.FAILSAFE`, checked during desktop actions, `screenshot`, and `interruptible_sleep` wait loops, exit code `2` / `EXIT_FAILSAFE`).
+- **Emergency stops (diagnostics & runs):**
+  - Press **`Ctrl + Alt + K`** (global 20 Hz Win32 hotkey, active during full runs as well as `--calibrate` / `--selftest`, exit code `3` / `EXIT_KILL`; note that Windows UIPI blocks standard-privilege hotkeys when an elevated/Admin window has focus, and UAC Secure Desktop / lock screen suspend hotkey delivery).
+  - Move the mouse pointer to the top-left corner **`(0, 0)`** (`pyautogui.FAILSAFE`, checked during desktop actions, diagnostics, `screenshot`, and `interruptible_sleep` wait loops, exit code `2` / `EXIT_FAILSAFE`).
 
 ### What happens during a real run (31 active schema tools)
+- **Escalation gating (`enforce_escalation=True`):** Real workflow mode enables `enforce_escalation=True` on `DesktopTools` (`cli.py:443`) while keeping `--demo` and `--plan-only` unchanged. `BrowserDriver.send_prompt()`, `AntigravityDriver.submit_prompt()`, `paste_text`, and `paste_artifact` check `requires_human_escalation()` before acting; trigger keywords prompt `ask_human()` with pre/post `KillSwitch` and failsafe re-checks and return `BLOCKED:` unless explicitly approved (all verified with mocked tests only; no human-run evidence yet).
 1. **Claude (`research_prompt`)**: `cli.py` seeds `claude_bootstrap`; Gemma sends it via `browser_send_artifact`, waits via `browser_wait_done`, and saves `research_prompt` via `browser_get_reply`. Replies starting with `NEEDS_HUMAN` automatically escalate to `notify_human` in `tool_registry.py`.
 2. **Gemini (`deep_research`)**: `browser_select_mode(app="gemini", mode="Deep Research")` selects Deep Research (handling both direct buttons and two-step model/mode dropdowns, plus optional confirmation buttons), sends `research_prompt`, waits (`wait_done` defaults to 2400s in Deep Research mode and holds while the confirmation button remains visible), and saves `research_report` via `browser_get_reply`.
 3. **Claude (`build_spec`)**: Sends `research_report` and saves `build_prompt_1`.

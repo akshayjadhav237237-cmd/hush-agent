@@ -55,6 +55,28 @@ def build_registry(ctx: RunContext, desktop: Desktop) -> dict[str, ToolFunc]:
         text = load_artifact(ctx.run_dir, name)
         if text is None:
             return NO_ARTIFACT_MSG
+        if getattr(desktop, "enforce_escalation", False):
+            from core.desktop_tools import request_escalation_approval
+
+            ask_human = (
+                ctx.notifier.ask_human
+                if getattr(ctx, "notifier", None) is not None
+                else None
+            )
+            allowed, gate_msg = request_escalation_approval(
+                text,
+                target=f"paste_artifact:{name}",
+                ask_human=ask_human,
+                kill=ctx.kill,
+                audit=ctx.audit,
+                pyautogui_mod=(
+                    desktop._active_pyautogui()
+                    if hasattr(desktop, "_active_pyautogui")
+                    else None
+                ),
+            )
+            if not allowed:
+                return gate_msg or "BLOCKED: Action requires human escalation."
         return desktop.paste_any(text, press_enter=press_enter)
 
     registry["save_artifact"] = _save_artifact

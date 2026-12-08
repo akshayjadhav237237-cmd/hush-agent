@@ -68,11 +68,13 @@ class AntigravityDriver:
         sleep: Optional[Callable[[float], None]] = None,
         clock: Optional[Callable[[], float]] = None,
         pyautogui: Optional[Any] = None,
+        enforce_escalation: bool = True,
     ) -> None:
         self.desktop = desktop_tools
         self.ask_human = ask_human
         self.audit = audit
         self.kill = kill if kill is not None else getattr(desktop_tools, "kill", None)
+        self.enforce_escalation = enforce_escalation
         self._sleep = sleep
         self._clock = clock
         self._pyautogui_disabled = pyautogui is False
@@ -253,6 +255,19 @@ class AntigravityDriver:
             if self.audit:
                 self.audit.log("antigravity_submit_aborted_kill")
             return "Aborted submitting prompt to Antigravity (kill switch triggered)."
+        if self.enforce_escalation:
+            from core.desktop_tools import request_escalation_approval
+
+            allowed, gate_msg = request_escalation_approval(
+                prompt,
+                target="antigravity",
+                ask_human=self.ask_human,
+                kill=active_kill,
+                audit=self.audit,
+                pyautogui_mod=self._pyautogui(),
+            )
+            if not allowed:
+                return gate_msg or "BLOCKED: Action requires human escalation."
         if not self.focus_agent_input(kill=active_kill) or is_killed(active_kill):
             if is_killed(active_kill):
                 if self.audit:

@@ -771,3 +771,57 @@ def test_main_default_real_mode_wires_dpi_bootstrap_pipeline_and_genesis_seed(
         first_entry = json.loads(f.readline())
     assert first_entry["prev"] != INITIAL_PREV_HASH
     assert verify_chain(audit_file) == (True, 1, None)
+
+
+def test_real_mode_enables_enforce_escalation_while_plan_only_and_demo_do_not(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify real mode sets enforce_escalation=True on DesktopTools while --plan-only and --demo stay unchanged."""
+    from core.desktop_tools import DesktopTools
+    from core.demo.world import DemoWorld
+
+    fake_runs = str(tmp_path / "runs")
+    monkeypatch.setattr("core.cli.RUNS_DIR", fake_runs)
+    monkeypatch.setattr("core.constants.RUNS_DIR", fake_runs)
+    monkeypatch.setenv("PROJECT_DIR", str(tmp_path / "project"))
+
+    captured_desktop_kwargs: list[dict[str, Any]] = []
+
+    def _fake_dt(*args: Any, **kwargs: Any) -> Any:
+        captured_desktop_kwargs.append(dict(kwargs))
+        return DesktopTools(
+            pyautogui=False,
+            pyperclip=MagicMock(),
+            gw=MagicMock(),
+            webbrowser=MagicMock(),
+            sleep=lambda _: None,
+            **kwargs,
+        )
+
+    # 1. Real mode (default) -> enforce_escalation=True
+    with patch("core.dpi.make_dpi_aware", return_value="ok"), \
+         patch("core.desktop_tools.DesktopTools", side_effect=_fake_dt), \
+         patch("core.browser_driver.BrowserDriver", return_value=MagicMock()), \
+         patch("core.antigravity_driver.AntigravityDriver", return_value=MagicMock()), \
+         patch("core.loop.run_loop", return_value=EXIT_OK):
+        code = main(["Build a task tracker"], model_factory=lambda **kw: FakeModel())
+    assert code == EXIT_OK
+    assert captured_desktop_kwargs[-1]["enforce_escalation"] is True
+
+    # 2. --plan-only -> enforce_escalation=False
+    captured_desktop_kwargs.clear()
+    with patch("core.dpi.make_dpi_aware", return_value="ok"), \
+         patch("core.desktop_tools.DesktopTools", side_effect=_fake_dt), \
+         patch("core.loop.run_loop", return_value=EXIT_OK):
+        code = main(["Build a task tracker", "--plan-only"], model_factory=lambda **kw: FakeModel())
+    assert code == EXIT_OK
+    assert captured_desktop_kwargs[-1]["enforce_escalation"] is False
+
+    # 3. --demo -> constructs DemoWorld (no enforce_escalation attribute/block)
+    with patch("core.loop.run_loop", return_value=EXIT_OK) as mock_loop:
+        code = main(["Build a task tracker", "--demo"], model_factory=lambda **kw: FakeModel())
+    assert code == EXIT_OK
+    desktop_used = mock_loop.call_args[0][1]
+    assert isinstance(desktop_used, DemoWorld)
+    assert getattr(desktop_used, "enforce_escalation", False) is False
+
