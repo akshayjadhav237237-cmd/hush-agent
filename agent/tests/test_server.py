@@ -428,3 +428,108 @@ def test_api_runs_answer_marks_gate_answered_after_later_events(client, tmp_path
     # Second answer attempt when no open gate remains returns 409.
     assert client.post("/api/runs/answer", json={"text": "yes"}).status_code == 409
 
+
+def test_real_subprocess_panel_gate_answer_and_stop_tree(client, tmp_path, monkeypatch):
+    """Real subprocess + real pipes: gate surfaces via _pending_question, /api/runs/answer unblocks, and stop() kills child+grandchild only."""
+    import os
+    import subprocess
+    import sys
+    import time
+
+    from core.process_tracker import _default_is_alive, _default_list_processes
+
+    try:
+        if len(_default_list_processes()) == 0:
+            pytest.skip("OS process enumeration unavailable on this platform")
+    except Exception as exc:
+        pytest.skip(f"OS process enumeration unsupported: {exc}")
+
+    fixture_path = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)),
+        "fixtures",
+        "panel_gate_child.py",
+    )
+    assert os.path.isfile(fixture_path)
+
+    runs = tmp_path / "runs"
+    runs.mkdir(parents=True, exist_ok=True)
+    run_id = "20261208-210000"
+    monkeypatch.setattr(runner, "RUNS_DIR", str(runs))
+    monkeypatch.setenv("HUSH_TEST_RUNS_DIR", str(runs))
+    monkeypatch.setenv("HUSH_TEST_RUN_ID", run_id)
+
+    unrelated = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(20)"])
+    child_pid: int | None = None
+    grandchild_pid: int | None = None
+
+    try:
+        mgr = runner.RunManager(entry_script=fixture_path)
+        monkeypatch.setattr("server.app.manager", mgr)
+        mgr.start("panel subprocess test", {"demo": True, "max_steps": 20, "use_pipeline": False})
+        assert mgr._proc is not None
+        child_pid = mgr._proc.pid
+
+        # 1. Wait up to 8s for real Notifier.ask_human() gate to appear via /api/status.
+        deadline = time.monotonic() + 8.0
+        question = None
+        while time.monotonic() < deadline:
+            status_res = client.get("/api/status")
+            assert status_res.status_code == 200
+            question = status_res.json().get("question")
+            if question is not None:
+                break
+            time.sleep(0.05)
+
+        assert question is not None
+        assert "Fixture approval required?" in question["message"]
+
+        # 2. Answer via real FastAPI route -> unblocks child stdin -> child spawns grandchild.
+        ans_res = client.post("/api/runs/answer", json={"text": "yes"})
+        assert ans_res.status_code == 200
+        assert ans_res.json()["question"] is None
+
+        pid_file = runs / run_id / "grandchild.pid"
+        deadline = time.monotonic() + 8.0
+        while time.monotonic() < deadline:
+            if pid_file.is_file():
+                raw_pid = pid_file.read_text(encoding="utf-8").strip()
+                if raw_pid.isdigit():
+                    grandchild_pid = int(raw_pid)
+                    break
+            time.sleep(0.05)
+
+        assert grandchild_pid is not None
+        assert _default_is_alive(child_pid)
+        assert _default_is_alive(grandchild_pid)
+        assert _default_is_alive(unrelated.pid)
+        assert any("UNBLOCKED:Human replied: yes" in line for line in mgr.status()["console"])
+
+        # 3. stop() must terminate BOTH child and grandchild while sparing unrelated process.
+        mgr.stop()
+        deadline = time.monotonic() + 5.0
+        while time.monotonic() < deadline and (
+            _default_is_alive(child_pid) or _default_is_alive(grandchild_pid)
+        ):
+            time.sleep(0.05)
+
+        assert not _default_is_alive(child_pid)
+        assert not _default_is_alive(grandchild_pid)
+        assert _default_is_alive(unrelated.pid)
+    finally:
+        # Hard failsafe cleanup so CI processes can never leak even if assertions fail.
+        for leftover_pid in (grandchild_pid, child_pid):
+            if leftover_pid and _default_is_alive(leftover_pid):
+                try:
+                    from core.process_tracker import _default_kill_pid
+
+                    _default_kill_pid(leftover_pid)
+                except Exception:
+                    pass
+        if unrelated.poll() is None:
+            unrelated.terminate()
+            try:
+                unrelated.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                unrelated.kill()
+                unrelated.wait(timeout=2)
+

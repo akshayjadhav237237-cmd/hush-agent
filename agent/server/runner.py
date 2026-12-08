@@ -185,6 +185,7 @@ class RunManager:
     def __init__(
         self,
         tracker_factory: Optional[Callable[[], ProcessTracker]] = None,
+        entry_script: str = "orchestrator.py",
     ) -> None:
         self._lock = threading.Lock()
         self._console_lock = threading.Lock()
@@ -199,6 +200,7 @@ class RunManager:
         self.secrets: dict[str, str] = {}
         self._tracker_factory = tracker_factory
         self._tracker: Optional[ProcessTracker] = None
+        self._entry_script = entry_script
 
     def _new_tracker(self) -> ProcessTracker:
         if self._tracker_factory is not None:
@@ -253,7 +255,7 @@ class RunManager:
                 raise RunnerError("Describe what to build, or enable demo mode.")
             if resume and not RUN_ID_RE.match(resume) and resume != "latest":
                 raise RunnerError("Invalid run id.")
-            args = [sys.executable, "-u", "orchestrator.py"]
+            args = [sys.executable, "-u", self._entry_script]
             if resume:
                 args += ["--resume", resume]
             if s["demo"]:
