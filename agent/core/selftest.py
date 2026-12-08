@@ -286,6 +286,7 @@ def check_antigravity(kill: Optional[Any] = None) -> list[Result]:
     if not find_antigravity_exe():
         return [Result("antigravity", SKIP, "not installed", "Install Antigravity first.")]
     folder = tempfile.mkdtemp(prefix="hush-ag-")
+    ag: Optional[Any] = None
     try:
         make_dpi_aware()
         desk = _call_with_kill(DesktopTools, kill=kill)
@@ -312,6 +313,12 @@ def check_antigravity(kill: Optional[Any] = None) -> list[Result]:
             raise
         return [Result("antigravity prompt", FAIL, redact(str(exc), limit=200), "Run: python orchestrator.py --calibrate")]
     finally:
+        if ag is not None and hasattr(ag, "close"):
+            try:
+                ag.close()
+            except Exception as exc:
+                if is_failsafe(exc):
+                    raise
         shutil.rmtree(folder, ignore_errors=True)
 
 

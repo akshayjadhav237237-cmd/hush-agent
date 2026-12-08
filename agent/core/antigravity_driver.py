@@ -5,6 +5,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import time
 from typing import Any, Callable, Optional
 
@@ -17,6 +18,7 @@ from core.killswitch import (
     is_killed,
     resolve_live_pyautogui,
 )
+from core.process_tracker import ProcessTracker
 
 CALIBRATION_PATH = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config", "calibration.json"
@@ -67,6 +69,7 @@ class AntigravityDriver:
         kill: Optional[Any] = None,
         sleep: Optional[Callable[[float], None]] = None,
         clock: Optional[Callable[[], float]] = None,
+        process_tracker: Optional[ProcessTracker] = None,
         pyautogui: Optional[Any] = None,
         enforce_escalation: bool = True,
     ) -> None:
@@ -81,8 +84,20 @@ class AntigravityDriver:
         self._pyautogui_injected = pyautogui is not None and pyautogui is not False
         self._pyautogui_override = None if pyautogui is False else pyautogui
         self.calibration = load_calibration()
+        self._proc: Optional[subprocess.Popen[Any]] = None
         self._workspace_dir: Optional[str] = None
         self._workspace_name: Optional[str] = None
+        if process_tracker is not None:
+            self._tracker = process_tracker
+            if self.kill is not None:
+                self._tracker.attach_killswitch(self.kill)
+        else:
+            self._tracker = ProcessTracker(
+                kill=self.kill,
+                audit=self.audit,
+                sleep=lambda dt: self._sleep_fn()(dt),
+                clock=lambda: self._clock_fn()(),
+            )
 
     def _sleep_fn(self) -> Callable[[float], None]:
         if self._sleep is not None:
@@ -170,6 +185,12 @@ class AntigravityDriver:
         kill: Optional[Any] = None,
     ) -> str:
         """Open a directory in Antigravity in a separate window."""
+        active_kill = kill if kill is not None else self.kill
+        if is_killed(active_kill):
+            if self.audit:
+                self.audit.log("antigravity_open_aborted_kill", folder=folder)
+            return f"Aborted opening {folder} in Antigravity (kill switch triggered)."
+
         exe = find_antigravity_exe()
         if not exe:
             raise FileNotFoundError("Antigravity executable not found on system.")
@@ -184,14 +205,68 @@ class AntigravityDriver:
             args.append("-n")
         args.append(folder)
 
-        subprocess.Popen(args)
-        _, aborted = self._sleep_chunked(3.0, kill=kill)
+        popen_kwargs: dict[str, Any] = {}
+        own_pgroup = False
+        if sys.platform == "win32":
+            new_group_flag = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+            if new_group_flag:
+                popen_kwargs["creationflags"] = new_group_flag
+                own_pgroup = True
+        else:
+            popen_kwargs["start_new_session"] = True
+            own_pgroup = True
+
+        self._proc = subprocess.Popen(args, **popen_kwargs)
+        self._tracker.track(self._proc, label="antigravity", own_pgroup=own_pgroup)
+        _, aborted = self._sleep_chunked(3.0, kill=active_kill)
         if aborted:
+            self.close(reason="kill_switch")
             if self.audit:
                 self.audit.log("antigravity_open_aborted_kill", folder=folder)
             return f"Aborted opening {folder} in Antigravity (kill switch triggered)."
         self._try_focus_target_window()
         return f"Opened {folder} in Antigravity (new window)."
+
+    def close(self, reason: str = "close") -> None:
+        """Terminate ONLY tracked Antigravity processes spawned by this driver."""
+        proc = self._proc
+        self._proc = None
+        tracked_pids = self._tracker.tracked_pids
+        proc_pid = getattr(proc, "pid", None) if proc is not None else None
+        proc_was_tracked = (
+            isinstance(proc_pid, int)
+            and not isinstance(proc_pid, bool)
+            and proc_pid in tracked_pids
+        )
+        self._tracker.close(reason=reason)
+        if proc is not None and not proc_was_tracked:
+            try:
+                proc.terminate()
+                proc.wait(timeout=2)
+            except Exception:
+                try:
+                    proc.kill()
+                except Exception:
+                    pass
+
+    def __enter__(self) -> AntigravityDriver:
+        self._tracker.__enter__()
+        return self
+
+    def __exit__(
+        self,
+        exc_type: Optional[type[BaseException]],
+        exc_val: Optional[BaseException],
+        exc_tb: Any,
+    ) -> bool:
+        if exc_val is not None:
+            reason = "failsafe" if is_failsafe(exc_val) else "exception"
+        elif is_killed(self.kill):
+            reason = "kill_switch"
+        else:
+            reason = "normal_exit"
+        self.close(reason=reason)
+        return False
 
     def focus_agent_input(self, kill: Optional[Any] = None) -> bool:
         """Focus the verified Antigravity window and activate agent input via hotkey."""

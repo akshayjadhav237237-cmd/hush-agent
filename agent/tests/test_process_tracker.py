@@ -708,3 +708,85 @@ def test_run_doctor_ui_calls_close_when_ensure_browser_fails(
     with pytest.raises(KeyboardInterrupt):
         browser_driver.run_doctor_ui()
     assert events == ["ensure_browser", "close"]
+
+
+def test_antigravity_open_workspace_tracks_and_close_cleans_only_tracked_subtree(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+) -> None:
+    """AntigravityDriver.open_workspace tracks spawned PIDs; close() cleans only that subtree."""
+    import subprocess
+    from unittest.mock import MagicMock
+    from core import antigravity_driver as ag_mod
+
+    unrelated_pid = 9600
+    table = FakeProcessTable([FakeProcRecord(pid=unrelated_pid, ppid=1, name="Antigravity.exe")])
+    tracker = _make_tracker(table)
+
+    def _fake_popen(cmd: list[str], **kwargs: Any) -> FakePopen:
+        table.add(4000, ppid=1, name="Antigravity.exe")
+        table.add(4001, ppid=4000, name="Antigravity.exe")
+        return FakePopen(4000, table)
+
+    monkeypatch.setattr(ag_mod, "find_antigravity_exe", lambda: "mock_ag.exe")
+    monkeypatch.setattr(subprocess, "Popen", _fake_popen)
+
+    desk = MagicMock()
+    desk.kill = None
+    desk.focus_window.return_value = "Focused window: proj - Antigravity"
+    ag = ag_mod.AntigravityDriver(
+        desk,
+        process_tracker=tracker,
+        sleep=lambda _dt: None,
+        clock=lambda: 0.0,
+        pyautogui=False,
+    )
+
+    proj = tmp_path / "proj"
+    res = ag.open_workspace(str(proj))
+    assert "Opened" in res
+    assert tracker.tracked_pids == frozenset({4000})
+
+    ag.close()
+    assert ag._proc is None
+    assert tracker.tracked_pids == frozenset()
+    assert not table.is_alive(4000)
+    assert not table.is_alive(4001)
+    assert table.terminated_calls == [4001, 4000]
+    assert table.is_alive(unrelated_pid)
+
+
+def test_selftest_check_antigravity_calls_close_on_midway_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """selftest.check_antigravity() calls ag.close() in finally even when submit_prompt fails midway."""
+    from unittest.mock import MagicMock
+    from core import antigravity_driver as ag_mod
+    from core import selftest
+
+    events: list[str] = []
+
+    class FakeAg:
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            pass
+
+        def open_workspace(self, folder: str) -> str:
+            events.append("open_workspace")
+            return "Opened"
+
+        def submit_prompt(self, prompt: str) -> str:
+            events.append("submit_prompt")
+            raise RuntimeError("midway failure")
+
+        def close(self) -> None:
+            events.append("close")
+
+    monkeypatch.setattr(ag_mod, "find_antigravity_exe", lambda: "mock_ag.exe")
+    monkeypatch.setattr(ag_mod, "AntigravityDriver", FakeAg)
+    monkeypatch.setattr(selftest, "_ask", lambda _msg: "ok")
+    monkeypatch.setattr("core.dpi.make_dpi_aware", lambda: "dpi-ok")
+    monkeypatch.setattr("core.desktop_tools.DesktopTools", lambda **kw: MagicMock())
+
+    results = selftest.check_antigravity()
+    assert len(results) == 1
+    assert results[0].status == selftest.FAIL
+    assert events == ["open_workspace", "submit_prompt", "close"]

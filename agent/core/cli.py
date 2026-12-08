@@ -562,3 +562,8 @@ def main(
                 ctx.browser.close()
             except Exception:
                 pass
+        if ctx is not None and getattr(ctx, "antigravity", None) and hasattr(ctx.antigravity, "close"):
+            try:
+                ctx.antigravity.close()
+            except Exception:
+                pass
