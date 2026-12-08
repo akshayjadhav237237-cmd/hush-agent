@@ -338,9 +338,11 @@ def test_api_runs_stop_triggers_manager_stop(client, monkeypatch):
     from unittest.mock import MagicMock
 
     fake_mgr = MagicMock()
+    fake_mgr.status.return_value = {"state": "stopped"}
     monkeypatch.setattr("server.app.manager", fake_mgr)
     res = client.post("/api/runs/stop")
     assert res.status_code == 200
+    assert res.json() == {"state": "stopped"}
     fake_mgr.stop.assert_called_once()
 
     fake_mgr.stop.side_effect = runner.RunnerError("No run is active.")
