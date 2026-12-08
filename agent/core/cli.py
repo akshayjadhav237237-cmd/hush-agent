@@ -422,6 +422,7 @@ def main(
             topic=os.getenv("NTFY_TOPIC"),
             auto_answer=auto_answer,
             audit=audit,
+            kill=kill,
         )
 
         # Account Switcher
