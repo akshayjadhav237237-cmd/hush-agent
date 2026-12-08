@@ -1,6 +1,8 @@
 """System prompts and bootstrap templates for orchestrating the Hush build pipeline."""
 from __future__ import annotations
 
+import hashlib
+
 from core.tool_schema import ALL_TOOL_NAMES, TOOL_NAMES
 
 CLAUDE_BOOTSTRAP = """You are the architect and prompt-writer for an automated build pipeline.
@@ -115,8 +117,20 @@ ESCALATION_TRIGGERS: tuple[str, ...] = (
 )
 
 
+_CLAUDE_BOOTSTRAP_SHA256: str = hashlib.sha256(
+    CLAUDE_BOOTSTRAP.encode("utf-8")
+).hexdigest()
+
+
 def requires_human_escalation(text: str) -> bool:
     """Return True if text implies credential request, auth gate, or destructive action."""
+    if (
+        isinstance(text, str)
+        and len(text) == len(CLAUDE_BOOTSTRAP)
+        and hashlib.sha256(text.encode("utf-8")).hexdigest() == _CLAUDE_BOOTSTRAP_SHA256
+        and text == CLAUDE_BOOTSTRAP
+    ):
+        return False
     low = text.lower()
     return any(trigger in low for trigger in ESCALATION_TRIGGERS)
 

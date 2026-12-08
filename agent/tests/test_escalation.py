@@ -254,3 +254,77 @@ def test_prompt_tools_respect_escalation_in_real_and_demo_modes(tmp_path: Any) -
     demo_art = reg_demo["paste_artifact"]("claude_bootstrap")
     assert "BLOCKED" not in demo_paste
     assert "BLOCKED" not in demo_art
+
+
+def test_exact_claude_bootstrap_exempted_while_modified_or_user_prompts_trigger(
+    tmp_path: Any,
+) -> None:
+    """Only exact CLAUDE_BOOTSTRAP is exempted; +1 char or user trigger prompts still escalate."""
+    from core.prompts import (
+        CLAUDE_BOOTSTRAP,
+        ESCALATION_TRIGGERS,
+        requires_human_escalation,
+    )
+
+    assert "credentials" in ESCALATION_TRIGGERS
+    assert "needs_human:" in ESCALATION_TRIGGERS
+
+    # 1. Exact bootstrap passes without ask_human across BrowserDriver, Antigravity, and paste_artifact.
+    assert requires_human_escalation(CLAUDE_BOOTSTRAP) is False
+    assert requires_human_escalation(CLAUDE_BOOTSTRAP + "x") is True
+    assert requires_human_escalation(" " + CLAUDE_BOOTSTRAP) is True
+
+    asked: list[str] = []
+    page = MagicMock()
+    box = MagicMock()
+    send_btn = MagicMock()
+    br = BrowserDriver(
+        ask_human=lambda msg: (asked.append(msg) or "Human replied: no"),
+        audit=MagicMock(),
+        kill=MagicMock(is_set=lambda: False),
+        sleep=lambda _dt: None,
+        clock=lambda: 0.0,
+        pyautogui=False,
+    )
+    br.navigate_app = MagicMock(return_value=page)  # type: ignore[method-assign]
+    br._latest_reply_state = MagicMock(return_value=("", 0))  # type: ignore[method-assign]
+    br._locate_target_with_retry = MagicMock(side_effect=[box, send_btn])  # type: ignore[method-assign]
+
+    res_exact = br.send_prompt("claude", CLAUDE_BOOTSTRAP)
+    assert "submitted to claude" in res_exact
+    assert asked == []
+
+    # 2. Bootstrap + 1 extra character triggers ask_human and blocks cleanly without navigating.
+    br.navigate_app.reset_mock()
+    res_plus_one = br.send_prompt("claude", CLAUDE_BOOTSTRAP + "!")
+    assert "BLOCKED:" in res_plus_one
+    assert len(asked) == 1
+    br.navigate_app.assert_not_called()
+
+    # 3. User artifact containing "password" still triggers and blocks; demo mode remains unchanged.
+    ctx_real, kill = _make_run_ctx(tmp_path, mode="real", ask_return="Human replied: no")
+    pya = MagicMock()
+    pya.FAILSAFE = True
+    desk = DesktopTools(
+        pyautogui=pya,
+        pyperclip=MagicMock(),
+        sleep=lambda _dt: None,
+        kill=kill,
+        enforce_escalation=True,
+    )
+    ctx_real.browser = BrowserDriver(ask_human=ctx_real.notifier.ask_human, kill=kill, pyautogui=False)
+    ctx_real.browser.navigate_app = MagicMock()  # type: ignore[method-assign]
+    save_artifact(ctx_real.run_dir, "build_prompt_2", "User must type their password")
+    save_artifact(ctx_real.run_dir, "claude_bootstrap", CLAUDE_BOOTSTRAP)
+    reg = build_registry(ctx_real, desk)
+
+    assert "BLOCKED:" in reg["browser_send_artifact"]("claude", "build_prompt_2")
+    assert ctx_real.notifier.ask_human.call_count == 1
+    assert "Pasted" in reg["paste_artifact"]("claude_bootstrap")
+    assert ctx_real.notifier.ask_human.call_count == 1
+
+    ctx_demo, _ = _make_run_ctx(tmp_path, mode="demo")
+    demo = DemoWorld(project_dir=ctx_demo.project_dir)
+    save_artifact(ctx_demo.run_dir, "build_prompt_2", "User must type their password")
+    reg_demo = build_registry(ctx_demo, demo)
+    assert "BLOCKED" not in reg_demo["paste_artifact"]("build_prompt_2")
