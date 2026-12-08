@@ -30,6 +30,28 @@ if not hasattr(_constants, "EXIT_HUMAN_TIMEOUT"):
     _constants.EXIT_HUMAN_TIMEOUT = EXIT_HUMAN_TIMEOUT
 
 
+def _run_diagnostic_with_kill(action_name: str, fn: Callable[[Any], int]) -> int:
+    """Execute a diagnostic routine with an active KillSwitch and clean teardown."""
+    from core.killswitch import KillSwitch, is_failsafe, is_killed
+
+    diag_kill = KillSwitch()
+    diag_kill.start()
+    try:
+        code = int(fn(diag_kill))
+    except BaseException as exc:
+        if is_failsafe(exc):
+            print(f"Aborting {action_name}: mouse-corner failsafe triggered.")
+            return EXIT_FAILSAFE
+        raise
+    finally:
+        diag_kill.stop()
+
+    if is_killed(diag_kill) or code == EXIT_KILL:
+        print(f"Aborting {action_name}: kill switch triggered.")
+        return EXIT_KILL if code in (0, EXIT_KILL) else code
+    return code
+
+
 def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
     """Parse command line arguments."""
     parser = argparse.ArgumentParser(
@@ -244,7 +266,7 @@ def main(
         from core.dpi import make_dpi_aware
 
         print(f"DISPLAY: {make_dpi_aware()}")
-        return int(run_calibration())
+        return _run_diagnostic_with_kill("calibration", lambda k: run_calibration(kill=k))
 
     print(f"PROVIDER: {provider} / {model_name}")
 
@@ -253,7 +275,9 @@ def main(
         from core.selftest import run_selftest
 
         print(f"DISPLAY: {make_dpi_aware()}")
-        return int(run_selftest(selftest_stage))
+        return _run_diagnostic_with_kill(
+            "self-test", lambda k: run_selftest(selftest_stage, kill=k)
+        )
 
     if mode == "real":
         from core.dpi import make_dpi_aware

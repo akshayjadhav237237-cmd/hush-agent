@@ -468,20 +468,34 @@ def test_selftest_is_opt_in_and_never_runs_on_normal_invocation(
         mock_selftest.assert_not_called()
 
     with patch("core.dpi.make_dpi_aware", return_value="dpi-ok") as mock_dpi, \
-         patch("core.selftest.run_selftest", return_value=0) as mock_selftest:
+         patch("core.selftest.run_selftest", return_value=0) as mock_selftest, \
+         patch("core.killswitch.KillSwitch") as mock_ks_cls:
+        diag_kill = MagicMock()
+        diag_kill.is_set.return_value = False
+        mock_ks_cls.return_value = diag_kill
         code = main(["--selftest", "model"])
         assert code == EXIT_SUCCESS
         mock_dpi.assert_called_once()
-        mock_selftest.assert_called_once_with("model")
+        mock_ks_cls.assert_called_once_with()
+        diag_kill.start.assert_called_once()
+        diag_kill.stop.assert_called_once()
+        mock_selftest.assert_called_once_with("model", kill=diag_kill)
 
 
 def test_diagnostic_modes_call_make_dpi_aware(tmp_path: Any) -> None:
     """Verify --calibrate, --doctor, and --doctor-ui call make_dpi_aware before executing."""
     with patch("core.dpi.make_dpi_aware", return_value="dpi-ok") as mock_dpi, \
-         patch("core.antigravity_driver.run_calibration", return_value=0) as mock_cal:
+         patch("core.antigravity_driver.run_calibration", return_value=0) as mock_cal, \
+         patch("core.killswitch.KillSwitch") as mock_ks_cls:
+        diag_kill = MagicMock()
+        diag_kill.is_set.return_value = False
+        mock_ks_cls.return_value = diag_kill
         assert main(["--calibrate"]) == 0
         mock_dpi.assert_called_once()
-        mock_cal.assert_called_once()
+        mock_ks_cls.assert_called_once_with()
+        diag_kill.start.assert_called_once()
+        diag_kill.stop.assert_called_once()
+        mock_cal.assert_called_once_with(kill=diag_kill)
 
     with patch("core.dpi.make_dpi_aware", return_value="dpi-ok") as mock_dpi, \
          patch("core.doctor.run_doctor", return_value=(0, [])) as mock_doc:
@@ -494,6 +508,75 @@ def test_diagnostic_modes_call_make_dpi_aware(tmp_path: Any) -> None:
         assert main(["--doctor-ui"]) == 0
         mock_dpi.assert_called_once()
         mock_doc_ui.assert_called_once()
+
+
+def test_diagnostics_abort_cleanly_on_kill_and_failsafe(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Verify --calibrate and --selftest wire KillSwitch, stop in finally, and handle kill/failsafe without tracebacks."""
+    from core.cli import EXIT_FAILSAFE, EXIT_KILL
+
+    class FailSafeException(Exception):
+        pass
+
+    # 1. --calibrate aborted via triggered KillSwitch
+    with patch("core.dpi.make_dpi_aware", return_value="dpi-ok"), \
+         patch("core.killswitch.KillSwitch") as mock_ks_cls:
+        diag_kill = MagicMock()
+        diag_kill.is_set.side_effect = [True]
+
+        def _cal_with_kill(*, kill: Any = None) -> int:
+            assert kill is diag_kill
+            return 0
+
+        mock_ks_cls.return_value = diag_kill
+        with patch("core.antigravity_driver.run_calibration", side_effect=_cal_with_kill):
+            code = main(["--calibrate"])
+        assert code == EXIT_KILL
+        diag_kill.start.assert_called_once()
+        diag_kill.stop.assert_called_once()
+        out = capsys.readouterr().out
+        assert "Aborting calibration: kill switch triggered." in out
+        assert "Traceback" not in out
+
+    # 2. --selftest aborted via triggered KillSwitch (and cleans up KillSwitch)
+    with patch("core.dpi.make_dpi_aware", return_value="dpi-ok"), \
+         patch("core.killswitch.KillSwitch") as mock_ks_cls:
+        diag_kill = MagicMock()
+        diag_kill.is_set.return_value = True
+        mock_ks_cls.return_value = diag_kill
+
+        def _st_with_kill(stage: str, *, kill: Any = None) -> int:
+            assert stage == "chrome"
+            assert kill is diag_kill
+            return EXIT_KILL
+
+        with patch("core.selftest.run_selftest", side_effect=_st_with_kill):
+            code = main(["--selftest", "chrome"])
+        assert code == EXIT_KILL
+        diag_kill.start.assert_called_once()
+        diag_kill.stop.assert_called_once()
+        out = capsys.readouterr().out
+        assert "Aborting self-test: kill switch triggered." in out
+        assert "Traceback" not in out
+
+    # 3. FailSafeException exits cleanly without traceback and stops KillSwitch
+    for flag, patch_target in (
+        (["--calibrate"], "core.antigravity_driver.run_calibration"),
+        (["--selftest", "basic"], "core.selftest.run_selftest"),
+    ):
+        with patch("core.dpi.make_dpi_aware", return_value="dpi-ok"), \
+             patch("core.killswitch.KillSwitch") as mock_ks_cls:
+            diag_kill = MagicMock()
+            diag_kill.is_set.return_value = False
+            mock_ks_cls.return_value = diag_kill
+            with patch(patch_target, side_effect=FailSafeException("corner hit")):
+                code = main(flag)
+            assert code == EXIT_FAILSAFE
+            diag_kill.stop.assert_called_once()
+            out = capsys.readouterr().out
+            assert "mouse-corner failsafe triggered." in out
+            assert "Traceback" not in out
 
 
 def test_plan_only_aligns_schema_and_playbook(
