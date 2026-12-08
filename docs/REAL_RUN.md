@@ -44,7 +44,7 @@ Run these opt-in checks in order from the `agent/` folder. Each prints `PASS` / 
 | `python orchestrator.py --selftest claude` | Prompts you to sign in (test account), sends `PONG` prompt, and reads the reply via `selectors.json` |
 | `python orchestrator.py --selftest gemini` | Same live selector & reply check for Gemini |
 | `python orchestrator.py --calibrate` | Records raw physical pixel coordinates for Antigravity's `agent_input` and `editor_area` into `agent/config/calibration.json` |
-| `python orchestrator.py --selftest antigravity` | Opens a temporary scratch folder in Antigravity, submits a prompt, and checks that `hello.txt` is created |
+| `python orchestrator.py --selftest antigravity` | Opens a temporary scratch folder in Antigravity (registered in `ProcessTracker`), submits a prompt, checks that `hello.txt` is created, and closes the tracked Antigravity window in `finally` |
 | `python orchestrator.py --selftest all` | Runs all six stages above in sequence (`basic` → `model` → `chrome` → `claude` → `gemini` → `antigravity`) |
 
 - **First-time Chrome login (`claude` / `gemini`):** A dedicated Chrome window opens. Complete login (including any 2FA or CAPTCHA) manually using a **test account**. Cookies persist in `%LOCALAPPDATA%\Hush\chrome-profile`.
@@ -75,7 +75,7 @@ python orchestrator.py "A single-page to-do app with local storage"
 3. **Claude (`build_spec`)**: Sends `research_report` and saves `build_prompt_1`.
 4. **Antigravity (`build`)**: `antigravity_open_workspace` opens `agent/workspace/project`, `antigravity_send_artifact` verifies the target Antigravity window title before focusing/pasting (`hotkey` plus `click_physical` only if `calibrated: true`), and `antigravity_wait_done` polls workspace file modification times. Take a screenshot afterwards to review any pending approval dialog — approve project-scoped edits only, and escalate anything else via `notify_human`.
 5. **Graphify & next rounds (`graph_review`)**: `graph_build` / `graph_update` + `snapshot_project` saves `build_report_N` and asks Claude for `DONE` or `build_prompt_N+1` (up to `max_build_rounds`, default `3`).
-6. **Clean process cleanup:** `ProcessTracker` (`core/process_tracker.py`) tracks only PIDs explicitly launched by Hush (such as the dedicated Chrome process tree) and terminates them on exit, unhandled exceptions, kill switch, failsafe, or `atexit` without touching your personal browser windows.
+7. **Clean process cleanup:** `ProcessTracker` (`core/process_tracker.py`) tracks only PIDs explicitly launched by Hush (dedicated Chrome via `BrowserDriver`, scratch Antigravity windows via `AntigravityDriver.open_workspace()`, and the `orchestrator.py` subtree in `RunManager.stop()`) and terminates them bottom-up on normal exit, Control Panel Stop (`CTRL_BREAK_EVENT` / `SIGTERM` first, then tracked subtree fallback after timeout), unhandled exceptions, kill switch, failsafe, or `atexit` without touching your personal browser or editor windows.
 
 ---
 
