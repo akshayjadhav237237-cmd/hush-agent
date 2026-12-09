@@ -304,7 +304,7 @@ pip install -r requirements.txt
 # Install development & test dependencies (required for pytest)
 pip install -r requirements-dev.txt
 
-# Run unit test suite (571 tests across 51 test files)
+# Run unit test suite (575 tests across 52 test files)
 python -m pytest tests/ -q
 ```
 
@@ -492,7 +492,7 @@ npm run build
 
 ### Model Fallback & Process Exit Codes
 - **Fallback Model (`FALLBACK_MODEL`):** [`agent/core/constants.py`](agent/core/constants.py#L16) defines `FALLBACK_MODEL = os.getenv("GEMMA_FALLBACK_MODEL", "gemma-4-31b-it")` and [`agent/core/model_client.py`](agent/core/model_client.py#L75) supports `fallback_model` (unit-tested in `agent/tests/test_reliability.py`), **but [`agent/core/cli.py:447`](agent/core/cli.py#L447) does not wire `fallback_model=FALLBACK_MODEL` into `ModelClient(...)`**, so CLI runs do not automatically fall back on primary model failure.
-- **Exact Exit Codes ([`agent/core/constants.py`](agent/core/constants.py#L8-L15) & [`agent/core/cli.py`](agent/core/cli.py#L21-L32)):** `0` (`EXIT_OK` / alias `EXIT_SUCCESS`), `1` (`EXIT_ERROR`), `2` (`EXIT_FAILSAFE`), `3` (`EXIT_KILL`), `4` (`EXIT_MAX_STEPS`), `5` (`EXIT_MODEL_FAILURE` / alias `EXIT_HUMAN_TIMEOUT`), `6` (`EXIT_NO_INTERACTIVE_DESKTOP`).
+- **Exact Exit Codes ([`agent/core/constants.py`](agent/core/constants.py#L8-L16) & [`agent/core/cli.py`](agent/core/cli.py#L21-L39)):** `0` (`EXIT_OK` / alias `EXIT_SUCCESS`), `1` (`EXIT_ERROR`), `2` (`EXIT_FAILSAFE`), `3` (`EXIT_KILL`), `4` (`EXIT_MAX_STEPS`), `5` (`EXIT_MODEL_FAILURE` / alias `EXIT_HUMAN_TIMEOUT`), `6` (`EXIT_NO_INTERACTIVE_DESKTOP`), `7` (`EXIT_KILLTEST_TIMEOUT`).
 
 ---
 
