@@ -202,6 +202,9 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
     args = parser.parse_args(argv)
     if args.provider is None:
         args.provider = get_configured_provider()
+    if getattr(args, "selftest", None) == "killtest" and getattr(args, "idea", None) == ["gate"]:
+        args.selftest = "killtest_gate"
+        args.idea = []
     return args
 
 

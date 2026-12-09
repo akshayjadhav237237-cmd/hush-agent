@@ -220,3 +220,205 @@ def test_killtest_refuses_non_interactive_and_has_no_browser_desktop_network_sid
     mock_dt.assert_not_called()
     mock_req.assert_not_called()
     mock_genai.assert_not_called()
+
+
+def test_killtest_gate_outcomes_kill_failsafe_deny_approve_timeout(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Gate-mode killtest tests kill, failsafe, typed n, typed y, and HUSH_ASK_HUMAN_TIMEOUT via real Notifier."""
+    import threading
+    from core import constants
+    from core.desktop_session import DesktopSessionInfo
+    import core.selftest as st
+
+    monkeypatch.setattr(
+        st,
+        "get_desktop_session",
+        lambda: DesktopSessionInfo(
+            platform="win32",
+            session_id=1,
+            session_name="Console",
+            desktop_name="Default",
+            interactive=True,
+            detail="session=1, SESSIONNAME=Console, desktop=Default",
+        ),
+    )
+
+    def _run_gate_case(name: str, **kwargs: Any) -> tuple[int, dict[str, Any], str]:
+        kill_arg = kwargs.pop("kill_arg", None)
+        monkeypatch.setitem(
+            st.RUNNERS,
+            "killtest_gate",
+            lambda kill=None, _meta=None: st.check_killtest_gate(
+                kill=kill,
+                _meta=_meta,
+                **kwargs,
+            ),
+        )
+        sub_dir = tmp_path / name
+        code = st.run_selftest("killtest_gate", out_dir=str(sub_dir), kill=kill_arg)
+        payload = json.loads((sub_dir / os.listdir(sub_dir)[0]).read_text(encoding="utf-8"))
+        return code, payload, capsys.readouterr().out
+
+    # 1. Kill triggered inside Notifier.ask_human -> "ABORTED" -> EXIT_KILL (3)
+    block_abort = threading.Event()
+    now_kill = [0.0]
+    kill_cb: list[Any] = []
+
+    class _KillDuringGate:
+        flag = False
+
+        def add_callback(self, cb: Any) -> None:
+            kill_cb.append(cb)
+
+        def is_set(self) -> bool:
+            return self.flag
+
+    k_obj = _KillDuringGate()
+
+    def _sleep_kill(sec: float) -> None:
+        now_kill[0] += sec
+        if now_kill[0] >= 0.5:
+            k_obj.flag = True
+            for cb in kill_cb:
+                cb()
+            now_kill[0] += 0.15
+
+    code_k, js_k, out_k = _run_gate_case(
+        "gate_kill",
+        kill_arg=k_obj,
+        input_fn=lambda: (block_abort.wait(2.0), "y")[1],
+        sleep=_sleep_kill,
+        clock=lambda: now_kill[0],
+        pyautogui=False,
+    )
+    block_abort.set()
+    assert code_k == constants.EXIT_KILL
+    assert js_k["outcome"] == "kill"
+    assert js_k["latency_seconds"] == pytest.approx(0.15, abs=1e-4)
+    assert "Type nothing; press Ctrl+Alt+K" in out_k
+
+    # 2. Failsafe during Notifier.ask_human -> EXIT_FAILSAFE (2)
+    block_fs = threading.Event()
+    now_fs = [0.0]
+
+    class _GatePyAutoGUI:
+        FAILSAFE = True
+        calls = 0
+
+        def failSafeCheck(self) -> None:
+            self.calls += 1
+            if self.calls >= 3:
+                raise FailSafeException("corner")
+
+    def _sleep_fs(sec: float) -> None:
+        now_fs[0] += sec
+
+    code_fs, js_fs, _ = _run_gate_case(
+        "gate_failsafe",
+        kill_arg=MagicMock(is_set=lambda: False),
+        input_fn=lambda: (block_fs.wait(2.0), "y")[1],
+        sleep=_sleep_fs,
+        clock=lambda: now_fs[0],
+        pyautogui=_GatePyAutoGUI(),
+    )
+    block_fs.set()
+    assert code_fs == constants.EXIT_FAILSAFE
+    assert js_fs["outcome"] == "failsafe"
+    assert isinstance(js_fs["latency_seconds"], float)
+
+    # 3. Typed "n" -> exit 0 + "gate denied correctly"
+    code_n, js_n, out_n = _run_gate_case(
+        "gate_deny",
+        kill_arg=MagicMock(is_set=lambda: False),
+        input_fn=lambda: "n",
+        sleep=None,
+        clock=lambda: 10.0,
+        pyautogui=False,
+    )
+    assert code_n == 0
+    assert js_n["outcome"] == "denied"
+    assert "gate denied correctly" in out_n
+
+    # 4. Typed "y" -> exit 0 + "gate approved", nothing sent
+    with patch("core.browser_driver.BrowserDriver") as mock_bd, \
+         patch("core.antigravity_driver.AntigravityDriver") as mock_ag, \
+         patch("core.desktop_tools.DesktopTools") as mock_dt:
+        code_y, js_y, out_y = _run_gate_case(
+            "gate_approve",
+            kill_arg=MagicMock(is_set=lambda: False),
+            input_fn=lambda: "y",
+            sleep=None,
+            clock=lambda: 10.0,
+            pyautogui=False,
+        )
+    assert code_y == 0
+    assert js_y["outcome"] == "approved"
+    assert "gate approved" in out_y
+    mock_bd.assert_not_called()
+    mock_ag.assert_not_called()
+    mock_dt.assert_not_called()
+
+    # 5. Timeout respecting HUSH_ASK_HUMAN_TIMEOUT -> "DENIED" -> EXIT_HUMAN_TIMEOUT (5)
+    monkeypatch.setenv("HUSH_ASK_HUMAN_TIMEOUT", "1.5")
+    block_to = threading.Event()
+    now_to = [0.0]
+
+    def _sleep_to(sec: float) -> None:
+        now_to[0] += sec
+
+    code_to, js_to, out_to = _run_gate_case(
+        "gate_timeout",
+        kill_arg=MagicMock(is_set=lambda: False),
+        input_fn=lambda: (block_to.wait(2.0), "")[1],
+        sleep=_sleep_to,
+        clock=lambda: now_to[0],
+        pyautogui=False,
+    )
+    block_to.set()
+    assert code_to == constants.EXIT_HUMAN_TIMEOUT
+    assert js_to["outcome"] == "timeout"
+    assert "DENIED:" in out_to
+
+
+def test_killtest_gate_cli_dispatch_extra_arg_error_and_non_interactive_guard(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """CLI parses '--selftest killtest gate', rejects stray args, and enforces interactive guard."""
+    from core import cli as cli_mod
+    from core import constants
+    from core.desktop_session import DesktopSessionInfo
+
+    parsed_gate = cli_mod.parse_args(["--selftest", "killtest", "gate"])
+    assert parsed_gate.selftest == "killtest_gate"
+    assert parsed_gate.idea == []
+
+    assert cli_mod.main(["--selftest", "killtest", "bogus"]) == constants.EXIT_ERROR
+    assert "Unknown --selftest killtest subcommand" in capsys.readouterr().out
+
+    monkeypatch.delenv("HUSH_ALLOW_NON_INTERACTIVE", raising=False)
+    monkeypatch.setattr(
+        "core.desktop_session.get_desktop_session",
+        lambda: DesktopSessionInfo(
+            platform="win32",
+            session_id=3,
+            session_name="Console",
+            desktop_name="exebox-NOPE",
+            interactive=False,
+            detail="session=3, SESSIONNAME=Console, desktop=exebox-NOPE",
+        ),
+    )
+    with patch("core.selftest.run_selftest") as mock_st:
+        assert cli_mod.main(["--selftest", "killtest", "gate"]) == constants.EXIT_NO_INTERACTIVE_DESKTOP
+    mock_st.assert_not_called()
+    assert "isolated desktop (exebox-NOPE)" in capsys.readouterr().out
+
+    monkeypatch.setenv("HUSH_ALLOW_NON_INTERACTIVE", "1")
+    with patch("core.dpi.make_dpi_aware", return_value="ok"), \
+         patch("core.killswitch.KillSwitch") as mock_ks_cls, \
+         patch("core.selftest.run_selftest", return_value=0) as mock_st:
+        fake_ks = MagicMock()
+        fake_ks.is_set.return_value = False
+        mock_ks_cls.return_value = fake_ks
+        assert cli_mod.main(["--selftest", "killtest", "gate"]) == 0
+    mock_st.assert_called_once_with("killtest_gate", kill=fake_ks)

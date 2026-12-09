@@ -29,6 +29,7 @@ from core.constants import (
     AGENT_DIR,
     DEFAULT_MODEL,
     EXIT_FAILSAFE,
+    EXIT_HUMAN_TIMEOUT,
     EXIT_KILL,
     EXIT_KILLTEST_TIMEOUT,
     EXIT_NO_INTERACTIVE_DESKTOP,
@@ -54,6 +55,9 @@ from core.killswitch import (
 PASS, WARN, FAIL, SKIP = "PASS", "WARN", "FAIL", "SKIP"
 STAGES = ("basic", "model", "chrome", "claude", "gemini", "antigravity")
 DEFAULT_KILLTEST_TIMEOUT_SECONDS: float = 60.0
+KILLTEST_GATE_SAMPLE_TEXT: str = (
+    "Killtest diagnostic prompt with trigger word password — nothing will be sent or executed."
+)
 
 
 @dataclass
@@ -626,6 +630,209 @@ def check_killtest(
                 pass
 
 
+def check_killtest_gate(
+    kill: Optional[Any] = None,
+    *,
+    timeout_seconds: float = DEFAULT_KILLTEST_TIMEOUT_SECONDS,
+    input_fn: Callable[[], str] = input,
+    sleep: Optional[Callable[[float], None]] = None,
+    clock: Callable[[], float] = time.monotonic,
+    pyautogui: Optional[Any] = None,
+    test_mode: bool = False,
+    _meta: Optional[dict[str, Any]] = None,
+) -> list[Result]:
+    """Block inside real Notifier.ask_human() via request_escalation_approval() to test abort/deny/approve/timeout."""
+    desktop_info = get_desktop_session()
+    if not desktop_info.interactive and not allow_non_interactive_for_tests(test_mode=test_mode):
+        hint = non_interactive_desktop_hint(desktop_info.desktop_name)
+        if _meta is not None:
+            _meta.update(
+                {
+                    "outcome": "blocked_non_interactive",
+                    "latency_seconds": None,
+                    "exit_code": EXIT_NO_INTERACTIVE_DESKTOP,
+                }
+            )
+        return [Result("Interactive Desktop", FAIL, desktop_info.detail, hint)]
+
+    from core.desktop_tools import request_escalation_approval
+    from core.notify import Notifier, is_aborted_reply, is_denied_or_aborted
+
+    active_kill = kill
+    owns_kill = False
+    if active_kill is None:
+        active_kill = KillSwitch()
+        active_kill.start()
+        owns_kill = True
+
+    active_pya = resolve_live_pyautogui(
+        pyautogui,
+        injected=(pyautogui is not None and pyautogui is not False),
+        disabled=(pyautogui is False),
+    )
+
+    event_ts: dict[str, Optional[float]] = {"kill": None, "failsafe": None}
+    add_cb = getattr(active_kill, "add_callback", None)
+    if callable(add_cb):
+        add_cb(lambda: event_ts.__setitem__("kill", event_ts["kill"] or clock()))
+
+    # Wrap failSafeCheck purely read-only to capture detection timestamp if failsafe trips.
+    observed_pya = active_pya
+    if active_pya is not None and callable(getattr(active_pya, "failSafeCheck", None)):
+        raw_fail_check = active_pya.failSafeCheck
+
+        class _ObservedPyAutoGUI:
+            FAILSAFE = getattr(active_pya, "FAILSAFE", True)
+
+            @staticmethod
+            def failSafeCheck() -> None:
+                try:
+                    raw_fail_check()
+                except Exception as exc:
+                    if is_failsafe(exc) and event_ts["failsafe"] is None:
+                        event_ts["failsafe"] = clock()
+                    raise
+
+        observed_pya = _ObservedPyAutoGUI()
+
+    has_env_timeout = bool((os.getenv("HUSH_ASK_HUMAN_TIMEOUT") or "").strip())
+    wait_secs = max(0.0, float(timeout_seconds))
+    notifier = Notifier(
+        topic=None,
+        input_fn=input_fn,
+        kill=active_kill,
+        clock=clock,
+        sleep=sleep,
+        pyautogui=False if observed_pya is None else observed_pya,
+        prompt_timeout_seconds=None if has_env_timeout else wait_secs,
+    )
+
+    last_reply: list[str] = [""]
+    start_ts = clock()
+
+    def _observed_ask(prompt_msg: str) -> str:
+        print("Type nothing; press Ctrl+Alt+K or move to the corner to test abort.")
+        reply = notifier.ask_human(prompt_msg)
+        last_reply[0] = reply
+        return reply
+
+    try:
+        try:
+            approved, _reason = request_escalation_approval(
+                KILLTEST_GATE_SAMPLE_TEXT,
+                target="killtest-gate",
+                ask_human=_observed_ask,
+                kill=active_kill,
+                pyautogui_mod=observed_pya,
+            )
+        except Exception as exc:
+            if is_failsafe(exc):
+                exit_ts = clock()
+                ref_ts = event_ts["failsafe"] if event_ts["failsafe"] is not None else start_ts
+                latency = round(max(0.0, exit_ts - ref_ts), 6)
+                print(f"Failsafe observed; reaction latency: {latency:.3f}s")
+                if _meta is not None:
+                    _meta.update(
+                        {
+                            "outcome": "failsafe",
+                            "latency_seconds": latency,
+                            "exit_code": EXIT_FAILSAFE,
+                        }
+                    )
+                return [
+                    Result(
+                        "killtest gate (failsafe)",
+                        PASS,
+                        f"failsafe observed (latency={latency:.3f}s; not marked verified)",
+                    )
+                ]
+            raise
+
+        exit_ts = clock()
+        reply = last_reply[0]
+        if is_killed(active_kill) or is_aborted_reply(reply):
+            ref_ts = event_ts["kill"] if event_ts["kill"] is not None else start_ts
+            latency = round(max(0.0, exit_ts - ref_ts), 6)
+            print(f"Kill switch ABORTED gate; reaction latency: {latency:.3f}s")
+            if _meta is not None:
+                _meta.update(
+                    {
+                        "outcome": "kill",
+                        "latency_seconds": latency,
+                        "exit_code": EXIT_KILL,
+                    }
+                )
+            return [
+                Result(
+                    "killtest gate (kill switch)",
+                    PASS,
+                    f"ABORTED observed (latency={latency:.3f}s; not marked verified)",
+                )
+            ]
+
+        if is_denied_or_aborted(reply):
+            elapsed = round(max(0.0, exit_ts - start_ts), 6)
+            print(f"Gate timeout/unavailable ({reply})")
+            if _meta is not None:
+                _meta.update(
+                    {
+                        "outcome": "timeout",
+                        "latency_seconds": elapsed,
+                        "exit_code": EXIT_HUMAN_TIMEOUT,
+                    }
+                )
+            return [
+                Result(
+                    "killtest gate (timeout)",
+                    FAIL,
+                    reply,
+                    "Type y/n, or test Ctrl+Alt+K / (0, 0) abort before HUSH_ASK_HUMAN_TIMEOUT expires.",
+                )
+            ]
+
+        elapsed = round(max(0.0, exit_ts - start_ts), 6)
+        if approved:
+            print(f"gate approved (dry run; nothing sent; elapsed={elapsed:.3f}s)")
+            if _meta is not None:
+                _meta.update(
+                    {
+                        "outcome": "approved",
+                        "latency_seconds": elapsed,
+                        "exit_code": 0,
+                    }
+                )
+            return [
+                Result(
+                    "killtest gate",
+                    PASS,
+                    f"gate approved (nothing sent; elapsed={elapsed:.3f}s; not marked verified)",
+                )
+            ]
+
+        print(f"gate denied correctly (elapsed={elapsed:.3f}s)")
+        if _meta is not None:
+            _meta.update(
+                {
+                    "outcome": "denied",
+                    "latency_seconds": elapsed,
+                    "exit_code": 0,
+                }
+            )
+        return [
+            Result(
+                "killtest gate",
+                PASS,
+                f"gate denied correctly (elapsed={elapsed:.3f}s; not marked verified)",
+            )
+        ]
+    finally:
+        if owns_kill and hasattr(active_kill, "stop"):
+            try:
+                active_kill.stop()
+            except Exception:
+                pass
+
+
 # --- runner ------------------------------------------------------------------
 RUNNERS: dict[str, Callable[..., list[Result]]] = {
     "basic": basic,
@@ -635,6 +842,7 @@ RUNNERS: dict[str, Callable[..., list[Result]]] = {
     "gemini": check_gemini,
     "antigravity": check_antigravity,
     "killtest": check_killtest,
+    "killtest_gate": check_killtest_gate,
 }
 
 
