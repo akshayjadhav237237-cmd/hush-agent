@@ -825,3 +825,97 @@ def test_real_mode_enables_enforce_escalation_while_plan_only_and_demo_do_not(
     assert isinstance(desktop_used, DemoWorld)
     assert getattr(desktop_used, "enforce_escalation", False) is False
 
+
+def test_cli_blocks_non_interactive_desktop_in_real_calibrate_and_selftest_chrome(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """CLI refuses real mode, --calibrate, and --selftest chrome/antigravity/all off Default desktop."""
+    from core.cli import EXIT_NO_INTERACTIVE_DESKTOP
+    from core.desktop_session import DesktopSessionInfo
+
+    monkeypatch.delenv("HUSH_ALLOW_NON_INTERACTIVE", raising=False)
+    fake_runs = str(tmp_path / "runs")
+    monkeypatch.setattr("core.cli.RUNS_DIR", fake_runs)
+    monkeypatch.setattr("core.constants.RUNS_DIR", fake_runs)
+
+    isolated = DesktopSessionInfo(
+        platform="win32",
+        session_id=3,
+        session_name="Console",
+        desktop_name="exebox-QAEJ1234",
+        interactive=False,
+        detail="session=3, SESSIONNAME=Console, desktop=exebox-QAEJ1234",
+    )
+    monkeypatch.setattr("core.desktop_session.get_desktop_session", lambda: isolated)
+
+    model_called = False
+
+    def _fail_model(**kw: Any) -> Any:
+        nonlocal model_called
+        model_called = True
+        return FakeModel()
+
+    # 1. Real mode refused before DPI/Chrome/mouse/model API
+    with patch("core.dpi.make_dpi_aware") as mock_dpi, \
+         patch("core.browser_driver.BrowserDriver") as mock_bd, \
+         patch("core.antigravity_driver.AntigravityDriver") as mock_ag, \
+         patch("core.loop.run_loop") as mock_loop:
+        code_real = main(["Build an app"], model_factory=_fail_model)
+    assert code_real == EXIT_NO_INTERACTIVE_DESKTOP
+    assert model_called is False
+    mock_dpi.assert_not_called()
+    mock_bd.assert_not_called()
+    mock_ag.assert_not_called()
+    mock_loop.assert_not_called()
+    out_real = capsys.readouterr().out
+    assert "isolated desktop (exebox-QAEJ1234)" in out_real
+
+    # 2. --calibrate refused
+    with patch("core.antigravity_driver.run_calibration") as mock_cal:
+        code_cal = main(["--calibrate"])
+    assert code_cal == EXIT_NO_INTERACTIVE_DESKTOP
+    mock_cal.assert_not_called()
+    assert "isolated desktop (exebox-QAEJ1234)" in capsys.readouterr().out
+
+    # 3. --selftest chrome / antigravity / all refused
+    for stage in ("chrome", "antigravity", "all"):
+        with patch("core.selftest.run_selftest") as mock_st:
+            code_st = main(["--selftest", stage])
+        assert code_st == EXIT_NO_INTERACTIVE_DESKTOP
+        mock_st.assert_not_called()
+        assert "isolated desktop (exebox-QAEJ1234)" in capsys.readouterr().out
+
+    # 4. Opt-out env var HUSH_ALLOW_NON_INTERACTIVE=1 is ignored when PYTEST_CURRENT_TEST is unset
+    monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
+    monkeypatch.setenv("HUSH_ALLOW_NON_INTERACTIVE", "1")
+    with patch("core.loop.run_loop") as mock_loop_bypass:
+        code_bypass = main(["Build an app"], model_factory=_fail_model)
+    assert code_bypass == EXIT_NO_INTERACTIVE_DESKTOP
+    assert model_called is False
+    mock_loop_bypass.assert_not_called()
+    capsys.readouterr()
+
+    # Explicit test_mode=True + HUSH_ALLOW_NON_INTERACTIVE=1 allows bypass in test harnesses
+    with patch("core.dpi.make_dpi_aware", return_value="ok"), \
+         patch("core.desktop_tools.DesktopTools", return_value=FakeDesktop()), \
+         patch("core.browser_driver.BrowserDriver", return_value=MagicMock()), \
+         patch("core.antigravity_driver.AntigravityDriver", return_value=MagicMock()), \
+         patch("core.loop.run_loop", return_value=EXIT_OK):
+        code_test_mode = main(
+            ["Build an app"], model_factory=lambda **kw: FakeModel(), test_mode=True
+        )
+    assert code_test_mode == EXIT_OK
+    monkeypatch.delenv("HUSH_ALLOW_NON_INTERACTIVE", raising=False)
+
+    # 5. --demo and --plan-only and --selftest basic remain unaffected
+    with patch("core.loop.run_loop", return_value=EXIT_OK):
+        assert main(["Build an app", "--demo"], model_factory=lambda **kw: FakeModel()) == EXIT_OK
+    with patch("core.dpi.make_dpi_aware", return_value="ok"), \
+         patch("core.desktop_tools.DesktopTools", return_value=FakeDesktop()), \
+         patch("core.loop.run_loop", return_value=EXIT_OK):
+        assert main(["Build an app", "--plan-only"], model_factory=lambda **kw: FakeModel()) == EXIT_OK
+    with patch("core.dpi.make_dpi_aware", return_value="ok"), \
+         patch("core.selftest.run_selftest", return_value=1) as mock_st_basic:
+        assert main(["--selftest", "basic"]) == 1
+        mock_st_basic.assert_called_once()
+

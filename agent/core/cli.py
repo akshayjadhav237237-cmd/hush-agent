@@ -23,6 +23,7 @@ EXIT_FAILSAFE: int = getattr(_constants, "EXIT_FAILSAFE", 2)
 EXIT_KILL: int = getattr(_constants, "EXIT_KILL", 3)
 EXIT_MAX_STEPS: int = getattr(_constants, "EXIT_MAX_STEPS", 4)
 EXIT_HUMAN_TIMEOUT: int = getattr(_constants, "EXIT_HUMAN_TIMEOUT", getattr(_constants, "EXIT_MODEL_FAILURE", 5))
+EXIT_NO_INTERACTIVE_DESKTOP: int = getattr(_constants, "EXIT_NO_INTERACTIVE_DESKTOP", 6)
 SELFTEST_STAGES: tuple[str, ...] = ("basic", "model", "chrome", "claude", "gemini", "antigravity", "all")
 
 # Ensure standard exit code aliases exist on core.constants as required by A-018
@@ -30,6 +31,23 @@ if not hasattr(_constants, "EXIT_SUCCESS"):
     _constants.EXIT_SUCCESS = EXIT_SUCCESS
 if not hasattr(_constants, "EXIT_HUMAN_TIMEOUT"):
     _constants.EXIT_HUMAN_TIMEOUT = EXIT_HUMAN_TIMEOUT
+if not hasattr(_constants, "EXIT_NO_INTERACTIVE_DESKTOP"):
+    _constants.EXIT_NO_INTERACTIVE_DESKTOP = EXIT_NO_INTERACTIVE_DESKTOP
+
+
+def _require_interactive_desktop(test_mode: bool = False) -> Optional[int]:
+    """Refuse to start real-desktop actions unless running on an interactive Default desktop."""
+    from core.desktop_session import (
+        allow_non_interactive_for_tests,
+        get_desktop_session,
+        non_interactive_desktop_hint,
+    )
+
+    info = get_desktop_session()
+    if info.interactive or allow_non_interactive_for_tests(test_mode=test_mode):
+        return None
+    print(f"Error: {non_interactive_desktop_hint(info.desktop_name)}")
+    return EXIT_NO_INTERACTIVE_DESKTOP
 
 
 def _run_diagnostic_with_kill(action_name: str, fn: Callable[[Any], int]) -> int:
@@ -173,6 +191,7 @@ def main(
     *,
     model_factory: Optional[Callable[..., Any]] = None,
     desktop_factory: Optional[Callable[..., Any]] = None,
+    test_mode: bool = False,
 ) -> int:
     """Execute Hush orchestrator with parsed CLI arguments and dependency factories."""
     try:
@@ -264,6 +283,10 @@ def main(
         return int(run_doctor_ui())
 
     if getattr(args, "calibrate", False):
+        blocked = _require_interactive_desktop(test_mode=test_mode)
+        if blocked is not None:
+            return blocked
+
         from core.antigravity_driver import run_calibration
         from core.dpi import make_dpi_aware
 
@@ -273,6 +296,11 @@ def main(
     print(f"PROVIDER: {provider} / {model_name}")
 
     if selftest_stage is not None:
+        if selftest_stage not in ("basic", "model"):
+            blocked = _require_interactive_desktop(test_mode=test_mode)
+            if blocked is not None:
+                return blocked
+
         from core.dpi import make_dpi_aware
         from core.selftest import run_selftest
 
@@ -280,6 +308,11 @@ def main(
         return _run_diagnostic_with_kill(
             "self-test", lambda k: run_selftest(selftest_stage, kill=k)
         )
+
+    if real_workflow:
+        blocked = _require_interactive_desktop(test_mode=test_mode)
+        if blocked is not None:
+            return blocked
 
     if mode == "real":
         from core.dpi import make_dpi_aware
