@@ -231,6 +231,45 @@ def _check_display_and_dpi() -> tuple[dict[str, Any], dict[str, Any]]:
     return dpi_result, mon_result
 
 
+def _check_screenshot_capture() -> dict[str, Any]:
+    """Verify desktop screenshot capture works end-to-end and report captured size or real error."""
+    import io
+    from PIL import Image
+    from core.desktop_tools import DesktopTools
+    from core.dpi import make_dpi_aware
+    from core.killswitch import is_failsafe
+    from core.selftest import diagnose_screenshot_exception
+
+    try:
+        make_dpi_aware()
+        png = DesktopTools().screenshot_png()
+        img = Image.open(io.BytesIO(png)).convert("L")
+        lo, hi = img.getextrema()
+        if hi - lo < 5:
+            return {
+                "name": "Screenshot Capture",
+                "status": "FAIL",
+                "detail": f"{img.size[0]}x{img.size[1]} image is a flat colour",
+                "fix_hint": "Screen may be locked or capture blocked; run from an unlocked local desktop.",
+            }
+        return {
+            "name": "Screenshot Capture",
+            "status": "PASS",
+            "detail": f"{img.size[0]}x{img.size[1]} PNG captured",
+            "fix_hint": None,
+        }
+    except Exception as exc:
+        if is_failsafe(exc):
+            raise
+        detail, hint = diagnose_screenshot_exception(exc)
+        return {
+            "name": "Screenshot Capture",
+            "status": "FAIL",
+            "detail": detail,
+            "fix_hint": hint,
+        }
+
+
 def _check_chrome() -> dict[str, Any]:
     candidates = [
         shutil.which("chrome"),
@@ -547,6 +586,7 @@ def run_doctor(project_dir: str, verification_dir: str = "verification") -> tupl
     dpi_res, mon_res = _check_display_and_dpi()
     checks.append(dpi_res)
     checks.append(mon_res)
+    checks.append(_check_screenshot_capture())
 
     checks.append(_check_chrome())
     checks.append(_check_graphify())

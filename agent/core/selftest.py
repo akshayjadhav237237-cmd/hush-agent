@@ -98,6 +98,51 @@ def check_clipboard() -> Result:
         return Result("clipboard", FAIL, redact(str(exc), limit=200), "pip install pyperclip")
 
 
+def diagnose_screenshot_exception(exc: BaseException) -> tuple[str, str]:
+    """Return a redacted exception detail string and exception-specific fix hint."""
+    raw = str(exc).strip()
+    exc_name = type(exc).__name__
+    raw_detail = f"{exc_name}: {raw}" if raw else exc_name
+    detail = redact(raw_detail, limit=200)
+    low = raw.lower()
+
+    if isinstance(exc, ImportError):
+        hint = "Install missing screenshot packages: pip install pyautogui pillow"
+    elif isinstance(exc, (AttributeError, TypeError)):
+        hint = (
+            "Pillow/pyscreeze version mismatch. Reinstall pinned dependencies: "
+            "pip install -r requirements.txt"
+        )
+    elif isinstance(exc, PermissionError):
+        hint = (
+            "Screen capture permission denied. Allow desktop/screen capture access "
+            "and run from an unlocked interactive session."
+        )
+    elif isinstance(exc, OSError):
+        if any(tok in low for tok in ("screen grab failed", "grabscreen", "display", "xcb", "xlib")):
+            hint = (
+                "No active interactive desktop session (locked screen, UAC prompt, "
+                "disconnected RDP, or isolated sandbox session). Run from an unlocked "
+                "local Windows desktop."
+            )
+        else:
+            hint = (
+                "Desktop screen capture OS error; ensure an unlocked interactive "
+                "display session is active."
+            )
+    elif isinstance(exc, RuntimeError) and "pyautogui" in low:
+        hint = (
+            "Install pyautogui and Pillow (pip install -r requirements.txt) and "
+            "run in an active desktop session."
+        )
+    else:
+        hint = (
+            "Screen capture failed unexpectedly; inspect the error above and run "
+            "from an unlocked local desktop."
+        )
+    return detail, redact(hint, limit=200)
+
+
 def check_screenshot(kill: Optional[Any] = None) -> Result:
     if is_killed(kill):
         return Result("screenshot", FAIL, "aborted by kill switch")
@@ -117,7 +162,8 @@ def check_screenshot(kill: Optional[Any] = None) -> Result:
     except Exception as exc:
         if is_failsafe(exc):
             raise
-        return Result("screenshot", FAIL, redact(str(exc), limit=200), "Check pyautogui and Pillow are installed.")
+        detail, hint = diagnose_screenshot_exception(exc)
+        return Result("screenshot", FAIL, detail, hint)
 
 
 def check_tools() -> list[Result]:

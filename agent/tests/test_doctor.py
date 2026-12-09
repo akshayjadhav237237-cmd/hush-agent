@@ -14,6 +14,7 @@ from core.doctor import (
     _check_gemini_api,
     _check_ntfy,
     _check_display_and_dpi,
+    _check_screenshot_capture,
     _check_chrome,
     _check_graphify,
     _check_clipboard,
@@ -72,5 +73,63 @@ def test_run_doctor_smoke(tmp_path: pytest.TempPathFactory) -> None:
     code, payload = run_doctor(project_dir=p, verification_dir=verification_dir)
     assert "checks" in payload
     assert len(payload["checks"]) >= 12
+    assert any(c["name"] == "Screenshot Capture" for c in payload["checks"])
     assert os.path.exists(verification_dir)
     assert len(os.listdir(verification_dir)) == 1
+
+
+def test_check_screenshot_capture_pass_flat_and_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Doctor _check_screenshot_capture matches selftest on pass, flat screen, and typed errors."""
+    import io
+    from PIL import Image, ImageDraw
+    import core.desktop_tools as dt_mod
+    import core.dpi as dpi_mod
+
+    monkeypatch.setattr(dpi_mod, "make_dpi_aware", lambda: "per-monitor DPI aware")
+
+    # 1. Pass case with real image dimensions
+    varied = Image.new("RGB", (120, 60), (0, 0, 0))
+    ImageDraw.Draw(varied).rectangle([5, 5, 110, 50], fill=(255, 255, 255))
+    buf_ok = io.BytesIO()
+    varied.save(buf_ok, format="PNG")
+
+    class FakeDeskOk:
+        def screenshot_png(self) -> bytes:
+            return buf_ok.getvalue()
+
+    monkeypatch.setattr(dt_mod, "DesktopTools", FakeDeskOk)
+    res_ok = _check_screenshot_capture()
+    assert res_ok["status"] == "PASS"
+    assert res_ok["detail"] == "120x60 PNG captured"
+    assert res_ok["fix_hint"] is None
+
+    # 2. Flat image failure
+    flat = Image.new("RGB", (120, 60), (64, 64, 64))
+    buf_flat = io.BytesIO()
+    flat.save(buf_flat, format="PNG")
+
+    class FakeDeskFlat:
+        def screenshot_png(self) -> bytes:
+            return buf_flat.getvalue()
+
+    monkeypatch.setattr(dt_mod, "DesktopTools", FakeDeskFlat)
+    res_flat = _check_screenshot_capture()
+    assert res_flat["status"] == "FAIL"
+    assert "flat colour" in res_flat["detail"]
+
+    # 3. OSError ("screen grab failed") surfaces redacted class/message + interactive desktop hint
+    fake_secret = "sk-" + "proj-" + "FakeDoctorSecret1234567890"
+
+    class FakeDeskErr:
+        def screenshot_png(self) -> bytes:
+            raise OSError(f"screen grab failed ({fake_secret})")
+
+    monkeypatch.setattr(dt_mod, "DesktopTools", FakeDeskErr)
+    res_err = _check_screenshot_capture()
+    assert res_err["status"] == "FAIL"
+    assert res_err["detail"].startswith("OSError: screen grab failed")
+    assert fake_secret not in res_err["detail"]
+    assert "[REDACTED]" in res_err["detail"]
+    assert "interactive desktop" in (res_err["fix_hint"] or "").lower()

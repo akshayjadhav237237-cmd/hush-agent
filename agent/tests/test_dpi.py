@@ -392,6 +392,71 @@ def test_selftest_check_screenshot_pass_and_flat(monkeypatch: pytest.MonkeyPatch
     assert "flat colour" in res_flat.detail
 
 
+def test_selftest_check_screenshot_surfaces_redacted_exception_and_targeted_hints(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+) -> None:
+    """check_screenshot() surfaces exception class/message, redacts secrets, saves JSON, and varies hint by type."""
+    import json
+    import core.desktop_tools as dt_mod
+    import core.dpi as dpi_mod
+    import core.selftest as st
+
+    monkeypatch.setattr(dpi_mod, "make_dpi_aware", lambda: "per-monitor DPI aware")
+    fake_secret = "AIza" + "SyFakeSecretToken_0123456789012345"
+
+    def _run_with_exc(exc: BaseException) -> st.Result:
+        class FakeDeskErr:
+            def __init__(self, kill=None) -> None:
+                pass
+
+            def screenshot_png(self) -> bytes:
+                raise exc
+
+        monkeypatch.setattr(dt_mod, "DesktopTools", FakeDeskErr)
+        return st.check_screenshot()
+
+    # 1. OSError ("screen grab failed") with accidental secret -> redacted + inactive-desktop hint
+    res_os = _run_with_exc(OSError(f"screen grab failed near {fake_secret}"))
+    assert res_os.status == st.FAIL
+    assert res_os.detail.startswith("OSError: screen grab failed")
+    assert fake_secret not in res_os.detail
+    assert "[REDACTED]" in res_os.detail
+    assert "interactive desktop" in res_os.hint.lower()
+
+    # Verify selftest_{stamp}.json captures the same redacted detail and hint.
+    monkeypatch.setattr(st, "check_display", lambda: st.Result("display", st.PASS, "ok"))
+    monkeypatch.setattr(st, "check_clipboard", lambda: st.Result("clipboard", st.PASS, "ok"))
+    monkeypatch.setattr(st, "check_tools", lambda: [st.Result("chrome installed", st.PASS, "ok")])
+    monkeypatch.setattr(st, "check_api_key", lambda: st.Result("GEMINI_API_KEY", st.PASS, "ok"))
+    code = st.run_selftest("basic", out_dir=str(tmp_path))
+    assert code == 1
+    files = [f for f in os.listdir(tmp_path) if f.startswith("selftest_") and f.endswith(".json")]
+    assert len(files) == 1
+    saved = json.loads((tmp_path / files[0]).read_text(encoding="utf-8"))
+    shot_entry = next(r for r in saved["results"] if r["name"] == "screenshot")
+    assert shot_entry["status"] == "FAIL"
+    assert shot_entry["detail"].startswith("OSError: screen grab failed")
+    assert fake_secret not in json.dumps(saved)
+
+    # 2. ImportError -> missing package hint
+    res_imp = _run_with_exc(ImportError("No module named 'pyscreeze'"))
+    assert res_imp.status == st.FAIL
+    assert "ImportError: No module named 'pyscreeze'" in res_imp.detail
+    assert "pip install pyautogui pillow" in res_imp.hint
+
+    # 3. AttributeError / TypeError -> Pillow/pyscreeze version mismatch hint
+    res_attr = _run_with_exc(AttributeError("module 'PIL.ImageGrab' has no attribute 'grab'"))
+    assert res_attr.status == st.FAIL
+    assert "AttributeError:" in res_attr.detail
+    assert "version mismatch" in res_attr.hint.lower()
+
+    # 4. RuntimeError("pyautogui unavailable") -> install/session hint
+    res_rt = _run_with_exc(RuntimeError("pyautogui is not available"))
+    assert res_rt.status == st.FAIL
+    assert "RuntimeError: pyautogui is not available" in res_rt.detail
+    assert "pip install -r requirements.txt" in res_rt.hint
+
+
 def test_selftest_check_tools(monkeypatch: pytest.MonkeyPatch) -> None:
     """check_tools() reports PASS/FAIL for chrome, antigravity, and graphify."""
     import core.antigravity_driver as ag_mod
