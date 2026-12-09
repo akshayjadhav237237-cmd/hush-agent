@@ -307,3 +307,105 @@ def test_save_artifact_requires_wait_done_and_rejects_short_or_prompt_echo(tmp_p
     driver._awaiting_reply["claude"] = False
     with pytest.raises(RuntimeError, match="too short"):
         driver.get_reply("claude", str(run_dir), "research_report")
+
+
+def test_loop_breaker_exempts_alternating_screenshot_wait_during_deep_research(tmp_path) -> None:
+    """Alternating ['screenshot','wait'] polling during Deep Research must not trip loop_breaker at 4 steps."""
+    from core.audit import AuditLog
+    from core.checkpoint import RunState
+    from core.constants import EXIT_OK
+    from core.loop import run_loop
+    from core.types import RunContext
+
+    run_dir = tmp_path / "runs" / "20261209-182000"
+    run_dir.mkdir(parents=True)
+    proj_dir = tmp_path / "proj"
+    proj_dir.mkdir(parents=True)
+    audit = AuditLog(str(run_dir), "20261209-182000", mode="real")
+
+    def _call(name: str, args: dict[str, Any]) -> Any:
+        fc = MagicMock()
+        fc.name = name
+        fc.args = args
+        p = MagicMock(text=None, function_call=fc)
+        return MagicMock(parts=[p])
+
+    # 6 alternating screenshot <-> wait pairs (12 steps!) during Deep Research, then finish
+    turns: list[Any] = []
+    for _ in range(6):
+        turns.append(_call("screenshot", {}))
+        turns.append(_call("wait", {"seconds": 10}))
+    turns.append(_call("finish", {"summary": "Deep Research completed smoothly"}))
+
+    model = MagicMock()
+    model.generate.side_effect = turns
+    kill = MagicMock()
+    kill.is_set.return_value = False
+    notifier = MagicMock()
+    notifier.ask_human = MagicMock()
+
+    import io
+    from PIL import Image
+    from core.loopbreaker import LoopBreaker
+
+    img = Image.new("RGB", (16, 16), color=(120, 120, 120))
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    desktop = MagicMock()
+    desktop.screenshot_png.return_value = buf.getvalue()
+    breaker = LoopBreaker()
+
+    browser = MagicMock()
+    browser._active_mode = {"gemini": "deep research"}
+    browser._awaiting_reply = {"gemini": True}
+
+    ctx = RunContext(
+        run_id="20261209-182000",
+        run_dir=str(run_dir),
+        project_dir=str(proj_dir),
+        mode="real",
+        audit=audit,
+        kill=kill,
+        breaker=breaker,
+        notifier=notifier,
+        switcher=None,
+        state=RunState(run_id="20261209-182000", idea="deep wait", phase="research", step=0),
+        max_steps=20,
+        browser=browser,
+    )
+    registry = {
+        "wait": lambda seconds=10: f"Waited {seconds}s",
+        "finish": lambda summary="": f"FINISHED: {summary}",
+    }
+    assert run_loop(ctx, desktop, registry, model, "Start deep research") == EXIT_OK
+    notifier.ask_human.assert_not_called()
+
+    # Outside long-wait stages, alternating action tools STILL trip loop_breaker at 4 steps
+    ctx2 = RunContext(
+        run_id="20261209-182001",
+        run_dir=str(run_dir),
+        project_dir=str(proj_dir),
+        mode="demo",
+        audit=audit,
+        kill=kill,
+        breaker=breaker,
+        notifier=MagicMock(ask_human=MagicMock(return_value="Human replied: stop clicking")),
+        switcher=None,
+        state=RunState(run_id="20261209-182001", idea="stuck click", phase="done", step=0),
+        max_steps=10,
+    )
+    model2 = MagicMock()
+    model2.generate.side_effect = [
+        _call("click", {"x": 10, "y": 10}),
+        _call("paste_text", {"text": "abc"}),
+        _call("click", {"x": 10, "y": 10}),
+        _call("paste_text", {"text": "abc"}),
+        _call("finish", {"summary": "done"}),
+    ]
+    reg2 = {
+        "click": lambda x=0, y=0: "clicked",
+        "paste_text": lambda text="": "pasted",
+        "finish": lambda summary="": f"FINISHED: {summary}",
+    }
+    assert run_loop(ctx2, desktop, reg2, model2, "Stuck loop") == EXIT_OK
+    ctx2.notifier.ask_human.assert_called_once()

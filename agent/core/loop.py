@@ -28,6 +28,37 @@ if TYPE_CHECKING:
     from core.types import Desktop, RunContext, ToolFunc
 
 CONTINUE_NUDGE: str = "Please continue with a tool call or call finish."
+_PASSIVE_WAIT_TOOLS: frozenset[str] = frozenset({
+    "screenshot",
+    "wait",
+    "browser_wait_done",
+    "antigravity_wait_done",
+})
+
+
+def _is_long_wait_stage_active(
+    ctx: RunContext,
+    tool_history: list[tuple[str, str]],
+) -> bool:
+    """Return True when the run is in a long-wait stage such as Gemini Deep Research or build wait."""
+    browser = getattr(ctx, "browser", None)
+    active_modes = getattr(browser, "_active_mode", None)
+    awaiting = getattr(browser, "_awaiting_reply", None)
+    if isinstance(active_modes, dict) and any(
+        isinstance(m, str) and "deep" in m.lower() for m in active_modes.values()
+    ):
+        return True
+    if isinstance(awaiting, dict) and any(bool(v) for v in awaiting.values()):
+        return True
+    state_phase = getattr(getattr(ctx, "state", None), "phase", None)
+    if state_phase in ("research", "build"):
+        return True
+    for t_name, t_args in reversed(tool_history):
+        if t_name == "browser_select_mode" and "deep" in t_args.lower():
+            return True
+        if t_name in ("browser_get_reply", "save_artifact") and "research_report" in t_args.lower():
+            return False
+    return False
 
 DETERMINISTIC_TOOL_ERRORS = (
     ValueError,
@@ -446,18 +477,34 @@ def run_loop(
                 if len(tool_history) > 60:
                     tool_history = tool_history[-60:]
 
+                wait_limit = max(3, int(getattr(ctx.breaker, "wait_threshold", 15)))
                 seq_reason = None
                 for period in (1, 2, 3):
-                    min_steps = period * (3 if period == 1 else 2)
-                    if len(tool_history) >= min_steps:
-                        recent = tool_history[-min_steps:]
-                        pattern = recent[:period]
-                        if recent == pattern * (len(recent) // period):
+                    base_reps = 3 if period == 1 else 2
+                    min_steps = period * base_reps
+                    if len(tool_history) < min_steps:
+                        continue
+                    recent_base = tool_history[-min_steps:]
+                    pattern = recent_base[:period]
+                    if all(item[0] in _PASSIVE_WAIT_TOOLS for item in pattern):
+                        if _is_long_wait_stage_active(ctx, tool_history):
+                            continue
+                        wait_steps = period * max(base_reps, wait_limit)
+                        if len(tool_history) < wait_steps:
+                            continue
+                        recent_wait = tool_history[-wait_steps:]
+                        if recent_wait == pattern * (len(recent_wait) // period):
                             seq_reason = (
-                                f"Alternating/repeating non-screenshot tool sequence detected "
+                                f"Alternating/repeating wait tool sequence detected after {wait_limit} cycles "
                                 f"(period {period}: {[p[0] for p in pattern]})."
                             )
                             break
+                    elif recent_base == pattern * (len(recent_base) // period):
+                        seq_reason = (
+                            f"Alternating/repeating non-screenshot tool sequence detected "
+                            f"(period {period}: {[p[0] for p in pattern]})."
+                        )
+                        break
 
                 effective_reason = breaker_reason or seq_reason
                 if effective_reason:
