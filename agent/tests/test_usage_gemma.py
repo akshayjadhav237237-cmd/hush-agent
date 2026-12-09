@@ -54,6 +54,7 @@ def test_full_usage_metadata_object() -> None:
         tools=[],
         client=fake_client,
         sleep=sleep_mock,
+        min_interval_seconds=0,
     )
 
     result = client.generate(["hello"])
@@ -75,6 +76,7 @@ def test_full_usage_metadata_dict() -> None:
         tools=[],
         client=fake_client,
         sleep=sleep_mock,
+        min_interval_seconds=0,
     )
 
     client.generate(["hello"])
@@ -95,6 +97,7 @@ def test_usage_metadata_none() -> None:
         tools=[],
         client=fake_client,
         sleep=sleep_mock,
+        min_interval_seconds=0,
     )
 
     client.generate(["hello"])
@@ -115,6 +118,7 @@ def test_usage_metadata_absent() -> None:
         tools=[],
         client=fake_client,
         sleep=sleep_mock,
+        min_interval_seconds=0,
     )
 
     client.generate(["hello"])
@@ -139,6 +143,7 @@ def test_usage_metadata_resets_on_subsequent_call() -> None:
         tools=[],
         client=fake_client,
         sleep=sleep_mock,
+        min_interval_seconds=0,
     )
 
     client.generate(["call 1"])
@@ -164,6 +169,7 @@ def test_usage_metadata_partial_prompt_only() -> None:
         tools=[],
         client=fake_client,
         sleep=sleep_mock,
+        min_interval_seconds=0,
     )
 
     client.generate(["hello"])
@@ -184,6 +190,7 @@ def test_usage_metadata_partial_prompt_only_dict() -> None:
         tools=[],
         client=fake_client,
         sleep=sleep_mock,
+        min_interval_seconds=0,
     )
 
     client.generate(["hello"])
@@ -206,6 +213,7 @@ def test_usage_metadata_partial_completion_only() -> None:
         tools=[],
         client=fake_client,
         sleep=sleep_mock,
+        min_interval_seconds=0,
     )
 
     client.generate(["hello"])

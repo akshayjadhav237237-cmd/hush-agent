@@ -90,6 +90,7 @@ def test_transient_errors_trigger_backoff_and_audit_log() -> None:
         sleep=sleep_mock,
         rand=lambda: 0.5,
         audit=audit_mock,
+        min_interval_seconds=0,
     )
 
     result = mc.generate(["test"])
@@ -124,6 +125,7 @@ def test_exhaustion_of_retries_raises_model_unavailable() -> None:
         sleep=sleep_mock,
         rand=lambda: 0.0,
         audit=audit_mock,
+        min_interval_seconds=0,
     )
 
     with pytest.raises(ModelUnavailable) as exc_info:
@@ -151,6 +153,7 @@ def test_empty_or_blocked_content_raises_and_retries() -> None:
         sleep=sleep_mock,
         rand=lambda: 0.0,
         audit=audit_mock,
+        min_interval_seconds=0,
     )
 
     with pytest.raises(ModelUnavailable) as exc_info:
@@ -180,6 +183,7 @@ def test_empty_response_recovers_on_retry() -> None:
         sleep=sleep_mock,
         rand=lambda: 0.0,
         audit=audit_mock,
+        min_interval_seconds=0,
     )
 
     result = mc.generate(["test"])

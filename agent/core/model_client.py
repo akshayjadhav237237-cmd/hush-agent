@@ -11,6 +11,24 @@ class ModelUnavailable(Exception):
     """Raised when model generation fails after exhausting backoff retries."""
 
 
+DEFAULT_MODEL_MIN_INTERVAL_SECONDS: float = 4.0
+
+
+def resolve_model_min_interval(override: Optional[float] = None) -> float:
+    """Resolve minimum seconds between model API calls (default 4.0s; 0 disables)."""
+    if override is not None:
+        return max(0.0, float(override))
+    raw = os.getenv("HUSH_MODEL_MIN_INTERVAL", "").strip()
+    if raw:
+        try:
+            val = float(raw)
+            if val >= 0.0:
+                return val
+        except ValueError:
+            pass
+    return DEFAULT_MODEL_MIN_INTERVAL_SECONDS
+
+
 def extract_usage(resp: Any) -> Optional[dict[str, int]]:
     """Safely extract token usage metadata from GenAI response."""
     try:
@@ -76,6 +94,8 @@ class ModelClient:
         sleep: Callable[[float], None] = time.sleep,
         rand: Callable[[], float] = random.random,
         audit: Optional[Any] = None,
+        clock: Optional[Callable[[], float]] = None,
+        min_interval_seconds: Optional[float] = None,
     ) -> None:
         """Initialize ModelClient with model name, tools, client, and retry settings."""
         if not model_name or not isinstance(model_name, str) or not model_name.strip():
@@ -86,6 +106,9 @@ class ModelClient:
         self.sleep = sleep
         self.rand = rand
         self.audit = audit
+        self.clock = clock if clock is not None else time.monotonic
+        self.min_interval_seconds = resolve_model_min_interval(min_interval_seconds)
+        self._last_call_at: Optional[float] = None
         self.last_usage: Optional[dict[str, int]] = None
         if client is None:
             if not os.getenv("GEMINI_API_KEY"):
@@ -108,6 +131,16 @@ class ModelClient:
             automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
         )
 
+    def _enforce_min_interval(self) -> None:
+        """Sleep only as needed so consecutive model calls stay spaced by min_interval_seconds."""
+        gap = self.min_interval_seconds
+        if gap > 0.0 and self._last_call_at is not None:
+            elapsed = self.clock() - self._last_call_at
+            wait_for = gap - elapsed
+            if wait_for > 0.0:
+                self.sleep(wait_for)
+        self._last_call_at = self.clock()
+
     def generate(self, contents: list[Any]) -> Any:
         """Generate content from Gemini model with backoff retries and audit logging."""
         from core.retry import extract_content, with_backoff
@@ -116,6 +149,7 @@ class ModelClient:
 
         def _call_for_model(m_name: str) -> tuple[Any, Any]:
             def _call() -> tuple[Any, Any]:
+                self._enforce_min_interval()
                 resp = self.client.models.generate_content(
                     model=m_name,
                     contents=contents,
