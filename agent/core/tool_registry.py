@@ -49,7 +49,75 @@ def build_registry(ctx: RunContext, desktop: Desktop) -> dict[str, ToolFunc]:
 
     # 5. Artifact persistence and transfer
     def _save_artifact(name: str) -> str:
+        from core.artifacts import (
+            MIN_REPLY_ARTIFACT_CHARS,
+            is_reply_artifact,
+            validate_reply_artifact,
+        )
+
         content = desktop.clipboard_full()
+        if is_reply_artifact(name):
+            if getattr(desktop, "pending_reply_wait", False):
+                if ctx.audit:
+                    ctx.audit.log(
+                        "artifact_rejected",
+                        artifact=name,
+                        chars=len(content.strip()),
+                        reason="wait_done_not_completed_after_paste",
+                    )
+                return (
+                    f"ERROR: Wait for the reply to finish (call wait or browser_wait_done) "
+                    f"before saving reply artifact '{name}'."
+                )
+            browser_obj = getattr(ctx, "browser", None)
+            awaiting_map = getattr(browser_obj, "_awaiting_reply", None)
+            completed_map = getattr(browser_obj, "_completed_wait", None)
+            if isinstance(awaiting_map, dict) and isinstance(completed_map, dict):
+                pending_apps = [
+                    k for k, awaiting in awaiting_map.items() if awaiting and not completed_map.get(k)
+                ]
+                if pending_apps:
+                    if ctx.audit:
+                        ctx.audit.log(
+                            "artifact_rejected",
+                            artifact=name,
+                            chars=len(content.strip()),
+                            reason=f"browser_wait_done_pending:{','.join(pending_apps)}",
+                        )
+                    return (
+                        f"ERROR: Call browser_wait_done(app='{pending_apps[0]}') "
+                        f"before saving reply artifact '{name}'."
+                    )
+            sent_prompts: list[str] = []
+            last_pasted = getattr(desktop, "last_pasted_text", None)
+            if isinstance(last_pasted, str) and last_pasted.strip():
+                sent_prompts.append(last_pasted)
+            last_prompt_map = getattr(browser_obj, "_last_prompt", None)
+            if isinstance(last_prompt_map, dict):
+                sent_prompts.extend(
+                    p for p in last_prompt_map.values() if isinstance(p, str) and p.strip()
+                )
+            strict_min = (
+                MIN_REPLY_ARTIFACT_CHARS
+                if (getattr(ctx, "mode", "demo") == "real" and hasattr(desktop, "pyautogui"))
+                else 0
+            )
+            err = validate_reply_artifact(
+                ctx.run_dir,
+                name,
+                content,
+                sent_prompts=sent_prompts,
+                min_chars=strict_min,
+            )
+            if err:
+                if ctx.audit:
+                    ctx.audit.log(
+                        "artifact_rejected",
+                        artifact=name,
+                        chars=len(content.strip()),
+                        reason=redact(err, limit=200),
+                    )
+                return err
         return save_artifact(ctx.run_dir, name, content)
 
     def _paste_artifact(name: str, press_enter: bool = False) -> str:
@@ -133,6 +201,8 @@ def build_registry(ctx: RunContext, desktop: Desktop) -> dict[str, ToolFunc]:
 
         def _browser_wait_done(app: str, timeout_seconds: Optional[int] = None) -> str:
             done = browser_inst.wait_done(app, timeout_seconds=timeout_seconds)
+            if done and hasattr(desktop, "pending_reply_wait"):
+                desktop.pending_reply_wait = False
             return "Generation completed." if done else "Timed out waiting for completion."
 
         def _browser_get_reply(app: str, artifact_name: str) -> str:

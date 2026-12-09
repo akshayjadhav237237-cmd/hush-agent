@@ -89,6 +89,7 @@ class BrowserDriver:
         self._active_mode: dict[str, str] = {}
         self._awaiting_reply: dict[str, bool] = {}
         self._completed_wait: dict[str, bool] = {}
+        self._last_prompt: dict[str, str] = {}
         self._last_matched_selector: Optional[str] = None
         if process_tracker is not None:
             self._tracker = process_tracker
@@ -587,6 +588,7 @@ class BrowserDriver:
         self._baseline_count[app_key] = base_count
         self._awaiting_reply[app_key] = True
         self._completed_wait[app_key] = False
+        self._last_prompt[app_key] = prompt
 
         prompt_box = self._locate_target_with_retry(
             page,
@@ -786,11 +788,26 @@ class BrowserDriver:
             return reply.strip().lower() in ("y", "yes")
         return False
 
-    def get_reply(self, app: str, run_dir: str, artifact_name: str) -> tuple[str, str]:
-        """Extract latest response text, store full reply as artifact, and log redacted preview."""
+    def get_reply(
+        self,
+        app: str,
+        run_dir: str,
+        artifact_name: str,
+        *,
+        min_chars: Optional[int] = None,
+    ) -> tuple[str, str]:
+        """Extract latest response text, validate completion/length/echo, store full reply, and log redacted preview."""
+        from core.artifacts import MIN_REPLY_ARTIFACT_CHARS, validate_reply_artifact
+
         check_failsafe(self._pyautogui())
+        app_key = app.lower()
+        if self._awaiting_reply.get(app_key) and not self._completed_wait.get(app_key):
+            raise RuntimeError(
+                f"Cannot retrieve reply from {app} before browser_wait_done completes. "
+                f"Call browser_wait_done(app='{app}') first."
+            )
         page = self.navigate_app(app)
-        app_cfg = self.selectors.get(app.lower(), {})
+        app_cfg = self.selectors.get(app_key, {})
 
         reply_text = ""
         for sel in app_cfg.get("reply_text", []):
@@ -806,6 +823,26 @@ class BrowserDriver:
 
         if not reply_text:
             raise RuntimeError(f"No reply text found in {app} window.")
+
+        sent_list = [self._last_prompt[app_key]] if app_key in self._last_prompt else []
+        eff_min = MIN_REPLY_ARTIFACT_CHARS if min_chars is None else max(0, int(min_chars))
+        err = validate_reply_artifact(
+            run_dir,
+            artifact_name,
+            reply_text,
+            sent_prompts=sent_list,
+            min_chars=eff_min,
+        )
+        if err:
+            if self.audit:
+                self.audit.log(
+                    "artifact_rejected",
+                    app=app,
+                    artifact=artifact_name,
+                    chars=len(reply_text.strip()),
+                    reason=redact(err, limit=200),
+                )
+            raise RuntimeError(err)
 
         art_path = save_artifact(run_dir, artifact_name, reply_text)
         if self.audit:

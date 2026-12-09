@@ -172,6 +172,7 @@ class DesktopTools:
         self._shot_size: Optional[tuple[int, int]] = None
         self.last_paste_meta: Optional[dict[str, Any]] = None
         self.last_pasted_text: Optional[str] = None
+        self.pending_reply_wait: bool = False
 
     def clipboard_full(self) -> str:
         """Return complete unfiltered clipboard content."""
@@ -222,6 +223,7 @@ class DesktopTools:
             return f"Aborted pasting {len(text)} characters (kill switch triggered)."
         if press_enter:
             self.pyautogui.press("enter")
+            self.pending_reply_wait = True
         self.last_paste_meta = {
             "sent_len": len(text),
             "clipboard_len": clipboard_len if clipboard_len is not None else len(text),
@@ -391,6 +393,7 @@ class DesktopTools:
         """Sleep for specified seconds capped at MAX_WAIT_SECONDS in responsive chunks (A-008)."""
         duration = max(0, min(int(seconds), MAX_WAIT_SECONDS))
         elapsed, _ = self._sleep_chunked(duration, kill=kill, chunk_seconds=0.5)
+        self.pending_reply_wait = False
         return f"Waited {int(elapsed)}s"
 
     def funcs(self) -> dict[str, ToolFunc]:

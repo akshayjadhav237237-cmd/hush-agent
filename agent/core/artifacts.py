@@ -8,6 +8,67 @@ ARTIFACT_NAME_PATTERN: re.Pattern[str] = re.compile(
     r"^(research_prompt|research_report|claude_bootstrap|build_prompt_[1-9]|build_report_[1-9])$"
 )
 MAX_ARTIFACT_CHARS: int = 200_000
+MIN_REPLY_ARTIFACT_CHARS: int = 120
+
+
+def is_reply_artifact(name: str) -> bool:
+    """Return True if *name* stores an LLM-generated research/build reply artifact."""
+    if not is_valid_artifact_name(name):
+        return False
+    return name in ("research_prompt", "research_report") or name.startswith("build_prompt_")
+
+
+def validate_reply_artifact(
+    run_dir: str,
+    name: str,
+    text: str,
+    *,
+    sent_prompts: Optional[list[str]] = None,
+    min_chars: int = MIN_REPLY_ARTIFACT_CHARS,
+) -> Optional[str]:
+    """Return an ERROR message if a reply artifact is empty, a prompt echo, or too short."""
+    if not is_reply_artifact(name):
+        return None
+    body = (text or "").strip()
+    if not body:
+        return f"ERROR: Cannot save empty content to reply artifact '{name}'."
+
+    upper = body.upper()
+    if upper.startswith("NEEDS_HUMAN") or (name.startswith("build_prompt_") and body == "DONE"):
+        return None
+
+    refs: list[str] = []
+    if sent_prompts:
+        refs.extend(p for p in sent_prompts if isinstance(p, str) and p.strip())
+    for ref_name in ("claude_bootstrap", "research_prompt", "build_prompt_1"):
+        if ref_name == name:
+            continue
+        prior = load_artifact(run_dir, ref_name)
+        if prior and prior.strip():
+            refs.append(prior)
+
+    norm_body = " ".join(body.split())
+    for ref in refs:
+        norm_ref = " ".join(ref.split())
+        if not norm_ref:
+            continue
+        if norm_body == norm_ref:
+            return (
+                f"ERROR: Refusing to save prompt echo to '{name}'. "
+                "Wait for the model's new reply before saving."
+            )
+        if len(norm_body) >= 20 and (norm_ref.startswith(norm_body) or norm_body in norm_ref):
+            return (
+                f"ERROR: Refusing to save prompt excerpt/echo ({len(body)} chars) to '{name}'. "
+                "Wait for generation to finish and copy the reply instead of the prompt."
+            )
+
+    if min_chars > 0 and len(body) < min_chars:
+        return (
+            f"ERROR: Reply for '{name}' is too short ({len(body)} chars < {min_chars} minimum); "
+            "wait for generation to complete before saving."
+        )
+    return None
 
 
 def is_valid_artifact_name(name: str) -> bool:

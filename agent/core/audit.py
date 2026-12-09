@@ -63,6 +63,7 @@ EVENTS: frozenset[str] = frozenset({
     "finish",
     "max_steps",
     "kill_switch_unavailable",
+    "artifact_rejected",
 })
 
 SUPPRESSED_TOOLS: frozenset[str] = frozenset({

@@ -190,3 +190,120 @@ def test_browser_send_prompt_verifies_landed_text_and_rejects_truncation(tmp_pat
     with pytest.raises(RuntimeError, match="Prompt text verification failed"):
         driver.send_prompt("claude", payload)
     assert len(send_clicks) == 1  # Send must NOT be clicked on truncated prompt
+
+
+def test_save_artifact_requires_wait_done_and_rejects_short_or_prompt_echo(tmp_path) -> None:
+    """save_artifact & BrowserDriver.get_reply reject saving before wait_done, <120 chars, or prompt echoes."""
+    from core.artifacts import load_artifact, save_artifact
+    from core.audit import AuditLog
+    from core.browser_driver import BrowserDriver
+    from core.checkpoint import RunState
+    from core.desktop_tools import DesktopTools
+    from core.loopbreaker import LoopBreaker
+    from core.tool_registry import build_registry
+    from core.types import RunContext
+
+    run_dir = tmp_path / "runs" / "20261209-181000"
+    run_dir.mkdir(parents=True)
+    proj_dir = tmp_path / "proj"
+    proj_dir.mkdir(parents=True)
+    bootstrap_prompt = (
+        "Please analyze the architecture requirements for our offline desktop kanban board application "
+        "including persistence, offline-first sync, keyboard shortcuts, and unit tests. Respond in detail."
+    )
+    save_artifact(str(run_dir), "claude_bootstrap", bootstrap_prompt)
+
+    clipboard_state = {"val": ""}
+
+    class FakeClip:
+        def copy(self, s: str) -> None:
+            clipboard_state["val"] = s
+
+        def paste(self) -> str:
+            return clipboard_state["val"]
+
+    dt = DesktopTools(pyautogui=MagicMock(), pyperclip=FakeClip(), sleep=lambda _s: None)
+    audit = AuditLog(str(run_dir), "20261209-181000", mode="real", log_text=False)
+    kill = MagicMock()
+    kill.is_set.return_value = False
+    ctx = RunContext(
+        run_id="20261209-181000",
+        run_dir=str(run_dir),
+        project_dir=str(proj_dir),
+        mode="real",
+        audit=audit,
+        kill=kill,
+        breaker=LoopBreaker(),
+        notifier=MagicMock(),
+        switcher=None,
+        state=RunState(run_id="20261209-181000", idea="test", step=0),
+        max_steps=5,
+    )
+    reg = build_registry(ctx, dt)
+
+    # 1. Paste prompt with Enter, then try to save 90 chars before calling wait -> rejected
+    dt.paste_text("Generate a comprehensive deep research brief on offline kanban boards.", press_enter=True)
+    clipboard_state["val"] = "X" * 90
+    res_before_wait = reg["save_artifact"](name="research_prompt")
+    assert res_before_wait.startswith("ERROR:")
+    assert "wait" in res_before_wait.lower()
+    assert load_artifact(str(run_dir), "research_prompt") is None
+
+    # 2. After waiting, 90 chars is STILL rejected as too short (< 120 min)
+    dt.wait(1)
+    res_short = reg["save_artifact"](name="research_prompt")
+    assert res_short.startswith("ERROR:")
+    assert "90 chars" in res_short
+    assert load_artifact(str(run_dir), "research_prompt") is None
+
+    # 3. Saving the sent prompt echo (>= 120 chars!) is STILL rejected
+    clipboard_state["val"] = bootstrap_prompt
+    res_echo = reg["save_artifact"](name="research_prompt")
+    assert res_echo.startswith("ERROR:")
+    assert "echo" in res_echo.lower()
+    assert load_artifact(str(run_dir), "research_prompt") is None
+
+    # 4. Valid finished reply >= 120 chars and not an echo saves cleanly
+    good_reply = "Research Goal: Design a local-first SQLite kanban board with deterministic state recovery. " * 2
+    clipboard_state["val"] = good_reply
+    res_ok = reg["save_artifact"](name="research_prompt")
+    assert res_ok.startswith("Saved research_prompt")
+    assert load_artifact(str(run_dir), "research_prompt") == good_reply
+
+    # 5. BrowserDriver.get_reply enforces wait_done after send_prompt and rejects 90-char partial replies
+    driver = BrowserDriver(audit=audit, enforce_escalation=False, sleep=lambda _s: None)
+    driver.selectors = {
+        "claude": {
+            "url": "https://claude.ai/new",
+            "prompt_box": ["div.prompt"],
+            "send_button": [],
+            "reply_text": ["div.reply"],
+            "login_indicators": [],
+            "stop_control": [],
+        }
+    }
+    prompt_el = MagicMock()
+    prompt_el.count.return_value = 1
+    prompt_el.first = prompt_el
+    prompt_el.is_visible.return_value = True
+    prompt_el.is_enabled.return_value = True
+    prompt_el.input_value.return_value = bootstrap_prompt
+
+    reply_el = MagicMock()
+    reply_el.count.return_value = 1
+    reply_el.last = reply_el
+    reply_el.is_visible.return_value = True
+    reply_el.inner_text.return_value = "Partial 90 chars " + ("a" * 73)
+
+    page = MagicMock()
+    page.locator.side_effect = lambda sel: prompt_el if sel == "div.prompt" else reply_el
+    driver.navigate_app = MagicMock(return_value=page)
+
+    driver.send_prompt("claude", bootstrap_prompt)
+    with pytest.raises(RuntimeError, match="browser_wait_done"):
+        driver.get_reply("claude", str(run_dir), "research_report")
+
+    driver._completed_wait["claude"] = True
+    driver._awaiting_reply["claude"] = False
+    with pytest.raises(RuntimeError, match="too short"):
+        driver.get_reply("claude", str(run_dir), "research_report")
