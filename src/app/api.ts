@@ -1,5 +1,12 @@
 export type RunState = 'idle' | 'running' | 'finished' | 'stopped' | 'killed' | 'failsafe' | 'max_steps' | 'error';
 
+export interface InFlightTool {
+  seq: number;
+  tool: string;
+  stage: string | null;
+  ts?: string;
+}
+
 export interface Status {
   state: RunState;
   run_id: string | null;
@@ -8,6 +15,8 @@ export interface Status {
   idea: string | null;
   step: number;
   pipeline_phase: string | null;
+  current_stage?: string | null;
+  in_flight_tool?: InFlightTool | null;
   question: { seq: number; message: string } | null;
   console: string[];
 }
@@ -46,6 +55,31 @@ export interface Settings {
   use_pipeline: boolean;
 }
 
+export interface ScreenshotPayload {
+  enabled: boolean;
+  available: boolean;
+  run_id: string | null;
+  filename: string | null;
+  updated_at: string | null;
+  data_url: string | null;
+  notice: string;
+}
+
+export interface HealthCheckItem {
+  label: string;
+  name: string;
+  status: 'PASS' | 'WARN' | 'FAIL' | 'UNKNOWN';
+  detail: string;
+}
+
+export interface HealthSummary {
+  available: boolean;
+  timestamp: string | null;
+  overall: string;
+  file?: string | null;
+  checks: HealthCheckItem[];
+}
+
 export interface RunSummary {
   run_id: string;
   idea: string;
@@ -81,6 +115,8 @@ export const api = {
   start: (idea: string, resume?: string) => call<Status>('POST', '/api/runs', { idea, resume }),
   stop: () => call<Status>('POST', '/api/runs/stop'),
   answer: (text: string) => call<Status>('POST', '/api/runs/answer', { text }),
+  liveEvents: (after: number, runId?: string | null) =>
+    call<AuditEvent[]>('GET', runId ? `/api/events?after=${after}&run_id=${encodeURIComponent(runId)}` : `/api/events?after=${after}`),
   events: (id: string, after: number) => call<AuditEvent[]>('GET', `/api/runs/${id}/events?after=${after}`),
   runs: () => call<RunSummary[]>('GET', '/api/runs'),
   verify: (id: string) => call<{ ok: boolean; events: number; error: string | null }>('GET', `/api/runs/${id}/verify`),
@@ -90,5 +126,9 @@ export const api = {
   settings: () => call<{ settings: Settings; secrets: Record<string, boolean> }>('GET', '/api/settings'),
   saveSettings: (s: Settings) => call<{ settings: Settings }>('PUT', '/api/settings', s),
   saveSecrets: (s: Record<string, string>) => call<Record<string, boolean>>('PUT', '/api/secrets', s),
+  screenshot: (runId?: string | null) =>
+    call<ScreenshotPayload>('GET', runId ? `/api/screenshot?run_id=${encodeURIComponent(runId)}` : '/api/screenshot'),
+  toggleScreenshots: (enabled: boolean) => call<ScreenshotPayload>('POST', '/api/screenshot/toggle', { enabled }),
+  health: () => call<HealthSummary>('GET', '/api/health'),
   doctor: () => call<{ exit_code: number; output: string }>('POST', '/api/doctor'),
 };

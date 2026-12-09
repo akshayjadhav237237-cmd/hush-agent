@@ -1,13 +1,16 @@
 """Subprocess supervisor for a single Hush orchestrator run."""
 from __future__ import annotations
 
+import base64
 import collections
+import datetime
 import json
 import os
 import re
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from typing import Any, Callable, Optional
@@ -22,6 +25,16 @@ SETTINGS_PATH = os.path.join(AGENT_DIR, "config", "settings.json")
 SECRET_KEYS = ("GEMINI_API_KEY", "OPENAI_API_KEY", "NTFY_TOPIC")
 MIN_STEPS_LIMIT = 5
 MAX_STEPS_LIMIT = 200
+SCREENSHOT_PRIVACY_NOTICE = "Last saved run screenshot only (may contain private data)."
+VERIFICATION_DIR = os.path.join(os.path.dirname(AGENT_DIR), "verification")
+_DOCTOR_FILE_RE = re.compile(r"^doctor_[0-9]{8}_[0-9]{6}\.json$")
+_HEALTH_CHECK_SPECS: tuple[tuple[str, str], ...] = (
+    ("Interactive Desktop", "Interactive Desktop"),
+    ("Screenshot Capture", "Screenshot Capture"),
+    ("Kill Hotkey", "Emergency Kill Hotkey"),
+    ("Failsafe", "Mouse-Corner Hardware Failsafe"),
+    ("Gemini", "Gemini API Credentials"),
+)
 
 _EXTRA_SECRET_RE = re.compile(
     r"\b(?:sk-[a-zA-Z0-9_-]{16,}|gho_[a-zA-Z0-9]{20,}|xox[baprs]-[a-zA-Z0-9_-]{16,})\b"
@@ -68,6 +81,19 @@ def redact_text(text: str, secrets_map: Optional[dict[str, str]] = None) -> str:
     out = redact(out, limit=-1)
     out = _EXTRA_SECRET_RE.sub("[REDACTED]", out)
     return out
+
+
+def redact_value(val: Any, secrets_map: Optional[dict[str, str]] = None) -> Any:
+    """Recursively scrub secrets across dicts, lists, and strings in API responses."""
+    if isinstance(val, str):
+        return redact_text(val, secrets_map)
+    if isinstance(val, dict):
+        return {k: redact_value(v, secrets_map) for k, v in val.items()}
+    if isinstance(val, list):
+        return [redact_value(v, secrets_map) for v in val]
+    if isinstance(val, tuple):
+        return [redact_value(v, secrets_map) for v in val]
+    return val
 
 
 def _is_valid_steps(steps: Any) -> bool:
@@ -128,8 +154,13 @@ def save_settings(data: dict[str, Any]) -> dict[str, Any]:
     return clean
 
 
-def read_events(run_id: str, after: int = 0, limit: int = 500) -> list[dict[str, Any]]:
-    """Read audit entries with seq > after."""
+def read_events(
+    run_id: str,
+    after: int = 0,
+    limit: int = 500,
+    secrets_map: Optional[dict[str, str]] = None,
+) -> list[dict[str, Any]]:
+    """Read audit entries with seq > after and scrub secrets server-side."""
     if not RUN_ID_RE.match(run_id):
         return []
     path = os.path.join(RUNS_DIR, run_id, "audit.jsonl")
@@ -142,12 +173,73 @@ def read_events(run_id: str, after: int = 0, limit: int = 500) -> list[dict[str,
                 except ValueError:
                     continue
                 if isinstance(entry, dict) and entry.get("seq", 0) > after:
-                    out.append(entry)
+                    out.append(redact_value(entry, secrets_map))
                     if len(out) >= limit:
                         break
     except OSError:
         pass
     return out
+
+
+def _infer_stage_from_event(entry: dict[str, Any]) -> Optional[str]:
+    """Infer pipeline stage label from an audit event without modifying log format."""
+    ev_name = entry.get("event")
+    f = entry.get("fields", {})
+    if not isinstance(f, dict):
+        f = {}
+    explicit = f.get("stage") or f.get("pipeline_stage") or f.get("phase")
+    if isinstance(explicit, str) and explicit.strip():
+        return explicit.strip()
+    tool = str(f.get("tool", "") or "")
+    args = f.get("args", {})
+    args_str = json.dumps(args) if isinstance(args, (dict, list)) else str(args or "")
+    low = args_str.lower()
+    if ev_name == "finish":
+        return "done"
+    if tool in ("antigravity_open_workspace", "antigravity_send_artifact", "antigravity_wait_done", "snapshot_project"):
+        return "build"
+    if tool.startswith("graph_"):
+        return "graph_review"
+    if "deep_research" in low or "deep research" in low or (tool == "browser_select_mode" and "deep" in low):
+        return "deep_research"
+    if "research_prompt" in low or "claude_bootstrap" in low:
+        return "research_prompt"
+    if "research_report" in low or "build_prompt_1" in low:
+        return "build_spec" if ("build_prompt_1" in low or tool == "browser_send_artifact") else "deep_research"
+    if "build_prompt" in low or "build_report" in low:
+        return "graph_review"
+    return None
+
+
+def _summarize_live_activity(
+    events: list[dict[str, Any]],
+    running: bool,
+    fallback_phase: Optional[str],
+    secrets_map: Optional[dict[str, str]] = None,
+) -> tuple[Optional[str], Optional[dict[str, Any]]]:
+    """Derive current pipeline stage and any open in-flight tool call from audit events."""
+    stage = fallback_phase
+    pending_tool: Optional[dict[str, Any]] = None
+    for entry in events:
+        inferred = _infer_stage_from_event(entry)
+        if inferred:
+            stage = inferred
+        ev_name = entry.get("event")
+        fields = entry.get("fields", {})
+        if not isinstance(fields, dict):
+            fields = {}
+        if ev_name == "tool_call":
+            pending_tool = {
+                "seq": entry.get("seq"),
+                "tool": redact_text(str(fields.get("tool", "") or "unknown"), secrets_map),
+                "stage": stage,
+                "ts": entry.get("ts"),
+            }
+        elif ev_name in ("tool_result", "finish", "kill", "failsafe_abort", "gate_halt", "max_steps", "model_failure"):
+            pending_tool = None
+    if not running:
+        pending_tool = None
+    return stage, pending_tool
 
 
 def list_runs() -> list[dict[str, Any]]:
@@ -179,6 +271,129 @@ def list_runs() -> list[dict[str, Any]]:
     return runs
 
 
+def read_latest_screenshot_artifact(run_id: str) -> Optional[dict[str, Any]]:
+    """Read only the latest saved PNG artifact from disk without ever capturing a frame."""
+    if not RUN_ID_RE.match(run_id):
+        return None
+    run_dir = os.path.realpath(os.path.join(RUNS_DIR, run_id))
+    if not os.path.isdir(run_dir):
+        return None
+
+    candidates: list[str] = []
+    preferred = os.path.realpath(os.path.join(run_dir, "artifacts", "latest_screenshot.png"))
+    if os.path.isfile(preferred):
+        candidates.append(preferred)
+    for sub in ("artifacts", "screenshots", "shots"):
+        folder = os.path.realpath(os.path.join(run_dir, sub))
+        if not os.path.isdir(folder):
+            continue
+        try:
+            if os.path.commonpath([run_dir, folder]) != run_dir:
+                continue
+            for name in os.listdir(folder):
+                if name.lower().endswith(".png"):
+                    full = os.path.realpath(os.path.join(folder, name))
+                    if os.path.isfile(full) and os.path.commonpath([run_dir, full]) == run_dir:
+                        candidates.append(full)
+        except OSError:
+            continue
+
+    if not candidates:
+        return None
+
+    target = preferred if os.path.isfile(preferred) else max(candidates, key=lambda p: os.path.getmtime(p))
+    try:
+        with open(target, "rb") as f:
+            raw = f.read()
+        if not raw:
+            return None
+        mtime = datetime.datetime.fromtimestamp(
+            os.path.getmtime(target), tz=datetime.timezone.utc
+        ).astimezone().isoformat()
+        encoded = base64.b64encode(raw).decode("ascii")
+        return {
+            "filename": os.path.basename(target),
+            "updated_at": mtime,
+            "data_url": f"data:image/png;base64,{encoded}",
+        }
+    except OSError:
+        return None
+
+
+def read_latest_doctor_health(
+    verification_dir: Optional[str] = None,
+    secrets_map: Optional[dict[str, str]] = None,
+) -> dict[str, Any]:
+    """Read latest doctor_{stamp}.json summary and scrub details cleanly."""
+    vdir = verification_dir or VERIFICATION_DIR
+    chosen: Optional[str] = None
+    if os.path.isdir(vdir):
+        matches = sorted(
+            name for name in os.listdir(vdir) if _DOCTOR_FILE_RE.match(name)
+        )
+        if matches:
+            chosen = os.path.join(vdir, matches[-1])
+
+    if not chosen:
+        return {
+            "available": False,
+            "timestamp": None,
+            "overall": "UNKNOWN",
+            "file": None,
+            "checks": [
+                {"label": label, "name": prefix, "status": "UNKNOWN", "detail": "No doctor report yet."}
+                for label, prefix in _HEALTH_CHECK_SPECS
+            ],
+        }
+
+    try:
+        with open(chosen, "r", encoding="utf-8") as f:
+            payload = json.load(f)
+    except (OSError, ValueError):
+        return {
+            "available": False,
+            "timestamp": None,
+            "overall": "UNKNOWN",
+            "file": os.path.basename(chosen),
+            "checks": [
+                {"label": label, "name": prefix, "status": "UNKNOWN", "detail": "Could not read doctor report."}
+                for label, prefix in _HEALTH_CHECK_SPECS
+            ],
+        }
+
+    raw_checks = payload.get("checks", []) if isinstance(payload, dict) else []
+    summary_checks: list[dict[str, Any]] = []
+    for label, prefix in _HEALTH_CHECK_SPECS:
+        matched = next(
+            (
+                c
+                for c in raw_checks
+                if isinstance(c, dict) and str(c.get("name", "")).startswith(prefix)
+            ),
+            None,
+        )
+        status = str(matched.get("status", "UNKNOWN")) if matched else "UNKNOWN"
+        if status not in ("PASS", "WARN", "FAIL"):
+            status = "UNKNOWN"
+        detail = redact_text(str(matched.get("detail", "") or ""), secrets_map) if matched else "Not checked"
+        summary_checks.append(
+            {
+                "label": label,
+                "name": str(matched.get("name", prefix)) if matched else prefix,
+                "status": status,
+                "detail": detail,
+            }
+        )
+
+    return {
+        "available": True,
+        "timestamp": payload.get("timestamp") if isinstance(payload, dict) else None,
+        "overall": payload.get("overall", "UNKNOWN") if isinstance(payload, dict) else "UNKNOWN",
+        "file": os.path.basename(chosen),
+        "checks": summary_checks,
+    }
+
+
 class RunManager:
     """Owns at most one orchestrator subprocess."""
 
@@ -201,11 +416,59 @@ class RunManager:
         self._tracker_factory = tracker_factory
         self._tracker: Optional[ProcessTracker] = None
         self._entry_script = entry_script
+        self._log_path: Optional[str] = None
+        self._log_offset: int = 0
+        self._log_partial: str = ""
+        self.screenshots_enabled: Optional[bool] = None
+
+    def is_screenshots_enabled(self) -> bool:
+        """Screenshots default OFF; opt-in via HUSH_PANEL_SCREENSHOTS=1 or UI toggle."""
+        if self.screenshots_enabled is not None:
+            return bool(self.screenshots_enabled)
+        return os.getenv("HUSH_PANEL_SCREENSHOTS", "").strip() == "1"
+
+    def set_screenshots_enabled(self, enabled: bool) -> bool:
+        self.screenshots_enabled = bool(enabled)
+        return self.screenshots_enabled
+
+    def screenshot_payload(self, run_id: Optional[str] = None) -> dict[str, Any]:
+        """Return opt-in screenshot state and saved image payload (never captures new frames)."""
+        enabled = self.is_screenshots_enabled()
+        target_id = run_id if run_id is not None else self.active_or_latest_run_id()
+        if not enabled:
+            return {
+                "enabled": False,
+                "available": False,
+                "run_id": target_id,
+                "filename": None,
+                "updated_at": None,
+                "data_url": None,
+                "notice": SCREENSHOT_PRIVACY_NOTICE,
+            }
+        art = read_latest_screenshot_artifact(target_id) if target_id else None
+        return {
+            "enabled": True,
+            "available": art is not None,
+            "run_id": target_id,
+            "filename": art["filename"] if art else None,
+            "updated_at": art["updated_at"] if art else None,
+            "data_url": art["data_url"] if art else None,
+            "notice": SCREENSHOT_PRIVACY_NOTICE,
+        }
 
     def _new_tracker(self) -> ProcessTracker:
         if self._tracker_factory is not None:
             return self._tracker_factory()
         return ProcessTracker(grace_seconds=0.0, register_atexit=False)
+
+    def active_or_latest_run_id(self) -> Optional[str]:
+        """Return active run ID, or latest recorded run ID if idle."""
+        with self._lock:
+            run_id = self._resolve_run_id()
+        if run_id:
+            return run_id
+        runs = list_runs()
+        return runs[0]["run_id"] if runs else None
 
     # -- helpers -----------------------------------------------------------
     def redact_text(self, text: str) -> str:
@@ -215,15 +478,46 @@ class RunManager:
     def _existing_runs(self) -> set[str]:
         return set(os.listdir(RUNS_DIR)) if os.path.isdir(RUNS_DIR) else set()
 
-    def _reader(self, proc: subprocess.Popen[str]) -> None:
-        assert proc.stdout is not None
+    def _drain_console_log(self, *, flush_partial: bool = False) -> None:
+        """Read any newly written console log lines synchronously into _console."""
+        with self._console_lock:
+            log_path = self._log_path
+            if not log_path:
+                return
+            try:
+                with open(log_path, "r", encoding="utf-8", errors="replace") as f:
+                    f.seek(self._log_offset)
+                    chunk = f.read()
+                    self._log_offset = f.tell()
+            except OSError:
+                chunk = ""
+            if chunk:
+                self._log_partial += chunk
+                while "\n" in self._log_partial:
+                    line, self._log_partial = self._log_partial.split("\n", 1)
+                    self._console.append(self.redact_text(line.rstrip("\r")))
+            if flush_partial and self._log_partial.strip():
+                self._console.append(self.redact_text(self._log_partial.rstrip("\r\n")))
+                self._log_partial = ""
+
+    def _reader(self, proc: subprocess.Popen[str], log_path: Optional[str] = None) -> None:
         try:
-            for line in proc.stdout:
-                clean_line = self.redact_text(line.rstrip("\r\n"))
-                with self._console_lock:
-                    self._console.append(clean_line)
+            if proc.stdout is not None:
+                for line in proc.stdout:
+                    clean_line = self.redact_text(line.rstrip("\r\n"))
+                    with self._console_lock:
+                        self._console.append(clean_line)
+            elif log_path:
+                while True:
+                    exited = proc.poll() is not None
+                    self._drain_console_log(flush_partial=exited)
+                    if exited:
+                        break
+                    time.sleep(0.05)
         finally:
             proc.wait()
+            if proc.stdout is None:
+                self._drain_console_log(flush_partial=True)
             if self._tracker is not None:
                 self._tracker.untrack(proc)
             if self._proc is proc:
@@ -289,29 +583,52 @@ class RunManager:
             self._answered_seq = 0
             self._stopped_by_user = False
             self._started_at = time.time()
-            kwargs: dict[str, Any] = {}
+            kwargs: dict[str, Any] = {"close_fds": True}
             if os.name == "nt":
                 kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+            else:
+                kwargs["start_new_session"] = True
             self._tracker = self._new_tracker()
-            self._proc = subprocess.Popen(
-                args,
-                cwd=AGENT_DIR,
-                env=env,
-                stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                bufsize=1,
-                **kwargs,
-            )
+            log_dir = RUNS_DIR
+            try:
+                os.makedirs(log_dir, exist_ok=True)
+            except OSError:
+                log_dir = tempfile.gettempdir()
+            log_path = os.path.join(log_dir, f".panel_{os.getpid()}_{time.time_ns()}.log")
+            with self._console_lock:
+                self._log_path = log_path
+                self._log_offset = 0
+                self._log_partial = ""
+            log_fh = open(log_path, "w", encoding="utf-8", errors="replace")
+            try:
+                self._proc = subprocess.Popen(
+                    args,
+                    cwd=AGENT_DIR,
+                    env=env,
+                    stdin=subprocess.PIPE,
+                    stdout=log_fh,
+                    stderr=subprocess.STDOUT,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    bufsize=1,
+                    **kwargs,
+                )
+            finally:
+                try:
+                    log_fh.close()
+                except OSError:
+                    pass
             self._tracker.track(
                 self._proc,
                 label="orchestrator",
                 own_pgroup=(os.name == "nt"),
             )
-            threading.Thread(target=self._reader, args=(self._proc,), daemon=True).start()
+            threading.Thread(
+                target=self._reader,
+                args=(self._proc, log_path),
+                daemon=True,
+            ).start()
 
     def stop(self) -> None:
         with self._lock:
@@ -440,8 +757,16 @@ class RunManager:
                 phase = {0: "finished", 3: "killed", 2: "failsafe", 4: "max_steps"}.get(
                     self._exit_code if self._exit_code is not None else -1, "error"
                 )
+            self._drain_console_log()
             with self._console_lock:
                 console_tail = list(self._console)[-120:]
+            events = read_events(run_id, 0, 100000, secrets_map=self.secrets) if run_id else []
+            current_stage, in_flight_tool = _summarize_live_activity(
+                events,
+                running,
+                state.phase if state else None,
+                secrets_map=self.secrets,
+            )
             return {
                 "state": phase,
                 "run_id": run_id,
@@ -450,6 +775,8 @@ class RunManager:
                 "idea": self.redact_text(state.idea) if state else None,
                 "step": state.step if state else 0,
                 "pipeline_phase": state.phase if state else None,
+                "current_stage": current_stage,
+                "in_flight_tool": in_flight_tool,
                 "question": self._pending_question(),
                 "console": console_tail,
             }

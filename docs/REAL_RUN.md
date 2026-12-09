@@ -68,7 +68,11 @@ python orchestrator.py --doctor
 python orchestrator.py "A single-page to-do app with local storage"
 ```
 
-- Or start from the local Control Panel (`python -m server.app`) with **Demo mode** switched **off**.
+- Or start from the local Control Panel (`python -m server.app`, bound strictly to `127.0.0.1` with no wildcard CORS) with **Demo mode** switched **off**. Live Control Panel capabilities:
+  - **Live timeline & in-flight state (`/api/events?after=<seq>` & `/api/status`):** Streams redacted `audit.jsonl` entries (stage, tool, outcome, timestamp) and displays the active pipeline stage + any open in-flight tool call. Runs write console output to a detached file log and run in an isolated process group so the agent run survives if the panel closes or restarts.
+  - **Approval gate card & Stop:** Pending gates surface the redacted prompt preview with explicit **Approve (`y`)** / **Deny (`n`)** buttons (never auto-approved, disabled once answered); **Stop** triggers `RunManager.stop()` child-tree cleanup and displays the exit code.
+  - **Opt-in saved screenshot (`/api/screenshot`):** Off by default (`HUSH_PANEL_SCREENSHOTS=1` or the panel toggle); never captures new frames from the server and serves only the last saved run artifact (`latest_screenshot.png`) with a *"may contain private data"* notice.
+  - **Health strip (`/api/health`):** Summarizes `Interactive Desktop`, `Screenshot Capture`, `Kill Hotkey`, `Failsafe`, and `Gemini` from the latest `verification/doctor_*.json` with PASS/WARN/FAIL badges.
 - **Pipeline files:** Real browser runs automatically use the stage pipeline (`--pipeline default` unless you pass a custom path). The tracked default lives at `agent/config/pipeline.default.json` (read-only); user customizations from the Control Panel save to the gitignored `agent/config/pipeline.json`.
 - **Account switching restriction:** `--account-switch` cannot be combined with a real CDP browser run (`cli.py` exits with code `1`). Use `--demo` or `--plan-only`, or manage the dedicated Hush Chrome profile directly.
 - **Stay supervised:** Keep your hands off the mouse and keyboard while Hush is running.

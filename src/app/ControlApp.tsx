@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { api, type HealthCheckItem, type HealthSummary } from './api';
 import { useStatus } from './hooks';
 import { RunView } from './RunView';
 import { PipelineView } from './PipelineView';
@@ -7,6 +8,13 @@ import { HistoryView } from './HistoryView';
 import { PageHead } from './ui';
 import { mockActive } from './mock';
 import { ArrowUpRight } from 'lucide-react';
+
+const HEALTH_BADGE: Record<HealthCheckItem['status'], string> = {
+  PASS: 'border-accent/40 bg-accent/10 text-accent',
+  WARN: 'border-warning/40 bg-warning/10 text-warning',
+  FAIL: 'border-danger/40 bg-danger/10 text-danger',
+  UNKNOWN: 'border-border bg-surface-2 text-text-muted',
+};
 
 const CANONICAL_URL = 'https://akshayjadhav237237-cmd.github.io/hush-agent/';
 
@@ -21,9 +29,28 @@ type Tab = (typeof TABS)[number]['id'];
 export const ControlApp: React.FC = () => {
   const [tab, setTab] = useState<Tab>('run');
   const { status, error, refresh } = useStatus();
+  const [health, setHealth] = useState<HealthSummary | null>(null);
   const running = status?.state === 'running';
   const needsYou = Boolean(status?.question);
   const current = TABS.find((t) => t.id === tab)!;
+
+  useEffect(() => {
+    let stop = false;
+    const loadHealth = () => {
+      api
+        .health()
+        .then((h) => {
+          if (!stop) setHealth(h);
+        })
+        .catch(() => undefined);
+    };
+    loadHealth();
+    const t = setInterval(loadHealth, 10000);
+    return () => {
+      stop = true;
+      clearInterval(t);
+    };
+  }, []);
 
   return (
     <div className="relative min-h-screen bg-bg text-text">
@@ -73,7 +100,7 @@ export const ControlApp: React.FC = () => {
           </p>
         )}
 
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <PageHead eyebrow={current.eyebrow} plain={current.plain} italic={current.italic} sub={current.sub} />
           <div className="mb-8 flex items-center gap-4 sm:mb-10">
             <span className="flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-text-muted">
@@ -90,6 +117,25 @@ export const ControlApp: React.FC = () => {
             </a>
           </div>
         </div>
+
+        {health && (
+          <section
+            aria-label="Desktop health strip"
+            className="mb-6 flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-surface px-4 py-2.5 text-xs"
+          >
+            <span className="font-mono uppercase tracking-wider text-text-muted">Health</span>
+            {health.checks.map((c) => (
+              <span
+                key={c.label}
+                title={c.detail}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[11px] ${HEALTH_BADGE[c.status]}`}
+              >
+                <span>{c.label}:</span>
+                <span className="font-semibold">{c.status}</span>
+              </span>
+            ))}
+          </section>
+        )}
 
         {tab === 'run' && <RunView status={status} refresh={refresh} />}
         {tab === 'pipeline' && <PipelineView locked={running} />}

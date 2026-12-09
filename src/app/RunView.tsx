@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { api, type Status } from './api';
+import React, { useEffect, useState } from 'react';
+import { api, type ScreenshotPayload, type Status } from './api';
 import { Button, Card, Notice, inputCls } from './ui';
 import { useEvents } from './hooks';
 import { EventFeed } from './EventFeed';
@@ -21,8 +21,42 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
   const [idea, setIdea] = useState('');
   const [reply, setReply] = useState('');
   const [err, setErr] = useState<string | null>(null);
+  const [answeredSeq, setAnsweredSeq] = useState<number | null>(null);
+  const [submittingAnswer, setSubmittingAnswer] = useState(false);
+  const [stopping, setStopping] = useState(false);
+  const [shot, setShot] = useState<ScreenshotPayload | null>(null);
   const running = status?.state === 'running';
   const events = useEvents(status?.run_id ?? null, running);
+
+  useEffect(() => {
+    let stop = false;
+    const pull = () => {
+      api
+        .screenshot(status?.run_id ?? null)
+        .then((p) => {
+          if (!stop) setShot(p);
+        })
+        .catch(() => undefined);
+    };
+    pull();
+    if (!shot?.enabled && !running) return () => void (stop = true);
+    const t = setInterval(pull, 2000);
+    return () => {
+      stop = true;
+      clearInterval(t);
+    };
+  }, [status?.run_id, running, shot?.enabled]);
+
+  const activeQuestionSeq = status?.question?.seq ?? null;
+  useEffect(() => {
+    if (activeQuestionSeq === null) {
+      setAnsweredSeq(null);
+      setSubmittingAnswer(false);
+    } else if (answeredSeq !== null && answeredSeq !== activeQuestionSeq) {
+      setAnsweredSeq(null);
+      setSubmittingAnswer(false);
+    }
+  }, [activeQuestionSeq, answeredSeq]);
 
   const act = async (fn: () => Promise<unknown>) => {
     setErr(null);
@@ -34,6 +68,23 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
     }
   };
 
+  const sendAnswer = async (text: string) => {
+    if (activeQuestionSeq === null || submittingAnswer || answeredSeq === activeQuestionSeq) return;
+    setSubmittingAnswer(true);
+    setErr(null);
+    try {
+      await api.answer(text);
+      setAnsweredSeq(activeQuestionSeq);
+      setReply('');
+      refresh();
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setSubmittingAnswer(false);
+    }
+  };
+
+  const gateLocked = activeQuestionSeq !== null && (submittingAnswer || answeredSeq === activeQuestionSeq);
   const phaseIdx = PHASES.indexOf(status?.pipeline_phase ?? '');
 
   return (
@@ -59,8 +110,15 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
             >
               Resume last
             </Button>
-            <Button tone="danger" disabled={!running} onClick={() => act(api.stop)}>
-              Stop
+            <Button
+              tone="danger"
+              disabled={!running || stopping}
+              onClick={() => {
+                setStopping(true);
+                act(api.stop).finally(() => setStopping(false));
+              }}
+            >
+              {stopping ? 'Stopping…' : 'Stop'}
             </Button>
           </div>
           <p className="mt-3 text-xs text-text-muted">
@@ -71,17 +129,42 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
 
         {status?.question && (
           <section className="rounded-[28px] border border-warning/60 bg-surface p-5 sm:p-6" role="alertdialog" aria-label="Hush needs you">
-            <div className="section-label !text-warning">[ Hush needs you ]</div>
+            <div className="section-label !text-warning">[ Hush needs you · Gate #{status.question.seq} ]</div>
             <p className="mt-3 whitespace-pre-wrap text-sm">{status.question.message}</p>
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <Button
+                tone="primary"
+                disabled={gateLocked}
+                onClick={() => void sendAnswer('y')}
+              >
+                Approve
+              </Button>
+              <Button
+                tone="danger"
+                disabled={gateLocked}
+                onClick={() => void sendAnswer('n')}
+              >
+                Deny
+              </Button>
+              {answeredSeq === status.question.seq && (
+                <span className="font-mono text-xs text-text-muted">Response sent</span>
+              )}
+            </div>
             <form
-              className="mt-4 flex gap-2"
+              className="mt-3 flex gap-2"
               onSubmit={(e) => {
                 e.preventDefault();
-                act(() => api.answer(reply)).then(() => setReply(''));
+                if (reply.trim()) void sendAnswer(reply);
               }}
             >
-              <input className={inputCls} value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Your reply (or press Send to continue)" autoFocus />
-              <Button tone="primary" type="submit">Send</Button>
+              <input
+                className={inputCls}
+                value={reply}
+                onChange={(e) => setReply(e.target.value)}
+                disabled={gateLocked}
+                placeholder="Or enter a custom reply and press Send"
+              />
+              <Button type="submit" disabled={gateLocked || !reply.trim()}>Send</Button>
             </form>
           </section>
         )}
@@ -102,6 +185,16 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
             <dd className="font-mono text-xs">{status?.run_id ?? '—'}</dd>
             <dt className="text-text-muted">Step</dt>
             <dd>{status?.step ?? 0}</dd>
+            <dt className="text-text-muted">Stage</dt>
+            <dd className="font-mono text-xs">{status?.current_stage ?? status?.pipeline_phase ?? '—'}</dd>
+            <dt className="text-text-muted">In-flight tool</dt>
+            <dd className="font-mono text-xs text-accent">
+              {status?.in_flight_tool?.tool ?? (running ? 'model turn' : '—')}
+            </dd>
+            <dt className="text-text-muted">Exit code</dt>
+            <dd className="font-mono text-xs" data-testid="run-exit-code">
+              {status?.exit_code !== null && status?.exit_code !== undefined ? status.exit_code : '—'}
+            </dd>
           </dl>
           <ol className="mt-4 flex gap-1" aria-label="Phase">
             {PHASES.map((p, i) => (
@@ -116,6 +209,35 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
           <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words font-mono text-xs text-text-muted">
             {status?.console.length ? status.console.join('\n') : 'No output yet.'}
           </pre>
+        </Card>
+        <Card title="Last screenshot (opt-in)">
+          <label className="flex items-center gap-2 text-xs text-text-muted">
+            <input
+              type="checkbox"
+              checked={Boolean(shot?.enabled)}
+              onChange={(e) => {
+                const next = e.target.checked;
+                void api.toggleScreenshots(next).then(setShot).catch(() => undefined);
+              }}
+            />
+            Show last saved run screenshot
+          </label>
+          <p className="mt-2 rounded-lg border border-warning/30 bg-warning/10 px-2.5 py-1.5 text-[11px] text-warning">
+            {shot?.notice ?? 'Last saved run screenshot only (may contain private data).'}
+          </p>
+          {shot?.enabled && (
+            <div className="mt-3">
+              {shot.available && shot.data_url ? (
+                <img
+                  src={shot.data_url}
+                  alt="Latest saved run screenshot"
+                  className="w-full rounded-lg border border-border object-contain"
+                />
+              ) : (
+                <p className="text-xs text-text-muted">No saved screenshot artifact yet.</p>
+              )}
+            </div>
+          )}
         </Card>
       </aside>
     </div>

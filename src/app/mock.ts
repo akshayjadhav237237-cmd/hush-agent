@@ -27,6 +27,11 @@ const TAIL = `Attention rules:
 let pipeline: Pipeline = JSON.parse(JSON.stringify(DEFAULT));
 let settings: Settings = { provider: 'gemma', model: '', max_steps: 80, demo: true, demo_answer: '', demo_limit: false, plan_only: false, log_text: false, use_pipeline: true };
 let secrets: Record<string, boolean> = { GEMINI_API_KEY: false, OPENAI_API_KEY: false, NTFY_TOPIC: false };
+let screenshotsEnabled = false;
+const DEMO_SHOT_NOTICE = 'Last saved run screenshot only (may contain private data).';
+const DEMO_SHOT_SVG =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="#121214"/><text x="16" y="96" fill="#a1a1aa" font-family="monospace" font-size="14">Simulated desktop frame</text></svg>');
 
 const preview = (p: Pipeline) => {
   const on = p.stages.filter((s) => s.enabled);
@@ -83,14 +88,21 @@ function status(): Status {
   const s = sim;
   const gate = s && s.answeredAt === null ? s.events.find((e) => e.event === 'gate') : undefined;
   const running = !!s && !s.stopped && !s.done;
+  const lastEv = s?.events.at(-1);
+  const inFlight =
+    running && lastEv?.event === 'tool_call'
+      ? { seq: lastEv.seq, tool: String(lastEv.fields.tool ?? ''), stage: s?.phase ?? null, ts: lastEv.ts }
+      : null;
   return {
     state: !s ? 'idle' : s.stopped ? 'stopped' : s.done ? 'finished' : 'running',
     run_id: s?.id ?? null,
-    exit_code: s?.done ? 0 : null,
+    exit_code: s?.done ? 0 : s?.stopped ? 3 : null,
     started_at: s?.startedAt ?? null,
     idea: s?.idea ?? null,
     step: s?.events.length ?? 0,
     pipeline_phase: s?.phase ?? null,
+    current_stage: s?.phase ?? null,
+    in_flight_tool: inFlight,
     question: running && gate ? { seq: gate.seq, message: String(gate.fields.reason) + ' Please sign in in the Chrome window, then reply "done".' } : null,
     console: s ? ['PROVIDER: gemma / gemma-4-26b-a4b-it', 'DEMO MODE: simulated desktop, real gemma calls', ...s.events.map((e) => `[${e.event}] ${JSON.stringify(e.fields).slice(0, 80)}`)] : [],
   };
@@ -154,6 +166,13 @@ export function installMock(): void {
       return json(status());
     }
     if (path === '/runs') return json([...(sim ? [{ run_id: sim.id, idea: sim.idea, step: sim.events.length, phase: sim.phase, mode: 'demo', events: sim.events.length, last_event: sim.events.at(-1)?.event ?? null, outcome: sim.done ? 'finished' : sim.stopped ? 'stopped' : 'running' } as RunSummary] : []), ...past.map((p) => p[0])]);
+    if (path === '/events') {
+      const after = Number(url.searchParams.get('after') ?? 0);
+      const reqId = url.searchParams.get('run_id');
+      const targetId = reqId || sim?.id || past[0]?.[0].run_id;
+      const list = sim && targetId === sim.id ? (tick(), sim.events) : past.find((p) => p[0].run_id === targetId)?.[1] ?? [];
+      return json(list.filter((e) => e.seq > after));
+    }
     let m = path.match(/^\/runs\/([\w-]+)\/events$/);
     if (m) {
       const after = Number(url.searchParams.get('after') ?? 0);
@@ -162,6 +181,44 @@ export function installMock(): void {
     }
     m = path.match(/^\/runs\/([\w-]+)\/verify$/);
     if (m) return json({ ok: true, events: past.find((p) => p[0].run_id === m![1])?.[1].length ?? sim?.events.length ?? 0, error: null });
+    if (path === '/screenshot/toggle' && method === 'POST') {
+      screenshotsEnabled = Boolean(body?.enabled);
+      return json({
+        enabled: screenshotsEnabled,
+        available: screenshotsEnabled && Boolean(sim),
+        run_id: sim?.id ?? null,
+        filename: screenshotsEnabled && sim ? 'latest_screenshot.png' : null,
+        updated_at: screenshotsEnabled && sim ? new Date().toISOString() : null,
+        data_url: screenshotsEnabled && sim ? DEMO_SHOT_SVG : null,
+        notice: DEMO_SHOT_NOTICE,
+      });
+    }
+    if (path === '/screenshot') {
+      return json({
+        enabled: screenshotsEnabled,
+        available: screenshotsEnabled && Boolean(sim),
+        run_id: sim?.id ?? null,
+        filename: screenshotsEnabled && sim ? 'latest_screenshot.png' : null,
+        updated_at: screenshotsEnabled && sim ? new Date().toISOString() : null,
+        data_url: screenshotsEnabled && sim ? DEMO_SHOT_SVG : null,
+        notice: DEMO_SHOT_NOTICE,
+      });
+    }
+    if (path === '/health') {
+      return json({
+        available: true,
+        timestamp: new Date().toISOString(),
+        overall: 'WARN',
+        file: 'simulated',
+        checks: [
+          { label: 'Interactive Desktop', name: 'Interactive Desktop', status: 'WARN', detail: 'Simulated browser preview' },
+          { label: 'Screenshot Capture', name: 'Screenshot Capture', status: 'PASS', detail: 'Simulated 1280x720 frame' },
+          { label: 'Kill Hotkey', name: 'Emergency Kill Hotkey (Ctrl+Alt+K)', status: 'WARN', detail: 'Unverified in browser preview' },
+          { label: 'Failsafe', name: 'Mouse-Corner Hardware Failsafe', status: 'WARN', detail: 'Unverified in browser preview' },
+          { label: 'Gemini', name: 'Gemini API Credentials', status: 'WARN', detail: 'Set key locally to verify' },
+        ],
+      });
+    }
     if (path === '/doctor') return json({ exit_code: 0, output: 'PREVIEW ONLY: the real check inspects your Windows setup.\n\n[PASS] Python 3.12\n[PASS] Required packages\n[WARN] GEMINI_API_KEY not set\n[WARN] Display scaling is 125% (calibrate coordinates)\n[PASS] Kill hotkey hook\n' });
     return err('not found', 404);
   };

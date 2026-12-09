@@ -33,9 +33,11 @@ from server.runner import (
     list_runs,
     load_settings,
     read_events,
+    read_latest_doctor_health,
     save_settings,
 )
 
+SERVER_HOST = "127.0.0.1"
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
 DIST_DIR = os.path.join(os.path.dirname(AGENT_DIR), "dist")
 
@@ -62,6 +64,10 @@ class StartBody(BaseModel):
 
 class AnswerBody(BaseModel):
     text: str
+
+
+class ScreenshotToggleBody(BaseModel):
+    enabled: bool
 
 
 @app.get("/api/status")
@@ -158,16 +164,43 @@ def _check_run(run_id: str) -> None:
         raise HTTPException(400, "invalid run id")
 
 
+@app.get("/api/events")
+def live_events(after: int = 0, run_id: str | None = None) -> list[dict[str, Any]]:
+    target = run_id if run_id is not None else manager.active_or_latest_run_id()
+    if not target:
+        return []
+    _check_run(target)
+    return read_events(target, max(after, 0), secrets_map=manager.secrets)
+
+
 @app.get("/api/runs/{run_id}/events")
 def events(run_id: str, after: int = 0) -> list[dict[str, Any]]:
     _check_run(run_id)
-    return read_events(run_id, max(after, 0))
+    return read_events(run_id, max(after, 0), secrets_map=manager.secrets)
 
 
 @app.get("/api/runs/{run_id}/verify")
 def verify(run_id: str) -> dict[str, Any]:
     _check_run(run_id)
     return manager.verify(run_id)
+
+
+@app.get("/api/screenshot")
+def get_screenshot(run_id: str | None = None) -> dict[str, Any]:
+    if run_id is not None:
+        _check_run(run_id)
+    return manager.screenshot_payload(run_id)
+
+
+@app.post("/api/screenshot/toggle")
+def toggle_screenshot(body: ScreenshotToggleBody) -> dict[str, Any]:
+    manager.set_screenshots_enabled(body.enabled)
+    return manager.screenshot_payload()
+
+
+@app.get("/api/health")
+def health_summary() -> dict[str, Any]:
+    return read_latest_doctor_health(secrets_map=manager.secrets)
 
 
 @app.post("/api/doctor")
@@ -199,12 +232,21 @@ if os.path.isdir(DIST_DIR):
     app.mount("/", StaticFiles(directory=DIST_DIR), name="static")
 
 
+def get_bind_config() -> tuple[str, int]:
+    """Enforce loopback-only 127.0.0.1 binding for the local control server."""
+    env_host = (os.getenv("HUSH_HOST") or SERVER_HOST).strip()
+    if env_host != SERVER_HOST:
+        raise ValueError(f"Control server must bind to {SERVER_HOST} only (got {env_host!r}).")
+    port = int(os.getenv("HUSH_PORT", "8765"))
+    return SERVER_HOST, port
+
+
 def main() -> None:
     import uvicorn
 
-    port = int(os.getenv("HUSH_PORT", "8765"))
-    print(f"Hush control server on http://127.0.0.1:{port}")
-    uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
+    host, port = get_bind_config()
+    print(f"Hush control server on http://{host}:{port}")
+    uvicorn.run(app, host=host, port=port, log_level="warning")
 
 
 if __name__ == "__main__":

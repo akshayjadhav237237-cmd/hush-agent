@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import inspect
+import os
 import time
 from typing import TYPE_CHECKING, Any, Optional
 
@@ -411,6 +412,17 @@ def run_loop(
                     )
 
                 response_parts.append(png_part(png))
+                if isinstance(png, (bytes, bytearray)) and len(png) > 0 and getattr(ctx, "run_dir", None):
+                    try:
+                        shots_dir = os.path.join(ctx.run_dir, "artifacts")
+                        os.makedirs(shots_dir, exist_ok=True)
+                        shot_tmp = os.path.join(shots_dir, "latest_screenshot.png.tmp")
+                        shot_dst = os.path.join(shots_dir, "latest_screenshot.png")
+                        with open(shot_tmp, "wb") as f:
+                            f.write(png)
+                        os.replace(shot_tmp, shot_dst)
+                    except OSError:
+                        pass
                 if ctx.audit:
                     ctx.audit.log("screenshot", dhash=h)
 

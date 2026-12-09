@@ -35,7 +35,7 @@ export function useEvents(runId: string | null, live: boolean): AuditEvent[] {
     let stop = false;
     const tick = () =>
       api
-        .events(runId, last.current)
+        .liveEvents(last.current, runId)
         .then((batch) => {
           if (stop || batch.length === 0) return;
           last.current = batch[batch.length - 1].seq;
@@ -105,4 +105,40 @@ export function eventTone(e: string): Tone {
   if (['kill', 'failsafe_abort', 'max_steps', 'model_failure', 'finish_rejected'].includes(e)) return 'danger';
   if (['finish', 'run_start', 'resumed', 'plan_only_complete'].includes(e)) return 'accent';
   return 'muted';
+}
+
+export function eventTool(e: AuditEvent): string | null {
+  const f = e.fields as Record<string, unknown>;
+  return typeof f.tool === 'string' && f.tool.trim() ? f.tool.trim() : null;
+}
+
+export function eventStage(e: AuditEvent): string | null {
+  const f = e.fields as Record<string, unknown>;
+  const explicit = f.stage ?? f.pipeline_stage ?? f.phase;
+  if (typeof explicit === 'string' && explicit.trim()) return explicit.trim();
+  const tool = eventTool(e) ?? '';
+  const args = JSON.stringify(f.args ?? '').toLowerCase();
+  if (e.event === 'finish') return 'done';
+  if (tool.startsWith('antigravity_') || tool === 'snapshot_project') return 'build';
+  if (tool.startsWith('graph_')) return 'graph_review';
+  if (args.includes('research_prompt') || args.includes('claude_bootstrap')) return 'research_prompt';
+  if (args.includes('research_report') || args.includes('build_prompt_1')) {
+    return tool === 'browser_send_artifact' || args.includes('build_prompt_1') ? 'build_spec' : 'deep_research';
+  }
+  return null;
+}
+
+export function eventOutcome(e: AuditEvent): string | null {
+  const f = e.fields as Record<string, unknown>;
+  if (e.event === 'tool_result') {
+    const res = String(f.result ?? '');
+    if (res.startsWith('BLOCKED:') || res.startsWith('ERROR:') || res.startsWith('FAILED:')) return 'blocked';
+    return 'ok';
+  }
+  if (e.event === 'finish') return typeof f.status === 'string' ? f.status : 'done';
+  if (['kill', 'failsafe_abort', 'gate_halt', 'max_steps', 'model_failure', 'finish_rejected'].includes(e.event)) {
+    return e.event;
+  }
+  if (e.event === 'gate') return 'awaiting_human';
+  return null;
 }
