@@ -297,3 +297,98 @@ def test_doctor_and_selftest_record_api_probe_metadata_without_key_leak(
     assert st_json["results"][0]["status_code"] == 503
     assert st_json["results"][0]["classification"] == "transient_server_error"
     assert fake_key not in capsys.readouterr().out
+
+
+def test_model_and_provider_env_overrides_and_doctor_probe_line(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Env vars and CLI flags override probed provider/model without altering defaults, and doctor prints the probe line."""
+    from core import cli as cli_mod
+    from core import constants
+    from core.desktop_session import DesktopSessionInfo
+    import core.doctor as doc_mod
+
+    for var in ("HUSH_PROVIDER", "HUSH_MODEL", "GEMMA_MODEL", "GEMMA_FALLBACK_MODEL", "OPENAI_MODEL"):
+        monkeypatch.delenv(var, raising=False)
+
+    assert constants.DEFAULT_PROVIDER == "gemma"
+    assert constants.DEFAULT_MODEL == "gemma-4-26b-a4b-it"
+    assert constants.get_configured_provider() == "gemma"
+    assert constants.get_configured_model() == "gemma-4-26b-a4b-it"
+
+    # Runtime env override for Gemma model
+    monkeypatch.setenv("GEMMA_MODEL", "gemini-3.5-flash-lite")
+    assert constants.get_configured_model("gemma") == "gemini-3.5-flash-lite"
+
+    seen_models: list[str] = []
+    fake_key = _runtime_fake_key()
+    monkeypatch.setenv("GEMINI_API_KEY", fake_key)
+
+    class _OkClient:
+        def __init__(self, api_key: str) -> None:
+            self.models = self
+
+        def generate_content(self, model: str, **kw: Any) -> Any:
+            seen_models.append(model)
+            return types.SimpleNamespace(text="OK")
+
+    monkeypatch.setattr("google.genai.Client", _OkClient)
+    monkeypatch.setattr(
+        doc_mod,
+        "get_desktop_session",
+        lambda: DesktopSessionInfo(
+            platform="win32",
+            session_id=1,
+            session_name="Console",
+            desktop_name="Default",
+            interactive=True,
+            detail="session=1, SESSIONNAME=Console, desktop=Default",
+        ),
+    )
+    monkeypatch.setattr(doc_mod, "_check_ntfy", lambda: {"name": "Push Notifications (ntfy.sh)", "status": "WARN", "detail": "unset", "fix_hint": None})
+    monkeypatch.setattr(doc_mod, "_check_display_and_dpi", lambda: (
+        {"name": "Display Scaling & DPI", "status": "PASS", "detail": "ok", "fix_hint": None},
+        {"name": "Monitor Count", "status": "PASS", "detail": "1", "fix_hint": None},
+    ))
+    monkeypatch.setattr(doc_mod, "_check_screenshot_capture", lambda: {"name": "Screenshot Capture", "status": "PASS", "detail": "ok", "fix_hint": None})
+    monkeypatch.setattr(doc_mod, "_check_keyboard_hook", lambda desktop_info=None: {"name": "Emergency Kill Hotkey (Ctrl+Alt+K)", "status": "PASS", "detail": "ok", "fix_hint": None})
+    monkeypatch.setattr(doc_mod, "_check_pyautogui_failsafe", lambda desktop_info=None: {"name": "Mouse-Corner Hardware Failsafe", "status": "PASS", "detail": "ok", "fix_hint": None})
+    monkeypatch.setattr(doc_mod, "_check_chrome", lambda: {"name": "Google Chrome", "status": "PASS", "detail": "ok", "fix_hint": None})
+    monkeypatch.setattr(doc_mod, "_check_clipboard", lambda: {"name": "Clipboard", "status": "PASS", "detail": "ok", "fix_hint": None})
+    monkeypatch.setattr(doc_mod, "_check_antigravity", lambda: {"name": "Antigravity CLI", "status": "PASS", "detail": "ok", "fix_hint": None})
+    monkeypatch.setattr(doc_mod, "_check_graphify", lambda: {"name": "Graphify", "status": "PASS", "detail": "ok", "fix_hint": None})
+
+    doc_code, doc_payload = doc_mod.run_doctor(str(tmp_path), verification_dir=str(tmp_path / "ver"))
+    assert doc_code == 0
+    assert seen_models == ["gemini-3.5-flash-lite"]
+    assert doc_payload["provider"] == "gemma"
+    assert doc_payload["model"] == "gemini-3.5-flash-lite"
+    assert doc_payload["api_probe"]["model"] == "gemini-3.5-flash-lite"
+    cfg_row = next(c for c in doc_payload["checks"] if c["name"] == "Model Configuration")
+    assert cfg_row["detail"] == "provider=gemma, model=gemini-3.5-flash-lite"
+    out = capsys.readouterr().out
+    assert "Probe Model: gemma / gemini-3.5-flash-lite" in out
+    assert "Model Configuration" in out
+
+    # CLI --doctor --model overrides env var
+    recorded_cli_calls: list[tuple[Any, Any]] = []
+    monkeypatch.setattr("core.dpi.make_dpi_aware", lambda: "ok")
+    monkeypatch.setattr(
+        doc_mod,
+        "run_doctor",
+        lambda project_dir, verification_dir="verification", provider=None, model_name=None: (
+            recorded_cli_calls.append((provider, model_name)) or (0, {})
+        ),
+    )
+    assert cli_mod.main(["--doctor", "--model", "gemini-2.5-flash"]) == 0
+    assert recorded_cli_calls == [("gemma", "gemini-2.5-flash")]
+
+    # HUSH_PROVIDER and HUSH_MODEL env overrides
+    monkeypatch.delenv("GEMMA_MODEL", raising=False)
+    monkeypatch.setenv("HUSH_MODEL", "gemma-custom-local")
+    assert constants.get_configured_model("gemma") == "gemma-custom-local"
+    monkeypatch.setenv("HUSH_PROVIDER", "openai")
+    monkeypatch.setenv("OPENAI_MODEL", "gpt-4o-mini")
+    assert constants.get_configured_provider() == "openai"
+    assert constants.get_configured_model() == "gpt-4o-mini"
+    assert cli_mod.parse_args(["build"]).provider == "openai"

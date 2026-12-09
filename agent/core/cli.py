@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import inspect
 import os
 import signal
 import threading
@@ -15,6 +16,8 @@ from core.constants import (
     OPENAI_MODEL,
     PROVIDERS,
     RUNS_DIR,
+    get_configured_model,
+    get_configured_provider,
     resolve_project_dir,
 )
 
@@ -126,15 +129,15 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
     parser.add_argument(
         "--provider",
         choices=PROVIDERS,
-        default="gemma",
-        help="Model provider to use for orchestration (default: gemma).",
+        default=None,
+        help="Model provider to use for orchestration (default: gemma; env: HUSH_PROVIDER).",
     )
     parser.add_argument(
         "--model",
         type=str,
         default=None,
         metavar="MODEL_NAME",
-        help="Model name to use for orchestration (defaults to provider default).",
+        help="Model name to use for orchestration (defaults to provider default; env: GEMMA_MODEL / OPENAI_MODEL / HUSH_MODEL).",
     )
     parser.add_argument(
         "--doctor",
@@ -183,7 +186,10 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
         metavar="N",
         help=f"Maximum orchestrator loop steps before exiting (default: {MAX_STEPS_DEFAULT}).",
     )
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if args.provider is None:
+        args.provider = get_configured_provider()
+    return args
 
 
 def main(
@@ -260,9 +266,7 @@ def main(
         )
         return EXIT_ERROR
 
-    model_name = getattr(args, "model", None)
-    if not model_name:
-        model_name = OPENAI_MODEL if provider == "openai" else DEFAULT_MODEL
+    model_name = get_configured_model(provider, getattr(args, "model", None))
 
     if getattr(args, "doctor", False):
         from core.doctor import run_doctor
@@ -272,7 +276,16 @@ def main(
         project_dir = resolve_project_dir("real", "")
         repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         verification_dir = os.path.join(repo_root, "verification")
-        code, _ = run_doctor(project_dir, verification_dir=verification_dir)
+        doc_kwargs: dict[str, Any] = {"verification_dir": verification_dir}
+        try:
+            doc_params = inspect.signature(run_doctor).parameters
+            if "provider" in doc_params:
+                doc_kwargs["provider"] = provider
+            if "model_name" in doc_params:
+                doc_kwargs["model_name"] = model_name
+        except (TypeError, ValueError):
+            pass
+        code, _ = run_doctor(project_dir, **doc_kwargs)
         return int(code)
 
     if getattr(args, "doctor_ui", False):
@@ -305,8 +318,14 @@ def main(
         from core.selftest import run_selftest
 
         print(f"DISPLAY: {make_dpi_aware()}")
+        st_kwargs: dict[str, Any] = {}
+        try:
+            if "model_name" in inspect.signature(run_selftest).parameters and getattr(args, "model", None):
+                st_kwargs["model_name"] = model_name
+        except (TypeError, ValueError):
+            pass
         return _run_diagnostic_with_kill(
-            "self-test", lambda k: run_selftest(selftest_stage, kill=k)
+            "self-test", lambda k: run_selftest(selftest_stage, kill=k, **st_kwargs)
         )
 
     if real_workflow:

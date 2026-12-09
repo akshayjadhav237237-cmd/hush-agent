@@ -25,7 +25,16 @@ from dataclasses import asdict, dataclass
 from typing import Any, Callable, Optional
 
 from core.audit import redact
-from core.constants import AGENT_DIR, DEFAULT_MODEL, EXIT_FAILSAFE, EXIT_KILL, FALLBACK_MODEL
+from core.constants import (
+    AGENT_DIR,
+    DEFAULT_MODEL,
+    EXIT_FAILSAFE,
+    EXIT_KILL,
+    FALLBACK_MODEL,
+    get_configured_model,
+    get_configured_provider,
+    get_fallback_model,
+)
 from core.desktop_session import get_desktop_session, non_interactive_desktop_hint
 from core.gemini_probe import classify_gemini_exception, probe_gemini_model
 from core.killswitch import is_failsafe, is_killed
@@ -237,6 +246,7 @@ def basic(kill: Optional[Any] = None) -> list[Result]:
 def check_model(
     kill: Optional[Any] = None,
     *,
+    model_name: Optional[str] = None,
     sleep: Callable[[float], None] = time.sleep,
 ) -> list[Result]:
     if is_killed(kill):
@@ -266,9 +276,11 @@ def check_model(
     Image.new("RGB", (96, 96), (255, 0, 0)).save(red, format="PNG")
 
     working = None
-    candidates = [DEFAULT_MODEL]
-    if FALLBACK_MODEL and FALLBACK_MODEL != DEFAULT_MODEL:
-        candidates.append(FALLBACK_MODEL)
+    active_model = get_configured_model("gemma", model_name)
+    fallback_model = get_fallback_model()
+    candidates = [active_model]
+    if fallback_model and fallback_model != active_model:
+        candidates.append(fallback_model)
     for name in candidates:
         probe = probe_gemini_model(
             client,
@@ -478,7 +490,13 @@ RUNNERS: dict[str, Callable[..., list[Result]]] = {
 }
 
 
-def run_selftest(stage: str = "basic", out_dir: str | None = None, kill: Optional[Any] = None) -> int:
+def run_selftest(
+    stage: str = "basic",
+    out_dir: str | None = None,
+    kill: Optional[Any] = None,
+    *,
+    model_name: Optional[str] = None,
+) -> int:
     """Run the requested stage(s), print results, save JSON evidence. Returns 0 if nothing failed."""
     if stage != "all" and stage not in RUNNERS:
         print(f"Unknown stage '{stage}'. Choose from: {', '.join(RUNNERS)}, all")
@@ -497,7 +515,15 @@ def run_selftest(stage: str = "basic", out_dir: str | None = None, kill: Optiona
             break
         print(f"\n--- {name} ---")
         try:
-            batch = _call_with_kill(RUNNERS[name], kill=kill)
+            runner_fn = RUNNERS[name]
+            extra_kw: dict[str, Any] = {}
+            if model_name:
+                try:
+                    if "model_name" in inspect.signature(runner_fn).parameters:
+                        extra_kw["model_name"] = model_name
+                except (TypeError, ValueError):
+                    pass
+            batch = _call_with_kill(runner_fn, kill=kill, **extra_kw)
         except Exception as exc:
             if is_failsafe(exc):
                 batch = [Result(name, FAIL, f"aborted by failsafe: {redact(str(exc), limit=200)}")]
@@ -540,9 +566,11 @@ def run_selftest(stage: str = "basic", out_dir: str | None = None, kill: Optiona
             (r for r in results if r.name.startswith("model text (") or r.name == "model"),
             next((r for r in results if r.name == "GEMINI_API_KEY"), None),
         )
+        configured_provider = get_configured_provider()
+        configured_model = get_configured_model("gemma", model_name)
         api_probe = {
-            "provider": "gemma",
-            "model": DEFAULT_MODEL,
+            "provider": configured_provider,
+            "model": configured_model,
             "status": probe_entry.status if probe_entry else None,
             "status_code": probe_entry.status_code if probe_entry else None,
             "classification": probe_entry.classification if probe_entry else None,

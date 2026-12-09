@@ -86,22 +86,30 @@ def _check_packages() -> dict[str, Any]:
 def _check_gemini_api(
     timeout_seconds: int = 10,
     *,
+    provider: Optional[str] = None,
     model_name: Optional[str] = None,
     sleep: Optional[Callable[[float], None]] = None,
 ) -> dict[str, Any]:
     key = os.getenv("GEMINI_API_KEY")
-    from core.constants import DEFAULT_MODEL
+    from core.constants import get_configured_model
 
-    probe_model = (model_name or "").strip() or DEFAULT_MODEL
+    # Gemini API credentials check always probes a Google GenAI/Gemma model.
+    probe_provider = "gemma"
+    probe_model = (
+        model_name.strip()
+        if isinstance(model_name, str) and model_name.strip() and (provider or "gemma") == "gemma"
+        else get_configured_model("gemma")
+    )
     if not key or not key.strip():
         return {
             "name": "Gemini API Credentials",
             "status": "FAIL",
-            "detail": "GEMINI_API_KEY environment variable is not set",
+            "detail": f"GEMINI_API_KEY environment variable is not set (target: {probe_provider} / {probe_model})",
             "fix_hint": "Set your key in Windows: setx GEMINI_API_KEY \"your_key\"",
             "status_code": None,
             "classification": "missing_key",
             "attempts": 0,
+            "model": probe_model,
         }
 
     # Attempt a minimal test query without logging or printing the key
@@ -122,12 +130,13 @@ def _check_gemini_api(
             "status_code": info.status_code,
             "classification": info.classification,
             "attempts": 0,
+            "model": probe_model,
         }
 
     res = probe_gemini_model(
         client,
         model=probe_model,
-        provider="gemma",
+        provider=probe_provider,
         api_key=clean_key,
         sleep=sleep or time.sleep,
     )
@@ -139,6 +148,7 @@ def _check_gemini_api(
         "status_code": res.status_code,
         "classification": res.classification,
         "attempts": res.attempts,
+        "model": res.model,
     }
 
 
@@ -617,8 +627,22 @@ def _check_project_dir_writable(project_dir: str) -> dict[str, Any]:
         }
 
 
-def run_doctor(project_dir: str, verification_dir: str = "verification") -> tuple[int, dict[str, Any]]:
+def run_doctor(
+    project_dir: str,
+    verification_dir: str = "verification",
+    *,
+    provider: Optional[str] = None,
+    model_name: Optional[str] = None,
+) -> tuple[int, dict[str, Any]]:
     """Run full environment diagnostics, print report, and write results json."""
+    from core.constants import get_configured_model, get_configured_provider
+
+    probe_provider = get_configured_provider(provider)
+    probe_model = get_configured_model(probe_provider, model_name)
+    gemini_probe_model = (
+        probe_model if probe_provider == "gemma" else get_configured_model("gemma")
+    )
+
     timestamp_iso = datetime.datetime.now(datetime.timezone.utc).astimezone().isoformat()
     timestamp_file = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
 
@@ -627,7 +651,8 @@ def run_doctor(project_dir: str, verification_dir: str = "verification") -> tupl
     print("=" * 80)
     print(f"[!] {TOS_WARNING}\n")
     print(f"Timestamp:   {timestamp_iso}")
-    print(f"Project Dir: {project_dir}\n")
+    print(f"Project Dir: {project_dir}")
+    print(f"Probe Model: {probe_provider} / {probe_model}\n")
     print("-" * 80)
     print(f"{'CHECK':<36} | {'STATUS':<6} | {'DETAIL'}")
     print("-" * 80)
@@ -638,7 +663,15 @@ def run_doctor(project_dir: str, verification_dir: str = "verification") -> tupl
     # Execute all checks
     checks.append(_check_python_version())
     checks.append(_check_packages())
-    gemini_res = _check_gemini_api()
+    checks.append(
+        {
+            "name": "Model Configuration",
+            "status": "PASS",
+            "detail": f"provider={probe_provider}, model={probe_model}",
+            "fix_hint": None,
+        }
+    )
+    gemini_res = _check_gemini_api(provider=probe_provider, model_name=gemini_probe_model)
     checks.append(gemini_res)
     checks.append(_check_ntfy())
 
@@ -682,17 +715,17 @@ def run_doctor(project_dir: str, verification_dir: str = "verification") -> tupl
     os.makedirs(verification_dir, exist_ok=True)
     out_file = os.path.join(verification_dir, f"doctor_{timestamp_file}.json")
 
-    from core.constants import DEFAULT_MODEL
-
     result_payload = {
         "timestamp": timestamp_iso,
         "overall": overall,
         "tos_warning": TOS_WARNING,
         "project_dir": project_dir,
+        "provider": probe_provider,
+        "model": probe_model,
         "desktop_session": desktop_info.to_dict(),
         "api_probe": {
             "provider": "gemma",
-            "model": DEFAULT_MODEL,
+            "model": gemini_probe_model,
             "status": gemini_res.get("status"),
             "status_code": gemini_res.get("status_code"),
             "classification": gemini_res.get("classification"),
