@@ -101,15 +101,51 @@ def test_prompt_includes_graphify_tools_and_commands() -> None:
 
 
 def test_referenced_tool_names_match_tool_schema() -> None:
-    """Verify all tool names referenced in prompts exist in core.tool_schema.TOOL_NAMES if available."""
-    try:
-        from core.tool_schema import TOOL_NAMES
-    except (ImportError, AttributeError):
-        pytest.skip("core.tool_schema.TOOL_NAMES not yet present")
+    """Verify PROMPT_TOOLS and mode-specific prompt tool sets match core.tool_schema without drift."""
+    from core.pipeline import default_pipeline
+    from core.prompts import prompt_tools_for_mode
+    from core.tool_schema import ALL_TOOL_NAMES, TOOL_NAMES
 
-    schema_set = set(TOOL_NAMES)
-    missing = PROMPT_TOOLS - schema_set
-    assert not missing, f"Prompt tools missing from core.tool_schema.TOOL_NAMES: {missing}"
+    declared = set(ALL_TOOL_NAMES)
+    assert PROMPT_TOOLS == declared
+
+    expected_modes = (
+        (False, False, 22),  # default / --plan-only / --demo
+        (True, False, 23),   # --account-switch
+        (False, True, 31),   # real browser workflow
+    )
+    for switch_enabled, browser_enabled, expected_count in expected_modes:
+        schema_tools = set(
+            TOOL_NAMES(switch_enabled=switch_enabled, browser_enabled=browser_enabled)
+        )
+        mode_prompt_tools = prompt_tools_for_mode(
+            switch_enabled=switch_enabled,
+            browser_enabled=browser_enabled,
+        )
+        assert len(schema_tools) == expected_count
+        assert mode_prompt_tools == schema_tools
+        assert schema_tools <= PROMPT_TOOLS
+
+    # Every default pipeline instruction referencing browser/antigravity/snapshot tools stays within real mode.
+    real_tools = set(TOOL_NAMES(switch_enabled=False, browser_enabled=True))
+    pipe = default_pipeline()
+    joined_instructions = "\n".join(s["instructions"] for s in pipe["stages"])
+    for tool_name in (
+        "browser_send_artifact",
+        "browser_select_mode",
+        "browser_wait_done",
+        "browser_get_reply",
+        "antigravity_open_workspace",
+        "antigravity_send_artifact",
+        "antigravity_wait_done",
+        "graph_build",
+        "graph_update",
+        "snapshot_project",
+        "notify_human",
+    ):
+        assert tool_name in joined_instructions
+        assert tool_name in real_tools
+        assert tool_name in PROMPT_TOOLS
 
 
 def test_claude_bootstrap_architect_role_and_constraints() -> None:
@@ -148,4 +184,24 @@ def test_mandatory_escalation_rules_and_safety_guardrails() -> None:
     assert requires_human_escalation("Claude reply: NEEDS_HUMAN: approval needed") is True
     assert requires_human_escalation("run command: rm -rf /") is True
     assert requires_human_escalation("Normal status message: build complete") is False
+
+
+def test_prompt_tools_and_mode_schemas_never_diverge() -> None:
+    """PROMPT_TOOLS and prompt_tools_for_mode() stay synced with active schemas across 22 / 23 / 31 modes."""
+    from core.prompts import prompt_tools_for_mode
+    from core.tool_schema import get_tool_counts, TOOL_NAMES
+
+    counts_default = get_tool_counts(account_switch=False, browser_enabled=False)
+    counts_switch = get_tool_counts(account_switch=True, browser_enabled=False)
+    counts_browser = get_tool_counts(account_switch=False, browser_enabled=True)
+
+    assert len(prompt_tools_for_mode(False, False)) == counts_default["active_schema"] == 22
+    assert len(prompt_tools_for_mode(True, False)) == counts_switch["active_schema"] == 23
+    assert len(prompt_tools_for_mode(False, True)) == counts_browser["active_schema"] == 31
+    assert len(PROMPT_TOOLS) == counts_browser["total_declared"] == 32
+    assert PROMPT_TOOLS == (
+        set(TOOL_NAMES(False, False))
+        | set(TOOL_NAMES(True, False))
+        | set(TOOL_NAMES(False, True))
+    )
 

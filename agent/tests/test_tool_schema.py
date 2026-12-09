@@ -6,11 +6,18 @@ import sys
 import pytest
 
 from core.tool_schema import (
+    ACTIVE_TOOL_SETS,
+    ALL_TOOL_METADATA,
+    ALL_TOOL_NAMES,
     BASE_TOOL_NAMES,
+    BROWSER_TOOL_METADATA,
+    BROWSER_TOOL_NAMES,
+    LOOP_HANDLED_TOOL_NAMES,
     SWITCH_TOOL_NAME,
     TOOL_METADATA,
     TOOL_NAMES,
     build_tools,
+    get_tool_counts,
 )
 
 
@@ -167,3 +174,62 @@ def test_tool_metadata_completeness() -> None:
         assert "required" in meta and isinstance(meta["required"], list)
         for req in meta["required"]:
             assert req in meta["properties"], f"Required '{req}' missing from properties of '{name}'"
+
+
+def test_browser_tool_metadata_and_all_declared_schemas() -> None:
+    """Verify all 32 declared tools have valid metadata and unique names."""
+    assert len(BASE_TOOL_NAMES) == 22
+    assert len(BROWSER_TOOL_NAMES) == 9
+    assert len(ALL_TOOL_NAMES) == 32
+    assert len(set(ALL_TOOL_NAMES)) == 32
+    assert set(BROWSER_TOOL_METADATA.keys()) == set(BROWSER_TOOL_NAMES)
+    assert set(ALL_TOOL_METADATA.keys()) == set(ALL_TOOL_NAMES)
+    assert LOOP_HANDLED_TOOL_NAMES == frozenset({"screenshot", "finish"})
+    assert set(ACTIVE_TOOL_SETS.keys()) == {"base", "account_switch", "browser", "loop_handled"}
+
+    for name, meta in BROWSER_TOOL_METADATA.items():
+        assert name.isidentifier()
+        assert "description" in meta and len(meta["description"]) >= 10
+        assert "properties" in meta and isinstance(meta["properties"], dict)
+        assert "required" in meta and isinstance(meta["required"], list)
+        for req in meta["required"]:
+            assert req in meta["properties"], f"Required '{req}' missing from properties of '{name}'"
+
+
+def test_get_tool_counts_all_modes() -> None:
+    """Verify get_tool_counts returns exact schema and registry counts for all 4 modes."""
+    default_counts = get_tool_counts(account_switch=False, browser_enabled=False)
+    switch_counts = get_tool_counts(account_switch=True, browser_enabled=False)
+    browser_counts = get_tool_counts(account_switch=False, browser_enabled=True)
+    both_counts = get_tool_counts(account_switch=True, browser_enabled=True)
+
+    assert default_counts["total_declared"] == 32
+    assert (default_counts["active_schema"], default_counts["active_registry"]) == (22, 20)
+    assert (switch_counts["active_schema"], switch_counts["active_registry"]) == (23, 21)
+    assert (browser_counts["active_schema"], browser_counts["active_registry"]) == (31, 29)
+    assert (both_counts["active_schema"], both_counts["active_registry"]) == (32, 30)
+
+    assert default_counts["modes"] == {
+        "default": {"active_schema": 22, "active_registry": 20, "loop_handled": 2},
+        "account_switch": {"active_schema": 23, "active_registry": 21, "loop_handled": 2},
+        "browser": {"active_schema": 31, "active_registry": 29, "loop_handled": 2},
+        "browser_account_switch": {"active_schema": 32, "active_registry": 30, "loop_handled": 2},
+    }
+
+
+def test_build_tools_all_four_mode_counts() -> None:
+    """Verify build_tools declaration counts match get_tool_counts across all 4 modes."""
+    pytest.importorskip("google.genai")
+
+    cases = [
+        (False, False, 22),
+        (True, False, 23),
+        (False, True, 31),
+        (True, True, 32),
+    ]
+    for sw, br, expected in cases:
+        tool = build_tools(switch_enabled=sw, browser_enabled=br)
+        names = [d.name for d in tool.function_declarations]
+        assert len(names) == expected
+        assert names == TOOL_NAMES(switch_enabled=sw, browser_enabled=br)
+        assert expected == get_tool_counts(account_switch=sw, browser_enabled=br)["active_schema"]

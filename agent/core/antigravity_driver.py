@@ -5,8 +5,21 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import time
 from typing import Any, Callable, Optional
+
+from core.constants import EXIT_KILL
+from core.dpi import make_dpi_aware
+from core.killswitch import (
+    check_failsafe,
+    interruptible_sleep,
+    is_failsafe,
+    is_killed,
+    resolve_live_pyautogui,
+)
+from core.notify import raise_if_denied_or_aborted
+from core.process_tracker import ProcessTracker
 
 CALIBRATION_PATH = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config", "calibration.json"
@@ -22,12 +35,14 @@ def load_calibration() -> dict[str, Any]:
     if os.path.exists(CALIBRATION_PATH):
         try:
             with open(CALIBRATION_PATH, "r", encoding="utf-8") as f:
-                return json.load(f)
+                data = json.load(f)
+                if isinstance(data, dict):
+                    return data
         except Exception:
             pass
     return {
-        "agent_input": {"x": 1050, "y": 800, "hotkey": "ctrl+l"},
-        "editor_area": {"x": 600, "y": 450},
+        "agent_input": {"hotkey": "ctrl+l", "calibrated": False},
+        "editor_area": {"calibrated": False},
     }
 
 
@@ -52,17 +67,138 @@ class AntigravityDriver:
         desktop_tools: Any,
         ask_human: Optional[Callable[[str], str]] = None,
         audit: Optional[Any] = None,
+        kill: Optional[Any] = None,
+        sleep: Optional[Callable[[float], None]] = None,
+        clock: Optional[Callable[[], float]] = None,
+        process_tracker: Optional[ProcessTracker] = None,
+        pyautogui: Optional[Any] = None,
+        enforce_escalation: bool = True,
     ) -> None:
         self.desktop = desktop_tools
         self.ask_human = ask_human
         self.audit = audit
+        self.kill = kill if kill is not None else getattr(desktop_tools, "kill", None)
+        self.enforce_escalation = enforce_escalation
+        self._sleep = sleep
+        self._clock = clock
+        self._pyautogui_disabled = pyautogui is False
+        self._pyautogui_injected = pyautogui is not None and pyautogui is not False
+        self._pyautogui_override = None if pyautogui is False else pyautogui
         self.calibration = load_calibration()
+        self._proc: Optional[subprocess.Popen[Any]] = None
+        self._workspace_dir: Optional[str] = None
+        self._workspace_name: Optional[str] = None
+        if process_tracker is not None:
+            self._tracker = process_tracker
+            if self.kill is not None:
+                self._tracker.attach_killswitch(self.kill)
+        else:
+            self._tracker = ProcessTracker(
+                kill=self.kill,
+                audit=self.audit,
+                sleep=lambda dt: self._sleep_fn()(dt),
+                clock=lambda: self._clock_fn()(),
+            )
 
-    def open_workspace(self, folder: str, new_window: bool = True) -> str:
+    def _sleep_fn(self) -> Callable[[float], None]:
+        if self._sleep is not None:
+            return self._sleep
+        desktop_sleep = getattr(self.desktop, "sleep", None)
+        return desktop_sleep if callable(desktop_sleep) else time.sleep
+
+    def _clock_fn(self) -> Callable[[], float]:
+        if self._clock is not None:
+            return self._clock
+        desktop_clock = getattr(self.desktop, "clock", None)
+        return desktop_clock if callable(desktop_clock) else time.monotonic
+
+    def _pyautogui(self) -> Optional[Any]:
+        if self._pyautogui_disabled:
+            return None
+        if self._pyautogui_injected:
+            return self._pyautogui_override
+        active_fn = getattr(self.desktop, "_active_pyautogui", None)
+        if callable(active_fn) and isinstance(getattr(self.desktop, "_pyautogui_injected", None), bool):
+            return active_fn()
+        desk_pya = getattr(self.desktop, "pyautogui", None)
+        return resolve_live_pyautogui(
+            desk_pya,
+            injected=(desk_pya is not None),
+            disabled=bool(getattr(self.desktop, "_pyautogui_disabled", False) is True),
+        )
+
+    def _sleep_chunked(
+        self,
+        seconds: float,
+        *,
+        kill: Optional[Any] = None,
+        chunk_seconds: float = 0.5,
+    ) -> tuple[float, bool]:
+        active_kill = kill if kill is not None else self.kill
+        return interruptible_sleep(
+            seconds,
+            kill=active_kill,
+            sleep=self._sleep_fn(),
+            clock=self._clock_fn(),
+            chunk_seconds=chunk_seconds,
+            pyautogui=self._pyautogui(),
+        )
+
+    def _is_target_window_focused(self, focus_result: Any) -> bool:
+        """Verify focus_window() returned a Focused window title matching the target Antigravity window."""
+        if not isinstance(focus_result, str) or not focus_result.startswith("Focused window:"):
+            return False
+        title = focus_result[len("Focused window:"):].strip().lower()
+        if "antigravity" not in title:
+            return False
+        if self._workspace_name and self._workspace_name.lower() not in title:
+            return False
+        return True
+
+    def _try_focus_target_window(self) -> bool:
+        """Attempt to focus the target Antigravity window and verify the focused title."""
+        queries = (
+            [f"{self._workspace_name} - Antigravity", self._workspace_name, "Antigravity"]
+            if self._workspace_name
+            else ["Antigravity"]
+        )
+        for query in queries:
+            res = self.desktop.focus_window(query)
+            if self._is_target_window_focused(res):
+                return True
+        return False
+
+    def _capture_fresh_screenshot(self) -> None:
+        """Capture a fresh screenshot before a single retry, propagating failsafe exceptions."""
+        shot_fn = getattr(self.desktop, "screenshot_png", None)
+        if not callable(shot_fn):
+            return
+        try:
+            shot_fn()
+        except Exception as exc:
+            if is_failsafe(exc):
+                raise
+
+    def open_workspace(
+        self,
+        folder: str,
+        new_window: bool = True,
+        kill: Optional[Any] = None,
+    ) -> str:
         """Open a directory in Antigravity in a separate window."""
+        active_kill = kill if kill is not None else self.kill
+        if is_killed(active_kill):
+            if self.audit:
+                self.audit.log("antigravity_open_aborted_kill", folder=folder)
+            return f"Aborted opening {folder} in Antigravity (kill switch triggered)."
+
         exe = find_antigravity_exe()
         if not exe:
             raise FileNotFoundError("Antigravity executable not found on system.")
+
+        folder_norm = os.path.normpath(folder)
+        self._workspace_dir = os.path.abspath(folder_norm)
+        self._workspace_name = os.path.basename(folder_norm) or None
 
         os.makedirs(folder, exist_ok=True)
         args = [exe]
@@ -70,33 +206,150 @@ class AntigravityDriver:
             args.append("-n")
         args.append(folder)
 
-        subprocess.Popen(args)
-        time.sleep(3.0)
-        self.desktop.focus_window("Antigravity")
+        popen_kwargs: dict[str, Any] = {}
+        own_pgroup = False
+        if sys.platform == "win32":
+            new_group_flag = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+            if new_group_flag:
+                popen_kwargs["creationflags"] = new_group_flag
+                own_pgroup = True
+        else:
+            popen_kwargs["start_new_session"] = True
+            own_pgroup = True
+
+        self._proc = subprocess.Popen(args, **popen_kwargs)
+        self._tracker.track(self._proc, label="antigravity", own_pgroup=own_pgroup)
+        _, aborted = self._sleep_chunked(3.0, kill=active_kill)
+        if aborted:
+            self.close(reason="kill_switch")
+            if self.audit:
+                self.audit.log("antigravity_open_aborted_kill", folder=folder)
+            return f"Aborted opening {folder} in Antigravity (kill switch triggered)."
+        self._try_focus_target_window()
         return f"Opened {folder} in Antigravity (new window)."
 
-    def focus_agent_input(self) -> None:
-        """Focus the Antigravity prompt input via hotkey or calibrated coordinate."""
-        self.desktop.focus_window("Antigravity")
-        time.sleep(0.3)
+    def close(self, reason: str = "close") -> None:
+        """Terminate ONLY tracked Antigravity processes spawned by this driver."""
+        proc = self._proc
+        self._proc = None
+        tracked_pids = self._tracker.tracked_pids
+        proc_pid = getattr(proc, "pid", None) if proc is not None else None
+        proc_was_tracked = (
+            isinstance(proc_pid, int)
+            and not isinstance(proc_pid, bool)
+            and proc_pid in tracked_pids
+        )
+        self._tracker.close(reason=reason)
+        if proc is not None and not proc_was_tracked:
+            try:
+                proc.terminate()
+                proc.wait(timeout=2)
+            except Exception:
+                try:
+                    proc.kill()
+                except Exception:
+                    pass
+
+    def __enter__(self) -> AntigravityDriver:
+        self._tracker.__enter__()
+        return self
+
+    def __exit__(
+        self,
+        exc_type: Optional[type[BaseException]],
+        exc_val: Optional[BaseException],
+        exc_tb: Any,
+    ) -> bool:
+        if exc_val is not None:
+            reason = "failsafe" if is_failsafe(exc_val) else "exception"
+        elif is_killed(self.kill):
+            reason = "kill_switch"
+        else:
+            reason = "normal_exit"
+        self.close(reason=reason)
+        return False
+
+    def focus_agent_input(self, kill: Optional[Any] = None) -> bool:
+        """Focus the verified Antigravity window and activate agent input via hotkey."""
+        active_kill = kill if kill is not None else self.kill
+        check_failsafe(self._pyautogui())
+        if is_killed(active_kill):
+            return False
+
+        focused = self._try_focus_target_window()
+        _, aborted = self._sleep_chunked(0.3, kill=active_kill)
+        if aborted:
+            return False
+
+        if not focused:
+            # Missing target: take a fresh screenshot and retry focus ONCE, then fail closed.
+            self._capture_fresh_screenshot()
+            check_failsafe(self._pyautogui())
+            if is_killed(active_kill):
+                return False
+            focused = self._try_focus_target_window()
+            _, aborted = self._sleep_chunked(0.3, kill=active_kill)
+            if aborted:
+                return False
+
+        if not focused:
+            target_label = self._workspace_name or "Antigravity"
+            if self.audit:
+                self.audit.log("antigravity_focus_failed", target=target_label)
+            msg = f"Cannot focus Antigravity window ({target_label}). Focus it manually and retry."
+            if self.ask_human is not None:
+                raise_if_denied_or_aborted(self.ask_human(msg))
+                return False
+            raise RuntimeError(msg)
 
         cal = self.calibration.get("agent_input", {})
         hotkey = cal.get("hotkey", "ctrl+l")
 
-        # Try hotkey chord
+        # Use keyboard shortcut on the verified Antigravity window.
         self.desktop.press_keys(hotkey)
-        time.sleep(0.5)
+        _, aborted = self._sleep_chunked(0.5, kill=active_kill)
+        if aborted:
+            return False
 
-        # Fallback to calibrated coordinate click if configured
+        # Only click calibrated coordinates when explicitly calibrated by the user.
         x = cal.get("x")
         y = cal.get("y")
-        if x and y:
-            self.desktop.click(x, y)
-            time.sleep(0.3)
+        is_calibrated = bool(cal.get("calibrated"))
+        if is_calibrated and isinstance(x, (int, float)) and isinstance(y, (int, float)) and x > 0 and y > 0:
+            # Calibrated coordinates are raw screen pixels, so they must not be rescaled.
+            click = getattr(self.desktop, "click_physical", self.desktop.click)
+            click(int(x), int(y))
+            _, aborted = self._sleep_chunked(0.3, kill=active_kill)
+            if aborted:
+                return False
+        return True
 
-    def submit_prompt(self, prompt: str) -> str:
+    def submit_prompt(self, prompt: str, kill: Optional[Any] = None) -> str:
         """Paste prompt into focused input and press Enter."""
-        self.focus_agent_input()
+        active_kill = kill if kill is not None else self.kill
+        if is_killed(active_kill):
+            if self.audit:
+                self.audit.log("antigravity_submit_aborted_kill")
+            return "Aborted submitting prompt to Antigravity (kill switch triggered)."
+        if self.enforce_escalation:
+            from core.desktop_tools import request_escalation_approval
+
+            allowed, gate_msg = request_escalation_approval(
+                prompt,
+                target="antigravity",
+                ask_human=self.ask_human,
+                kill=active_kill,
+                audit=self.audit,
+                pyautogui_mod=self._pyautogui(),
+            )
+            if not allowed:
+                return gate_msg or "BLOCKED: Action requires human escalation."
+        if not self.focus_agent_input(kill=active_kill) or is_killed(active_kill):
+            if is_killed(active_kill):
+                if self.audit:
+                    self.audit.log("antigravity_submit_aborted_kill")
+                return "Aborted submitting prompt to Antigravity (kill switch triggered)."
+            return "Aborted submitting prompt to Antigravity: target window not focused."
         res = self.desktop.paste_any(prompt, press_enter=True)
         if self.audit:
             self.audit.log("antigravity_prompt_submitted", chars=len(prompt))
@@ -107,27 +360,65 @@ class AntigravityDriver:
         project_dir: str,
         stable_seconds: int = 10,
         timeout_seconds: int = 600,
+        kill: Optional[Any] = None,
     ) -> bool:
         """Wait until code generation finishes (no filesystem updates for stable_seconds)."""
-        start_time = time.time()
-        last_mtime = self._latest_mtime(project_dir)
-        stable_count = 0
+        active_kill = kill if kill is not None else self.kill
+        clock_fn = self._clock_fn()
+        sleep_fn = self._sleep_fn()
+        pya = self._pyautogui()
 
-        while time.time() - start_time < timeout_seconds:
-            time.sleep(1.0)
+        timeout = max(0.0, float(timeout_seconds))
+        stable_req = max(0.0, float(stable_seconds))
+        start_time = clock_fn()
+        deadline = start_time + timeout
+        last_mtime = self._latest_mtime(project_dir)
+        stable_since = start_time
+
+        while True:
+            check_failsafe(pya)
+            if is_killed(active_kill):
+                if self.audit:
+                    self.audit.log("antigravity_wait_aborted_kill", project_dir=project_dir)
+                return False
+
+            remaining = deadline - clock_fn()
+            if remaining <= 1e-9:
+                break
+
+            _, aborted = interruptible_sleep(
+                min(1.0, remaining),
+                kill=active_kill,
+                sleep=sleep_fn,
+                clock=clock_fn,
+                chunk_seconds=0.5,
+                pyautogui=pya,
+            )
+            if aborted:
+                if self.audit:
+                    self.audit.log("antigravity_wait_aborted_kill", project_dir=project_dir)
+                return False
+
             current_mtime = self._latest_mtime(project_dir)
+            now = clock_fn()
             if current_mtime == last_mtime:
-                stable_count += 1
-                if stable_count >= stable_seconds:
+                if now - stable_since >= stable_req:
                     return True
             else:
-                stable_count = 0
                 last_mtime = current_mtime
+                stable_since = now
+
+        if is_killed(active_kill):
+            if self.audit:
+                self.audit.log("antigravity_wait_aborted_kill", project_dir=project_dir)
+            return False
 
         if self.ask_human:
-            reply = self.ask_human(
-                "Antigravity build has been running for 10 minutes. "
-                "Has it finished generating code? [y/N]: "
+            reply = raise_if_denied_or_aborted(
+                self.ask_human(
+                    "Antigravity build has been running for 10 minutes. "
+                    "Has it finished generating code? [y/N]: "
+                )
             )
             return reply.strip().lower() in ("y", "yes")
         return False
@@ -144,14 +435,31 @@ class AntigravityDriver:
                             latest = mt
                     except OSError:
                         pass
-        except Exception:
-            pass
+        except Exception as exc:
+            if is_failsafe(exc):
+                raise
         return latest
 
 
-def run_calibration() -> int:
+def run_calibration(
+    *,
+    kill: Optional[Any] = None,
+    sleep: Optional[Callable[[float], None]] = None,
+    clock: Optional[Callable[[], float]] = None,
+    pyautogui_module: Optional[Any] = None,
+    countdown_seconds: int = 5,
+) -> int:
     """Interactive CLI routine to calibrate Antigravity UI coordinates."""
-    import pyautogui
+    make_dpi_aware()
+    if pyautogui_module is None:
+        import pyautogui as _pyautogui
+
+        pyautogui = _pyautogui
+    else:
+        pyautogui = pyautogui_module
+
+    sleep_fn = sleep if sleep is not None else time.sleep
+    clock_fn = clock if clock is not None else time.monotonic
 
     print("\n" + "=" * 70)
     print(" 🎯 HUSH ANTIGRAVITY COORDINATE CALIBRATOR (--calibrate)")
@@ -165,21 +473,46 @@ def run_calibration() -> int:
     ]
 
     calibration_data: dict[str, Any] = load_calibration()
+    total_countdown = max(0, int(countdown_seconds))
 
     for key, instruction in targets:
         print(f"\nTarget: {key.upper()}")
         print(f"Instruction: {instruction}")
-        print("Capturing mouse position in 5 seconds...")
-        for remaining in range(5, 0, -1):
+        print(f"Capturing mouse position in {total_countdown} seconds...")
+        target_deadline = clock_fn() + float(total_countdown)
+        for remaining in range(total_countdown, 0, -1):
+            check_failsafe(pyautogui)
+            if is_killed(kill):
+                print("\nCalibration aborted by kill switch.")
+                return EXIT_KILL
+            clock_left = target_deadline - clock_fn()
+            if clock_left <= 1e-9:
+                break
             print(f"  {remaining}...", end="\r", flush=True)
-            time.sleep(1.0)
+            _, aborted = interruptible_sleep(
+                min(1.0, clock_left),
+                kill=kill,
+                sleep=sleep_fn,
+                clock=clock_fn,
+                chunk_seconds=0.5,
+                pyautogui=pyautogui,
+            )
+            if aborted:
+                print("\nCalibration aborted by kill switch.")
+                return EXIT_KILL
+
+        check_failsafe(pyautogui)
+        if is_killed(kill):
+            print("\nCalibration aborted by kill switch.")
+            return EXIT_KILL
 
         pos = pyautogui.position()
         print(f"  Captured position: (x={pos.x}, y={pos.y})           ")
-        if key not in calibration_data:
+        if key not in calibration_data or not isinstance(calibration_data[key], dict):
             calibration_data[key] = {}
         calibration_data[key]["x"] = pos.x
         calibration_data[key]["y"] = pos.y
+        calibration_data[key]["calibrated"] = True
 
     os.makedirs(os.path.dirname(CALIBRATION_PATH), exist_ok=True)
     with open(CALIBRATION_PATH, "w", encoding="utf-8") as f:

@@ -1,13 +1,15 @@
 {
   "agent_input": {
-    "x": 1050,
-    "y": 800,
+    "x": null,
+    "y": null,
+    "calibrated": false,
     "hotkey": "ctrl+l",
     "description": "Antigravity Agent prompt input box"
   },
   "editor_area": {
-    "x": 600,
-    "y": 450,
+    "x": null,
+    "y": null,
+    "calibrated": false,
     "description": "Central editor file area"
   }
 }

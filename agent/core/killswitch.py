@@ -30,20 +30,130 @@ Operators and engineers must be aware of the following architectural boundaries:
 """
 from __future__ import annotations
 
+import os
 import sys
 import threading
 import time
-from typing import Callable, Optional
+from typing import Any, Callable, Optional
 
 HOTKEY_DESCRIPTION: str = "Ctrl+Alt+K (polled at 20 Hz globally)"
+MAX_SLEEP_CHUNK_SECONDS: float = 1.0
 VK_CONTROL: int = 0x11
 VK_MENU: int = 0x12  # Alt
 VK_K: int = 0x4B
 
 
 def is_failsafe(exc: BaseException) -> bool:
-    """Return True if exception is a pyautogui FailSafeException."""
-    return type(exc).__name__ == "FailSafeException"
+    """Return True if exception (or its cause/subclass) is a pyautogui FailSafeException."""
+    if any(cls.__name__ == "FailSafeException" for cls in type(exc).__mro__):
+        return True
+    if exc.__cause__ is not None:
+        return is_failsafe(exc.__cause__)
+    return False
+
+
+def is_killed(kill: Optional[Any]) -> bool:
+    """Return True if a kill switch / cancellation event is currently triggered."""
+    if kill is None:
+        return False
+    fn = getattr(kill, "is_set", None)
+    if callable(fn):
+        return bool(fn())
+    return False
+
+
+def resolve_live_pyautogui(
+    pyautogui_mod: Optional[Any] = None,
+    *,
+    injected: bool = False,
+    disabled: bool = False,
+) -> Optional[Any]:
+    """Return active pyautogui module for wait-loop corner-slam checks.
+
+    Uses ``pyautogui_mod`` when explicitly injected, or imports/returns live
+    ``pyautogui`` outside pytest when not explicitly disabled.
+    """
+    if disabled:
+        return None
+    if injected and pyautogui_mod is not None:
+        return pyautogui_mod
+    if os.environ.get("PYTEST_CURRENT_TEST"):
+        return None
+    if pyautogui_mod is not None:
+        return pyautogui_mod
+    try:
+        import pyautogui as _pyautogui
+
+        return _pyautogui
+    except Exception as exc:
+        if is_failsafe(exc):
+            raise
+        return None
+
+
+def check_failsafe(pyautogui_mod: Optional[Any] = None) -> None:
+    """Invoke PyAutoGUI corner-slam fail-safe check when available and enabled.
+
+    Any FailSafeException raised by PyAutoGUI or a mock propagates uncaught.
+    """
+    if pyautogui_mod is None:
+        return
+    if not getattr(pyautogui_mod, "FAILSAFE", True):
+        return
+    fail_check = getattr(pyautogui_mod, "failSafeCheck", None)
+    if callable(fail_check):
+        fail_check()
+
+
+def interruptible_sleep(
+    seconds: float,
+    *,
+    kill: Optional[Any] = None,
+    sleep: Optional[Callable[[float], None]] = None,
+    clock: Optional[Callable[[], float]] = None,
+    chunk_seconds: float = 0.5,
+    max_chunk_seconds: float = MAX_SLEEP_CHUNK_SECONDS,
+    pyautogui: Optional[Any] = None,
+) -> tuple[float, bool]:
+    """Sleep up to ``seconds`` in chunks <= max_chunk_seconds (default 1.0s).
+
+    Aborts promptly on kill or failsafe. Returns ``(elapsed_slept, aborted_by_kill)``.
+    Any ``FailSafeException`` raised by ``check_failsafe`` or ``sleep`` propagates uncaught.
+    """
+    duration = max(0.0, float(seconds))
+    chunk_cap = max(0.01, float(max_chunk_seconds))
+    chunk = min(max(0.01, float(chunk_seconds)), chunk_cap)
+    sleep_fn = sleep if sleep is not None else time.sleep
+    use_clock = clock is not None or sleep is None or sleep is time.sleep
+    clock_fn = clock if clock is not None else time.monotonic
+
+    if duration <= 0.0:
+        check_failsafe(pyautogui)
+        return 0.0, is_killed(kill)
+
+    deadline = (clock_fn() + duration) if use_clock else 0.0
+    elapsed = 0.0
+    remaining = duration
+
+    while remaining > 1e-9:
+        check_failsafe(pyautogui)
+        if is_killed(kill):
+            return elapsed, True
+        if use_clock:
+            clock_remaining = deadline - clock_fn()
+            if clock_remaining <= 1e-9:
+                break
+            step = min(remaining, clock_remaining, chunk)
+        else:
+            step = min(remaining, chunk)
+        sleep_fn(step)
+        remaining -= step
+        elapsed += step
+
+    check_failsafe(pyautogui)
+    if is_killed(kill):
+        return elapsed, True
+    return elapsed, False
 
 
 class KillSwitch:

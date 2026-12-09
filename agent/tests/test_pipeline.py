@@ -3,7 +3,9 @@ import json
 
 import pytest
 
+import core.pipeline as pipeline_mod
 from core.pipeline import (
+    PIPELINE_DEFAULT_PATH,
     PIPELINE_PATH,
     PipelineError,
     PipelineValidationError,
@@ -22,7 +24,7 @@ def test_default_playbook_has_safety_tail_and_order():
     assert "Maximum 3 build rounds" in text
 
 
-def test_default_config_and_pipeline_json_pass_validation():
+def test_default_config_and_pipeline_default_json_pass_validation():
     validated_default = validate_pipeline(default_pipeline())
     assert [s["id"] for s in validated_default["stages"]] == [
         "research_prompt",
@@ -31,14 +33,16 @@ def test_default_config_and_pipeline_json_pass_validation():
         "build",
         "graph_review",
     ]
+    assert validated_default["max_build_rounds"] == 3
+    assert all("demo_instructions" in s for s in validated_default["stages"])
 
-    with open(PIPELINE_PATH, "r", encoding="utf-8") as f:
+    with open(PIPELINE_DEFAULT_PATH, "r", encoding="utf-8") as f:
         disk_config = json.load(f)
     validated_disk = validate_pipeline(disk_config)
     ids = [s["id"] for s in validated_disk["stages"]]
     assert ids == ["research_prompt", "deep_research", "build_spec", "build", "graph_review"]
     assert ids.index("deep_research") < ids.index("build_spec")
-    assert load_pipeline() == validated_default
+    assert validated_disk == validated_default
 
 
 def test_reorder_and_disable():
@@ -187,7 +191,73 @@ def test_save_load_roundtrip(tmp_path):
     p["max_build_rounds"] = 5
     save_pipeline(p, path)
     assert load_pipeline(path)["max_build_rounds"] == 5
-    assert load_pipeline(str(tmp_path / "missing.json")) == default_pipeline()
+    with pytest.raises(PipelineError, match="Cannot read pipeline file"):
+        load_pipeline(str(tmp_path / "missing.json"))
+
+
+def test_clean_checkout_without_user_file_loads_default(tmp_path, monkeypatch):
+    monkeypatch.setattr(pipeline_mod, "PIPELINE_PATH", str(tmp_path / "pipeline.json"))
+    loaded = load_pipeline()
+    assert loaded == validate_pipeline(default_pipeline())
+
+    monkeypatch.setattr(pipeline_mod, "PIPELINE_DEFAULT_PATH", str(tmp_path / "missing.default.json"))
+    assert load_pipeline() == default_pipeline()
+
+
+def test_user_pipeline_overrides_default_and_save_never_touches_default(tmp_path, monkeypatch):
+    user_path = tmp_path / "pipeline.json"
+    monkeypatch.setattr(pipeline_mod, "PIPELINE_PATH", str(user_path))
+    with open(PIPELINE_DEFAULT_PATH, "r", encoding="utf-8") as f:
+        default_before = f.read()
+
+    custom = default_pipeline()
+    custom["max_build_rounds"] = 6
+    custom["stages"][3]["enabled"] = False
+    save_pipeline(custom)
+
+    assert user_path.exists()
+    loaded = load_pipeline()
+    assert loaded["max_build_rounds"] == 6
+    assert loaded["stages"][3]["enabled"] is False
+
+    with open(PIPELINE_DEFAULT_PATH, "r", encoding="utf-8") as f:
+        assert f.read() == default_before
+
+    with pytest.raises(PipelineError, match="read-only default"):
+        save_pipeline(default_pipeline(), PIPELINE_DEFAULT_PATH)
+
+
+def test_invalid_user_pipeline_fails_without_fallback(tmp_path, monkeypatch):
+    user_path = tmp_path / "pipeline.json"
+    monkeypatch.setattr(pipeline_mod, "PIPELINE_PATH", str(user_path))
+
+    user_path.write_text("{not valid json", encoding="utf-8")
+    with pytest.raises(PipelineError, match="Invalid JSON"):
+        load_pipeline()
+
+    user_path.write_text(json.dumps({"stages": []}), encoding="utf-8")
+    with pytest.raises(PipelineError, match="at least one stage"):
+        load_pipeline()
+
+    swapped = default_pipeline()
+    swapped["stages"][1], swapped["stages"][2] = swapped["stages"][2], swapped["stages"][1]
+    user_path.write_text(json.dumps(swapped), encoding="utf-8")
+    with pytest.raises(PipelineValidationError, match="build_spec.*research_report.*deep_research"):
+        load_pipeline()
+
+
+def test_explicit_path_errors_fail_clearly(tmp_path):
+    bad_json = tmp_path / "bad.json"
+    bad_json.write_text("{", encoding="utf-8")
+    with pytest.raises(PipelineError, match="Invalid JSON"):
+        load_pipeline(str(bad_json))
+
+    swapped = default_pipeline()
+    swapped["stages"][1], swapped["stages"][2] = swapped["stages"][2], swapped["stages"][1]
+    swapped_file = tmp_path / "swapped.json"
+    swapped_file.write_text(json.dumps(swapped), encoding="utf-8")
+    with pytest.raises(PipelineValidationError, match="build_spec.*research_report.*deep_research"):
+        load_pipeline(str(swapped_file))
 
 
 def test_safety_rules_cannot_be_removed_by_instructions():

@@ -200,3 +200,336 @@ def test_runner_console_and_paths_redact_and_guard(tmp_path, monkeypatch):
 
     assert runner.read_events("../escape") == []
     assert mgr.verify("../escape")["ok"] is False
+
+
+def test_runner_stop_graceful_timeout_tree_kill_and_already_exited():
+    """Verify RunManager.stop() tries graceful signal first, falls back to tree kill on timeout, and skips unrelated PIDs."""
+    import os
+    import signal
+    import subprocess
+    from unittest.mock import MagicMock
+
+    from core.process_tracker import ProcessTracker
+
+    unrelated_chrome_pid = 9999
+    terminated: list[int] = []
+    killed: list[int] = []
+    proc_table = [
+        (1000, 1),     # orchestrator.py
+        (2001, 1000),  # launched Chrome root
+        (2002, 2001),  # Chrome renderer child
+        (unrelated_chrome_pid, 1),  # user's personal Chrome
+    ]
+
+    # 1. Graceful exit path: CTRL_BREAK/SIGTERM succeeds and children exit on their own.
+    alive_graceful = {1000: True, 2001: True, 2002: True, unrelated_chrome_pid: True}
+    tracker_graceful = ProcessTracker(
+        list_processes=lambda: proc_table,
+        is_alive=lambda pid: alive_graceful.get(pid, False),
+        terminate_pid=lambda pid: terminated.append(pid),
+        kill_pid=lambda pid: killed.append(pid),
+        sleep=lambda _dt: None,
+        clock=lambda: 0.0,
+        grace_seconds=0.0,
+        register_atexit=False,
+    )
+    proc_graceful = MagicMock()
+    proc_graceful.pid = 1000
+    proc_graceful.poll.return_value = None
+
+    def _graceful_signal(_sig):
+        alive_graceful[1000] = False
+        alive_graceful[2001] = False
+        alive_graceful[2002] = False
+
+    proc_graceful.send_signal.side_effect = _graceful_signal
+    proc_graceful.terminate.side_effect = lambda: _graceful_signal(signal.SIGTERM)
+    proc_graceful.wait.return_value = 0
+
+    mgr = runner.RunManager(tracker_factory=lambda: tracker_graceful)
+    mgr._proc = proc_graceful  # type: ignore[assignment]
+    mgr.stop()
+
+    if os.name == "nt" and hasattr(signal, "CTRL_BREAK_EVENT"):
+        proc_graceful.send_signal.assert_called_once_with(signal.CTRL_BREAK_EVENT)
+    else:
+        proc_graceful.terminate.assert_called_once()
+    assert terminated == []
+    assert killed == []
+    assert tracker_graceful.tracked_pids == frozenset()
+    assert unrelated_chrome_pid not in terminated + killed
+
+    # 2. Timeout-then-tree-kill path: orchestrator ignores graceful signal -> strictly kills run subtree bottom-up.
+    terminated.clear()
+    killed.clear()
+    alive_stuck = {1000: True, 2001: True, 2002: True, unrelated_chrome_pid: True}
+    tracker_timeout = ProcessTracker(
+        list_processes=lambda: proc_table,
+        is_alive=lambda pid: alive_stuck.get(pid, False),
+        terminate_pid=lambda pid: terminated.append(pid),
+        kill_pid=lambda pid: (killed.append(pid), alive_stuck.__setitem__(pid, False))[0],
+        sleep=lambda _dt: None,
+        clock=lambda: 0.0,
+        grace_seconds=0.0,
+        register_atexit=False,
+    )
+    proc_stuck = MagicMock()
+    proc_stuck.pid = 1000
+    proc_stuck.poll.return_value = None
+    proc_stuck.wait.side_effect = lambda timeout=None: (
+        (_ for _ in ()).throw(subprocess.TimeoutExpired("orchestrator.py", 5))
+        if timeout == 5
+        else 0
+    )
+
+    mgr_stuck = runner.RunManager(tracker_factory=lambda: tracker_timeout)
+    mgr_stuck._proc = proc_stuck  # type: ignore[assignment]
+    mgr_stuck.stop()
+
+    # Children are killed bottom-up before orchestrator; unrelated Chrome PID 9999 is untouched.
+    assert terminated == [2002, 2001, 1000]
+    assert killed == [2002, 2001, 1000]
+    assert unrelated_chrome_pid not in terminated + killed
+    assert tracker_timeout.last_cleanup_reason == "stop_timeout"
+
+    # 3. Already-exited before stop() raises RunnerError; mid-stop exit avoids any kills.
+    terminated.clear()
+    killed.clear()
+    proc_done = MagicMock()
+    proc_done.pid = 1000
+    proc_done.poll.return_value = 0
+    mgr_done = runner.RunManager(tracker_factory=lambda: tracker_timeout)
+    mgr_done._proc = proc_done  # type: ignore[assignment]
+    with pytest.raises(runner.RunnerError):
+        mgr_done.stop()
+    proc_done.send_signal.assert_not_called()
+    proc_done.terminate.assert_not_called()
+    assert terminated == [] and killed == []
+
+    # Mid-stop race: poll() was None, then process exits right before send_signal().
+    alive_race = {1000: False, 2001: False, 2002: False, unrelated_chrome_pid: True}
+    tracker_race = ProcessTracker(
+        list_processes=lambda: proc_table,
+        is_alive=lambda pid: alive_race.get(pid, False),
+        terminate_pid=lambda pid: terminated.append(pid),
+        kill_pid=lambda pid: killed.append(pid),
+        sleep=lambda _dt: None,
+        clock=lambda: 0.0,
+        grace_seconds=0.0,
+        register_atexit=False,
+    )
+    proc_race = MagicMock()
+    proc_race.pid = 1000
+    proc_race.poll.side_effect = [None, 0]
+    proc_race.send_signal.side_effect = ProcessLookupError("already gone")
+    proc_race.terminate.side_effect = ProcessLookupError("already gone")
+    proc_race.wait.return_value = 0
+
+    mgr_race = runner.RunManager(tracker_factory=lambda: tracker_race)
+    mgr_race._proc = proc_race  # type: ignore[assignment]
+    mgr_race.stop()
+    assert terminated == [] and killed == []
+    assert tracker_race.tracked_pids == frozenset()
+    assert unrelated_chrome_pid not in terminated + killed
+
+
+def test_api_runs_stop_triggers_manager_stop(client, monkeypatch):
+    """Verify POST /api/runs/stop invokes RunManager.stop() cleanly and returns 409 when idle."""
+    from unittest.mock import MagicMock
+
+    fake_mgr = MagicMock()
+    fake_mgr.status.return_value = {"state": "stopped"}
+    monkeypatch.setattr("server.app.manager", fake_mgr)
+    res = client.post("/api/runs/stop")
+    assert res.status_code == 200
+    assert res.json() == {"state": "stopped"}
+    fake_mgr.stop.assert_called_once()
+
+    fake_mgr.stop.side_effect = runner.RunnerError("No run is active.")
+    assert client.post("/api/runs/stop").status_code == 409
+
+
+def test_pending_question_survives_later_events_and_tracks_answered_seq(tmp_path, monkeypatch):
+    """_pending_question() scans backward past later events, clears on answer, and surfaces new gates."""
+    import io
+    from unittest.mock import MagicMock
+
+    from core.audit import AuditLog
+
+    runs = tmp_path / "runs"
+    monkeypatch.setattr(runner, "RUNS_DIR", str(runs))
+    run_id = "20261208-120000"
+    audit = AuditLog(str(runs / run_id), run_id, mode="real", genesis_seed="seed-q")
+    audit.log("run_start", idea="test")
+    gate1 = audit.log("gate", trigger="human_notification", reason="Approve deploy?")
+    # Later audit events after the open gate must not hide it.
+    audit.log("checkpoint", step=1)
+    audit.log("escalation_prompted", target="browser:claude", preview="...")
+
+    mgr = runner.RunManager()
+    mgr._run_id = run_id
+    proc = MagicMock()
+    proc.poll.return_value = None
+    proc.stdin = io.StringIO()
+    mgr._proc = proc  # type: ignore[assignment]
+
+    q1 = mgr.status()["question"]
+    assert q1 == {"seq": gate1["seq"], "message": "Approve deploy?"}
+
+    # Answering marks gate1's seq answered and is not re-surfaced even with later events.
+    mgr.answer("yes")
+    assert proc.stdin.getvalue() == "yes\n"
+    assert mgr.status()["question"] is None
+    audit.log("checkpoint", step=2)
+    assert mgr.status()["question"] is None
+
+    # A new gate after an answer is surfaced cleanly (even if followed by another event).
+    gate2 = audit.log("gate", trigger="human_notification", reason="Confirm database backup?")
+    audit.log("checkpoint", step=3)
+    q2 = mgr.status()["question"]
+    assert q2 == {"seq": gate2["seq"], "message": "Confirm database backup?"}
+
+
+def test_api_runs_answer_marks_gate_answered_after_later_events(client, tmp_path, monkeypatch):
+    """POST /api/runs/answer resolves a gate even when later audit events exist and returns 409 afterward."""
+    import io
+    from unittest.mock import MagicMock
+
+    from core.audit import AuditLog
+
+    runs = tmp_path / "runs"
+    monkeypatch.setattr(runner, "RUNS_DIR", str(runs))
+    run_id = "20261208-130000"
+    audit = AuditLog(str(runs / run_id), run_id, mode="real", genesis_seed="seed-api-q")
+    audit.log("run_start", idea="test")
+    gate = audit.log("gate", trigger="human_notification", reason="Approve production push?")
+    audit.log("checkpoint", step=1)
+
+    mgr = runner.RunManager()
+    mgr._run_id = run_id
+    proc = MagicMock()
+    proc.poll.return_value = None
+    proc.stdin = io.StringIO()
+    mgr._proc = proc  # type: ignore[assignment]
+    monkeypatch.setattr("server.app.manager", mgr)
+
+    res_status = client.get("/api/status")
+    assert res_status.status_code == 200
+    assert res_status.json()["question"] == {
+        "seq": gate["seq"],
+        "message": "Approve production push?",
+    }
+
+    res_answer = client.post("/api/runs/answer", json={"text": "yes"})
+    assert res_answer.status_code == 200
+    assert res_answer.json()["question"] is None
+    assert proc.stdin.getvalue() == "yes\n"
+
+    # Second answer attempt when no open gate remains returns 409.
+    assert client.post("/api/runs/answer", json={"text": "yes"}).status_code == 409
+
+
+def test_real_subprocess_panel_gate_answer_and_stop_tree(client, tmp_path, monkeypatch):
+    """Real subprocess + real pipes: gate surfaces via _pending_question, /api/runs/answer unblocks, and stop() kills child+grandchild only."""
+    import os
+    import subprocess
+    import sys
+    import time
+
+    from core.process_tracker import _default_is_alive, _default_list_processes
+
+    try:
+        if len(_default_list_processes()) == 0:
+            pytest.skip("OS process enumeration unavailable on this platform")
+    except Exception as exc:
+        pytest.skip(f"OS process enumeration unsupported: {exc}")
+
+    fixture_path = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)),
+        "fixtures",
+        "panel_gate_child.py",
+    )
+    assert os.path.isfile(fixture_path)
+
+    runs = tmp_path / "runs"
+    runs.mkdir(parents=True, exist_ok=True)
+    run_id = "20261208-210000"
+    monkeypatch.setattr(runner, "RUNS_DIR", str(runs))
+    monkeypatch.setenv("HUSH_TEST_RUNS_DIR", str(runs))
+    monkeypatch.setenv("HUSH_TEST_RUN_ID", run_id)
+
+    unrelated = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(20)"])
+    child_pid: int | None = None
+    grandchild_pid: int | None = None
+
+    try:
+        mgr = runner.RunManager(entry_script=fixture_path)
+        monkeypatch.setattr("server.app.manager", mgr)
+        mgr.start("panel subprocess test", {"demo": True, "max_steps": 20, "use_pipeline": False})
+        assert mgr._proc is not None
+        child_pid = mgr._proc.pid
+
+        # 1. Wait up to 8s for real Notifier.ask_human() gate to appear via /api/status.
+        deadline = time.monotonic() + 8.0
+        question = None
+        while time.monotonic() < deadline:
+            status_res = client.get("/api/status")
+            assert status_res.status_code == 200
+            question = status_res.json().get("question")
+            if question is not None:
+                break
+            time.sleep(0.05)
+
+        assert question is not None
+        assert "Fixture approval required?" in question["message"]
+
+        # 2. Answer via real FastAPI route -> unblocks child stdin -> child spawns grandchild.
+        ans_res = client.post("/api/runs/answer", json={"text": "yes"})
+        assert ans_res.status_code == 200
+        assert ans_res.json()["question"] is None
+
+        pid_file = runs / run_id / "grandchild.pid"
+        deadline = time.monotonic() + 8.0
+        while time.monotonic() < deadline:
+            if pid_file.is_file():
+                raw_pid = pid_file.read_text(encoding="utf-8").strip()
+                if raw_pid.isdigit():
+                    grandchild_pid = int(raw_pid)
+                    break
+            time.sleep(0.05)
+
+        assert grandchild_pid is not None
+        assert _default_is_alive(child_pid)
+        assert _default_is_alive(grandchild_pid)
+        assert _default_is_alive(unrelated.pid)
+        assert any("UNBLOCKED:Human replied: yes" in line for line in mgr.status()["console"])
+
+        # 3. stop() must terminate BOTH child and grandchild while sparing unrelated process.
+        mgr.stop()
+        deadline = time.monotonic() + 5.0
+        while time.monotonic() < deadline and (
+            _default_is_alive(child_pid) or _default_is_alive(grandchild_pid)
+        ):
+            time.sleep(0.05)
+
+        assert not _default_is_alive(child_pid)
+        assert not _default_is_alive(grandchild_pid)
+        assert _default_is_alive(unrelated.pid)
+    finally:
+        # Hard failsafe cleanup so CI processes can never leak even if assertions fail.
+        for leftover_pid in (grandchild_pid, child_pid):
+            if leftover_pid and _default_is_alive(leftover_pid):
+                try:
+                    from core.process_tracker import _default_kill_pid
+
+                    _default_kill_pid(leftover_pid)
+                except Exception:
+                    pass
+        if unrelated.poll() is None:
+            unrelated.terminate()
+            try:
+                unrelated.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                unrelated.kill()
+                unrelated.wait(timeout=2)
+

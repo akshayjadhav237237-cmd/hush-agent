@@ -157,8 +157,21 @@ def test_resume_from_artifacts_does_not_redo_finished_stages(tmp_path: Any, monk
         assert "research_prompt" in first_msg
         assert "research_report" in first_msg
         assert "Finished stages MUST NOT be redone" in first_msg
-        assert "Use paste_artifact instead of re-typing long text" in first_msg
+        assert "browser_send_artifact" in first_msg
+        assert "antigravity_send_artifact" in first_msg
+        assert "Use paste_artifact instead of re-typing long text." not in first_msg
         assert "Build a task management dashboard" in first_msg
+
+    # Verify --demo --resume keeps the paste_artifact directive
+    with patch("core.loop.run_loop", return_value=EXIT_OK) as mock_demo_loop:
+        code_demo = main(
+            ["--resume", run_id, "--demo"],
+            model_factory=lambda **kw: MagicMock(),
+            desktop_factory=lambda **kw: FakeDesktop(),
+        )
+        assert code_demo == EXIT_OK
+        demo_first_msg = mock_demo_loop.call_args[0][4]
+        assert "Use paste_artifact instead of re-typing long text." in demo_first_msg
 
 
 def test_resumed_graph_state_and_switch_counters_restored(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> None:

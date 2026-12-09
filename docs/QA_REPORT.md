@@ -1,71 +1,73 @@
 # 🛡️ Hush Independent QA Audit Report
 
-**Auditor**: Independent QA Auditor (Phase 7 Audit)  
-**Date**: October 26, 2026  
+**Auditor**: Independent QA Auditor (Phase 7 Audit, Updated Post-Hardening)  
+**Date**: 2026-12-09  
 **Target Repository**: `hush-agent` (Windows Desktop Autonomous Agent Orchestrator)  
-**Target Branch**: `real-desktop`  
-**Overall Quality Verdict**: **PASS** (Zero critical defects; all safety and architecture claims verified in code and unit tests; 0 of 8 checks satisfy physical human verification, `TOTAL_VERIFIED_COUNT = 0`, `IS_REAL_DESKTOP_VERIFIED = false`, labeled `"Tests pass; not verified on a real desktop"`)
+**Target Branch**: `add-killtest-selftest`  
+**Overall Quality Verdict**: **PASS** (Zero critical defects; all safety and architecture claims verified in code and offline tests; 0 of 8 checks satisfy physical human verification, `TOTAL_VERIFIED_COUNT = 0`, `IS_REAL_DESKTOP_VERIFIED = false`, labeled `"Tests pass; not verified on a real desktop"`; real browser-driven workflow has **no human-run evidence yet**)
 
 ---
 
 ## 📋 Executive Summary
 
-An independent end-to-end quality assurance and security audit was conducted on the Hush autonomous desktop agent orchestrator codebase. The audit covered unit test validation, synthetic desktop automation injection smoke tests, a claim-versus-code architectural audit, an exhaustive secret scan across the tree and full git history, and network security inspection of Chrome debugging endpoints.
+An independent end-to-end quality assurance and security audit was conducted on the Hush autonomous desktop agent orchestrator codebase. Following the real-workflow integration (`feat/real-workflow`) and R1–R8 hardening fixes on `fix-real-workflow`, the audit covers unit test validation, synthetic desktop automation injection smoke tests, a claim-versus-code architectural audit, an exhaustive secret scan across the tree and git history, and network security inspection of Chrome debugging endpoints.
 
 | Audit Pillar | Scope | Results | Status |
 |:---|:---|:---:|:---:|
-| **Unit Test Suite** | Full suite (`agent/tests/`, 41 files) | **391 tests collected** (382 passed, 1 module skipped in `.venv` lacking `fastapi`; 385 passed, 6 setup errors in system Python due to `starlette`/`httpx` mismatch) | **PASS (non-server)** |
-| **Desktop Verification Suite** | Non-physical suite (`agent/tests_real/`) | **8 passed** (`tool_automated`: 2, `in_memory_unit`: 2, `injected_input`: 3, `http_probe`: 1), 0 failed; **0 `physical_human`** (`TOTAL_VERIFIED_COUNT = 0`) | **Tests pass; not verified on a real desktop** |
-| **Claim-versus-Code Audit** | `README.md`, `docs/`, `verification/` vs code | 16/16 claims verified | **PASS** |
+| **Unit Test Suite** | Full suite (`agent/tests/`, 52 files) | **575 tests collected** (**575 passed** in fresh pinned venv from `agent/requirements.txt` + `agent/requirements-dev.txt`: 574 mocked unit tests + 1 real subprocess/pipe test, no browser/desktop) | **PASS** |
+| **Desktop Verification Suite** | Non-physical suite (`agent/tests_real/`) | **8 passed** (`tool_automated`: 2, `in_memory_unit`: 2, `injected_input`: 3, `http_probe`: 1), 0 failed; **0 `physical_human`** (`TOTAL_VERIFIED_COUNT = 0`); real workflow has **no human-run evidence yet** | **Tests pass; not verified on a real desktop** |
+| **Claim-versus-Code Audit** | `README.md`, `docs/`, `verification/`, `src/` vs code | 20/20 claims verified | **PASS** |
 | **Secret Scan (Tree & Git)** | Regex scan for API keys, tokens, `.env` | 0 leaked secrets | **PASS** |
-| **Chrome Debugging Port** | Port binding & process lifecycle | Bound strictly to `127.0.0.1`, terminates on exit | **PASS** |
-| **Showcase Web Application** | Production build (`npm run build`) | Built cleanly in 1.26s | **PASS** |
+| **Chrome Debugging Port** | Port binding & process lifecycle | Bound strictly to `127.0.0.1`, tracked cleanup via `ProcessTracker` | **PASS** |
+| **Showcase Web Application** | `src/` TypeScript & Vite app | `npx tsc --noEmit` & `npm run build` exit 0 | **PASS** |
 
 ---
 
 ## 1. Unit Test Suite Execution
 
-The complete unit test suite was executed in the agent workspace:
+The complete unit test suite was collected and executed in the agent workspace:
 
 ```bash
 cd agent
+python -m pytest tests --collect-only -q
 python -m pytest tests/ -q
 ```
 
 ### Exact Test Counts & Collection Results
-- **Test Files**: `41` (`agent/tests/test_*.py`)
-- **Total Tests Collected**: `391` (`python -m pytest tests --collect-only -q`; expanded from an earlier 285-test baseline)
-- **Observed Run (`.venv`, missing `fastapi`)**: `382 passed, 1 skipped` (`tests/test_server.py` skipped at import; `0` failed) in `9.25s`
-- **Observed Run (System Python, `starlette`/`httpx` mismatch)**: `385 passed, 6 errors` (`tests/test_server.py` `TestClient` setup `TypeError`; `0` failed) in `10.59s`
+- **Test Files**: `52` (`agent/tests/test_*.py`)
+- **Total Tests Collected**: `575` (`python -m pytest tests --collect-only -q`; expanded from earlier `285`, `391`, `517`, `531`, `537`, `542`, `548`, `556`, `557`, `559`, `567`, and `571` baselines)
+- **Observed Run (Fresh pinned venv from `requirements.txt` + `requirements-dev.txt`)**: `575 passed` (`0` failed, `0` skipped)
 
-### Unit Test Breakdown by Subsystem (41 Files, 391 Collected Tests)
+### Unit Test Breakdown by Subsystem (52 Files, 575 Collected Tests)
 - **Chrome Account Switching** ([`agent/tests/test_accounts.py`](../agent/tests/test_accounts.py)): 12 tests (cooldown timers, profile parsing, switch cap of 2, user consent gates, binary resolution).
 - **Run Artifacts & Clipboard Storage** ([`agent/tests/test_artifacts.py`](../agent/tests/test_artifacts.py)): 10 tests (artifact naming, cap enforcement, prompt injection prevention, atomic replace, resume directives).
-- **Tamper-Evident Audit Logging** ([`agent/tests/test_audit.py`](../agent/tests/test_audit.py)): 10 tests (cryptographic SHA-256 hash chaining, `verify_chain()`, automated redaction of Google, OpenAI, Anthropic, and GitHub keys).
-- **Browser Automation Driver (CDP)** ([`agent/tests/test_browser_driver.py`](../agent/tests/test_browser_driver.py)): 2 tests (process cleanup on Playwright failure, killswitch polling during `wait_done`).
+- **Tamper-Evident Audit Logging** ([`agent/tests/test_audit.py`](../agent/tests/test_audit.py)): 10 tests (cryptographic SHA-256 hash chaining, deterministic session-seeded `genesis_seed` I-013, `verify_chain()`, automated redaction of Google, OpenAI, Anthropic, and GitHub keys).
+- **Browser Automation Driver & Modes (CDP)** ([`agent/tests/test_browser_driver.py`](../agent/tests/test_browser_driver.py): 4, [`agent/tests/test_browser_modes_tabs.py`](../agent/tests/test_browser_modes_tabs.py): 14): 18 tests (process cleanup on Playwright failure, killswitch polling during `wait_done`, 20,000-char reply capture with audit redaction, origin/subpath tab reuse, login reload/redirect checks, Deep Research mode dropdown/confirm handling, follow-up reply count/stop detection).
 - **Atomic Checkpoints & State Recovery** ([`agent/tests/test_checkpoint.py`](../agent/tests/test_checkpoint.py)): 6 tests (atomic `.tmp` write before rename, discovery of latest run ID, corrupt/missing handling).
-- **CLI Parsing & Execution Bootstrap** ([`agent/tests/test_cli.py`](../agent/tests/test_cli.py)): 22 tests (default model flags, `--demo`, `--resume`, `--provider`, `--account-switch`, exit code mapping).
+- **CLI Parsing & Execution Bootstrap** ([`agent/tests/test_cli.py`](../agent/tests/test_cli.py)): 44 tests (default model flags, `--demo`, `--resume`, `--provider`, `--selftest`, diagnostic `KillSwitch` wiring & abort handling, diagnostic flag mutual exclusion, `--max-steps` validation, `--account-switch` blocked on real CDP runs, `enforce_escalation` real-mode wiring, `genesis_seed` wiring).
+- **Click Targeting & DPI Scaling** ([`agent/tests/test_click_targeting.py`](../agent/tests/test_click_targeting.py): 13, [`agent/tests/test_dpi.py`](../agent/tests/test_dpi.py): 28): 41 tests (unique visible target selection, single-screenshot retry fail-closed behavior, Antigravity window title verification, `click_physical()` vs `screenshot_to_screen()` scaling, `make_dpi_aware()`).
 - **Command Safety, Bypass Hardening & Filesystem Confinement** ([`agent/tests/test_command_safety.py`](../agent/tests/test_command_safety.py): 20, [`agent/tests/test_command_bypass.py`](../agent/tests/test_command_bypass.py): 17): 37 tests (10-binary allowlist, traversal/ADS/8.3/device-name/Unicode blocks, UNC path blocks, command operator chaining blocks, git/pip/npm/node/python subcommand hardening).
 - **Side-by-Side Run Comparator** ([`agent/tests/test_compare_runs.py`](../agent/tests/test_compare_runs.py)): 8 tests (token spend analysis, tool execution breakdown, pricing models).
 - **Simulated Demo Engine** ([`agent/tests/test_demo_world.py`](../agent/tests/test_demo_world.py): 7, [`agent/tests/test_demo_screens.py`](../agent/tests/test_demo_screens.py): 9, [`agent/tests/test_demo_project_files.py`](../agent/tests/test_demo_project_files.py): 7): 23 tests (synthetic 1280x720 PNG rendering, deterministic state machine, code generation).
 - **Desktop Automation Tools** ([`agent/tests/test_desktop_tools.py`](../agent/tests/test_desktop_tools.py)): 14 tests (screen coordinates, mouse clicks, keyboard entry, window focus, safety policy gates).
 - **Environment Diagnostics Doctor** ([`agent/tests/test_doctor.py`](../agent/tests/test_doctor.py)): 7 tests (diagnostics checks and JSON report output).
 - **Replay Export Pipeline** ([`agent/tests/test_export_replay.py`](../agent/tests/test_export_replay.py)): 7 tests (tamper validation, redaction in exported JSON).
-- **End-to-End Orchestrator Flows** ([`agent/tests/test_flow_demo.py`](../agent/tests/test_flow_demo.py): 1, [`agent/tests/test_flow_failsafe.py`](../agent/tests/test_flow_failsafe.py): 3, [`agent/tests/test_flow_limits.py`](../agent/tests/test_flow_limits.py): 4, [`agent/tests/test_flow_resume.py`](../agent/tests/test_flow_resume.py): 3): 11 tests (simulated run lifecycle, failsafe interruption recovery, rate limit backoff, resume flow).
+- **End-to-End Orchestrator Flows** ([`agent/tests/test_flow_demo.py`](../agent/tests/test_flow_demo.py): 1, [`agent/tests/test_flow_failsafe.py`](../agent/tests/test_flow_failsafe.py): 3, [`agent/tests/test_flow_limits.py`](../agent/tests/test_flow_limits.py): 4, [`agent/tests/test_flow_resume.py`](../agent/tests/test_flow_resume.py): 3, [`agent/tests/test_real_workflow.py`](../agent/tests/test_real_workflow.py): 17): 28 tests (simulated run lifecycle, failsafe interruption recovery, rate limit backoff, resume flow, mocked full browser/Antigravity/snapshot workflow & `NEEDS_HUMAN` escalation).
 - **Codebase Knowledge Graph (Graphify)** ([`agent/tests/test_graph_tools.py`](../agent/tests/test_graph_tools.py)): 10 tests (AST extraction, incremental update, graph queries, stall detection on identical digests).
-- **Emergency Kill Controls** ([`agent/tests/test_killswitch.py`](../agent/tests/test_killswitch.py)): 13 tests (20 Hz `GetAsyncKeyState` hook, PyAutoGUI failsafe detector).
+- **Emergency Kill Controls & Wait Loops** ([`agent/tests/test_killswitch.py`](../agent/tests/test_killswitch.py): 13, [`agent/tests/test_wait_loops.py`](../agent/tests/test_wait_loops.py): 17): 30 tests (20 Hz `GetAsyncKeyState` hook, PyAutoGUI failsafe detector, chunked `interruptible_sleep` across browser/Antigravity/desktop/selftest wait loops).
 - **Usage Limits & Cooldowns** ([`agent/tests/test_limits.py`](../agent/tests/test_limits.py)): 10 tests (countdown loop with interruptible killswitch polling).
 - **Main Execution Loop & Safety Gates** ([`agent/tests/test_loop.py`](../agent/tests/test_loop.py)): 22 tests (tool dispatch, vision attachment, step ceiling, model error escalation, repeating tool loop guards).
 - **Perceptual Loop Breaker** ([`agent/tests/test_loopbreaker.py`](../agent/tests/test_loopbreaker.py)): 10 tests (difference hashing, Hamming distance, 3-action static & 2-step alternating cycle breaks).
 - **Google GenAI Client & Retries** ([`agent/tests/test_model_client.py`](../agent/tests/test_model_client.py): 9, [`agent/tests/test_retry.py`](../agent/tests/test_retry.py): 10): 19 tests (exponential backoff with jitter, fallback model routing, non-retryable error classification).
-- **Human Escalation Handler** ([`agent/tests/test_notify.py`](../agent/tests/test_notify.py)): 11 tests (interactive console fallback, push notification payload formatting and redaction).
+- **Human Escalation & Gate Halt** ([`agent/tests/test_notify.py`](../agent/tests/test_notify.py): 15, [`agent/tests/test_escalation.py`](../agent/tests/test_escalation.py): 6, [`agent/tests/test_gate_halt.py`](../agent/tests/test_gate_halt.py): 6): 27 tests (fail-closed non-TTY reader with timeout/EOF/missing-stdin/KillSwitch/failsafe polling, stale-reader drain, escalation approval across drivers/prompt tools, exact/safe-slot bootstrap exemption, and clean halt on `DENIED:`/`ABORTED:` across every non-approval caller).
 - **OpenAI Fallback Provider** ([`agent/tests/test_openai_client.py`](../agent/tests/test_openai_client.py): 8, [`agent/tests/test_openai_history.py`](../agent/tests/test_openai_history.py): 8, [`agent/tests/test_openai_e2e.py`](../agent/tests/test_openai_e2e.py): 1): 17 tests (schema translation, function call ID alignment, 90s request timeout).
-- **Editable Stage Pipeline** ([`agent/tests/test_pipeline.py`](../agent/tests/test_pipeline.py)): 16 tests (stage ordering, dependency validation, safety tail preservation, persistence).
-- **System Prompts & Playbook** ([`agent/tests/test_prompts.py`](../agent/tests/test_prompts.py)): 9 tests (prompt formatting, escalation keywords, instructions).
+- **Editable Stage Pipeline** ([`agent/tests/test_pipeline.py`](../agent/tests/test_pipeline.py)): 20 tests (stage ordering, dependency validation, `pipeline.default.json` read-only protection, `mode` playbook compilation, safety tail preservation, persistence).
+- **Tracked Process Lifecycle** ([`agent/tests/test_process_tracker.py`](../agent/tests/test_process_tracker.py)): 18 tests (bottom-up tree cleanup, tracked-PID-only isolation, `AntigravityDriver.open_workspace()` tracking & `selftest` cleanup, KillSwitch/FailSafe/atexit cleanup).
+- **System Prompts & Playbook** ([`agent/tests/test_prompts.py`](../agent/tests/test_prompts.py)): 10 tests (prompt formatting, escalation keywords, derived `PROMPT_TOOLS` synced across `22`/`23`/`31` modes).
 - **Real Desktop Reliability** ([`agent/tests/test_reliability.py`](../agent/tests/test_reliability.py)): 4 tests (DPI compensation, window title fuzzy search, UWP process discovery).
-- **Local Control Panel Server** ([`agent/tests/test_server.py`](../agent/tests/test_server.py)): 9 tests (host/origin CSRF guard, pipeline/settings validation, secret non-disclosure, run lifecycle endpoints).
+- **Local Control Panel Server** ([`agent/tests/test_server.py`](../agent/tests/test_server.py)): 14 tests (host/origin CSRF guard, pipeline/settings validation, secret non-disclosure, `RunManager.stop()` tree cleanup, `_pending_question()` backward scan, and real-subprocess pipe/answer/stop test).
 - **Shell Tool** ([`agent/tests/test_shell_tool.py`](../agent/tests/test_shell_tool.py)): 10 tests (cwd confinement, timeout termination, output truncation, active process cleanup).
-- **Tool Registry & Declarations** ([`agent/tests/test_tool_registry.py`](../agent/tests/test_tool_registry.py): 9, [`agent/tests/test_tool_schema.py`](../agent/tests/test_tool_schema.py): 7): 16 tests (22 base tools, 23 tools with account switcher, schema validation).
+- **Tool Registry & Declarations** ([`agent/tests/test_tool_registry.py`](../agent/tests/test_tool_registry.py): 15, [`agent/tests/test_tool_schema.py`](../agent/tests/test_tool_schema.py): 10): 25 tests (32 total declared tools; `22`/`23`/`31`/`32` schema counts and `20`/`21`/`29`/`30` registry counts across modes; schema validation).
 - **Token Usage Tracking** ([`agent/tests/test_usage_gemma.py`](../agent/tests/test_usage_gemma.py): 11, [`agent/tests/test_usage_openai.py`](../agent/tests/test_usage_openai.py): 13): 24 tests (metadata extraction from response objects).
 - **Verification Evidence Gate** ([`agent/tests/test_verification_data.py`](../agent/tests/test_verification_data.py)): 16 tests (strict `physical_human` verification gating, artifact hash validation, honest `TOTAL_VERIFIED_COUNT = 0` checks).
 - **Vision Ingestion & Context Window Pruning** ([`agent/tests/test_vision.py`](../agent/tests/test_vision.py)): 6 tests (screenshot scaling to 1280px width, PNG compression, pruning history to 2 images).
@@ -159,13 +161,13 @@ Each test was executed via automated tool call, in-memory unit harness, syntheti
    - **Result**: `Tests pass; not verified on a real desktop`
 
 > [!NOTE]
-> **Environment Dependency Notice**: Running `tests_real` requires GUI libraries (`pyautogui`, `pyperclip`, `psutil`, `pywinauto`) present in `agent/.venv`. When executed with standard system Python lacking GUI drivers, `tests_real` raises `ModuleNotFoundError` during test collection. All real desktop runs must use `agent\.venv\Scripts\python.exe`.
+> **Environment Dependency Notice**: Running `tests_real` requires GUI libraries (`pyautogui`, `pyperclip`, `psutil`, `pywinauto`) present in `agent/.venv`. When executed with standard system Python lacking GUI drivers, `tests_real` raises `ModuleNotFoundError` during test collection. Real desktop runs require a Windows environment with GUI drivers installed.
 
 ---
 
 ## 3. Claim-Versus-Code Audit
 
-Every technical claim in [`README.md`](../README.md), [`agent/README.md`](../agent/README.md), [`docs/ARCHITECTURE_MAP.md`](ARCHITECTURE_MAP.md), and [`verification/`](../verification/) was evaluated against actual code implementation.
+Every technical claim in [`README.md`](../README.md), [`agent/README.md`](../agent/README.md), [`docs/ARCHITECTURE_MAP.md`](ARCHITECTURE_MAP.md), [`docs/REAL_RUN.md`](REAL_RUN.md), and [`verification/`](../verification/) was evaluated against actual code implementation.
 
 | # | System Claim | Claim Location | Implementation File & Line | Evidence / Test | Verdict |
 |:---:|:---|:---|:---|:---|:---:|
@@ -173,29 +175,35 @@ Every technical claim in [`README.md`](../README.md), [`agent/README.md`](../age
 | 2 | **Command Allowlist (10 Binaries)** | `README.md:175` | [`core/command_safety.py:35-46`](../agent/core/command_safety.py#L35-L46) | `git, npm, node, python, pip, dir, type, echo, mkdir, cd` strictly enforced | **VERIFIED** |
 | 3 | **Operator Chaining & Redirection Block** | `README.md:175` | [`core/command_safety.py:48-79`](../agent/core/command_safety.py#L48-L79) | Rejects `&&`, `\|\|`, `\|`, `>`, `<`, `;`, `&`, `$(`, etc. | **VERIFIED** |
 | 4 | **Filesystem Confinement** | `README.md:176` | [`core/command_safety.py:273-372`](../agent/core/command_safety.py#L273-L372) | `os.path.commonpath([resolved, project_real]) == project_real` | **VERIFIED** |
-| 5 | **Hard Step Ceiling (80 Steps)** | `README.md:177` | [`core/constants.py:12,19`](../agent/core/constants.py#L19), [`core/loop.py:111,448-451`](../agent/core/loop.py#L448-L451) | `MAX_STEPS_DEFAULT = 80`; loop exhaustion logs `max_steps` and returns `EXIT_MAX_STEPS (4)` | **VERIFIED** |
-| 6 | **Global Kill Hotkey (`Ctrl+Alt+K` @ 20 Hz)** | `README.md:178` | [`core/killswitch.py:49-141`](../agent/core/killswitch.py#L49-L141) | Tested via `injected_input` in `tests_real/test_kill_hotkey.py` (`human_present: false`); physical verification pending | **Tests pass; not verified on a real desktop** |
-| 7 | **Mouse-Corner Hardware Failsafe** | `README.md:179` | [`core/desktop_tools.py:47`](../agent/core/desktop_tools.py#L47), [`core/loop.py:271-277`](../agent/core/loop.py#L271-L277) | `pyautogui.FAILSAFE = True`; tested via `injected_input` programmatic `moveTo(0, 0)` in `test_mouse_corner.py` (`human_present: false`); physical verification pending | **Tests pass; not verified on a real desktop** |
-| 8 | **Perceptual Loop Breaker (`dhash`)** | `README.md:180` | [`core/loopbreaker.py:10,38-125`](../agent/core/loopbreaker.py#L38-L125) | Tested via `in_memory_unit` on synthetic Pillow canvas in `tests_real/test_loopbreaker.py` (`human_present: false`); physical verification pending | **Tests pass; not verified on a real desktop** |
-| 9 | **Cryptographic Audit Hash Chain** | `README.md:181` | [`core/audit.py:149-217`](../agent/core/audit.py#L149-L217), [`L220-266`](../agent/core/audit.py#L220-L266) | `verify_chain()` confirms unbroken SHA-256 chain | **VERIFIED** |
-| 10 | **Automated Secret Redaction** | `README.md:182` | [`core/audit.py:22-78`](../agent/core/audit.py#L22-L78), [`core/notify.py:65-67`](../agent/core/notify.py#L65-L67) | `redact()` strips `AIza`, `sk-`, `gh[pousr]_`, `github_pat_`, `Bearer`, etc. | **VERIFIED** |
-| 11 | **Atomic Checkpoints & Resumption** | `README.md:183` | [`core/checkpoint.py:52-95`](../agent/core/checkpoint.py#L52-L95) | Atomic write via `.tmp` rename; tested via `in_memory_unit` DummyDesktop harness in `test_resume.py` (`human_present: false`); physical verification pending | **Tests pass; not verified on a real desktop** |
+| 5 | **Hard Step Ceiling (80 Default)** | `README.md:177` | [`core/constants.py:19`](../agent/core/constants.py#L19), [`core/loop.py:182,509-512`](../agent/core/loop.py#L509-L512) | `MAX_STEPS_DEFAULT = 80`; loop exhaustion logs `max_steps` and returns `EXIT_MAX_STEPS (4)` | **VERIFIED** |
+| 6 | **Global Kill Hotkey (`Ctrl+Alt+K` @ 20 Hz)** | `README.md:178` | [`core/killswitch.py:124-216`](../agent/core/killswitch.py#L124-L216) | Tested via `injected_input` in `tests_real/test_kill_hotkey.py` (`human_present: false`); UIPI/UAC boundaries documented; physical verification pending | **Tests pass; not verified on a real desktop** |
+| 7 | **Mouse-Corner Hardware Failsafe** | `README.md:179` | [`core/desktop_tools.py:53`](../agent/core/desktop_tools.py#L53), [`core/loop.py:332-338,463-469`](../agent/core/loop.py#L332-L338) | `pyautogui.FAILSAFE = True`; checked in `interruptible_sleep`; tested via `injected_input` `moveTo(0, 0)` in `test_mouse_corner.py` | **Tests pass; not verified on a real desktop** |
+| 8 | **Perceptual Loop Breaker (`dhash`)** | `README.md:180` | [`core/loopbreaker.py:8-125`](../agent/core/loopbreaker.py#L8-L125), [`core/loop.py:400-428`](../agent/core/loop.py#L400-L428) | Tested via `in_memory_unit` on synthetic Pillow canvas in `tests_real/test_loopbreaker.py` (`human_present: false`); physical verification pending | **Tests pass; not verified on a real desktop** |
+| 9 | **Cryptographic Audit Hash Chain & `genesis_seed` (I-013)** | `README.md:181` | [`core/audit.py:18-34,165-311`](../agent/core/audit.py#L18-L34), [`core/cli.py:331-338`](../agent/core/cli.py#L331-L338) | `verify_chain()` confirms unbroken SHA-256 chain with `audit.seed` | **VERIFIED** |
+| 10 | **Automated Secret Redaction** | `README.md:182` | [`core/audit.py:36-94`](../agent/core/audit.py#L36-L94), [`core/notify.py:65-67`](../agent/core/notify.py#L65-L67), [`core/tool_registry.py:118-121`](../agent/core/tool_registry.py#L118-L121) | `redact()` strips `AIza`, `AQ.`, `sk-`, `gh[pousr]_`, `github_pat_`, JWTs, `Bearer`, etc. | **VERIFIED** |
+| 11 | **Atomic Checkpoints & Resumption** | `README.md:183` | [`core/checkpoint.py:52-95`](../agent/core/checkpoint.py#L52-L95) | Atomic write via `.tmp` rename; tested via `in_memory_unit` DummyDesktop harness in `test_resume.py` | **Tests pass; not verified on a real desktop** |
 | 12 | **Deterministic Simulated Demo World** | `README.md:184` | [`core/demo/world.py`](../agent/core/demo/world.py), [`core/demo/screens.py`](../agent/core/demo/screens.py) | Mock desktop with synthetic 1280x720 screens | **VERIFIED** |
-| 13 | **Graph Stall Detection (Graphify AST)** | `README.md:185` | [`core/graph_tools.py:73-90`](../agent/core/graph_tools.py#L73-L90) | Tested via `tool_automated` in isolated temp directory in `tests_real/test_graphify.py` (`human_present: false`); live IDE verification pending | **Tests pass; not verified on a real desktop** |
-| 14 | **Service Limit Cooldown & Notification** | `README.md:186` | [`core/limits.py:11-46`](../agent/core/limits.py#L11-L46), [`core/notify.py`](../agent/core/notify.py) | Cooldown unit-tested in `test_limits.py`; `safety-human-notify-gate` tested via `http_probe` in `test_ntfy.py` (`human_present: false`) | **VERIFIED (Unit) / Tests pass; not verified on a real desktop** |
-| 15 | **Multi-Profile Chrome Account Switch** | `README.md:187` | [`core/accounts.py:13-142`](../agent/core/accounts.py#L13-L142) | Max 2 switches, 120s cooldown, explicit consent | **VERIFIED** |
-| 16 | **22 Base / 23 Switching Tool Registry Schema** | `README.md:419` | [`core/tool_schema.py:6-39`](../agent/core/tool_schema.py#L6-L39), [`core/tool_registry.py:18-123`](../agent/core/tool_registry.py#L18-L123) | 22 base tools, 23 with `switch_account` | **VERIFIED** |
+| 13 | **Graph Stall Detection (Graphify AST)** | `README.md:185` | [`core/graph_tools.py:68-93`](../agent/core/graph_tools.py#L68-L93) | Tested via `tool_automated` in isolated temp directory in `tests_real/test_graphify.py`; live IDE verification pending | **Tests pass; not verified on a real desktop** |
+| 14 | **Service Limit Cooldown & Notification** | `README.md:186` | [`core/limits.py:7-46`](../agent/core/limits.py#L7-L46), [`core/notify.py`](../agent/core/notify.py) | Cooldown unit-tested in `test_limits.py`; `safety-human-notify-gate` tested via `http_probe` in `test_ntfy.py` | **VERIFIED (Unit) / Tests pass; not verified on a real desktop** |
+| 15 | **Multi-Profile Chrome Account Switch** | `README.md:187` | [`core/accounts.py:13-142`](../agent/core/accounts.py#L13-L142), [`core/cli.py:213-218`](../agent/core/cli.py#L213-L218) | Max 2 switches, 120s cooldown, explicit consent; blocked on real CDP browser runs (`--demo` / `--plan-only` only) | **VERIFIED** |
+| 16 | **32 Declared / 22 Base / 23 Switch / 31 Real Workflow Tool Registry** | `README.md:430-446` | [`core/tool_schema.py:6-55,284-317`](../agent/core/tool_schema.py#L284-L317), [`core/tool_registry.py:20-181`](../agent/core/tool_registry.py#L20-L181) | `get_tool_counts()`: `32` total declared; `22`/`23`/`31`/`32` schema (`20`/`21`/`29`/`30` registry + `2` loop-handled) | **VERIFIED** |
+| 17 | **Tracked Process Cleanup (`ProcessTracker`)** | `README.md:484` | [`core/process_tracker.py:228-640`](../agent/core/process_tracker.py#L228-L640) | Bottom-up child cleanup of Hush-launched PIDs across exit/kill/failsafe/atexit (`16` tests in `test_process_tracker.py`) | **VERIFIED** |
+| 18 | **DPI Awareness & Raw Physical Calibration** | `README.md:485` | [`core/dpi.py:12-79`](../agent/core/dpi.py#L12-L79), [`core/desktop_tools.py:227-267`](../agent/core/desktop_tools.py#L227-L267) | `make_dpi_aware()`, `screenshot_to_screen()`, and raw-pixel `click_physical()` | **VERIFIED** |
+| 19 | **Pipeline Default vs User Override (`pipeline.default.json`)** | `README.md:471` | [`core/pipeline.py:18-19,328-352`](../agent/core/pipeline.py#L328-L352), [`agent/config/pipeline.default.json`](../agent/config/pipeline.default.json) | `pipeline.default.json` is tracked & read-only; user edits save to gitignored `pipeline.json` | **VERIFIED** |
+| 20 | **Capability Self-Test (`--selftest`)** | `README.md:239-245` | [`core/selftest.py:31,319-386`](../agent/core/selftest.py#L319-L386), [`core/cli.py:125-136,168-203`](../agent/core/cli.py#L168-L203) | Opt-in stages `basic, model, chrome, claude, gemini, antigravity, all`; supports `KillSwitch`/`FailSafeException`; mutually exclusive diagnostic flags | **VERIFIED** |
 
-### Documentation Discrepancies Noted
-1. **Physical Hardware Verification Status**:
+### Documentation Discrepancies Reconciled
+1. **Physical Hardware & Real-Workflow Verification Status**:
    - In `verification/real_desktop_results.json` and `src/data/verification.ts`, `TOTAL_VERIFIED_COUNT = 0` and `IS_REAL_DESKTOP_VERIFIED = false`.
-   - **Audit Correction**: 0 of 8 checks satisfy physical verification (`evidence_kind == "physical_human"`, `human_present == true`, existing `artifact_path`, and matching `artifact_sha256`). Across the 8 recorded items in `verification/real_desktop_results.json`, evidence kinds are `tool_automated` (2), `in_memory_unit` (2), `injected_input` (3), and `http_probe` (1), all with `human_present: false`, `artifact_path: null`, and `artifact_sha256: null`. Under `scripts/generate_verification_data.py`, every non-physical item is strictly labeled `"Tests pass; not verified on a real desktop"`.
+   - Real browser-driven workflow (`BrowserDriver`, `AntigravityDriver`, `--selftest`) has **no human-run evidence yet** — all workflow verification is from mocked e2e and unit tests (`agent/tests/test_real_workflow.py`, `agent/tests/test_browser_modes_tabs.py`, etc.).
 2. **Simulated Demo Mode**:
-   - Advertised as offline demo mode, but requires `GEMINI_API_KEY` for model inference calls. Relabeled to "Simulated Desktop Demo (Requires GEMINI_API_KEY for model inference)".
+   - Advertised as simulated desktop demo, requiring `GEMINI_API_KEY` (or `OPENAI_API_KEY`) for model inference calls.
 3. **Replay Asset Clarification (`public/replay_real.json`)**:
    - `public/replay_real.json` is a placeholder stub with mocked single-event data (`mode: "mocked"`, `label: "Simulated desktop"`). Full multi-step physical execution replay capture remains pending.
 4. **Loop Breaker Threshold**:
-   - The default perceptual difference threshold in [`agent/core/loopbreaker.py:10`](../agent/core/loopbreaker.py#L10) is `DEFAULT_MAX_DISTANCE = 4`. Documentation citing `max_distance = 2` has been reconciled to `max_distance = 4`.
+   - Default perceptual difference threshold in [`agent/core/loopbreaker.py:10`](../agent/core/loopbreaker.py#L10) is `DEFAULT_MAX_DISTANCE = 4`.
+5. **Gemini Deep Research Reply Capture (`docs/REAL_RUN.md`)**:
+   - Removed earlier claim that `browser_driver.py` falls back to clicking the copy button and reading clipboard when `browser_get_reply` fails; `BrowserDriver.get_reply()` reads `reply_text` selectors and raises `RuntimeError` if empty.
 
 ---
 
@@ -215,13 +223,12 @@ A comprehensive scan for hardcoded secrets, personal tokens, and credential file
 1. **Working Tree**:
    - Zero `.env` files exist in the repository.
    - Zero real API keys, personal access tokens, or private secrets were found.
-   - All matches in source code were found in unit test files ([`test_audit.py`](../agent/tests/test_audit.py) and [`test_notify.py`](../agent/tests/test_notify.py)), where synthetic strings (e.g. `"AIzaSyD" + "0123456789" * 3 + "abc"`, `"sk-1234567890abcdefghij"`) explicitly test regex redaction logic.
-2. **Git Commit History (`git log -p --all`)**:
-   - Scanned all commits from repository inception to present.
+   - All matches in source code were found in unit test files ([`test_audit.py`](../agent/tests/test_audit.py), [`test_browser_driver.py`](../agent/tests/test_browser_driver.py), and [`test_notify.py`](../agent/tests/test_notify.py)), where synthetic strings explicitly test regex redaction logic.
+2. **Git Commit History**:
    - Zero committed secrets or credentials. The only matches in git history correspond to the test suite additions testing the secret scrubber.
 3. **Targeted Configuration Files**:
-   - **`agent/config/selectors.json`**: Contains only DOM CSS selectors for Claude and Gemini web interfaces (e.g., `div[contenteditable='true']`, `button:has-text('Send')`). Zero credentials or personal tokens.
-   - **`agent/config/calibration.json`**: Contains only screen pixel coordinates (`x: 1050, y: 800`) and hotkey shortcuts. Zero credentials.
+   - **`agent/config/selectors.json`**: Contains only DOM CSS selectors for Claude and Gemini web interfaces. Zero credentials or personal tokens.
+   - **`agent/config/calibration.json`**: Contains only screen pixel coordinates and hotkey shortcuts. Zero credentials.
    - **`verification/*.json`**: Contains only system capability diagnostics, hardware metrics, and SHA-256 test assertion digests. Zero credentials.
 
 ---
@@ -231,7 +238,7 @@ A comprehensive scan for hardcoded secrets, personal tokens, and credential file
 Chrome DevTools Protocol (CDP) automation in [`agent/core/browser_driver.py`](../agent/core/browser_driver.py) was audited for interface isolation and cleanup safety:
 
 ### Port Binding Isolation
-In `BrowserDriver.ensure_browser()`:
+In `BrowserDriver.ensure_browser()` ([`agent/core/browser_driver.py:147-156`](../agent/core/browser_driver.py#L147-L156)):
 ```python
 cmd = [
     chrome_exe,
@@ -240,37 +247,28 @@ cmd = [
     "--remote-debugging-address=127.0.0.1",
     "--no-first-run",
     "--no-default-browser-check",
+    "--hide-crash-restore-bubble",
     "about:blank",
 ]
-self._proc = subprocess.Popen(cmd)
 ```
 - **Loopback Enforcement**: Chrome is launched strictly with `--remote-debugging-address=127.0.0.1`.
 - **Network Interface Inaccessibility**: The port (`9222`) is bound solely to `127.0.0.1` (loopback). It cannot be reached across local area networks, public interfaces, or external hosts.
 
 ### Process Cleanup on Exit
-- In `BrowserDriver.close()`:
+- In `BrowserDriver.close()` ([`agent/core/browser_driver.py:198-243`](../agent/core/browser_driver.py#L198-L243)):
   - Playwright browser context is closed: `self._browser.close()`.
   - Playwright service is stopped: `self._playwright.stop()`.
-  - Dedicated Chrome process is terminated: `self._proc.terminate()`, followed by `self._proc.wait(timeout=2)`. If termination hangs, `self._proc.kill()` is called.
-- In `run_doctor_ui()`: Execution is wrapped in a `try ... finally: driver.close()` block, guaranteeing process shutdown even upon test failure or keyboard interrupt.
+  - Dedicated Chrome process tree is terminated via `ProcessTracker.close()` (tracked PIDs only, never touching personal browser processes), with fallback `terminate()`/`kill()` if untracked.
+- In `cli.py:514-518`, `run_doctor_ui()`, and `selftest.py`, execution wraps `driver.close()` in `try ... finally` blocks, and `ProcessTracker` registers an `atexit` safety net plus `KillSwitch` callbacks.
 
 ---
 
-## 6. Audit Recommendations
+## 6. Final QA Conclusion
 
-1. **Document Real Test Prerequisites in Developer Guide**:
-   - Add a brief note in `agent/README.md` clarifying that `tests_real/` must be invoked with `agent\.venv\Scripts\python.exe` (or after activating `.venv`) so that desktop automation packages (`pyautogui`, `pyperclip`, `psutil`) are available.
-2. **Defensive Cleanup Hook in BrowserDriver**:
-   - While `run_doctor_ui()` correctly wraps `driver.close()` in a `try...finally` block, registering an `atexit.register(self.close)` hook in `BrowserDriver.__init__` would guarantee cleanup even in unexpected script terminations.
-
----
-
-## 7. Final QA Conclusion
-
-The Hush codebase exhibits high structural integrity, defensive software engineering practices, and adherence to safety invariants:
-- **Unit test suite**: 391 unit tests collected across 41 `agent/tests/test_*.py` files (expanded from an earlier 285-test baseline; 382 passed, 1 module skipped in `.venv` lacking `fastapi`; 385 passed, 6 `test_server.py` setup errors in system Python due to `starlette`/`httpx` mismatch).
-- **Desktop smoke test suite**: 8 tests passed across non-physical evidence kinds (`tool_automated`: 2, `in_memory_unit`: 2, `injected_input`: 3, `http_probe`: 1; 0 of 8 `physical_human`, `TOTAL_VERIFIED_COUNT = 0`, `IS_REAL_DESKTOP_VERIFIED = false`; labeled `"Tests pass; not verified on a real desktop"`).
-- **Security posture**: Zero credential exposures in tree or history; command execution strictly confined; remote debugging isolated to localhost.
-- **Architecture**: 16/16 core claims verified against running code.
+The Hush codebase on `add-killtest-selftest` exhibits high structural integrity, defensive software engineering practices, and adherence to safety invariants:
+- **Unit test suite**: `575` tests collected across `52` `agent/tests/test_*.py` files (**575 passed** in fresh pinned venv; `574` mocked unit tests + `1` real subprocess/pipe test with no browser/desktop).
+- **Desktop smoke test suite**: `8` tests passed across non-physical evidence kinds (`tool_automated`: 2, `in_memory_unit`: 2, `injected_input`: 3, `http_probe`: 1; 0 of 8 `physical_human`, `TOTAL_VERIFIED_COUNT = 0`, `IS_REAL_DESKTOP_VERIFIED = false`; labeled `"Tests pass; not verified on a real desktop"`). Real browser-driven workflow has **no human-run evidence yet**.
+- **Security posture**: Zero credential exposures in tree or history; command execution strictly confined; remote debugging isolated to localhost; tracked process cleanup isolated to Hush-launched PIDs.
+- **Architecture**: 20/20 core claims verified against running code.
 
 **Independent QA Auditor Sign-Off**: ✅ **PASSED**

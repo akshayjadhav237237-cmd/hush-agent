@@ -19,11 +19,11 @@ export const FAQ_ITEMS: FaqItem[] = [
   },
   {
     q: "How are API rate limits and token budgets managed?",
-    a: "Hush enforces a hard execution cap of 80 steps (MAX_STEPS = 80) in orchestrator.py. The orchestrator retains only the two most recent screenshots in context (KEEP_SCREENSHOTS = 2), replacing older screenshots with text placeholders to minimize token usage. Screenshots are downscaled to a width of 1280 pixels before transmission."
+    a: "Hush enforces a default execution cap of 80 steps (MAX_STEPS_DEFAULT = 80, configurable via --max-steps, and bounded to 5–200 in the Control Panel via MAX_STEPS_LIMIT = 200). The orchestrator retains only the two most recent screenshots in context (KEEP_SCREENSHOTS = 2), replacing older screenshots with text placeholders to minimize token usage. Screenshots are downscaled to a width of 1280 pixels before transmission."
   },
   {
     q: "How does safety and system command containment work?",
-    a: "Shell execution is controlled by run_cmd with an allowlist restricted to ten commands: git, npm, node, python, pip, dir, type, echo, mkdir, and cd, running strictly within WORKDIR and PROJECT_DIR with path traversal blocked. Emergency stops include mouse-corner failsafe (pyautogui.FAILSAFE = True, exiting code 2) and a global kill hotkey (Ctrl+Alt+K, polled at 20 Hz, exiting code 3). Cryptographically chained JSONL audit logs and atomic checkpoints ensure safety, transparency, and resumption."
+    a: "Shell execution is controlled by run_cmd with an allowlist restricted to ten commands: git, npm, node, python, pip, dir, type, echo, mkdir, and cd, running strictly within WORKSPACE_DIR / PROJECT_DIR with path traversal blocked. Emergency stops include mouse-corner failsafe (pyautogui.FAILSAFE = True, exiting code 2) and a global kill hotkey (Ctrl+Alt+K, polled at 20 Hz, exiting code 3). Cryptographically chained JSONL audit logs and atomic checkpoints ensure safety, transparency, and resumption."
   },
   {
     q: "How can judges reproduce this build?",

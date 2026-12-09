@@ -3,12 +3,13 @@ from __future__ import annotations
 
 import inspect
 import time
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Optional
 
 from core.audit import redact
 from core.checkpoint import save_checkpoint
 from core.constants import (
     EXIT_FAILSAFE,
+    EXIT_HUMAN_TIMEOUT,
     EXIT_KILL,
     EXIT_MAX_STEPS,
     EXIT_MODEL_FAILURE,
@@ -18,6 +19,7 @@ from core.constants import (
 from core.killswitch import is_failsafe
 from core.loopbreaker import action_kind, dhash
 from core.model_client import ModelUnavailable
+from core.notify import HumanGateHalt, is_aborted_reply, is_denied_or_aborted
 from core.retry import is_non_retryable_error, is_retryable_error
 from core.vision import png_part, strip_old_images
 
@@ -91,6 +93,77 @@ def validate_finish(ctx: RunContext, tool_args: dict[str, Any]) -> tuple[bool, s
     return True, ""
 
 
+def _infer_phase(tool_name: str, tool_args: dict[str, Any]) -> Optional[str]:
+    """Infer high-level workflow phase ('research', 'plan', 'build') from a tool call."""
+    artifact_name = str(
+        tool_args.get("artifact_name") or tool_args.get("name") or ""
+    ).lower()
+
+    if tool_name in (
+        "antigravity_open_workspace",
+        "antigravity_send_artifact",
+        "antigravity_wait_done",
+        "snapshot_project",
+        "run_cmd",
+        "paste_text",
+        "graph_build",
+        "graph_update",
+        "graph_report",
+        "graph_query",
+        "graph_explain",
+        "graph_path",
+    ):
+        return "build"
+
+    if tool_name == "browser_select_mode":
+        mode = str(tool_args.get("mode", "")).lower()
+        if "deep" in mode or "research" in mode:
+            return "research"
+        return None
+
+    if tool_name in (
+        "save_artifact",
+        "paste_artifact",
+        "browser_send_artifact",
+        "browser_get_reply",
+    ):
+        if "claude_bootstrap" in artifact_name or "research_prompt" in artifact_name:
+            return "research"
+        if "research_report" in artifact_name or "research" in artifact_name:
+            if tool_name in ("paste_artifact", "browser_send_artifact"):
+                return "plan"
+            return "research"
+        if "plan" in artifact_name:
+            return "plan"
+        if "build_prompt" in artifact_name:
+            if tool_name in ("save_artifact", "browser_get_reply"):
+                return "plan"
+            return "build"
+        if "build_report" in artifact_name:
+            if tool_name in ("paste_artifact", "browser_send_artifact"):
+                return "plan"
+            return "build"
+        if "build" in artifact_name:
+            return "build"
+        return None
+
+    if tool_name == "browser_send_prompt":
+        app = str(tool_args.get("app", "")).lower()
+        prompt_low = str(tool_args.get("prompt", "")).lower()
+        if app == "gemini" or "research" in prompt_low or "bootstrap" in prompt_low:
+            return "research"
+        if "build prompt" in prompt_low or "plan" in prompt_low:
+            return "plan"
+        if "build" in prompt_low:
+            return "build"
+        return None
+
+    if tool_name == "open_url" and "research" in artifact_name:
+        return "research"
+
+    return None
+
+
 def run_loop(
     ctx: RunContext,
     desktop: Desktop,
@@ -123,16 +196,40 @@ def run_loop(
             save_checkpoint(ctx.run_dir, ctx.state)
             if is_non_retryable_error(exc):
                 notify_fn = registry.get("notify_human", ctx.notifier.ask_human)
-                notify_fn(f"Non-retryable model error: {exc}")
+                notify_reply: Optional[str] = None
+                try:
+                    notify_reply = notify_fn(f"Non-retryable model error: {exc}")
+                except HumanGateHalt as gate_exc:
+                    if ctx.audit:
+                        ctx.audit.log(
+                            "gate_halt",
+                            step=step,
+                            reason=gate_exc.reply[:200],
+                            aborted=gate_exc.aborted,
+                        )
+                    if gate_exc.aborted:
+                        return EXIT_KILL
+                if is_aborted_reply(notify_reply):
+                    return EXIT_KILL
                 if ctx.audit:
                     ctx.audit.log("model_failure", step=step, error=str(exc))
                 return EXIT_MODEL_FAILURE
 
             recovered = False
             for _ in range(3):
-                ctx.notifier.ask_human(
+                reply = ctx.notifier.ask_human(
                     f"Model generation failed: {exc}. Press Enter to retry or advise."
                 )
+                if is_denied_or_aborted(reply):
+                    aborted = is_aborted_reply(reply)
+                    if ctx.audit:
+                        ctx.audit.log(
+                            "gate_halt",
+                            step=step,
+                            reason=reply[:200],
+                            aborted=aborted,
+                        )
+                    return EXIT_KILL if aborted else EXIT_HUMAN_TIMEOUT
                 try:
                     content = model.generate(contents)
                     recovered = True
@@ -214,19 +311,9 @@ def run_loop(
 
             # Update phase state machine based on tools invoked
             if hasattr(ctx, "state") and ctx.state:
-                if tool_name in ("run_cmd", "browser_send_prompt", "paste_text") or (
-                    tool_name == "save_artifact"
-                    and "build" in str(tool_args.get("name", ""))
-                ):
-                    ctx.state.phase = "build"
-                elif tool_name == "save_artifact" and "plan" in str(
-                    tool_args.get("name", "")
-                ):
-                    ctx.state.phase = "plan"
-                elif tool_name in ("save_artifact", "open_url") and "research" in str(
-                    tool_args.get("name", "")
-                ):
-                    ctx.state.phase = "research"
+                new_phase = _infer_phase(tool_name, tool_args)
+                if new_phase is not None:
+                    ctx.state.phase = new_phase
 
             # Kill switch check before every tool execution
             if ctx.kill.is_set():
@@ -304,6 +391,17 @@ def run_loop(
                     reply = ctx.notifier.ask_human(
                         f"Loop breaker alert: {reason} How should I proceed?"
                     )
+                    if is_denied_or_aborted(reply):
+                        aborted = is_aborted_reply(reply)
+                        if ctx.audit:
+                            ctx.audit.log(
+                                "gate_halt",
+                                step=step,
+                                tool=tool_name,
+                                reason=reply[:200],
+                                aborted=aborted,
+                            )
+                        return EXIT_KILL if aborted else EXIT_HUMAN_TIMEOUT
                     ctx.breaker.reset()
                     tool_history.clear()
                     response_parts.append(
@@ -358,6 +456,17 @@ def run_loop(
                     reply = ctx.notifier.ask_human(
                         f"Loop breaker alert: {effective_reason} How should I proceed?"
                     )
+                    if is_denied_or_aborted(reply):
+                        aborted = is_aborted_reply(reply)
+                        if ctx.audit:
+                            ctx.audit.log(
+                                "gate_halt",
+                                step=step,
+                                tool=tool_name,
+                                reason=reply[:200],
+                                aborted=aborted,
+                            )
+                        return EXIT_KILL if aborted else EXIT_HUMAN_TIMEOUT
                     ctx.breaker.reset()
                     tool_history.clear()
                     response_parts.append(
@@ -406,6 +515,22 @@ def run_loop(
                                     "FailSafe aborted by user moving mouse to corner."
                                 )
                                 return EXIT_FAILSAFE
+                            if isinstance(exc, HumanGateHalt):
+                                failure_msg = f"FAILED: {exc.reply}"
+                                if ctx.audit:
+                                    ctx.audit.log(
+                                        "tool_result",
+                                        tool=tool_name,
+                                        result=failure_msg,
+                                    )
+                                    ctx.audit.log(
+                                        "gate_halt",
+                                        step=step,
+                                        tool=tool_name,
+                                        reason=exc.reply[:200],
+                                        aborted=exc.aborted,
+                                    )
+                                return EXIT_KILL if exc.aborted else EXIT_HUMAN_TIMEOUT
                             if (
                                 attempt < retries
                                 and not is_deterministic_tool_error(exc)

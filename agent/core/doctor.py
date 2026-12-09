@@ -7,8 +7,16 @@ import json
 import os
 import shutil
 import sys
+import time
 import uuid
-from typing import Any, Optional
+from typing import Any, Callable, Optional
+
+from core.desktop_session import (
+    DesktopSessionInfo,
+    get_desktop_session,
+    non_interactive_desktop_hint,
+)
+from core.gemini_probe import probe_gemini_model
 
 
 TOS_WARNING = (
@@ -75,53 +83,73 @@ def _check_packages() -> dict[str, Any]:
     }
 
 
-def _check_gemini_api(timeout_seconds: int = 10) -> dict[str, Any]:
+def _check_gemini_api(
+    timeout_seconds: int = 10,
+    *,
+    provider: Optional[str] = None,
+    model_name: Optional[str] = None,
+    sleep: Optional[Callable[[float], None]] = None,
+) -> dict[str, Any]:
     key = os.getenv("GEMINI_API_KEY")
+    from core.constants import get_configured_model
+
+    # Gemini API credentials check always probes a Google GenAI/Gemma model.
+    probe_provider = "gemma"
+    probe_model = (
+        model_name.strip()
+        if isinstance(model_name, str) and model_name.strip() and (provider or "gemma") == "gemma"
+        else get_configured_model("gemma")
+    )
     if not key or not key.strip():
         return {
             "name": "Gemini API Credentials",
             "status": "FAIL",
-            "detail": "GEMINI_API_KEY environment variable is not set",
+            "detail": f"GEMINI_API_KEY environment variable is not set (target: {probe_provider} / {probe_model})",
             "fix_hint": "Set your key in Windows: setx GEMINI_API_KEY \"your_key\"",
+            "status_code": None,
+            "classification": "missing_key",
+            "attempts": 0,
+            "model": probe_model,
         }
 
     # Attempt a minimal test query without logging or printing the key
+    clean_key = key.strip()
     try:
         from google import genai
-        client = genai.Client(api_key=key.strip())
-        from core.constants import DEFAULT_MODEL
-        response = client.models.generate_content(
-            model=DEFAULT_MODEL,
-            contents="Hello! Reply with OK.",
-        )
-        if response and response.text:
-            return {
-                "name": "Gemini API Credentials",
-                "status": "PASS",
-                "detail": f"Key present and verified with {DEFAULT_MODEL}",
-                "fix_hint": None,
-            }
-        return {
-            "name": "Gemini API Credentials",
-            "status": "WARN",
-            "detail": f"Key present, but received empty response from {DEFAULT_MODEL}",
-            "fix_hint": "Check model availability or quota limits.",
-        }
+
+        client = genai.Client(api_key=clean_key)
     except Exception as exc:
-        err_msg = str(exc)
-        if "429" in err_msg or "ResourceExhausted" in err_msg or "quota" in err_msg.lower():
-            return {
-                "name": "Gemini API Credentials",
-                "status": "WARN",
-                "detail": "Rate limit / quota reached (HTTP 429 Resource Exhausted)",
-                "fix_hint": "Wait for API quota to reset, or run with --provider openai.",
-            }
+        from core.gemini_probe import classify_gemini_exception
+
+        info = classify_gemini_exception(exc, model=probe_model, api_key=clean_key)
         return {
             "name": "Gemini API Credentials",
-            "status": "FAIL",
-            "detail": f"API verification failed: {type(exc).__name__}",
-            "fix_hint": "Verify GEMINI_API_KEY is valid and network connectivity is active.",
+            "status": info.status,
+            "detail": info.detail,
+            "fix_hint": info.hint,
+            "status_code": info.status_code,
+            "classification": info.classification,
+            "attempts": 0,
+            "model": probe_model,
         }
+
+    res = probe_gemini_model(
+        client,
+        model=probe_model,
+        provider=probe_provider,
+        api_key=clean_key,
+        sleep=sleep or time.sleep,
+    )
+    return {
+        "name": "Gemini API Credentials",
+        "status": res.status,
+        "detail": res.detail,
+        "fix_hint": res.hint,
+        "status_code": res.status_code,
+        "classification": res.classification,
+        "attempts": res.attempts,
+        "model": res.model,
+    }
 
 
 def _check_ntfy() -> dict[str, Any]:
@@ -229,6 +257,45 @@ def _check_display_and_dpi() -> tuple[dict[str, Any], dict[str, Any]]:
         }
 
     return dpi_result, mon_result
+
+
+def _check_screenshot_capture() -> dict[str, Any]:
+    """Verify desktop screenshot capture works end-to-end and report captured size or real error."""
+    import io
+    from PIL import Image
+    from core.desktop_tools import DesktopTools
+    from core.dpi import make_dpi_aware
+    from core.killswitch import is_failsafe
+    from core.selftest import diagnose_screenshot_exception
+
+    try:
+        make_dpi_aware()
+        png = DesktopTools().screenshot_png()
+        img = Image.open(io.BytesIO(png)).convert("L")
+        lo, hi = img.getextrema()
+        if hi - lo < 5:
+            return {
+                "name": "Screenshot Capture",
+                "status": "FAIL",
+                "detail": f"{img.size[0]}x{img.size[1]} image is a flat colour",
+                "fix_hint": "Screen may be locked or capture blocked; run from an unlocked local desktop.",
+            }
+        return {
+            "name": "Screenshot Capture",
+            "status": "PASS",
+            "detail": f"{img.size[0]}x{img.size[1]} PNG captured",
+            "fix_hint": None,
+        }
+    except Exception as exc:
+        if is_failsafe(exc):
+            raise
+        detail, hint = diagnose_screenshot_exception(exc)
+        return {
+            "name": "Screenshot Capture",
+            "status": "FAIL",
+            "detail": detail,
+            "fix_hint": hint,
+        }
 
 
 def _check_chrome() -> dict[str, Any]:
@@ -349,7 +416,28 @@ def _check_clipboard() -> dict[str, Any]:
         }
 
 
-def _check_keyboard_hook() -> dict[str, Any]:
+def _check_interactive_desktop(
+    desktop_info: Optional[DesktopSessionInfo] = None,
+) -> dict[str, Any]:
+    info = desktop_info or get_desktop_session()
+    if info.interactive:
+        return {
+            "name": "Interactive Desktop",
+            "status": "PASS",
+            "detail": info.detail,
+            "fix_hint": None,
+        }
+    return {
+        "name": "Interactive Desktop",
+        "status": "FAIL",
+        "detail": info.detail,
+        "fix_hint": non_interactive_desktop_hint(info.desktop_name),
+    }
+
+
+def _check_keyboard_hook(
+    desktop_info: Optional[DesktopSessionInfo] = None,
+) -> dict[str, Any]:
     if sys.platform != "win32":
         return {
             "name": "Emergency Kill Hotkey (Ctrl+Alt+K)",
@@ -362,6 +450,14 @@ def _check_keyboard_hook() -> dict[str, Any]:
         if hasattr(user32, "GetAsyncKeyState"):
             # Probe VK_CONTROL (0x11)
             _ = user32.GetAsyncKeyState(0x11)
+            info = desktop_info or get_desktop_session()
+            if not info.interactive:
+                return {
+                    "name": "Emergency Kill Hotkey (Ctrl+Alt+K)",
+                    "status": "WARN",
+                    "detail": "unverified: not running on the interactive desktop",
+                    "fix_hint": non_interactive_desktop_hint(info.desktop_name),
+                }
             return {
                 "name": "Emergency Kill Hotkey (Ctrl+Alt+K)",
                 "status": "PASS",
@@ -383,10 +479,20 @@ def _check_keyboard_hook() -> dict[str, Any]:
         }
 
 
-def _check_pyautogui_failsafe() -> dict[str, Any]:
+def _check_pyautogui_failsafe(
+    desktop_info: Optional[DesktopSessionInfo] = None,
+) -> dict[str, Any]:
     try:
         import pyautogui
         if pyautogui.FAILSAFE is True:
+            info = desktop_info or get_desktop_session()
+            if info.platform == "win32" and not info.interactive:
+                return {
+                    "name": "Mouse-Corner Hardware Failsafe",
+                    "status": "WARN",
+                    "detail": "unverified: not running on the interactive desktop",
+                    "fix_hint": non_interactive_desktop_hint(info.desktop_name),
+                }
             return {
                 "name": "Mouse-Corner Hardware Failsafe",
                 "status": "PASS",
@@ -521,8 +627,22 @@ def _check_project_dir_writable(project_dir: str) -> dict[str, Any]:
         }
 
 
-def run_doctor(project_dir: str, verification_dir: str = "verification") -> tuple[int, dict[str, Any]]:
+def run_doctor(
+    project_dir: str,
+    verification_dir: str = "verification",
+    *,
+    provider: Optional[str] = None,
+    model_name: Optional[str] = None,
+) -> tuple[int, dict[str, Any]]:
     """Run full environment diagnostics, print report, and write results json."""
+    from core.constants import get_configured_model, get_configured_provider
+
+    probe_provider = get_configured_provider(provider)
+    probe_model = get_configured_model(probe_provider, model_name)
+    gemini_probe_model = (
+        probe_model if probe_provider == "gemma" else get_configured_model("gemma")
+    )
+
     timestamp_iso = datetime.datetime.now(datetime.timezone.utc).astimezone().isoformat()
     timestamp_file = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
 
@@ -531,28 +651,41 @@ def run_doctor(project_dir: str, verification_dir: str = "verification") -> tupl
     print("=" * 80)
     print(f"[!] {TOS_WARNING}\n")
     print(f"Timestamp:   {timestamp_iso}")
-    print(f"Project Dir: {project_dir}\n")
+    print(f"Project Dir: {project_dir}")
+    print(f"Probe Model: {probe_provider} / {probe_model}\n")
     print("-" * 80)
     print(f"{'CHECK':<36} | {'STATUS':<6} | {'DETAIL'}")
     print("-" * 80)
 
+    desktop_info = get_desktop_session()
     checks: list[dict[str, Any]] = []
 
     # Execute all checks
     checks.append(_check_python_version())
     checks.append(_check_packages())
-    checks.append(_check_gemini_api())
+    checks.append(
+        {
+            "name": "Model Configuration",
+            "status": "PASS",
+            "detail": f"provider={probe_provider}, model={probe_model}",
+            "fix_hint": None,
+        }
+    )
+    gemini_res = _check_gemini_api(provider=probe_provider, model_name=gemini_probe_model)
+    checks.append(gemini_res)
     checks.append(_check_ntfy())
 
+    checks.append(_check_interactive_desktop(desktop_info))
     dpi_res, mon_res = _check_display_and_dpi()
     checks.append(dpi_res)
     checks.append(mon_res)
+    checks.append(_check_screenshot_capture())
 
     checks.append(_check_chrome())
     checks.append(_check_graphify())
     checks.append(_check_clipboard())
-    checks.append(_check_keyboard_hook())
-    checks.append(_check_pyautogui_failsafe())
+    checks.append(_check_keyboard_hook(desktop_info))
+    checks.append(_check_pyautogui_failsafe(desktop_info))
     checks.append(_check_antigravity())
     checks.append(_check_disk_space(project_dir))
     checks.append(_check_project_dir_writable(project_dir))
@@ -587,6 +720,17 @@ def run_doctor(project_dir: str, verification_dir: str = "verification") -> tupl
         "overall": overall,
         "tos_warning": TOS_WARNING,
         "project_dir": project_dir,
+        "provider": probe_provider,
+        "model": probe_model,
+        "desktop_session": desktop_info.to_dict(),
+        "api_probe": {
+            "provider": "gemma",
+            "model": gemini_probe_model,
+            "status": gemini_res.get("status"),
+            "status_code": gemini_res.get("status_code"),
+            "classification": gemini_res.get("classification"),
+            "attempts": gemini_res.get("attempts", 0),
+        },
         "checks": checks,
     }
 

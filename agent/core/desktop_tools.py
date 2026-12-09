@@ -5,10 +5,17 @@ import io
 import time
 from typing import Any, Callable, Optional
 
-from core.killswitch import is_failsafe
+from core.constants import SHOT_WIDTH
+from core.dpi import screenshot_to_screen
+from core.killswitch import (
+    check_failsafe,
+    interruptible_sleep,
+    is_failsafe,
+    is_killed,
+    resolve_live_pyautogui,
+)
 from core.types import ToolFunc
 
-SHOT_WIDTH: int = 1280
 MAX_READ_CLIPBOARD_CHARS: int = 4000
 MAX_PASTE_TEXT_CHARS: int = 2000
 MAX_WAIT_SECONDS: int = 120
@@ -26,6 +33,73 @@ def check_safety_policy(text: str) -> Optional[str]:
     return None
 
 
+def request_escalation_approval(
+    text: str,
+    *,
+    target: str,
+    ask_human: Optional[Callable[[str], str]] = None,
+    kill: Optional[Any] = None,
+    audit: Optional[Any] = None,
+    pyautogui_mod: Optional[Any] = None,
+) -> tuple[bool, Optional[str]]:
+    """Enforce human escalation policy before sending text to an interactive target.
+
+    Returns ``(True, None)`` when no trigger matches or when the operator explicitly
+    approves via ``ask_human``; otherwise returns ``(False, message)`` on block or
+    kill-switch abort. Any ``FailSafeException`` raised by ``check_failsafe`` propagates.
+    """
+    from core.prompts import requires_human_escalation
+
+    if not requires_human_escalation(text):
+        return True, None
+
+    check_failsafe(pyautogui_mod)
+    if is_killed(kill):
+        if audit:
+            audit.log("escalation_aborted_kill", target=target, stage="pre_ask")
+        return False, f"Aborted {target} (kill switch triggered)."
+
+    blocked_msg = check_safety_policy(text) or (
+        "BLOCKED: Action involves login, credentials, or destructive behavior. "
+        "Operator intervention required: call notify_human."
+    )
+    if ask_human is None:
+        if audit:
+            audit.log("escalation_blocked", target=target, reason="no_ask_human")
+        return False, blocked_msg
+
+    from core.audit import redact
+
+    preview = redact(text.strip().replace("\n", " "), limit=120)
+    if audit:
+        audit.log("escalation_prompted", target=target, preview=preview)
+    reply = ask_human(
+        f"Escalation policy triggered before sending to {target} ({preview}). "
+        "Approve proceeding? (yes/no)"
+    )
+
+    from core.notify import is_aborted_reply
+
+    check_failsafe(pyautogui_mod)
+    if is_killed(kill) or is_aborted_reply(reply):
+        if audit:
+            audit.log("escalation_aborted_kill", target=target, stage="post_ask")
+        return False, f"Aborted {target} (kill switch triggered)."
+
+    raw = str(reply or "").strip()
+    prefix = "Human replied:"
+    if raw.lower().startswith(prefix.lower()):
+        raw = raw[len(prefix):].strip()
+    if raw.lower() in {"y", "yes", "approve", "approved", "allow", "proceed"}:
+        if audit:
+            audit.log("escalation_approved", target=target)
+        return True, None
+
+    if audit:
+        audit.log("escalation_blocked", target=target, reason="declined")
+    return False, blocked_msg
+
+
 class DesktopTools:
     """Desktop interaction implementation using GUI automation tools."""
 
@@ -38,9 +112,17 @@ class DesktopTools:
         sleep: Callable[[float], None] = time.sleep,
         kill: Optional[Any] = None,
         enforce_escalation: bool = False,
+        dpi_scale: float = 1.0,
+        offset_x: int = 0,
+        offset_y: int = 0,
+        clock: Optional[Callable[[], float]] = None,
     ) -> None:
         """Initialize desktop tools with optional injected dependencies."""
-        if pyautogui is None:
+        self._pyautogui_disabled = pyautogui is False
+        self._pyautogui_injected = pyautogui is not None and pyautogui is not False
+        if pyautogui is False:
+            pyautogui = None
+        elif pyautogui is None:
             try:
                 import pyautogui as _pyautogui
 
@@ -79,9 +161,15 @@ class DesktopTools:
         self.gw = gw
         self.webbrowser = webbrowser
         self.sleep = sleep
+        self.clock = clock
         self.kill = kill
         self.enforce_escalation = enforce_escalation
         self._scale: float = 1.0
+        self._dpi_scale: float = dpi_scale
+        self._offset_x: int = offset_x
+        self._offset_y: int = offset_y
+        self._screen_size: Optional[tuple[int, int]] = None
+        self._shot_size: Optional[tuple[int, int]] = None
 
     def clipboard_full(self) -> str:
         """Return complete unfiltered clipboard content."""
@@ -97,7 +185,9 @@ class DesktopTools:
         if self.pyautogui is None:
             return "pyautogui unavailable."
         self.pyautogui.hotkey("ctrl", "v")
-        self.sleep(0.5)
+        _, aborted = self._sleep_chunked(0.5)
+        if aborted:
+            return f"Aborted pasting {len(text)} characters (kill switch triggered)."
         if press_enter:
             self.pyautogui.press("enter")
         return f"Pasted {len(text)} characters" + (" and pressed Enter." if press_enter else ".")
@@ -110,28 +200,64 @@ class DesktopTools:
         w, h = img.size
         self._scale = w / SHOT_WIDTH
         new_h = int(h / self._scale)
+        self._screen_size = (w, h)
+        self._shot_size = (SHOT_WIDTH, new_h)
         resized = img.resize((SHOT_WIDTH, new_h))
         buf = io.BytesIO()
         resized.save(buf, format="PNG")
         return buf.getvalue()
+
+    def _active_pyautogui(self) -> Optional[Any]:
+        """Return active pyautogui for wait-loop corner-slam checks."""
+        return resolve_live_pyautogui(
+            self.pyautogui,
+            injected=self._pyautogui_injected,
+            disabled=self._pyautogui_disabled or self.pyautogui is None,
+        )
+
+    def _sleep_chunked(
+        self,
+        seconds: float,
+        *,
+        kill: Optional[Any] = None,
+        chunk_seconds: float = 0.5,
+    ) -> tuple[float, bool]:
+        """Sleep in <= 1.0s chunks via injected sleep/clock with kill and failsafe checks."""
+        active_kill = kill if kill is not None else self.kill
+        return interruptible_sleep(
+            seconds,
+            kill=active_kill,
+            sleep=self.sleep,
+            clock=self.clock,
+            chunk_seconds=chunk_seconds,
+            pyautogui=self._active_pyautogui(),
+        )
 
     def open_app(self, name: str) -> str:
         """Open an application via the Windows Start menu."""
         if self.pyautogui is None:
             return "pyautogui unavailable."
         self.pyautogui.press("win")
-        self.sleep(0.8)
+        _, aborted = self._sleep_chunked(0.8)
+        if aborted:
+            return f"Aborted opening '{name}' (kill switch triggered)."
         self.pyautogui.write(name, interval=0.03)
-        self.sleep(1.2)
+        _, aborted = self._sleep_chunked(1.2)
+        if aborted:
+            return f"Aborted opening '{name}' (kill switch triggered)."
         self.pyautogui.press("enter")
-        self.sleep(5.0)
+        _, aborted = self._sleep_chunked(5.0)
+        if aborted:
+            return f"Aborted opening '{name}' (kill switch triggered)."
         return f"Tried to open '{name}' via the Start menu. Take a screenshot to verify."
 
     def open_url(self, url: str) -> str:
         """Open a URL in the default browser."""
         if self.webbrowser is not None:
             self.webbrowser.open(url)
-        self.sleep(4.0)
+        _, aborted = self._sleep_chunked(4.0)
+        if aborted:
+            return f"Aborted opening {url} (kill switch triggered)."
         return f"Opened {url} in the default browser."
 
     def focus_window(self, title_contains: str) -> str:
@@ -146,7 +272,7 @@ class DesktopTools:
             if getattr(w, "isMinimized", False):
                 w.restore()
             w.activate()
-            self.sleep(0.8)
+            self._sleep_chunked(0.8)
             return f"Focused window: {getattr(w, 'title', title_contains)}"
         except Exception as exc:
             if is_failsafe(exc):
@@ -171,14 +297,47 @@ class DesktopTools:
         self.pyautogui.hotkey(*parts)
         return f"Pressed {keys}"
 
+    def _to_screen_coords(self, x: int | float, y: int | float) -> tuple[int, int]:
+        """Convert screenshot-space coordinates to physical screen coordinates."""
+        if (
+            self._screen_size is not None
+            and self._shot_size is not None
+            and self._scale == self._screen_size[0] / self._shot_size[0]
+        ):
+            return screenshot_to_screen(
+                x,
+                y,
+                dpi_scale=self._dpi_scale,
+                screenshot_width=self._shot_size[0],
+                screenshot_height=self._shot_size[1],
+                screen_width=self._screen_size[0],
+                screen_height=self._screen_size[1],
+                offset_x=self._offset_x,
+                offset_y=self._offset_y,
+            )
+        return screenshot_to_screen(
+            x,
+            y,
+            scale=self._scale,
+            dpi_scale=self._dpi_scale,
+            offset_x=self._offset_x,
+            offset_y=self._offset_y,
+        )
+
     def click(self, x: int, y: int) -> str:
         """Click at scaled coordinates."""
         if self.pyautogui is None:
             return "pyautogui unavailable."
-        scaled_x = int(x * self._scale)
-        scaled_y = int(y * self._scale)
+        scaled_x, scaled_y = self._to_screen_coords(x, y)
         self.pyautogui.click(scaled_x, scaled_y)
         return f"Clicked ({x},{y})"
+
+    def click_physical(self, x: int, y: int) -> str:
+        """Click at raw screen pixels (no screenshot scaling), e.g. calibrated coordinates."""
+        if self.pyautogui is None:
+            return "pyautogui unavailable."
+        self.pyautogui.click(int(x), int(y))
+        return f"Clicked physical ({x},{y})"
 
     def scroll(self, amount: int) -> str:
         """Scroll mouse wheel by specified amount."""
@@ -191,19 +350,10 @@ class DesktopTools:
         """Return clipboard content truncated to MAX_READ_CLIPBOARD_CHARS."""
         return self.clipboard_full()[:MAX_READ_CLIPBOARD_CHARS]
 
-    def wait(self, seconds: int) -> str:
+    def wait(self, seconds: int, kill: Optional[Any] = None) -> str:
         """Sleep for specified seconds capped at MAX_WAIT_SECONDS in responsive chunks (A-008)."""
-        duration = min(int(seconds), MAX_WAIT_SECONDS)
-        remaining = float(duration)
-        chunk = 0.5
-        elapsed = 0.0
-        while remaining > 0:
-            if self.kill is not None and getattr(self.kill, "is_set", lambda: False)():
-                break
-            step = min(remaining, chunk)
-            self.sleep(step)
-            remaining -= step
-            elapsed += step
+        duration = max(0, min(int(seconds), MAX_WAIT_SECONDS))
+        elapsed, _ = self._sleep_chunked(duration, kill=kill, chunk_seconds=0.5)
         return f"Waited {int(elapsed)}s"
 
     def funcs(self) -> dict[str, ToolFunc]:

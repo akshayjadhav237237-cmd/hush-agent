@@ -6,11 +6,18 @@ import hashlib
 import json
 import os
 import re
+import secrets
 import time
-from typing import Any, Callable
+from typing import Any, Callable, Optional
 
 INITIAL_PREV_HASH: str = "0" * 64
+GENESIS_HASH: str = INITIAL_PREV_HASH
 DEFAULT_REDACT_LIMIT: int = 200
+
+
+def generate_genesis_seed() -> str:
+    """Generate a high-entropy per-session genesis seed (I-013)."""
+    return secrets.token_hex(32)
 
 
 def compute_genesis_hash(session_seed: Optional[str] = None) -> str:
@@ -18,6 +25,13 @@ def compute_genesis_hash(session_seed: Optional[str] = None) -> str:
     if not session_seed:
         return INITIAL_PREV_HASH
     return hashlib.sha256(session_seed.encode("utf-8")).hexdigest()
+
+
+def _seed_path_for(audit_path: str) -> str:
+    """Return the sidecar genesis seed path corresponding to an audit JSONL file."""
+    if os.path.basename(audit_path) == "audit.jsonl":
+        return os.path.join(os.path.dirname(audit_path), "audit.seed")
+    return f"{audit_path}.seed"
 
 SECRET_PATTERNS: list[str] = [
     r"(?<![A-Za-z0-9])Bearer[ \t]+[A-Za-z0-9_.\-~+/=]+",
@@ -55,6 +69,8 @@ SUPPRESSED_TOOLS: frozenset[str] = frozenset({
     "paste_text",
     "read_clipboard",
     "paste_artifact",
+    "browser_send_prompt",
+    "browser_get_reply",
 })
 
 TOOL_IDENTIFIER_KEYS: frozenset[str] = frozenset({
@@ -120,7 +136,7 @@ def _sanitize_fields(
 
     is_suppressed_context = False
     if not log_text:
-        if _is_suppressed_tool(event):
+        if event != "browser_get_reply" and _is_suppressed_tool(event):
             is_suppressed_context = True
         else:
             for id_key in TOOL_IDENTIFIER_KEYS:
@@ -166,11 +182,26 @@ class AuditLog:
         self.clock = clock
         self.start_time = clock()
         self.seq = 0
-        self.genesis_hash = compute_genesis_hash(genesis_seed)
-        self.prev_hash = self.genesis_hash
         self.path = os.path.join(run_dir, "audit.jsonl")
+        self.seed_path = _seed_path_for(self.path)
 
         os.makedirs(self.run_dir, exist_ok=True)
+        effective_seed = genesis_seed
+        if not effective_seed and os.path.exists(self.path) and os.path.isfile(self.seed_path):
+            try:
+                with open(self.seed_path, "r", encoding="utf-8") as sf:
+                    effective_seed = sf.read().strip() or None
+            except OSError:
+                effective_seed = None
+
+        self.genesis_hash = compute_genesis_hash(effective_seed)
+        self.prev_hash = self.genesis_hash
+
+        if genesis_seed and not os.path.exists(self.path) and not os.path.exists(self.seed_path):
+            with open(self.seed_path, "w", encoding="utf-8", newline="\n") as sf:
+                sf.write(genesis_seed)
+                sf.flush()
+
         if os.path.exists(self.path):
             with open(self.path, "r", encoding="utf-8") as f:
                 for raw_line in f:
@@ -227,7 +258,21 @@ def verify_chain(
         return False, 0, f"File not found: {path}"
 
     expected_seq = 1
-    expected_prev = initial_prev or compute_genesis_hash(genesis_seed)
+    if initial_prev is not None:
+        expected_prev = initial_prev
+    elif genesis_seed is not None:
+        expected_prev = compute_genesis_hash(genesis_seed)
+    else:
+        seed_file = _seed_path_for(path)
+        if os.path.isfile(seed_file):
+            try:
+                with open(seed_file, "r", encoding="utf-8") as sf:
+                    loaded_seed = sf.read().strip()
+            except OSError:
+                loaded_seed = ""
+            expected_prev = compute_genesis_hash(loaded_seed) if loaded_seed else GENESIS_HASH
+        else:
+            expected_prev = GENESIS_HASH
     count = 0
 
     with open(path, "r", encoding="utf-8") as f:

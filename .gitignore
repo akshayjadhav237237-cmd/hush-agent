@@ -34,3 +34,5 @@ docs/audit/shots/
 .idea/
 Thumbs.db
 agent/config/settings.json
+agent/config/pipeline.json
+verification/selftest_*.json

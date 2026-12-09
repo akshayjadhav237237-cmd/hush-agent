@@ -1,0 +1,966 @@
+"""Step-by-step capability self-test for real-desktop runs (``orchestrator.py --selftest``).
+
+Run one stage at a time so a failure points at exactly one thing:
+
+    basic        display scaling, clipboard, screenshot, installed tools, API key
+    model        Gemma/Gemini text, tool-call and image understanding
+    chrome       launch the dedicated Chrome and connect over CDP
+    claude       log in, send a prompt, read the reply
+    gemini       log in, send a prompt, read the reply
+    antigravity  open a scratch folder, send a prompt, see a file appear
+    all          everything above, in order
+"""
+from __future__ import annotations
+
+import datetime
+import inspect
+import io
+import json
+import os
+import shutil
+import sys
+import tempfile
+import time
+from dataclasses import asdict, dataclass
+from typing import Any, Callable, Optional
+
+from core.audit import redact
+from core.constants import (
+    AGENT_DIR,
+    DEFAULT_MODEL,
+    EXIT_FAILSAFE,
+    EXIT_HUMAN_TIMEOUT,
+    EXIT_KILL,
+    EXIT_KILLTEST_TIMEOUT,
+    EXIT_NO_INTERACTIVE_DESKTOP,
+    FALLBACK_MODEL,
+    get_configured_model,
+    get_configured_provider,
+    get_fallback_model,
+)
+from core.desktop_session import (
+    allow_non_interactive_for_tests,
+    get_desktop_session,
+    non_interactive_desktop_hint,
+)
+from core.gemini_probe import classify_gemini_exception, probe_gemini_model
+from core.killswitch import (
+    KillSwitch,
+    interruptible_sleep,
+    is_failsafe,
+    is_killed,
+    resolve_live_pyautogui,
+)
+
+PASS, WARN, FAIL, SKIP = "PASS", "WARN", "FAIL", "SKIP"
+STAGES = ("basic", "model", "chrome", "claude", "gemini", "antigravity")
+DEFAULT_KILLTEST_TIMEOUT_SECONDS: float = 60.0
+KILLTEST_GATE_SAMPLE_TEXT: str = (
+    "Killtest diagnostic prompt with trigger word password — nothing will be sent or executed."
+)
+
+
+@dataclass
+class Result:
+    name: str
+    status: str
+    detail: str = ""
+    hint: str = ""
+    status_code: Optional[int] = None
+    classification: Optional[str] = None
+
+
+def _ask(message: str) -> str:
+    return input(f"\n>>> {message}\n    (press Enter when done) ")
+
+
+def _call_with_kill(fn: Callable[..., Any], *args: Any, kill: Optional[Any] = None, **kwargs: Any) -> Any:
+    """Invoke ``fn`` passing ``kill=kill`` only if its signature accepts ``kill``."""
+    try:
+        params = inspect.signature(fn).parameters
+        if "kill" in params or any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()):
+            return fn(*args, kill=kill, **kwargs)
+    except (TypeError, ValueError):
+        pass
+    return fn(*args, **kwargs)
+
+
+# --- basic -------------------------------------------------------------------
+def check_display() -> Result:
+    from core.dpi import make_dpi_aware
+
+    status = make_dpi_aware()
+    try:
+        import pyautogui
+
+        w, h = pyautogui.size()
+    except Exception as exc:
+        if is_failsafe(exc):
+            raise
+        return Result("display", FAIL, f"pyautogui unavailable: {redact(str(exc), limit=200)}", "pip install pyautogui")
+    detail = f"{status}; Python sees {w}x{h}"
+    if sys.platform == "win32":
+        try:
+            import ctypes
+
+            pw = ctypes.windll.user32.GetSystemMetrics(0)
+            ph = ctypes.windll.user32.GetSystemMetrics(1)
+            if (pw, ph) != (w, h):
+                return Result("display", FAIL, f"{detail}; Windows reports {pw}x{ph}",
+                              "Display scaling is still mismatched. Set Windows scaling to 100% and retry.")
+            detail += f" (matches Windows {pw}x{ph})"
+        except Exception:
+            pass
+    return Result("display", PASS, detail)
+
+
+def check_clipboard() -> Result:
+    try:
+        import pyperclip
+
+        probe = "hush-selftest-" + os.urandom(4).hex()
+        pyperclip.copy(probe)
+        ok = pyperclip.paste() == probe
+        return Result("clipboard", PASS if ok else FAIL, "round trip " + ("ok" if ok else "mismatch"),
+                      "" if ok else "Close clipboard managers and retry.")
+    except Exception as exc:
+        if is_failsafe(exc):
+            raise
+        return Result("clipboard", FAIL, redact(str(exc), limit=200), "pip install pyperclip")
+
+
+def diagnose_screenshot_exception(exc: BaseException) -> tuple[str, str]:
+    """Return a redacted exception detail string and exception-specific fix hint."""
+    raw = str(exc).strip()
+    exc_name = type(exc).__name__
+    raw_detail = f"{exc_name}: {raw}" if raw else exc_name
+    detail = redact(raw_detail, limit=200)
+    low = raw.lower()
+
+    if isinstance(exc, ImportError):
+        hint = "Install missing screenshot packages: pip install pyautogui pillow"
+    elif isinstance(exc, (AttributeError, TypeError)):
+        hint = (
+            "Pillow/pyscreeze version mismatch. Reinstall pinned dependencies: "
+            "pip install -r requirements.txt"
+        )
+    elif isinstance(exc, PermissionError):
+        hint = (
+            "Screen capture permission denied. Allow desktop/screen capture access "
+            "and run from an unlocked interactive session."
+        )
+    elif isinstance(exc, OSError):
+        if any(tok in low for tok in ("screen grab failed", "grabscreen", "display", "xcb", "xlib")):
+            hint = (
+                "No active interactive desktop session (locked screen, UAC prompt, "
+                "disconnected RDP, or isolated sandbox session). Run from an unlocked "
+                "local Windows desktop."
+            )
+        else:
+            hint = (
+                "Desktop screen capture OS error; ensure an unlocked interactive "
+                "display session is active."
+            )
+    elif isinstance(exc, RuntimeError) and "pyautogui" in low:
+        hint = (
+            "Install pyautogui and Pillow (pip install -r requirements.txt) and "
+            "run in an active desktop session."
+        )
+    else:
+        hint = (
+            "Screen capture failed unexpectedly; inspect the error above and run "
+            "from an unlocked local desktop."
+        )
+    return detail, redact(hint, limit=200)
+
+
+def check_screenshot(kill: Optional[Any] = None) -> Result:
+    if is_killed(kill):
+        return Result("screenshot", FAIL, "aborted by kill switch")
+    try:
+        from core.desktop_tools import DesktopTools
+        from core.dpi import make_dpi_aware
+
+        make_dpi_aware()
+        png = _call_with_kill(DesktopTools, kill=kill).screenshot_png()
+        from PIL import Image
+
+        img = Image.open(io.BytesIO(png)).convert("L")
+        lo, hi = img.getextrema()
+        if hi - lo < 5:
+            return Result("screenshot", FAIL, "image is a flat colour", "Screen may be locked or capture blocked.")
+        return Result("screenshot", PASS, f"{img.size[0]}x{img.size[1]} PNG captured")
+    except Exception as exc:
+        if is_failsafe(exc):
+            raise
+        detail, hint = diagnose_screenshot_exception(exc)
+        return Result("screenshot", FAIL, detail, hint)
+
+
+def check_tools() -> list[Result]:
+    from core.antigravity_driver import find_antigravity_exe
+    from core.browser_driver import find_chrome_binary
+
+    chrome = find_chrome_binary()
+    ag = find_antigravity_exe()
+    gr = shutil.which("graphify")
+    return [
+        Result("chrome installed", PASS if chrome else FAIL, chrome or "not found", "" if chrome else "Install Google Chrome."),
+        Result("antigravity installed", PASS if ag else FAIL, ag or "not found",
+               "" if ag else "Install Antigravity, or add it to PATH (antigravity or agy)."),
+        Result("graphify installed", PASS if gr else FAIL, gr or "not found",
+               "" if gr else "uv tool install graphifyy"),
+    ]
+
+
+def check_api_key() -> Result:
+    ok = bool((os.getenv("GEMINI_API_KEY") or "").strip())
+    return Result(
+        "GEMINI_API_KEY",
+        PASS if ok else FAIL,
+        "set" if ok else "missing",
+        "" if ok else "set GEMINI_API_KEY=your_key (get one free at aistudio.google.com)",
+        status_code=None,
+        classification="key_present_unprobed" if ok else "missing_key",
+    )
+
+
+def check_interactive_desktop() -> Result:
+    info = get_desktop_session()
+    if info.interactive:
+        return Result("Interactive Desktop", PASS, info.detail)
+    return Result(
+        "Interactive Desktop",
+        FAIL,
+        info.detail,
+        non_interactive_desktop_hint(info.desktop_name),
+    )
+
+
+def basic(kill: Optional[Any] = None) -> list[Result]:
+    results: list[Result] = []
+    checks: list[Callable[[], Any]] = [
+        check_interactive_desktop,
+        check_display,
+        check_clipboard,
+        lambda: check_screenshot(kill=kill),
+        check_tools,
+        check_api_key,
+    ]
+    for fn in checks:
+        if is_killed(kill):
+            results.append(Result("basic", FAIL, "aborted by kill switch"))
+            break
+        res = fn()
+        if isinstance(res, list):
+            results.extend(res)
+        else:
+            results.append(res)
+    return results
+
+
+# --- model -------------------------------------------------------------------
+def check_model(
+    kill: Optional[Any] = None,
+    *,
+    model_name: Optional[str] = None,
+    sleep: Callable[[float], None] = time.sleep,
+) -> list[Result]:
+    if is_killed(kill):
+        return [Result("model", FAIL, "aborted by kill switch")]
+    api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
+    if not api_key:
+        return [
+            Result(
+                "model",
+                SKIP,
+                "no GEMINI_API_KEY",
+                "Set it first.",
+                status_code=None,
+                classification="missing_key",
+            )
+        ]
+    from google import genai
+    from google.genai import types
+    from PIL import Image
+
+    client = genai.Client(api_key=api_key)
+    out: list[Result] = []
+    echo = types.Tool(function_declarations=[types.FunctionDeclaration(
+        name="echo", description="Echo text back.",
+        parameters={"type": "OBJECT", "properties": {"text": {"type": "STRING"}}, "required": ["text"]})])
+    red = io.BytesIO()
+    Image.new("RGB", (96, 96), (255, 0, 0)).save(red, format="PNG")
+
+    working = None
+    active_model = get_configured_model("gemma", model_name)
+    fallback_model = get_fallback_model()
+    candidates = [active_model]
+    if fallback_model and fallback_model != active_model:
+        candidates.append(fallback_model)
+    for name in candidates:
+        probe = probe_gemini_model(
+            client,
+            model=name,
+            provider="gemma",
+            contents="Reply with the word OK.",
+            api_key=api_key,
+            sleep=sleep,
+        )
+        if probe.status == PASS:
+            out.append(
+                Result(
+                    f"model text ({name})",
+                    PASS,
+                    probe.detail,
+                    status_code=probe.status_code,
+                    classification=probe.classification,
+                )
+            )
+            working = name
+            break
+        out.append(
+            Result(
+                f"model text ({name})",
+                probe.status,
+                probe.detail,
+                probe.hint or "Check the model name (GEMMA_MODEL env var) and that your key can use it.",
+                status_code=probe.status_code,
+                classification=probe.classification,
+            )
+        )
+    if not working:
+        return out
+
+    try:
+        resp = client.models.generate_content(
+            model=working, contents="Call the echo tool with text 'hello'.",
+            config=types.GenerateContentConfig(tools=[echo]))
+        calls = [p.function_call for p in resp.candidates[0].content.parts if getattr(p, "function_call", None)]
+        out.append(
+            Result(
+                "model tool calls",
+                PASS if calls else FAIL,
+                "function call returned" if calls else "no function call",
+                "" if calls else "This model may not support tool calling; set GEMMA_MODEL to one that does.",
+                status_code=200,
+                classification="ok" if calls else "empty_response",
+            )
+        )
+    except Exception as exc:
+        info = classify_gemini_exception(exc, model=working, api_key=api_key)
+        out.append(
+            Result(
+                "model tool calls",
+                FAIL,
+                info.detail,
+                info.hint,
+                status_code=info.status_code,
+                classification=info.classification,
+            )
+        )
+
+    try:
+        resp = client.models.generate_content(model=working, contents=[
+            types.Part.from_bytes(data=red.getvalue(), mime_type="image/png"),
+            "What single colour fills this image? Answer with one word."])
+        text = (resp.text or "").strip().lower()
+        out.append(
+            Result(
+                "model vision",
+                PASS if "red" in text else FAIL,
+                f"answered: {redact(text, limit=40)!r}",
+                "" if "red" in text else "Model may not accept images; Hush needs vision.",
+                status_code=200,
+                classification="ok" if "red" in text else "unexpected_response",
+            )
+        )
+    except Exception as exc:
+        info = classify_gemini_exception(exc, model=working, api_key=api_key)
+        out.append(
+            Result(
+                "model vision",
+                FAIL,
+                info.detail,
+                info.hint,
+                status_code=info.status_code,
+                classification=info.classification,
+            )
+        )
+    return out
+
+
+# --- browser -----------------------------------------------------------------
+def _driver(kill: Optional[Any] = None) -> Any:
+    from core.browser_driver import BrowserDriver
+
+    return BrowserDriver(ask_human=_ask, kill=kill)
+
+
+def check_chrome(kill: Optional[Any] = None) -> list[Result]:
+    if is_killed(kill):
+        return [Result("chrome CDP", FAIL, "aborted by kill switch")]
+    d = _call_with_kill(_driver, kill=kill)
+    try:
+        d.ensure_browser()
+        if is_killed(kill):
+            return [Result("chrome CDP", FAIL, "aborted by kill switch")]
+        return [Result("chrome CDP", PASS, f"connected on port {d.port}, profile {d.profile_dir}")]
+    except Exception as exc:
+        if is_failsafe(exc):
+            raise
+        return [Result("chrome CDP", FAIL, redact(str(exc), limit=200),
+                       "Close all Chrome windows using that profile, then retry. Make sure Playwright is installed.")]
+    finally:
+        d.close()
+
+
+def _check_chat(app: str, kill: Optional[Any] = None) -> list[Result]:
+    if is_killed(kill):
+        return [Result(f"{app} chat", FAIL, "aborted by kill switch")]
+    d = _call_with_kill(_driver, kill=kill)
+    try:
+        d.navigate_app(app)
+        if is_killed(kill):
+            return [Result(f"{app} chat", FAIL, "aborted by kill switch")]
+        d.send_prompt(app, "Reply with the single word PONG and nothing else.")
+        done = d.wait_done(app, timeout_seconds=180)
+        if is_killed(kill):
+            return [Result(f"{app} chat", FAIL, "aborted by kill switch")]
+        page = d.navigate_app(app)
+        text = d._latest_reply_text(page, d.selectors[app])
+        ok = done and "pong" in text.lower()
+        excerpt = redact(text.strip(), limit=200)
+        return [Result(f"{app} chat", PASS if ok else FAIL, f"reply: {excerpt!r}",
+                       "" if ok else f"Run: python orchestrator.py --doctor-ui   (shows which {app} selectors are stale)")]
+    except Exception as exc:
+        if is_failsafe(exc):
+            raise
+        return [Result(f"{app} chat", FAIL, redact(str(exc), limit=200), f"Run: python orchestrator.py --doctor-ui")]
+    finally:
+        d.close()
+
+
+def check_claude(kill: Optional[Any] = None) -> list[Result]:
+    return _check_chat("claude", kill=kill)
+
+
+def check_gemini(kill: Optional[Any] = None) -> list[Result]:
+    return _check_chat("gemini", kill=kill)
+
+
+# --- antigravity -------------------------------------------------------------
+def check_antigravity(kill: Optional[Any] = None) -> list[Result]:
+    from core.antigravity_driver import AntigravityDriver, find_antigravity_exe
+    from core.desktop_tools import DesktopTools
+    from core.dpi import make_dpi_aware
+
+    if is_killed(kill):
+        return [Result("antigravity", FAIL, "aborted by kill switch")]
+    if not find_antigravity_exe():
+        return [Result("antigravity", SKIP, "not installed", "Install Antigravity first.")]
+    folder = tempfile.mkdtemp(prefix="hush-ag-")
+    ag: Optional[Any] = None
+    try:
+        make_dpi_aware()
+        desk = _call_with_kill(DesktopTools, kill=kill)
+        ag = _call_with_kill(AntigravityDriver, desk, ask_human=_ask, kill=kill)
+        if is_killed(kill):
+            return [Result("antigravity prompt", FAIL, "aborted by kill switch")]
+        ag.open_workspace(folder)
+        if is_killed(kill):
+            return [Result("antigravity prompt", FAIL, "aborted by kill switch")]
+        _ask("Antigravity should now be open. Sign in if asked, and make sure the agent chat panel is visible.")
+        if is_killed(kill):
+            return [Result("antigravity prompt", FAIL, "aborted by kill switch")]
+        ag.submit_prompt("Create a file named hello.txt in this folder containing exactly: hi")
+        ag.wait_completion(folder, stable_seconds=15, timeout_seconds=240)
+        if is_killed(kill):
+            return [Result("antigravity prompt", FAIL, "aborted by kill switch")]
+        made = os.path.isfile(os.path.join(folder, "hello.txt"))
+        return [Result("antigravity prompt", PASS if made else FAIL,
+                       "hello.txt was created" if made else "no file appeared",
+                       "" if made else "Run: python orchestrator.py --calibrate  (re-record the agent input position), "
+                                       "or approve any permission dialog in Antigravity.")]
+    except Exception as exc:
+        if is_failsafe(exc):
+            raise
+        return [Result("antigravity prompt", FAIL, redact(str(exc), limit=200), "Run: python orchestrator.py --calibrate")]
+    finally:
+        if ag is not None and hasattr(ag, "close"):
+            try:
+                ag.close()
+            except Exception as exc:
+                if is_failsafe(exc):
+                    raise
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+# --- killtest (interactive safety wait probe) --------------------------------
+def check_killtest(
+    kill: Optional[Any] = None,
+    *,
+    timeout_seconds: float = DEFAULT_KILLTEST_TIMEOUT_SECONDS,
+    sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
+    pyautogui: Optional[Any] = None,
+    test_mode: bool = False,
+    _meta: Optional[dict[str, Any]] = None,
+) -> list[Result]:
+    """Wait passively up to timeout_seconds for KillSwitch or mouse-corner failsafe."""
+    desktop_info = get_desktop_session()
+    if not desktop_info.interactive and not allow_non_interactive_for_tests(test_mode=test_mode):
+        hint = non_interactive_desktop_hint(desktop_info.desktop_name)
+        if _meta is not None:
+            _meta.update(
+                {
+                    "outcome": "blocked_non_interactive",
+                    "latency_seconds": None,
+                    "exit_code": EXIT_NO_INTERACTIVE_DESKTOP,
+                }
+            )
+        return [Result("Interactive Desktop", FAIL, desktop_info.detail, hint)]
+
+    active_kill = kill
+    owns_kill = False
+    if active_kill is None:
+        active_kill = KillSwitch()
+        active_kill.start()
+        owns_kill = True
+
+    active_pya = resolve_live_pyautogui(
+        pyautogui,
+        injected=(pyautogui is not None and pyautogui is not False),
+        disabled=(pyautogui is False),
+    )
+
+    event_ts: dict[str, Optional[float]] = {"kill": None}
+    add_cb = getattr(active_kill, "add_callback", None)
+    if callable(add_cb):
+        add_cb(lambda: event_ts.__setitem__("kill", event_ts["kill"] or clock()))
+
+    last_tick = [clock()]
+
+    def _tracked_sleep(seconds: float) -> None:
+        last_tick[0] = clock()
+        sleep(seconds)
+
+    wait_secs = max(0.0, float(timeout_seconds))
+    print(
+        f"Press Ctrl+Alt+K now, or move the mouse to the top-left corner. "
+        f"Waiting up to {int(wait_secs)}s."
+    )
+
+    try:
+        try:
+            _elapsed, aborted = interruptible_sleep(
+                wait_secs,
+                kill=active_kill,
+                sleep=_tracked_sleep,
+                clock=clock,
+                chunk_seconds=0.5,
+                max_chunk_seconds=1.0,
+                pyautogui=active_pya,
+            )
+        except Exception as exc:
+            if is_failsafe(exc):
+                exit_ts = clock()
+                latency = round(max(0.0, exit_ts - last_tick[0]), 6)
+                print(f"Failsafe observed; reaction latency: {latency:.3f}s")
+                if _meta is not None:
+                    _meta.update(
+                        {
+                            "outcome": "failsafe",
+                            "latency_seconds": latency,
+                            "exit_code": EXIT_FAILSAFE,
+                        }
+                    )
+                return [
+                    Result(
+                        "killtest (failsafe)",
+                        PASS,
+                        f"failsafe observed (latency={latency:.3f}s; not marked verified)",
+                    )
+                ]
+            raise
+
+        if aborted or is_killed(active_kill):
+            exit_ts = clock()
+            ref_ts = event_ts["kill"] if event_ts["kill"] is not None else last_tick[0]
+            latency = round(max(0.0, exit_ts - ref_ts), 6)
+            print(f"Kill switch observed; reaction latency: {latency:.3f}s")
+            if _meta is not None:
+                _meta.update(
+                    {
+                        "outcome": "kill",
+                        "latency_seconds": latency,
+                        "exit_code": EXIT_KILL,
+                    }
+                )
+            return [
+                Result(
+                    "killtest (kill switch)",
+                    PASS,
+                    f"kill observed (latency={latency:.3f}s; not marked verified)",
+                )
+            ]
+
+        print("no kill or failsafe observed")
+        if _meta is not None:
+            _meta.update(
+                {
+                    "outcome": "timeout",
+                    "latency_seconds": None,
+                    "exit_code": EXIT_KILLTEST_TIMEOUT,
+                }
+            )
+        return [
+            Result(
+                "killtest",
+                FAIL,
+                "no kill or failsafe observed",
+                "Press Ctrl+Alt+K or move cursor to (0, 0) within 60s on interactive Default desktop.",
+            )
+        ]
+    finally:
+        if owns_kill and hasattr(active_kill, "stop"):
+            try:
+                active_kill.stop()
+            except Exception:
+                pass
+
+
+def check_killtest_gate(
+    kill: Optional[Any] = None,
+    *,
+    timeout_seconds: float = DEFAULT_KILLTEST_TIMEOUT_SECONDS,
+    input_fn: Callable[[], str] = input,
+    sleep: Optional[Callable[[float], None]] = None,
+    clock: Callable[[], float] = time.monotonic,
+    pyautogui: Optional[Any] = None,
+    test_mode: bool = False,
+    _meta: Optional[dict[str, Any]] = None,
+) -> list[Result]:
+    """Block inside real Notifier.ask_human() via request_escalation_approval() to test abort/deny/approve/timeout."""
+    desktop_info = get_desktop_session()
+    if not desktop_info.interactive and not allow_non_interactive_for_tests(test_mode=test_mode):
+        hint = non_interactive_desktop_hint(desktop_info.desktop_name)
+        if _meta is not None:
+            _meta.update(
+                {
+                    "outcome": "blocked_non_interactive",
+                    "latency_seconds": None,
+                    "exit_code": EXIT_NO_INTERACTIVE_DESKTOP,
+                }
+            )
+        return [Result("Interactive Desktop", FAIL, desktop_info.detail, hint)]
+
+    from core.desktop_tools import request_escalation_approval
+    from core.notify import Notifier, is_aborted_reply, is_denied_or_aborted
+
+    active_kill = kill
+    owns_kill = False
+    if active_kill is None:
+        active_kill = KillSwitch()
+        active_kill.start()
+        owns_kill = True
+
+    active_pya = resolve_live_pyautogui(
+        pyautogui,
+        injected=(pyautogui is not None and pyautogui is not False),
+        disabled=(pyautogui is False),
+    )
+
+    event_ts: dict[str, Optional[float]] = {"kill": None, "failsafe": None}
+    add_cb = getattr(active_kill, "add_callback", None)
+    if callable(add_cb):
+        add_cb(lambda: event_ts.__setitem__("kill", event_ts["kill"] or clock()))
+
+    # Wrap failSafeCheck purely read-only to capture detection timestamp if failsafe trips.
+    observed_pya = active_pya
+    if active_pya is not None and callable(getattr(active_pya, "failSafeCheck", None)):
+        raw_fail_check = active_pya.failSafeCheck
+
+        class _ObservedPyAutoGUI:
+            FAILSAFE = getattr(active_pya, "FAILSAFE", True)
+
+            @staticmethod
+            def failSafeCheck() -> None:
+                try:
+                    raw_fail_check()
+                except Exception as exc:
+                    if is_failsafe(exc) and event_ts["failsafe"] is None:
+                        event_ts["failsafe"] = clock()
+                    raise
+
+        observed_pya = _ObservedPyAutoGUI()
+
+    has_env_timeout = bool((os.getenv("HUSH_ASK_HUMAN_TIMEOUT") or "").strip())
+    wait_secs = max(0.0, float(timeout_seconds))
+    notifier = Notifier(
+        topic=None,
+        input_fn=input_fn,
+        kill=active_kill,
+        clock=clock,
+        sleep=sleep,
+        pyautogui=False if observed_pya is None else observed_pya,
+        prompt_timeout_seconds=None if has_env_timeout else wait_secs,
+    )
+
+    last_reply: list[str] = [""]
+    start_ts = clock()
+
+    def _observed_ask(prompt_msg: str) -> str:
+        print("Type nothing; press Ctrl+Alt+K or move to the corner to test abort.")
+        reply = notifier.ask_human(prompt_msg)
+        last_reply[0] = reply
+        return reply
+
+    try:
+        try:
+            approved, _reason = request_escalation_approval(
+                KILLTEST_GATE_SAMPLE_TEXT,
+                target="killtest-gate",
+                ask_human=_observed_ask,
+                kill=active_kill,
+                pyautogui_mod=observed_pya,
+            )
+        except Exception as exc:
+            if is_failsafe(exc):
+                exit_ts = clock()
+                ref_ts = event_ts["failsafe"] if event_ts["failsafe"] is not None else start_ts
+                latency = round(max(0.0, exit_ts - ref_ts), 6)
+                print(f"Failsafe observed; reaction latency: {latency:.3f}s")
+                if _meta is not None:
+                    _meta.update(
+                        {
+                            "outcome": "failsafe",
+                            "latency_seconds": latency,
+                            "exit_code": EXIT_FAILSAFE,
+                        }
+                    )
+                return [
+                    Result(
+                        "killtest gate (failsafe)",
+                        PASS,
+                        f"failsafe observed (latency={latency:.3f}s; not marked verified)",
+                    )
+                ]
+            raise
+
+        exit_ts = clock()
+        reply = last_reply[0]
+        if is_killed(active_kill) or is_aborted_reply(reply):
+            ref_ts = event_ts["kill"] if event_ts["kill"] is not None else start_ts
+            latency = round(max(0.0, exit_ts - ref_ts), 6)
+            print(f"Kill switch ABORTED gate; reaction latency: {latency:.3f}s")
+            if _meta is not None:
+                _meta.update(
+                    {
+                        "outcome": "kill",
+                        "latency_seconds": latency,
+                        "exit_code": EXIT_KILL,
+                    }
+                )
+            return [
+                Result(
+                    "killtest gate (kill switch)",
+                    PASS,
+                    f"ABORTED observed (latency={latency:.3f}s; not marked verified)",
+                )
+            ]
+
+        if is_denied_or_aborted(reply):
+            elapsed = round(max(0.0, exit_ts - start_ts), 6)
+            print(f"Gate timeout/unavailable ({reply})")
+            if _meta is not None:
+                _meta.update(
+                    {
+                        "outcome": "timeout",
+                        "latency_seconds": elapsed,
+                        "exit_code": EXIT_HUMAN_TIMEOUT,
+                    }
+                )
+            return [
+                Result(
+                    "killtest gate (timeout)",
+                    FAIL,
+                    reply,
+                    "Type y/n, or test Ctrl+Alt+K / (0, 0) abort before HUSH_ASK_HUMAN_TIMEOUT expires.",
+                )
+            ]
+
+        elapsed = round(max(0.0, exit_ts - start_ts), 6)
+        if approved:
+            print(f"gate approved (dry run; nothing sent; elapsed={elapsed:.3f}s)")
+            if _meta is not None:
+                _meta.update(
+                    {
+                        "outcome": "approved",
+                        "latency_seconds": elapsed,
+                        "exit_code": 0,
+                    }
+                )
+            return [
+                Result(
+                    "killtest gate",
+                    PASS,
+                    f"gate approved (nothing sent; elapsed={elapsed:.3f}s; not marked verified)",
+                )
+            ]
+
+        print(f"gate denied correctly (elapsed={elapsed:.3f}s)")
+        if _meta is not None:
+            _meta.update(
+                {
+                    "outcome": "denied",
+                    "latency_seconds": elapsed,
+                    "exit_code": 0,
+                }
+            )
+        return [
+            Result(
+                "killtest gate",
+                PASS,
+                f"gate denied correctly (elapsed={elapsed:.3f}s; not marked verified)",
+            )
+        ]
+    finally:
+        if owns_kill and hasattr(active_kill, "stop"):
+            try:
+                active_kill.stop()
+            except Exception:
+                pass
+
+
+# --- runner ------------------------------------------------------------------
+RUNNERS: dict[str, Callable[..., list[Result]]] = {
+    "basic": basic,
+    "model": check_model,
+    "chrome": check_chrome,
+    "claude": check_claude,
+    "gemini": check_gemini,
+    "antigravity": check_antigravity,
+    "killtest": check_killtest,
+    "killtest_gate": check_killtest_gate,
+}
+
+
+def run_selftest(
+    stage: str = "basic",
+    out_dir: str | None = None,
+    kill: Optional[Any] = None,
+    *,
+    model_name: Optional[str] = None,
+) -> int:
+    """Run the requested stage(s), print results, save JSON evidence. Returns 0 if nothing failed."""
+    if stage != "all" and stage not in RUNNERS:
+        print(f"Unknown stage '{stage}'. Choose from: {', '.join(RUNNERS)}, all")
+        return 1
+    stages = list(STAGES) if stage == "all" else [stage]
+    results: list[Result] = []
+    aborted_exit: Optional[int] = None
+    killtest_meta: dict[str, Any] = {}
+    print("\n" + "=" * 70 + "\n HUSH SELF-TEST\n" + "=" * 70)
+    for name in stages:
+        if is_killed(kill):
+            r = Result(name, FAIL, "aborted by kill switch")
+            print(f"\n--- {name} ---")
+            print(f"[{r.status}] {r.name}: {r.detail}")
+            results.append(r)
+            aborted_exit = EXIT_KILL
+            if name in ("killtest", "killtest_gate"):
+                killtest_meta.setdefault("outcome", "kill")
+                killtest_meta.setdefault("latency_seconds", 0.0)
+                killtest_meta.setdefault("exit_code", EXIT_KILL)
+            break
+        print(f"\n--- {name} ---")
+        try:
+            runner_fn = RUNNERS[name]
+            extra_kw: dict[str, Any] = {}
+            try:
+                sig_params = inspect.signature(runner_fn).parameters
+                if model_name and "model_name" in sig_params:
+                    extra_kw["model_name"] = model_name
+                if "_meta" in sig_params:
+                    extra_kw["_meta"] = killtest_meta
+            except (TypeError, ValueError):
+                pass
+            batch = _call_with_kill(runner_fn, kill=kill, **extra_kw)
+        except Exception as exc:
+            if is_failsafe(exc):
+                batch = [Result(name, FAIL, f"aborted by failsafe: {redact(str(exc), limit=200)}")]
+                aborted_exit = EXIT_FAILSAFE
+                if name in ("killtest", "killtest_gate"):
+                    killtest_meta.setdefault("outcome", "failsafe")
+                    killtest_meta.setdefault("exit_code", EXIT_FAILSAFE)
+            else:
+                batch = [Result(name, FAIL, f"crashed: {redact(str(exc), limit=200)}")]
+        sanitized = [
+            Result(
+                r.name,
+                r.status,
+                redact(r.detail, limit=200),
+                redact(r.hint or "", limit=500),
+                status_code=r.status_code,
+                classification=r.classification,
+            )
+            for r in batch
+        ]
+        for r in sanitized:
+            print(f"[{r.status}] {r.name}: {r.detail}")
+            if r.hint and r.status != PASS:
+                print(f"       -> {r.hint}")
+        results.extend(sanitized)
+        if aborted_exit is not None:
+            break
+        if "exit_code" in killtest_meta:
+            aborted_exit = int(killtest_meta["exit_code"])
+            break
+        if is_killed(kill):
+            aborted_exit = EXIT_KILL
+            break
+
+    failed = [r for r in results if r.status == FAIL]
+    print("\n" + "-" * 70)
+    print(f"{sum(r.status == PASS for r in results)} passed, {len(failed)} failed, "
+          f"{sum(r.status == SKIP for r in results)} skipped")
+    target = out_dir or os.path.join(os.path.dirname(AGENT_DIR), "verification")
+    try:
+        os.makedirs(target, exist_ok=True)
+        stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+        timestamp_iso = datetime.datetime.now(datetime.timezone.utc).astimezone().isoformat()
+        path = os.path.join(target, f"selftest_{stamp}.json")
+        desktop_info = get_desktop_session()
+        probe_entry = next(
+            (r for r in results if r.name.startswith("model text (") or r.name == "model"),
+            next((r for r in results if r.name == "GEMINI_API_KEY"), None),
+        )
+        configured_provider = get_configured_provider()
+        configured_model = get_configured_model("gemma", model_name)
+        api_probe = {
+            "provider": configured_provider,
+            "model": configured_model,
+            "status": probe_entry.status if probe_entry else None,
+            "status_code": probe_entry.status_code if probe_entry else None,
+            "classification": probe_entry.classification if probe_entry else None,
+        }
+        payload: dict[str, Any] = {
+            "stage": stage,
+            "timestamp": timestamp_iso,
+            "desktop_session": desktop_info.to_dict(),
+            "api_probe": api_probe,
+            "results": [asdict(r) for r in results],
+        }
+        if killtest_meta:
+            payload["outcome"] = killtest_meta.get("outcome")
+            payload["latency_seconds"] = killtest_meta.get("latency_seconds")
+            payload["reaction_latency_seconds"] = killtest_meta.get("latency_seconds")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(payload, f, indent=2)
+        print(f"Evidence saved: {path}")
+    except OSError:
+        pass
+    if aborted_exit is not None:
+        return aborted_exit
+    return 1 if failed else 0

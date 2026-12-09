@@ -6,6 +6,7 @@ import os
 import subprocess
 from typing import Any, Callable, Optional
 
+from core.notify import raise_if_denied_or_aborted
 from core.types import ToolFunc
 
 GRAPHIFY_INSTALL_HELP = "graphify is not installed. Install with: uv tool install graphifyy"
@@ -84,7 +85,9 @@ class GraphTools:
                         "The build may be stuck."
                     )
                     if self.notifier:
-                        reply = self.notifier.ask_human(alert_msg)
+                        reply = raise_if_denied_or_aborted(
+                            self.notifier.ask_human(alert_msg)
+                        )
                         out += f"\n[!] ATTENTION: {alert_msg}\n{reply}"
                     else:
                         out += f"\n[!] ATTENTION: {alert_msg}"

@@ -4,6 +4,8 @@ from __future__ import annotations
 import time
 from typing import Any, Callable, Optional
 
+from core.killswitch import interruptible_sleep, is_killed, resolve_live_pyautogui
+
 DEFAULT_MAX_MINUTES: int = 360
 DEFAULT_CHUNK_SECONDS: int = 1
 
@@ -16,25 +18,33 @@ def wait_for_reset(
     sleep: Optional[Callable[[float], None]] = None,
     max_minutes: int = DEFAULT_MAX_MINUTES,
     chunk_seconds: int = DEFAULT_CHUNK_SECONDS,
+    clock: Optional[Callable[[], float]] = None,
+    pyautogui: Optional[Any] = None,
 ) -> str:
-    """Wait for service usage limit reset with periodic kill checks."""
+    """Wait for service usage limit reset with periodic kill and failsafe checks."""
     actual_sleep = sleep if sleep is not None else time.sleep
-    chunk_seconds = max(1, chunk_seconds)
+    chunk_val = max(1, int(chunk_seconds))
     minutes = max(1, min(minutes, max_minutes))
     total_seconds = minutes * 60
+    active_pya = resolve_live_pyautogui(
+        pyautogui,
+        injected=(pyautogui is not None and pyautogui is not False),
+        disabled=(pyautogui is False),
+    )
 
     notify(f"Waiting {minutes} minutes for service usage limit reset...")
 
-    elapsed = 0
-    while elapsed < total_seconds:
-        if kill.is_set():
-            notify("Usage limit wait aborted by kill switch.")
-            return "killed"
-        step_chunk = min(chunk_seconds, total_seconds - elapsed)
-        actual_sleep(step_chunk)
-        elapsed += step_chunk
+    _, aborted = interruptible_sleep(
+        total_seconds,
+        kill=kill,
+        sleep=actual_sleep,
+        clock=clock,
+        chunk_seconds=chunk_val,
+        max_chunk_seconds=chunk_val,
+        pyautogui=active_pya,
+    )
 
-    if kill.is_set():
+    if aborted or is_killed(kill):
         notify("Usage limit wait aborted by kill switch.")
         return "killed"
 
