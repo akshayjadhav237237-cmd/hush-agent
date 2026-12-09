@@ -3,7 +3,7 @@
 **Auditor**: Independent QA Auditor (Phase 7 Audit, Updated Post-Hardening)  
 **Date**: 2026-12-09  
 **Target Repository**: `hush-agent` (Windows Desktop Autonomous Agent Orchestrator)  
-**Target Branch**: `feat-live-control-panel`  
+**Target Branch**: `fix-real-run-findings`  
 **Overall Quality Verdict**: **PASS** (Zero critical defects; all safety and architecture claims verified in code and offline tests; 0 of 8 checks satisfy physical human verification, `TOTAL_VERIFIED_COUNT = 0`, `IS_REAL_DESKTOP_VERIFIED = false`, labeled `"Tests pass; not verified on a real desktop"`; real browser-driven workflow has **no human-run evidence yet**)
 
 ---
@@ -14,7 +14,7 @@ An independent end-to-end quality assurance and security audit was conducted on 
 
 | Audit Pillar | Scope | Results | Status |
 |:---|:---|:---:|:---:|
-| **Unit Test Suite** | Full suite (`agent/tests/`, 52 files) | **581 tests collected** (**581 passed** in fresh pinned venv from `agent/requirements.txt` + `agent/requirements-dev.txt`: 580 mocked unit tests + 1 real subprocess/pipe test, no browser/desktop) | **PASS** |
+| **Unit Test Suite** | Full suite (`agent/tests/`, 53 files) | **588 tests collected** (**588 passed** in fresh pinned venv from `agent/requirements.txt` + `agent/requirements-dev.txt`: 586 mocked unit tests + 2 real subprocess/pipe tests, no browser/desktop) | **PASS** |
 | **Desktop Verification Suite** | Non-physical suite (`agent/tests_real/`) | **8 passed** (`tool_automated`: 2, `in_memory_unit`: 2, `injected_input`: 3, `http_probe`: 1), 0 failed; **0 `physical_human`** (`TOTAL_VERIFIED_COUNT = 0`); real workflow has **no human-run evidence yet** | **Tests pass; not verified on a real desktop** |
 | **Claim-versus-Code Audit** | `README.md`, `docs/`, `verification/`, `src/` vs code | 20/20 claims verified | **PASS** |
 | **Secret Scan (Tree & Git)** | Regex scan for API keys, tokens, `.env` | 0 leaked secrets | **PASS** |
@@ -34,11 +34,11 @@ python -m pytest tests/ -q
 ```
 
 ### Exact Test Counts & Collection Results
-- **Test Files**: `52` (`agent/tests/test_*.py`)
-- **Total Tests Collected**: `581` (`python -m pytest tests --collect-only -q`; expanded from earlier `285`, `391`, `517`, `531`, `537`, `542`, `548`, `556`, `557`, `559`, `567`, `571`, and `575` baselines)
-- **Observed Run (Fresh pinned venv from `requirements.txt` + `requirements-dev.txt`)**: `581 passed` (`0` failed, `0` skipped)
+- **Test Files**: `53` (`agent/tests/test_*.py`)
+- **Total Tests Collected**: `588` (`python -m pytest tests --collect-only -q`; expanded from earlier `285`, `391`, `517`, `531`, `537`, `542`, `548`, `556`, `557`, `559`, `567`, `571`, `575`, and `581` baselines)
+- **Observed Run (Fresh pinned venv from `requirements.txt` + `requirements-dev.txt`)**: `588 passed` (`0` failed, `0` skipped)
 
-### Unit Test Breakdown by Subsystem (52 Files, 581 Collected Tests)
+### Unit Test Breakdown by Subsystem (53 Files, 588 Collected Tests)
 - **Chrome Account Switching** ([`agent/tests/test_accounts.py`](../agent/tests/test_accounts.py)): 12 tests (cooldown timers, profile parsing, switch cap of 2, user consent gates, binary resolution).
 - **Run Artifacts & Clipboard Storage** ([`agent/tests/test_artifacts.py`](../agent/tests/test_artifacts.py)): 10 tests (artifact naming, cap enforcement, prompt injection prevention, atomic replace, resume directives).
 - **Tamper-Evident Audit Logging** ([`agent/tests/test_audit.py`](../agent/tests/test_audit.py)): 10 tests (cryptographic SHA-256 hash chaining, deterministic session-seeded `genesis_seed` I-013, `verify_chain()`, automated redaction of Google, OpenAI, Anthropic, and GitHub keys).
@@ -65,7 +65,7 @@ python -m pytest tests/ -q
 - **Tracked Process Lifecycle** ([`agent/tests/test_process_tracker.py`](../agent/tests/test_process_tracker.py)): 18 tests (bottom-up tree cleanup, tracked-PID-only isolation, `AntigravityDriver.open_workspace()` tracking & `selftest` cleanup, KillSwitch/FailSafe/atexit cleanup).
 - **System Prompts & Playbook** ([`agent/tests/test_prompts.py`](../agent/tests/test_prompts.py)): 10 tests (prompt formatting, escalation keywords, derived `PROMPT_TOOLS` synced across `22`/`23`/`31` modes).
 - **Real Desktop Reliability** ([`agent/tests/test_reliability.py`](../agent/tests/test_reliability.py)): 4 tests (DPI compensation, window title fuzzy search, UWP process discovery).
-- **Local Control Panel Server** ([`agent/tests/test_server.py`](../agent/tests/test_server.py)): 14 tests (host/origin CSRF guard, pipeline/settings validation, secret non-disclosure, `RunManager.stop()` tree cleanup, `_pending_question()` backward scan, and real-subprocess pipe/answer/stop test).
+- **Local Control Panel Server** ([`agent/tests/test_server.py`](../agent/tests/test_server.py): 16, [`agent/tests/test_real_run_findings.py`](../agent/tests/test_real_run_findings.py): 5): 21 tests (host/origin CSRF guard, pipeline/settings validation, secret non-disclosure, `RunManager.stop()` tree cleanup, `_pending_question()` backward scan & open-ended vs approval `question_kind`, real-subprocess pipe/answer/stop & `RunManager.start()` -> `orchestrator.py` gate tests, `paste_text` / `send_prompt` telemetry & verification, reply artifact wait/min/echo guards, Deep Research `['screenshot','wait']` exemption, child `stdin=DEVNULL` isolation).
 - **Shell Tool** ([`agent/tests/test_shell_tool.py`](../agent/tests/test_shell_tool.py)): 10 tests (cwd confinement, timeout termination, output truncation, active process cleanup).
 - **Tool Registry & Declarations** ([`agent/tests/test_tool_registry.py`](../agent/tests/test_tool_registry.py): 15, [`agent/tests/test_tool_schema.py`](../agent/tests/test_tool_schema.py): 10): 25 tests (32 total declared tools; `22`/`23`/`31`/`32` schema counts and `20`/`21`/`29`/`30` registry counts across modes; schema validation).
 - **Token Usage Tracking** ([`agent/tests/test_usage_gemma.py`](../agent/tests/test_usage_gemma.py): 11, [`agent/tests/test_usage_openai.py`](../agent/tests/test_usage_openai.py): 13): 24 tests (metadata extraction from response objects).
@@ -265,8 +265,8 @@ cmd = [
 
 ## 6. Final QA Conclusion
 
-The Hush codebase on `feat-live-control-panel` exhibits high structural integrity, defensive software engineering practices, and adherence to safety invariants:
-- **Unit test suite**: `581` tests collected across `52` `agent/tests/test_*.py` files (**581 passed** in fresh pinned venv; `580` mocked unit tests + `1` real subprocess/pipe test with no browser/desktop).
+The Hush codebase on `fix-real-run-findings` exhibits high structural integrity, defensive software engineering practices, and adherence to safety invariants:
+- **Unit test suite**: `588` tests collected across `53` `agent/tests/test_*.py` files (**588 passed** in fresh pinned venv; `586` mocked unit tests + `2` real subprocess/pipe tests with no browser/desktop).
 - **Desktop smoke test suite**: `8` tests passed across non-physical evidence kinds (`tool_automated`: 2, `in_memory_unit`: 2, `injected_input`: 3, `http_probe`: 1; 0 of 8 `physical_human`, `TOTAL_VERIFIED_COUNT = 0`, `IS_REAL_DESKTOP_VERIFIED = false`; labeled `"Tests pass; not verified on a real desktop"`). Real browser-driven workflow has **no human-run evidence yet**.
 - **Security posture**: Zero credential exposures in tree or history; command execution strictly confined; remote debugging isolated to localhost; tracked process cleanup isolated to Hush-launched PIDs.
 - **Architecture**: 20/20 core claims verified against running code.

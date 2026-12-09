@@ -286,7 +286,7 @@ Hush includes automated CI testing configured in `.github/workflows/agent-tests.
 
 - **Triggers**: Executes on `push` and `pull_request` targeting the `main` branch when changes are made to files in `agent/**` or `.github/workflows/agent-tests.yml`.
 - **Environment**: Matrix job running on `ubuntu-latest` with Python 3.12 (`actions/setup-python@v5`).
-- **Hermetic & Offline**: Installs dependencies from `agent/requirements.txt` and `agent/requirements-dev.txt` and executes `python -m pytest tests/ -q` directly from the `agent` working directory (`581` pytest tests collected across `52` `test_*.py` files; `tests_real/` has `8` checks requiring Windows GUI packages and must be run via `agent\.venv\Scripts\python.exe` on Windows).
+- **Hermetic & Offline**: Installs dependencies from `agent/requirements.txt` and `agent/requirements-dev.txt` and executes `python -m pytest tests/ -q` directly from the `agent` working directory (`588` pytest tests collected across `53` `test_*.py` files; `tests_real/` has `8` checks requiring Windows GUI packages and must be run via `agent\.venv\Scripts\python.exe` on Windows).
 - **No Secrets Required**: The unit test suite runs entirely offline against mock desktops, simulated world states, and synthetic API responses without requiring external network connectivity or API credentials (`GEMINI_API_KEY`, `OPENAI_API_KEY`).
 
 ## Custom Pipeline (`--pipeline` & `core/pipeline.py`)
