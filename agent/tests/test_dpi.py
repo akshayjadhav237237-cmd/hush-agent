@@ -650,3 +650,58 @@ def test_selftest_check_antigravity_passes_kill_to_drivers(tmp_path, monkeypatch
     assert seen["desktop_kill"] is fake_kill
     assert seen["ag_kill"] is fake_kill
     assert not os.path.exists(ag_dir)
+
+
+def test_selftest_basic_interactive_desktop_check_and_json_evidence(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """selftest basic checks Interactive Desktop, keeps full hint, and writes desktop_session JSON."""
+    from core.desktop_session import DesktopSessionInfo
+    import core.selftest as st
+
+    default_info = DesktopSessionInfo(
+        platform="win32",
+        session_id=1,
+        session_name="Console",
+        desktop_name="Default",
+        interactive=True,
+        detail="session=1, SESSIONNAME=Console, desktop=Default",
+    )
+    isolated_info = DesktopSessionInfo(
+        platform="win32",
+        session_id=3,
+        session_name="Console",
+        desktop_name="exebox-TEST99",
+        interactive=False,
+        detail="session=3, SESSIONNAME=Console, desktop=exebox-TEST99",
+    )
+
+    monkeypatch.setattr(st, "get_desktop_session", lambda: default_info)
+    ok_res = st.check_interactive_desktop()
+    assert ok_res.status == st.PASS
+    assert "desktop=Default" in ok_res.detail
+
+    monkeypatch.setattr(st, "get_desktop_session", lambda: isolated_info)
+    monkeypatch.setattr(st, "check_display", lambda: st.Result("display", st.PASS, "ok"))
+    monkeypatch.setattr(st, "check_clipboard", lambda: st.Result("clipboard", st.PASS, "ok"))
+    monkeypatch.setattr(st, "check_screenshot", lambda kill=None: st.Result("screenshot", st.PASS, "ok"))
+    monkeypatch.setattr(st, "check_tools", lambda: [st.Result("chrome installed", st.PASS, "ok")])
+    monkeypatch.setattr(st, "check_api_key", lambda: st.Result("GEMINI_API_KEY", st.PASS, "ok"))
+
+    code = st.run_selftest("basic", out_dir=str(tmp_path))
+    assert code == 1
+    files = [f for f in os.listdir(tmp_path) if f.startswith("selftest_") and f.endswith(".json")]
+    assert len(files) == 1
+    saved = json.loads((tmp_path / files[0]).read_text(encoding="utf-8"))
+    assert saved["desktop_session"]["desktop_name"] == "exebox-TEST99"
+    assert saved["desktop_session"]["session_id"] == 3
+    assert saved["desktop_session"]["session_name"] == "Console"
+    assert saved["desktop_session"]["interactive"] is False
+
+    desk_row = next(r for r in saved["results"] if r["name"] == "Interactive Desktop")
+    assert desk_row["status"] == st.FAIL
+    assert desk_row["hint"] == (
+        "This terminal is running in an isolated desktop (exebox-TEST99). "
+        "Close it and run from a terminal started via the Start menu / Win+R on "
+        "your local desktop, not from an IDE, agent, or sandbox terminal."
+    )

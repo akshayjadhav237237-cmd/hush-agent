@@ -10,6 +10,12 @@ import sys
 import uuid
 from typing import Any, Optional
 
+from core.desktop_session import (
+    DesktopSessionInfo,
+    get_desktop_session,
+    non_interactive_desktop_hint,
+)
+
 
 TOS_WARNING = (
     "Terms of Service Notice: Scripting consumer chat UIs (Claude, Gemini) "
@@ -388,7 +394,28 @@ def _check_clipboard() -> dict[str, Any]:
         }
 
 
-def _check_keyboard_hook() -> dict[str, Any]:
+def _check_interactive_desktop(
+    desktop_info: Optional[DesktopSessionInfo] = None,
+) -> dict[str, Any]:
+    info = desktop_info or get_desktop_session()
+    if info.interactive:
+        return {
+            "name": "Interactive Desktop",
+            "status": "PASS",
+            "detail": info.detail,
+            "fix_hint": None,
+        }
+    return {
+        "name": "Interactive Desktop",
+        "status": "FAIL",
+        "detail": info.detail,
+        "fix_hint": non_interactive_desktop_hint(info.desktop_name),
+    }
+
+
+def _check_keyboard_hook(
+    desktop_info: Optional[DesktopSessionInfo] = None,
+) -> dict[str, Any]:
     if sys.platform != "win32":
         return {
             "name": "Emergency Kill Hotkey (Ctrl+Alt+K)",
@@ -401,6 +428,14 @@ def _check_keyboard_hook() -> dict[str, Any]:
         if hasattr(user32, "GetAsyncKeyState"):
             # Probe VK_CONTROL (0x11)
             _ = user32.GetAsyncKeyState(0x11)
+            info = desktop_info or get_desktop_session()
+            if not info.interactive:
+                return {
+                    "name": "Emergency Kill Hotkey (Ctrl+Alt+K)",
+                    "status": "WARN",
+                    "detail": "unverified: not running on the interactive desktop",
+                    "fix_hint": non_interactive_desktop_hint(info.desktop_name),
+                }
             return {
                 "name": "Emergency Kill Hotkey (Ctrl+Alt+K)",
                 "status": "PASS",
@@ -422,10 +457,20 @@ def _check_keyboard_hook() -> dict[str, Any]:
         }
 
 
-def _check_pyautogui_failsafe() -> dict[str, Any]:
+def _check_pyautogui_failsafe(
+    desktop_info: Optional[DesktopSessionInfo] = None,
+) -> dict[str, Any]:
     try:
         import pyautogui
         if pyautogui.FAILSAFE is True:
+            info = desktop_info or get_desktop_session()
+            if info.platform == "win32" and not info.interactive:
+                return {
+                    "name": "Mouse-Corner Hardware Failsafe",
+                    "status": "WARN",
+                    "detail": "unverified: not running on the interactive desktop",
+                    "fix_hint": non_interactive_desktop_hint(info.desktop_name),
+                }
             return {
                 "name": "Mouse-Corner Hardware Failsafe",
                 "status": "PASS",
@@ -575,6 +620,7 @@ def run_doctor(project_dir: str, verification_dir: str = "verification") -> tupl
     print(f"{'CHECK':<36} | {'STATUS':<6} | {'DETAIL'}")
     print("-" * 80)
 
+    desktop_info = get_desktop_session()
     checks: list[dict[str, Any]] = []
 
     # Execute all checks
@@ -583,6 +629,7 @@ def run_doctor(project_dir: str, verification_dir: str = "verification") -> tupl
     checks.append(_check_gemini_api())
     checks.append(_check_ntfy())
 
+    checks.append(_check_interactive_desktop(desktop_info))
     dpi_res, mon_res = _check_display_and_dpi()
     checks.append(dpi_res)
     checks.append(mon_res)
@@ -591,8 +638,8 @@ def run_doctor(project_dir: str, verification_dir: str = "verification") -> tupl
     checks.append(_check_chrome())
     checks.append(_check_graphify())
     checks.append(_check_clipboard())
-    checks.append(_check_keyboard_hook())
-    checks.append(_check_pyautogui_failsafe())
+    checks.append(_check_keyboard_hook(desktop_info))
+    checks.append(_check_pyautogui_failsafe(desktop_info))
     checks.append(_check_antigravity())
     checks.append(_check_disk_space(project_dir))
     checks.append(_check_project_dir_writable(project_dir))
@@ -627,6 +674,7 @@ def run_doctor(project_dir: str, verification_dir: str = "verification") -> tupl
         "overall": overall,
         "tos_warning": TOS_WARNING,
         "project_dir": project_dir,
+        "desktop_session": desktop_info.to_dict(),
         "checks": checks,
     }
 

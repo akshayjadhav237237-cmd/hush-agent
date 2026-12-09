@@ -25,6 +25,7 @@ from typing import Any, Callable, Optional
 
 from core.audit import redact
 from core.constants import AGENT_DIR, DEFAULT_MODEL, EXIT_FAILSAFE, EXIT_KILL, FALLBACK_MODEL
+from core.desktop_session import get_desktop_session, non_interactive_desktop_hint
 from core.killswitch import is_failsafe, is_killed
 
 PASS, FAIL, SKIP = "PASS", "FAIL", "SKIP"
@@ -188,9 +189,22 @@ def check_api_key() -> Result:
                   "" if ok else "set GEMINI_API_KEY=your_key (get one free at aistudio.google.com)")
 
 
+def check_interactive_desktop() -> Result:
+    info = get_desktop_session()
+    if info.interactive:
+        return Result("Interactive Desktop", PASS, info.detail)
+    return Result(
+        "Interactive Desktop",
+        FAIL,
+        info.detail,
+        non_interactive_desktop_hint(info.desktop_name),
+    )
+
+
 def basic(kill: Optional[Any] = None) -> list[Result]:
     results: list[Result] = []
     checks: list[Callable[[], Any]] = [
+        check_interactive_desktop,
         check_display,
         check_clipboard,
         lambda: check_screenshot(kill=kill),
@@ -406,7 +420,7 @@ def run_selftest(stage: str = "basic", out_dir: str | None = None, kill: Optiona
             else:
                 batch = [Result(name, FAIL, f"crashed: {redact(str(exc), limit=200)}")]
         sanitized = [
-            Result(r.name, r.status, redact(r.detail, limit=200), redact(r.hint, limit=200))
+            Result(r.name, r.status, redact(r.detail, limit=200), redact(r.hint, limit=500))
             for r in batch
         ]
         for r in sanitized:
@@ -429,8 +443,17 @@ def run_selftest(stage: str = "basic", out_dir: str | None = None, kill: Optiona
         os.makedirs(target, exist_ok=True)
         stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
         path = os.path.join(target, f"selftest_{stamp}.json")
+        desktop_info = get_desktop_session()
         with open(path, "w", encoding="utf-8") as f:
-            json.dump({"stage": stage, "results": [asdict(r) for r in results]}, f, indent=2)
+            json.dump(
+                {
+                    "stage": stage,
+                    "desktop_session": desktop_info.to_dict(),
+                    "results": [asdict(r) for r in results],
+                },
+                f,
+                indent=2,
+            )
         print(f"Evidence saved: {path}")
     except OSError:
         pass
