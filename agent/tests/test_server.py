@@ -822,5 +822,62 @@ def test_screenshot_endpoint_opt_in_only_reads_saved_artifact_never_captures(
     mock_dt.assert_not_called()
 
 
+def test_health_endpoint_reads_latest_doctor_json_and_redacts(
+    client, tmp_path, monkeypatch
+):
+    """/api/health extracts the 5 key checks from latest doctor_{stamp}.json and redacts secrets."""
+    import json
+
+    ver_dir = tmp_path / "verification"
+    ver_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(runner, "VERIFICATION_DIR", str(ver_dir))
+
+    # Empty directory -> available=False with 5 UNKNOWN checks
+    r_empty = client.get("/api/health")
+    assert r_empty.status_code == 200
+    d_empty = r_empty.json()
+    assert d_empty["available"] is False
+    assert [c["status"] for c in d_empty["checks"]] == ["UNKNOWN"] * 5
+
+    secret_val = "AIza" + "SyHealthDoctorSecret_" + "5555555"
+    old_doc = {
+        "timestamp": "2026-12-09T10:00:00+05:30",
+        "overall": "FAIL",
+        "checks": [
+            {"name": "Interactive Desktop", "status": "FAIL", "detail": "isolated"},
+        ],
+    }
+    new_doc = {
+        "timestamp": "2026-12-09T15:30:00+05:30",
+        "overall": "WARN",
+        "checks": [
+            {"name": "Interactive Desktop", "status": "PASS", "detail": "desktop=Default"},
+            {"name": "Screenshot Capture", "status": "PASS", "detail": "1920x1080 PNG"},
+            {"name": "Emergency Kill Hotkey (Ctrl+Alt+K)", "status": "PASS", "detail": "20 Hz verified"},
+            {"name": "Mouse-Corner Hardware Failsafe", "status": "PASS", "detail": "FAILSAFE=True"},
+            {"name": "Gemini API Credentials", "status": "WARN", "detail": f"HTTP 503 near {secret_val}"},
+        ],
+    }
+    (ver_dir / "doctor_20261209_100000.json").write_text(json.dumps(old_doc), encoding="utf-8")
+    (ver_dir / "doctor_20261209_153000.json").write_text(json.dumps(new_doc), encoding="utf-8")
+
+    r_ok = client.get("/api/health")
+    assert r_ok.status_code == 200
+    assert secret_val not in r_ok.text
+    assert "[REDACTED]" in r_ok.text
+    data = r_ok.json()
+    assert data["available"] is True
+    assert data["file"] == "doctor_20261209_153000.json"
+    by_label = {c["label"]: c["status"] for c in data["checks"]}
+    assert by_label == {
+        "Interactive Desktop": "PASS",
+        "Screenshot Capture": "PASS",
+        "Kill Hotkey": "PASS",
+        "Failsafe": "PASS",
+        "Gemini": "WARN",
+    }
+
+
+
 
 

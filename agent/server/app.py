@@ -33,6 +33,7 @@ from server.runner import (
     list_runs,
     load_settings,
     read_events,
+    read_latest_doctor_health,
     save_settings,
 )
 
@@ -195,6 +196,11 @@ def get_screenshot(run_id: str | None = None) -> dict[str, Any]:
 def toggle_screenshot(body: ScreenshotToggleBody) -> dict[str, Any]:
     manager.set_screenshots_enabled(body.enabled)
     return manager.screenshot_payload()
+
+
+@app.get("/api/health")
+def health_summary() -> dict[str, Any]:
+    return read_latest_doctor_health(secrets_map=manager.secrets)
 
 
 @app.post("/api/doctor")

@@ -204,6 +204,21 @@ export function installMock(): void {
         notice: DEMO_SHOT_NOTICE,
       });
     }
+    if (path === '/health') {
+      return json({
+        available: true,
+        timestamp: new Date().toISOString(),
+        overall: 'WARN',
+        file: 'simulated',
+        checks: [
+          { label: 'Interactive Desktop', name: 'Interactive Desktop', status: 'WARN', detail: 'Simulated browser preview' },
+          { label: 'Screenshot Capture', name: 'Screenshot Capture', status: 'PASS', detail: 'Simulated 1280x720 frame' },
+          { label: 'Kill Hotkey', name: 'Emergency Kill Hotkey (Ctrl+Alt+K)', status: 'WARN', detail: 'Unverified in browser preview' },
+          { label: 'Failsafe', name: 'Mouse-Corner Hardware Failsafe', status: 'WARN', detail: 'Unverified in browser preview' },
+          { label: 'Gemini', name: 'Gemini API Credentials', status: 'WARN', detail: 'Set key locally to verify' },
+        ],
+      });
+    }
     if (path === '/doctor') return json({ exit_code: 0, output: 'PREVIEW ONLY: the real check inspects your Windows setup.\n\n[PASS] Python 3.12\n[PASS] Required packages\n[WARN] GEMINI_API_KEY not set\n[WARN] Display scaling is 125% (calibrate coordinates)\n[PASS] Kill hotkey hook\n' });
     return err('not found', 404);
   };

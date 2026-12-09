@@ -26,6 +26,15 @@ SECRET_KEYS = ("GEMINI_API_KEY", "OPENAI_API_KEY", "NTFY_TOPIC")
 MIN_STEPS_LIMIT = 5
 MAX_STEPS_LIMIT = 200
 SCREENSHOT_PRIVACY_NOTICE = "Last saved run screenshot only (may contain private data)."
+VERIFICATION_DIR = os.path.join(os.path.dirname(AGENT_DIR), "verification")
+_DOCTOR_FILE_RE = re.compile(r"^doctor_[0-9]{8}_[0-9]{6}\.json$")
+_HEALTH_CHECK_SPECS: tuple[tuple[str, str], ...] = (
+    ("Interactive Desktop", "Interactive Desktop"),
+    ("Screenshot Capture", "Screenshot Capture"),
+    ("Kill Hotkey", "Emergency Kill Hotkey"),
+    ("Failsafe", "Mouse-Corner Hardware Failsafe"),
+    ("Gemini", "Gemini API Credentials"),
+)
 
 _EXTRA_SECRET_RE = re.compile(
     r"\b(?:sk-[a-zA-Z0-9_-]{16,}|gho_[a-zA-Z0-9]{20,}|xox[baprs]-[a-zA-Z0-9_-]{16,})\b"
@@ -309,6 +318,80 @@ def read_latest_screenshot_artifact(run_id: str) -> Optional[dict[str, Any]]:
         }
     except OSError:
         return None
+
+
+def read_latest_doctor_health(
+    verification_dir: Optional[str] = None,
+    secrets_map: Optional[dict[str, str]] = None,
+) -> dict[str, Any]:
+    """Read latest doctor_{stamp}.json summary and scrub details cleanly."""
+    vdir = verification_dir or VERIFICATION_DIR
+    chosen: Optional[str] = None
+    if os.path.isdir(vdir):
+        matches = sorted(
+            name for name in os.listdir(vdir) if _DOCTOR_FILE_RE.match(name)
+        )
+        if matches:
+            chosen = os.path.join(vdir, matches[-1])
+
+    if not chosen:
+        return {
+            "available": False,
+            "timestamp": None,
+            "overall": "UNKNOWN",
+            "file": None,
+            "checks": [
+                {"label": label, "name": prefix, "status": "UNKNOWN", "detail": "No doctor report yet."}
+                for label, prefix in _HEALTH_CHECK_SPECS
+            ],
+        }
+
+    try:
+        with open(chosen, "r", encoding="utf-8") as f:
+            payload = json.load(f)
+    except (OSError, ValueError):
+        return {
+            "available": False,
+            "timestamp": None,
+            "overall": "UNKNOWN",
+            "file": os.path.basename(chosen),
+            "checks": [
+                {"label": label, "name": prefix, "status": "UNKNOWN", "detail": "Could not read doctor report."}
+                for label, prefix in _HEALTH_CHECK_SPECS
+            ],
+        }
+
+    raw_checks = payload.get("checks", []) if isinstance(payload, dict) else []
+    summary_checks: list[dict[str, Any]] = []
+    for label, prefix in _HEALTH_CHECK_SPECS:
+        matched = next(
+            (
+                c
+                for c in raw_checks
+                if isinstance(c, dict) and str(c.get("name", "")).startswith(prefix)
+            ),
+            None,
+        )
+        status = str(matched.get("status", "UNKNOWN")) if matched else "UNKNOWN"
+        if status not in ("PASS", "WARN", "FAIL"):
+            status = "UNKNOWN"
+        detail = redact_text(str(matched.get("detail", "") or ""), secrets_map) if matched else "Not checked"
+        summary_checks.append(
+            {
+                "label": label,
+                "name": str(matched.get("name", prefix)) if matched else prefix,
+                "status": status,
+                "detail": detail,
+            }
+        )
+
+    return {
+        "available": True,
+        "timestamp": payload.get("timestamp") if isinstance(payload, dict) else None,
+        "overall": payload.get("overall", "UNKNOWN") if isinstance(payload, dict) else "UNKNOWN",
+        "file": os.path.basename(chosen),
+        "checks": summary_checks,
+    }
 
 
 class RunManager:

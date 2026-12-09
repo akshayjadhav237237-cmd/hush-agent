@@ -65,6 +65,21 @@ export interface ScreenshotPayload {
   notice: string;
 }
 
+export interface HealthCheckItem {
+  label: string;
+  name: string;
+  status: 'PASS' | 'WARN' | 'FAIL' | 'UNKNOWN';
+  detail: string;
+}
+
+export interface HealthSummary {
+  available: boolean;
+  timestamp: string | null;
+  overall: string;
+  file?: string | null;
+  checks: HealthCheckItem[];
+}
+
 export interface RunSummary {
   run_id: string;
   idea: string;
@@ -114,5 +129,6 @@ export const api = {
   screenshot: (runId?: string | null) =>
     call<ScreenshotPayload>('GET', runId ? `/api/screenshot?run_id=${encodeURIComponent(runId)}` : '/api/screenshot'),
   toggleScreenshots: (enabled: boolean) => call<ScreenshotPayload>('POST', '/api/screenshot/toggle', { enabled }),
+  health: () => call<HealthSummary>('GET', '/api/health'),
   doctor: () => call<{ exit_code: number; output: string }>('POST', '/api/doctor'),
 };
