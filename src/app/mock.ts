@@ -27,6 +27,11 @@ const TAIL = `Attention rules:
 let pipeline: Pipeline = JSON.parse(JSON.stringify(DEFAULT));
 let settings: Settings = { provider: 'gemma', model: '', max_steps: 80, demo: true, demo_answer: '', demo_limit: false, plan_only: false, log_text: false, use_pipeline: true };
 let secrets: Record<string, boolean> = { GEMINI_API_KEY: false, OPENAI_API_KEY: false, NTFY_TOPIC: false };
+let screenshotsEnabled = false;
+const DEMO_SHOT_NOTICE = 'Last saved run screenshot only (may contain private data).';
+const DEMO_SHOT_SVG =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="#121214"/><text x="16" y="96" fill="#a1a1aa" font-family="monospace" font-size="14">Simulated desktop frame</text></svg>');
 
 const preview = (p: Pipeline) => {
   const on = p.stages.filter((s) => s.enabled);
@@ -176,6 +181,29 @@ export function installMock(): void {
     }
     m = path.match(/^\/runs\/([\w-]+)\/verify$/);
     if (m) return json({ ok: true, events: past.find((p) => p[0].run_id === m![1])?.[1].length ?? sim?.events.length ?? 0, error: null });
+    if (path === '/screenshot/toggle' && method === 'POST') {
+      screenshotsEnabled = Boolean(body?.enabled);
+      return json({
+        enabled: screenshotsEnabled,
+        available: screenshotsEnabled && Boolean(sim),
+        run_id: sim?.id ?? null,
+        filename: screenshotsEnabled && sim ? 'latest_screenshot.png' : null,
+        updated_at: screenshotsEnabled && sim ? new Date().toISOString() : null,
+        data_url: screenshotsEnabled && sim ? DEMO_SHOT_SVG : null,
+        notice: DEMO_SHOT_NOTICE,
+      });
+    }
+    if (path === '/screenshot') {
+      return json({
+        enabled: screenshotsEnabled,
+        available: screenshotsEnabled && Boolean(sim),
+        run_id: sim?.id ?? null,
+        filename: screenshotsEnabled && sim ? 'latest_screenshot.png' : null,
+        updated_at: screenshotsEnabled && sim ? new Date().toISOString() : null,
+        data_url: screenshotsEnabled && sim ? DEMO_SHOT_SVG : null,
+        notice: DEMO_SHOT_NOTICE,
+      });
+    }
     if (path === '/doctor') return json({ exit_code: 0, output: 'PREVIEW ONLY: the real check inspects your Windows setup.\n\n[PASS] Python 3.12\n[PASS] Required packages\n[WARN] GEMINI_API_KEY not set\n[WARN] Display scaling is 125% (calibrate coordinates)\n[PASS] Kill hotkey hook\n' });
     return err('not found', 404);
   };

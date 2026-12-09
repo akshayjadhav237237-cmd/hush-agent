@@ -65,6 +65,10 @@ class AnswerBody(BaseModel):
     text: str
 
 
+class ScreenshotToggleBody(BaseModel):
+    enabled: bool
+
+
 @app.get("/api/status")
 def status() -> dict[str, Any]:
     return manager.status()
@@ -178,6 +182,19 @@ def events(run_id: str, after: int = 0) -> list[dict[str, Any]]:
 def verify(run_id: str) -> dict[str, Any]:
     _check_run(run_id)
     return manager.verify(run_id)
+
+
+@app.get("/api/screenshot")
+def get_screenshot(run_id: str | None = None) -> dict[str, Any]:
+    if run_id is not None:
+        _check_run(run_id)
+    return manager.screenshot_payload(run_id)
+
+
+@app.post("/api/screenshot/toggle")
+def toggle_screenshot(body: ScreenshotToggleBody) -> dict[str, Any]:
+    manager.set_screenshots_enabled(body.enabled)
+    return manager.screenshot_payload()
 
 
 @app.post("/api/doctor")

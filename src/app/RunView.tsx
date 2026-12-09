@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { api, type Status } from './api';
+import { api, type ScreenshotPayload, type Status } from './api';
 import { Button, Card, Notice, inputCls } from './ui';
 import { useEvents } from './hooks';
 import { EventFeed } from './EventFeed';
@@ -24,8 +24,28 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
   const [answeredSeq, setAnsweredSeq] = useState<number | null>(null);
   const [submittingAnswer, setSubmittingAnswer] = useState(false);
   const [stopping, setStopping] = useState(false);
+  const [shot, setShot] = useState<ScreenshotPayload | null>(null);
   const running = status?.state === 'running';
   const events = useEvents(status?.run_id ?? null, running);
+
+  useEffect(() => {
+    let stop = false;
+    const pull = () => {
+      api
+        .screenshot(status?.run_id ?? null)
+        .then((p) => {
+          if (!stop) setShot(p);
+        })
+        .catch(() => undefined);
+    };
+    pull();
+    if (!shot?.enabled && !running) return () => void (stop = true);
+    const t = setInterval(pull, 2000);
+    return () => {
+      stop = true;
+      clearInterval(t);
+    };
+  }, [status?.run_id, running, shot?.enabled]);
 
   const activeQuestionSeq = status?.question?.seq ?? null;
   useEffect(() => {
@@ -189,6 +209,35 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
           <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words font-mono text-xs text-text-muted">
             {status?.console.length ? status.console.join('\n') : 'No output yet.'}
           </pre>
+        </Card>
+        <Card title="Last screenshot (opt-in)">
+          <label className="flex items-center gap-2 text-xs text-text-muted">
+            <input
+              type="checkbox"
+              checked={Boolean(shot?.enabled)}
+              onChange={(e) => {
+                const next = e.target.checked;
+                void api.toggleScreenshots(next).then(setShot).catch(() => undefined);
+              }}
+            />
+            Show last saved run screenshot
+          </label>
+          <p className="mt-2 rounded-lg border border-warning/30 bg-warning/10 px-2.5 py-1.5 text-[11px] text-warning">
+            {shot?.notice ?? 'Last saved run screenshot only (may contain private data).'}
+          </p>
+          {shot?.enabled && (
+            <div className="mt-3">
+              {shot.available && shot.data_url ? (
+                <img
+                  src={shot.data_url}
+                  alt="Latest saved run screenshot"
+                  className="w-full rounded-lg border border-border object-contain"
+                />
+              ) : (
+                <p className="text-xs text-text-muted">No saved screenshot artifact yet.</p>
+              )}
+            </div>
+          )}
         </Card>
       </aside>
     </div>

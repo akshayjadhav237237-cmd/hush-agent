@@ -1,7 +1,9 @@
 """Subprocess supervisor for a single Hush orchestrator run."""
 from __future__ import annotations
 
+import base64
 import collections
+import datetime
 import json
 import os
 import re
@@ -23,6 +25,7 @@ SETTINGS_PATH = os.path.join(AGENT_DIR, "config", "settings.json")
 SECRET_KEYS = ("GEMINI_API_KEY", "OPENAI_API_KEY", "NTFY_TOPIC")
 MIN_STEPS_LIMIT = 5
 MAX_STEPS_LIMIT = 200
+SCREENSHOT_PRIVACY_NOTICE = "Last saved run screenshot only (may contain private data)."
 
 _EXTRA_SECRET_RE = re.compile(
     r"\b(?:sk-[a-zA-Z0-9_-]{16,}|gho_[a-zA-Z0-9]{20,}|xox[baprs]-[a-zA-Z0-9_-]{16,})\b"
@@ -259,6 +262,55 @@ def list_runs() -> list[dict[str, Any]]:
     return runs
 
 
+def read_latest_screenshot_artifact(run_id: str) -> Optional[dict[str, Any]]:
+    """Read only the latest saved PNG artifact from disk without ever capturing a frame."""
+    if not RUN_ID_RE.match(run_id):
+        return None
+    run_dir = os.path.realpath(os.path.join(RUNS_DIR, run_id))
+    if not os.path.isdir(run_dir):
+        return None
+
+    candidates: list[str] = []
+    preferred = os.path.realpath(os.path.join(run_dir, "artifacts", "latest_screenshot.png"))
+    if os.path.isfile(preferred):
+        candidates.append(preferred)
+    for sub in ("artifacts", "screenshots", "shots"):
+        folder = os.path.realpath(os.path.join(run_dir, sub))
+        if not os.path.isdir(folder):
+            continue
+        try:
+            if os.path.commonpath([run_dir, folder]) != run_dir:
+                continue
+            for name in os.listdir(folder):
+                if name.lower().endswith(".png"):
+                    full = os.path.realpath(os.path.join(folder, name))
+                    if os.path.isfile(full) and os.path.commonpath([run_dir, full]) == run_dir:
+                        candidates.append(full)
+        except OSError:
+            continue
+
+    if not candidates:
+        return None
+
+    target = preferred if os.path.isfile(preferred) else max(candidates, key=lambda p: os.path.getmtime(p))
+    try:
+        with open(target, "rb") as f:
+            raw = f.read()
+        if not raw:
+            return None
+        mtime = datetime.datetime.fromtimestamp(
+            os.path.getmtime(target), tz=datetime.timezone.utc
+        ).astimezone().isoformat()
+        encoded = base64.b64encode(raw).decode("ascii")
+        return {
+            "filename": os.path.basename(target),
+            "updated_at": mtime,
+            "data_url": f"data:image/png;base64,{encoded}",
+        }
+    except OSError:
+        return None
+
+
 class RunManager:
     """Owns at most one orchestrator subprocess."""
 
@@ -284,6 +336,42 @@ class RunManager:
         self._log_path: Optional[str] = None
         self._log_offset: int = 0
         self._log_partial: str = ""
+        self.screenshots_enabled: Optional[bool] = None
+
+    def is_screenshots_enabled(self) -> bool:
+        """Screenshots default OFF; opt-in via HUSH_PANEL_SCREENSHOTS=1 or UI toggle."""
+        if self.screenshots_enabled is not None:
+            return bool(self.screenshots_enabled)
+        return os.getenv("HUSH_PANEL_SCREENSHOTS", "").strip() == "1"
+
+    def set_screenshots_enabled(self, enabled: bool) -> bool:
+        self.screenshots_enabled = bool(enabled)
+        return self.screenshots_enabled
+
+    def screenshot_payload(self, run_id: Optional[str] = None) -> dict[str, Any]:
+        """Return opt-in screenshot state and saved image payload (never captures new frames)."""
+        enabled = self.is_screenshots_enabled()
+        target_id = run_id if run_id is not None else self.active_or_latest_run_id()
+        if not enabled:
+            return {
+                "enabled": False,
+                "available": False,
+                "run_id": target_id,
+                "filename": None,
+                "updated_at": None,
+                "data_url": None,
+                "notice": SCREENSHOT_PRIVACY_NOTICE,
+            }
+        art = read_latest_screenshot_artifact(target_id) if target_id else None
+        return {
+            "enabled": True,
+            "available": art is not None,
+            "run_id": target_id,
+            "filename": art["filename"] if art else None,
+            "updated_at": art["updated_at"] if art else None,
+            "data_url": art["data_url"] if art else None,
+            "notice": SCREENSHOT_PRIVACY_NOTICE,
+        }
 
     def _new_tracker(self) -> ProcessTracker:
         if self._tracker_factory is not None:

@@ -771,4 +771,56 @@ def test_approval_answer_yes_no_disables_repeat_and_stop_exposes_exit_code(
     assert body["exit_code"] == 3
 
 
+def test_screenshot_endpoint_opt_in_only_reads_saved_artifact_never_captures(
+    client, tmp_path, monkeypatch
+):
+    """/api/screenshot is off by default, requires HUSH_PANEL_SCREENSHOTS=1 or toggle, includes privacy notice, and never captures live."""
+    import base64
+    from unittest.mock import patch
+
+    monkeypatch.delenv("HUSH_PANEL_SCREENSHOTS", raising=False)
+    runs = tmp_path / "runs"
+    run_id = "20261209-161000"
+    shots_dir = runs / run_id / "artifacts"
+    shots_dir.mkdir(parents=True, exist_ok=True)
+    png_bytes = b"\x89PNG\r\n\x1a\nFAKE_PNG_DATA"
+    (shots_dir / "latest_screenshot.png").write_bytes(png_bytes)
+
+    monkeypatch.setattr(runner, "RUNS_DIR", str(runs))
+    mgr = runner.RunManager()
+    mgr._run_id = run_id
+    monkeypatch.setattr("server.app.manager", mgr)
+
+    with patch("core.desktop_tools.DesktopTools") as mock_dt:
+        # 1. Disabled by default -> returns enabled=False and no image data, with private data notice
+        res_off = client.get("/api/screenshot")
+        assert res_off.status_code == 200
+        d_off = res_off.json()
+        assert d_off["enabled"] is False
+        assert d_off["available"] is False
+        assert d_off["data_url"] is None
+        assert "may contain private data" in d_off["notice"].lower()
+
+        # 2. HUSH_PANEL_SCREENSHOTS=1 enables returning saved artifact
+        monkeypatch.setenv("HUSH_PANEL_SCREENSHOTS", "1")
+        res_env = client.get("/api/screenshot")
+        assert res_env.status_code == 200
+        d_env = res_env.json()
+        assert d_env["enabled"] is True
+        assert d_env["available"] is True
+        assert d_env["filename"] == "latest_screenshot.png"
+        assert d_env["data_url"] == "data:image/png;base64," + base64.b64encode(png_bytes).decode("ascii")
+        assert "may contain private data" in d_env["notice"].lower()
+
+        # 3. Explicit UI toggle overrides env cleanly
+        monkeypatch.delenv("HUSH_PANEL_SCREENSHOTS", raising=False)
+        res_on = client.post("/api/screenshot/toggle", json={"enabled": True})
+        assert res_on.status_code == 200 and res_on.json()["available"] is True
+        res_back_off = client.post("/api/screenshot/toggle", json={"enabled": False})
+        assert res_back_off.status_code == 200 and res_back_off.json()["enabled"] is False
+
+    mock_dt.assert_not_called()
+
+
+
 

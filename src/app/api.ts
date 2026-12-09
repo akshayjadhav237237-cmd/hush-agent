@@ -55,6 +55,16 @@ export interface Settings {
   use_pipeline: boolean;
 }
 
+export interface ScreenshotPayload {
+  enabled: boolean;
+  available: boolean;
+  run_id: string | null;
+  filename: string | null;
+  updated_at: string | null;
+  data_url: string | null;
+  notice: string;
+}
+
 export interface RunSummary {
   run_id: string;
   idea: string;
@@ -101,5 +111,8 @@ export const api = {
   settings: () => call<{ settings: Settings; secrets: Record<string, boolean> }>('GET', '/api/settings'),
   saveSettings: (s: Settings) => call<{ settings: Settings }>('PUT', '/api/settings', s),
   saveSecrets: (s: Record<string, string>) => call<Record<string, boolean>>('PUT', '/api/secrets', s),
+  screenshot: (runId?: string | null) =>
+    call<ScreenshotPayload>('GET', runId ? `/api/screenshot?run_id=${encodeURIComponent(runId)}` : '/api/screenshot'),
+  toggleScreenshots: (enabled: boolean) => call<ScreenshotPayload>('POST', '/api/screenshot/toggle', { enabled }),
   doctor: () => call<{ exit_code: number; output: string }>('POST', '/api/doctor'),
 };
