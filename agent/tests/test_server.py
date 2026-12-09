@@ -533,3 +533,175 @@ def test_real_subprocess_panel_gate_answer_and_stop_tree(client, tmp_path, monke
                 unrelated.kill()
                 unrelated.wait(timeout=2)
 
+
+def test_server_binds_to_loopback_only_and_no_cors_wildcard(client, monkeypatch):
+    """Control server enforces 127.0.0.1 bind config and omits CORS wildcard headers."""
+    import sys
+    import types
+    import server.app as app_mod
+
+    monkeypatch.delenv("HUSH_HOST", raising=False)
+    monkeypatch.delenv("HUSH_PORT", raising=False)
+    assert app_mod.SERVER_HOST == "127.0.0.1"
+    assert app_mod.get_bind_config() == ("127.0.0.1", 8765)
+
+    for bad_host in ("0.0.0.0", "::", "example.com"):
+        monkeypatch.setenv("HUSH_HOST", bad_host)
+        with pytest.raises(ValueError, match="127.0.0.1"):
+            app_mod.get_bind_config()
+
+    monkeypatch.delenv("HUSH_HOST", raising=False)
+    seen: dict[str, object] = {}
+    fake_uvicorn = types.SimpleNamespace(
+        run=lambda app_obj, host=None, port=None, log_level=None: seen.update(
+            {"host": host, "port": port, "log_level": log_level}
+        )
+    )
+    monkeypatch.setitem(sys.modules, "uvicorn", fake_uvicorn)
+    app_mod.main()
+    assert seen["host"] == "127.0.0.1"
+    assert seen["port"] == 8765
+
+    for route in ("/api/status", "/api/events"):
+        res = client.get(route, headers={"origin": "http://127.0.0.1:5173"})
+        assert res.status_code == 200
+        assert res.headers.get("access-control-allow-origin") != "*"
+
+
+def test_live_events_endpoint_redacts_secrets_and_reports_stage_and_in_flight_tool(
+    client, tmp_path, monkeypatch
+):
+    """/api/events?after= scrubs runtime secrets server-side and /api/status tracks stage and in-flight tool."""
+    import json
+    from unittest.mock import MagicMock
+
+    runs = tmp_path / "runs"
+    run_id = "20261209-160000"
+    run_dir = runs / run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(runner, "RUNS_DIR", str(runs))
+
+    fake_aiza = "AIza" + "SyPanelEventSecret_" + "9876543210"
+    fake_aq = "AQ." + "Ab8RN6LivePanelSecret_" + "123456"
+    audit_path = run_dir / "audit.jsonl"
+    raw_entries = [
+        {
+            "seq": 1,
+            "ts": "2026-12-09T16:00:00Z",
+            "t": 0.0,
+            "event": "run_start",
+            "fields": {"idea": f"Test {fake_aiza}", "mode": "real"},
+        },
+        {
+            "seq": 2,
+            "ts": "2026-12-09T16:00:02Z",
+            "t": 2.0,
+            "event": "tool_call",
+            "fields": {
+                "tool": "browser_wait_done",
+                "args": {"app": "gemini", "mode": "deep_research", "token": fake_aq},
+            },
+        },
+    ]
+    audit_path.write_text("\n".join(json.dumps(e) for e in raw_entries) + "\n", encoding="utf-8")
+
+    mgr = runner.RunManager()
+    mgr.secrets["GEMINI_API_KEY"] = fake_aiza
+    mgr._run_id = run_id
+    proc = MagicMock()
+    proc.poll.return_value = None
+    mgr._proc = proc  # type: ignore[assignment]
+    monkeypatch.setattr("server.app.manager", mgr)
+
+    ev_res = client.get("/api/events?after=0")
+    assert ev_res.status_code == 200
+    assert fake_aiza not in ev_res.text
+    assert fake_aq not in ev_res.text
+    assert "[REDACTED]" in ev_res.text
+    ev_list = ev_res.json()
+    assert len(ev_list) == 2
+
+    ev_after = client.get("/api/events?after=1").json()
+    assert [e["seq"] for e in ev_after] == [2]
+
+    st1 = client.get("/api/status").json()
+    assert st1["current_stage"] == "deep_research"
+    assert st1["in_flight_tool"]["tool"] == "browser_wait_done"
+    assert st1["in_flight_tool"]["seq"] == 2
+
+    # Completing tool_call clears in_flight_tool
+    with open(audit_path, "a", encoding="utf-8") as f:
+        f.write(
+            json.dumps(
+                {
+                    "seq": 3,
+                    "ts": "2026-12-09T16:00:05Z",
+                    "t": 5.0,
+                    "event": "tool_result",
+                    "fields": {"tool": "browser_wait_done", "result": f"done {fake_aiza}"},
+                }
+            )
+            + "\n"
+        )
+    ev_after2 = client.get("/api/events?after=2")
+    assert len(ev_after2.json()) == 1
+    assert fake_aiza not in ev_after2.text
+
+    st2 = client.get("/api/status").json()
+    assert st2["in_flight_tool"] is None
+
+
+def test_run_survives_panel_close_or_crash_without_killing_child(tmp_path, monkeypatch):
+    """RunManager uses detached file-backed output and non-atexit tracking so closing panel does not kill the run."""
+    import gc
+    import subprocess
+    from unittest.mock import MagicMock
+
+    runs = tmp_path / "runs"
+    monkeypatch.setattr(runner, "RUNS_DIR", str(runs))
+
+    tracker_flags: list[bool] = []
+    real_tracker_cls = runner.ProcessTracker
+
+    class _SpyTracker(real_tracker_cls):
+        def __init__(self, *args, **kwargs):
+            tracker_flags.append(bool(kwargs.get("register_atexit", True)))
+            super().__init__(*args, **kwargs)
+
+    monkeypatch.setattr(runner, "ProcessTracker", _SpyTracker)
+
+    spawned_popen_kwargs: list[dict[str, object]] = []
+    proc = MagicMock()
+    proc.pid = 424242
+    proc.poll.return_value = None
+    proc.stdout = None
+    proc.wait.return_value = 0
+
+    def _fake_popen(*args, **kwargs):
+        spawned_popen_kwargs.append(dict(kwargs))
+        return proc
+
+    monkeypatch.setattr(runner.subprocess, "Popen", _fake_popen)
+    monkeypatch.setattr(runner.threading, "Thread", lambda **kw: MagicMock())
+
+    mgr = runner.RunManager()
+    mgr.start("build app", {"demo": True, "max_steps": 10, "use_pipeline": False})
+
+    # Detached stdout to log file (no broken pipe if panel crashes), register_atexit=False, isolated group.
+    assert tracker_flags == [False]
+    kw = spawned_popen_kwargs[0]
+    assert kw["stdout"] is not subprocess.PIPE
+    assert kw["stderr"] is subprocess.STDOUT
+    if runner.os.name == "nt":
+        assert kw.get("creationflags") == subprocess.CREATE_NEW_PROCESS_GROUP
+    else:
+        assert kw.get("start_new_session") is True
+
+    # Dropping/closing the RunManager instance must never terminate or signal the child process.
+    del mgr
+    gc.collect()
+    proc.terminate.assert_not_called()
+    proc.kill.assert_not_called()
+    proc.send_signal.assert_not_called()
+
+

@@ -102,6 +102,12 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
             <dd className="font-mono text-xs">{status?.run_id ?? '—'}</dd>
             <dt className="text-text-muted">Step</dt>
             <dd>{status?.step ?? 0}</dd>
+            <dt className="text-text-muted">Stage</dt>
+            <dd className="font-mono text-xs">{status?.current_stage ?? status?.pipeline_phase ?? '—'}</dd>
+            <dt className="text-text-muted">In-flight tool</dt>
+            <dd className="font-mono text-xs text-accent">
+              {status?.in_flight_tool?.tool ?? (running ? 'model turn' : '—')}
+            </dd>
           </dl>
           <ol className="mt-4 flex gap-1" aria-label="Phase">
             {PHASES.map((p, i) => (

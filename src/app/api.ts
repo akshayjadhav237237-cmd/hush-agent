@@ -1,5 +1,12 @@
 export type RunState = 'idle' | 'running' | 'finished' | 'stopped' | 'killed' | 'failsafe' | 'max_steps' | 'error';
 
+export interface InFlightTool {
+  seq: number;
+  tool: string;
+  stage: string | null;
+  ts?: string;
+}
+
 export interface Status {
   state: RunState;
   run_id: string | null;
@@ -8,6 +15,8 @@ export interface Status {
   idea: string | null;
   step: number;
   pipeline_phase: string | null;
+  current_stage?: string | null;
+  in_flight_tool?: InFlightTool | null;
   question: { seq: number; message: string } | null;
   console: string[];
 }
@@ -81,6 +90,8 @@ export const api = {
   start: (idea: string, resume?: string) => call<Status>('POST', '/api/runs', { idea, resume }),
   stop: () => call<Status>('POST', '/api/runs/stop'),
   answer: (text: string) => call<Status>('POST', '/api/runs/answer', { text }),
+  liveEvents: (after: number, runId?: string | null) =>
+    call<AuditEvent[]>('GET', runId ? `/api/events?after=${after}&run_id=${encodeURIComponent(runId)}` : `/api/events?after=${after}`),
   events: (id: string, after: number) => call<AuditEvent[]>('GET', `/api/runs/${id}/events?after=${after}`),
   runs: () => call<RunSummary[]>('GET', '/api/runs'),
   verify: (id: string) => call<{ ok: boolean; events: number; error: string | null }>('GET', `/api/runs/${id}/verify`),

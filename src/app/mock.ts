@@ -83,14 +83,21 @@ function status(): Status {
   const s = sim;
   const gate = s && s.answeredAt === null ? s.events.find((e) => e.event === 'gate') : undefined;
   const running = !!s && !s.stopped && !s.done;
+  const lastEv = s?.events.at(-1);
+  const inFlight =
+    running && lastEv?.event === 'tool_call'
+      ? { seq: lastEv.seq, tool: String(lastEv.fields.tool ?? ''), stage: s?.phase ?? null, ts: lastEv.ts }
+      : null;
   return {
     state: !s ? 'idle' : s.stopped ? 'stopped' : s.done ? 'finished' : 'running',
     run_id: s?.id ?? null,
-    exit_code: s?.done ? 0 : null,
+    exit_code: s?.done ? 0 : s?.stopped ? 3 : null,
     started_at: s?.startedAt ?? null,
     idea: s?.idea ?? null,
     step: s?.events.length ?? 0,
     pipeline_phase: s?.phase ?? null,
+    current_stage: s?.phase ?? null,
+    in_flight_tool: inFlight,
     question: running && gate ? { seq: gate.seq, message: String(gate.fields.reason) + ' Please sign in in the Chrome window, then reply "done".' } : null,
     console: s ? ['PROVIDER: gemma / gemma-4-26b-a4b-it', 'DEMO MODE: simulated desktop, real gemma calls', ...s.events.map((e) => `[${e.event}] ${JSON.stringify(e.fields).slice(0, 80)}`)] : [],
   };
@@ -154,6 +161,13 @@ export function installMock(): void {
       return json(status());
     }
     if (path === '/runs') return json([...(sim ? [{ run_id: sim.id, idea: sim.idea, step: sim.events.length, phase: sim.phase, mode: 'demo', events: sim.events.length, last_event: sim.events.at(-1)?.event ?? null, outcome: sim.done ? 'finished' : sim.stopped ? 'stopped' : 'running' } as RunSummary] : []), ...past.map((p) => p[0])]);
+    if (path === '/events') {
+      const after = Number(url.searchParams.get('after') ?? 0);
+      const reqId = url.searchParams.get('run_id');
+      const targetId = reqId || sim?.id || past[0]?.[0].run_id;
+      const list = sim && targetId === sim.id ? (tick(), sim.events) : past.find((p) => p[0].run_id === targetId)?.[1] ?? [];
+      return json(list.filter((e) => e.seq > after));
+    }
     let m = path.match(/^\/runs\/([\w-]+)\/events$/);
     if (m) {
       const after = Number(url.searchParams.get('after') ?? 0);
