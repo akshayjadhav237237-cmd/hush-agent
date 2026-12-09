@@ -7,14 +7,16 @@ import json
 import os
 import shutil
 import sys
+import time
 import uuid
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from core.desktop_session import (
     DesktopSessionInfo,
     get_desktop_session,
     non_interactive_desktop_hint,
 )
+from core.gemini_probe import probe_gemini_model
 
 
 TOS_WARNING = (
@@ -81,53 +83,63 @@ def _check_packages() -> dict[str, Any]:
     }
 
 
-def _check_gemini_api(timeout_seconds: int = 10) -> dict[str, Any]:
+def _check_gemini_api(
+    timeout_seconds: int = 10,
+    *,
+    model_name: Optional[str] = None,
+    sleep: Optional[Callable[[float], None]] = None,
+) -> dict[str, Any]:
     key = os.getenv("GEMINI_API_KEY")
+    from core.constants import DEFAULT_MODEL
+
+    probe_model = (model_name or "").strip() or DEFAULT_MODEL
     if not key or not key.strip():
         return {
             "name": "Gemini API Credentials",
             "status": "FAIL",
             "detail": "GEMINI_API_KEY environment variable is not set",
             "fix_hint": "Set your key in Windows: setx GEMINI_API_KEY \"your_key\"",
+            "status_code": None,
+            "classification": "missing_key",
+            "attempts": 0,
         }
 
     # Attempt a minimal test query without logging or printing the key
+    clean_key = key.strip()
     try:
         from google import genai
-        client = genai.Client(api_key=key.strip())
-        from core.constants import DEFAULT_MODEL
-        response = client.models.generate_content(
-            model=DEFAULT_MODEL,
-            contents="Hello! Reply with OK.",
-        )
-        if response and response.text:
-            return {
-                "name": "Gemini API Credentials",
-                "status": "PASS",
-                "detail": f"Key present and verified with {DEFAULT_MODEL}",
-                "fix_hint": None,
-            }
-        return {
-            "name": "Gemini API Credentials",
-            "status": "WARN",
-            "detail": f"Key present, but received empty response from {DEFAULT_MODEL}",
-            "fix_hint": "Check model availability or quota limits.",
-        }
+
+        client = genai.Client(api_key=clean_key)
     except Exception as exc:
-        err_msg = str(exc)
-        if "429" in err_msg or "ResourceExhausted" in err_msg or "quota" in err_msg.lower():
-            return {
-                "name": "Gemini API Credentials",
-                "status": "WARN",
-                "detail": "Rate limit / quota reached (HTTP 429 Resource Exhausted)",
-                "fix_hint": "Wait for API quota to reset, or run with --provider openai.",
-            }
+        from core.gemini_probe import classify_gemini_exception
+
+        info = classify_gemini_exception(exc, model=probe_model, api_key=clean_key)
         return {
             "name": "Gemini API Credentials",
-            "status": "FAIL",
-            "detail": f"API verification failed: {type(exc).__name__}",
-            "fix_hint": "Verify GEMINI_API_KEY is valid and network connectivity is active.",
+            "status": info.status,
+            "detail": info.detail,
+            "fix_hint": info.hint,
+            "status_code": info.status_code,
+            "classification": info.classification,
+            "attempts": 0,
         }
+
+    res = probe_gemini_model(
+        client,
+        model=probe_model,
+        provider="gemma",
+        api_key=clean_key,
+        sleep=sleep or time.sleep,
+    )
+    return {
+        "name": "Gemini API Credentials",
+        "status": res.status,
+        "detail": res.detail,
+        "fix_hint": res.hint,
+        "status_code": res.status_code,
+        "classification": res.classification,
+        "attempts": res.attempts,
+    }
 
 
 def _check_ntfy() -> dict[str, Any]:
@@ -626,7 +638,8 @@ def run_doctor(project_dir: str, verification_dir: str = "verification") -> tupl
     # Execute all checks
     checks.append(_check_python_version())
     checks.append(_check_packages())
-    checks.append(_check_gemini_api())
+    gemini_res = _check_gemini_api()
+    checks.append(gemini_res)
     checks.append(_check_ntfy())
 
     checks.append(_check_interactive_desktop(desktop_info))
@@ -669,12 +682,22 @@ def run_doctor(project_dir: str, verification_dir: str = "verification") -> tupl
     os.makedirs(verification_dir, exist_ok=True)
     out_file = os.path.join(verification_dir, f"doctor_{timestamp_file}.json")
 
+    from core.constants import DEFAULT_MODEL
+
     result_payload = {
         "timestamp": timestamp_iso,
         "overall": overall,
         "tos_warning": TOS_WARNING,
         "project_dir": project_dir,
         "desktop_session": desktop_info.to_dict(),
+        "api_probe": {
+            "provider": "gemma",
+            "model": DEFAULT_MODEL,
+            "status": gemini_res.get("status"),
+            "status_code": gemini_res.get("status_code"),
+            "classification": gemini_res.get("classification"),
+            "attempts": gemini_res.get("attempts", 0),
+        },
         "checks": checks,
     }
 

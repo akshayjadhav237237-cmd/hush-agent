@@ -20,15 +20,17 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 from dataclasses import asdict, dataclass
 from typing import Any, Callable, Optional
 
 from core.audit import redact
 from core.constants import AGENT_DIR, DEFAULT_MODEL, EXIT_FAILSAFE, EXIT_KILL, FALLBACK_MODEL
 from core.desktop_session import get_desktop_session, non_interactive_desktop_hint
+from core.gemini_probe import classify_gemini_exception, probe_gemini_model
 from core.killswitch import is_failsafe, is_killed
 
-PASS, FAIL, SKIP = "PASS", "FAIL", "SKIP"
+PASS, WARN, FAIL, SKIP = "PASS", "WARN", "FAIL", "SKIP"
 STAGES = ("basic", "model", "chrome", "claude", "gemini", "antigravity")
 
 
@@ -38,6 +40,8 @@ class Result:
     status: str
     detail: str = ""
     hint: str = ""
+    status_code: Optional[int] = None
+    classification: Optional[str] = None
 
 
 def _ask(message: str) -> str:
@@ -184,9 +188,15 @@ def check_tools() -> list[Result]:
 
 
 def check_api_key() -> Result:
-    ok = bool(os.getenv("GEMINI_API_KEY"))
-    return Result("GEMINI_API_KEY", PASS if ok else FAIL, "set" if ok else "missing",
-                  "" if ok else "set GEMINI_API_KEY=your_key (get one free at aistudio.google.com)")
+    ok = bool((os.getenv("GEMINI_API_KEY") or "").strip())
+    return Result(
+        "GEMINI_API_KEY",
+        PASS if ok else FAIL,
+        "set" if ok else "missing",
+        "" if ok else "set GEMINI_API_KEY=your_key (get one free at aistudio.google.com)",
+        status_code=None,
+        classification="key_present_unprobed" if ok else "missing_key",
+    )
 
 
 def check_interactive_desktop() -> Result:
@@ -224,16 +234,30 @@ def basic(kill: Optional[Any] = None) -> list[Result]:
 
 
 # --- model -------------------------------------------------------------------
-def check_model(kill: Optional[Any] = None) -> list[Result]:
+def check_model(
+    kill: Optional[Any] = None,
+    *,
+    sleep: Callable[[float], None] = time.sleep,
+) -> list[Result]:
     if is_killed(kill):
         return [Result("model", FAIL, "aborted by kill switch")]
-    if not os.getenv("GEMINI_API_KEY"):
-        return [Result("model", SKIP, "no GEMINI_API_KEY", "Set it first.")]
+    api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
+    if not api_key:
+        return [
+            Result(
+                "model",
+                SKIP,
+                "no GEMINI_API_KEY",
+                "Set it first.",
+                status_code=None,
+                classification="missing_key",
+            )
+        ]
     from google import genai
     from google.genai import types
     from PIL import Image
 
-    client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+    client = genai.Client(api_key=api_key)
     out: list[Result] = []
     echo = types.Tool(function_declarations=[types.FunctionDeclaration(
         name="echo", description="Echo text back.",
@@ -242,15 +266,40 @@ def check_model(kill: Optional[Any] = None) -> list[Result]:
     Image.new("RGB", (96, 96), (255, 0, 0)).save(red, format="PNG")
 
     working = None
-    for name in (DEFAULT_MODEL, FALLBACK_MODEL):
-        try:
-            client.models.generate_content(model=name, contents="Reply with the word OK.")
-            out.append(Result(f"model text ({name})", PASS, "responds"))
+    candidates = [DEFAULT_MODEL]
+    if FALLBACK_MODEL and FALLBACK_MODEL != DEFAULT_MODEL:
+        candidates.append(FALLBACK_MODEL)
+    for name in candidates:
+        probe = probe_gemini_model(
+            client,
+            model=name,
+            provider="gemma",
+            contents="Reply with the word OK.",
+            api_key=api_key,
+            sleep=sleep,
+        )
+        if probe.status == PASS:
+            out.append(
+                Result(
+                    f"model text ({name})",
+                    PASS,
+                    probe.detail,
+                    status_code=probe.status_code,
+                    classification=probe.classification,
+                )
+            )
             working = name
             break
-        except Exception as exc:
-            out.append(Result(f"model text ({name})", FAIL, redact(str(exc), limit=200),
-                              "Check the model name (GEMMA_MODEL env var) and that your key can use it."))
+        out.append(
+            Result(
+                f"model text ({name})",
+                probe.status,
+                probe.detail,
+                probe.hint or "Check the model name (GEMMA_MODEL env var) and that your key can use it.",
+                status_code=probe.status_code,
+                classification=probe.classification,
+            )
+        )
     if not working:
         return out
 
@@ -259,20 +308,56 @@ def check_model(kill: Optional[Any] = None) -> list[Result]:
             model=working, contents="Call the echo tool with text 'hello'.",
             config=types.GenerateContentConfig(tools=[echo]))
         calls = [p.function_call for p in resp.candidates[0].content.parts if getattr(p, "function_call", None)]
-        out.append(Result("model tool calls", PASS if calls else FAIL, "function call returned" if calls else "no function call",
-                          "" if calls else "This model may not support tool calling; set GEMMA_MODEL to one that does."))
+        out.append(
+            Result(
+                "model tool calls",
+                PASS if calls else FAIL,
+                "function call returned" if calls else "no function call",
+                "" if calls else "This model may not support tool calling; set GEMMA_MODEL to one that does.",
+                status_code=200,
+                classification="ok" if calls else "empty_response",
+            )
+        )
     except Exception as exc:
-        out.append(Result("model tool calls", FAIL, redact(str(exc), limit=200)))
+        info = classify_gemini_exception(exc, model=working, api_key=api_key)
+        out.append(
+            Result(
+                "model tool calls",
+                FAIL,
+                info.detail,
+                info.hint,
+                status_code=info.status_code,
+                classification=info.classification,
+            )
+        )
 
     try:
         resp = client.models.generate_content(model=working, contents=[
             types.Part.from_bytes(data=red.getvalue(), mime_type="image/png"),
             "What single colour fills this image? Answer with one word."])
         text = (resp.text or "").strip().lower()
-        out.append(Result("model vision", PASS if "red" in text else FAIL, f"answered: {redact(text, limit=40)!r}",
-                          "" if "red" in text else "Model may not accept images; Hush needs vision."))
+        out.append(
+            Result(
+                "model vision",
+                PASS if "red" in text else FAIL,
+                f"answered: {redact(text, limit=40)!r}",
+                "" if "red" in text else "Model may not accept images; Hush needs vision.",
+                status_code=200,
+                classification="ok" if "red" in text else "unexpected_response",
+            )
+        )
     except Exception as exc:
-        out.append(Result("model vision", FAIL, redact(str(exc), limit=200)))
+        info = classify_gemini_exception(exc, model=working, api_key=api_key)
+        out.append(
+            Result(
+                "model vision",
+                FAIL,
+                info.detail,
+                info.hint,
+                status_code=info.status_code,
+                classification=info.classification,
+            )
+        )
     return out
 
 
@@ -420,7 +505,14 @@ def run_selftest(stage: str = "basic", out_dir: str | None = None, kill: Optiona
             else:
                 batch = [Result(name, FAIL, f"crashed: {redact(str(exc), limit=200)}")]
         sanitized = [
-            Result(r.name, r.status, redact(r.detail, limit=200), redact(r.hint, limit=500))
+            Result(
+                r.name,
+                r.status,
+                redact(r.detail, limit=200),
+                redact(r.hint or "", limit=500),
+                status_code=r.status_code,
+                classification=r.classification,
+            )
             for r in batch
         ]
         for r in sanitized:
@@ -444,11 +536,23 @@ def run_selftest(stage: str = "basic", out_dir: str | None = None, kill: Optiona
         stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
         path = os.path.join(target, f"selftest_{stamp}.json")
         desktop_info = get_desktop_session()
+        probe_entry = next(
+            (r for r in results if r.name.startswith("model text (") or r.name == "model"),
+            next((r for r in results if r.name == "GEMINI_API_KEY"), None),
+        )
+        api_probe = {
+            "provider": "gemma",
+            "model": DEFAULT_MODEL,
+            "status": probe_entry.status if probe_entry else None,
+            "status_code": probe_entry.status_code if probe_entry else None,
+            "classification": probe_entry.classification if probe_entry else None,
+        }
         with open(path, "w", encoding="utf-8") as f:
             json.dump(
                 {
                     "stage": stage,
                     "desktop_session": desktop_info.to_dict(),
+                    "api_probe": api_probe,
                     "results": [asdict(r) for r in results],
                 },
                 f,
