@@ -160,7 +160,8 @@ Usage: `python orchestrator.py [OPTIONS] [idea ...]`
   - `EXIT_FAILSAFE = 2` (`core/constants.py`, `core/cli.py`): Hardware mouse-corner abort triggered (`pyautogui.FailSafeException`).
   - `EXIT_KILL = 3` (`core/constants.py`, `core/cli.py`): Emergency abort via kill switch (`Ctrl+Alt+K`).
   - `EXIT_MAX_STEPS = 4` (`core/constants.py`, `core/cli.py`): Step limit reached without task completion.
-  - `EXIT_MODEL_FAILURE = 5` (aliased as `EXIT_HUMAN_TIMEOUT = 5` in `core/cli.py`): Unrecoverable model generation failure after retries/escalation.
+  - `EXIT_MODEL_FAILURE = 5` (aliased as `EXIT_HUMAN_TIMEOUT = 5` in `core/cli.py`): Unrecoverable model generation failure after retries/escalation or non-interactive human gate timeout/EOF.
+  - `EXIT_NO_INTERACTIVE_DESKTOP = 6` (`core/constants.py`, `core/cli.py`): Real desktop mode, `--calibrate`, or browser/Antigravity `--selftest` refused outside an interactive `Default` desktop.
 - **Emergency Abort Hotkey**: `HOTKEY_DESCRIPTION = "Ctrl+Alt+K (polled at 20 Hz globally)"` (subject to Windows UIPI, UAC Secure Desktop, and lock screen boundaries)
 - **Command Allowlist**: `ALLOWED_COMMANDS = {"git", "npm", "node", "python", "pip", "dir", "type", "echo", "mkdir", "cd"}`
 - **Blocked Substrings**: `("rm -rf", "rmdir /s", "del /s", "format ", "shutdown", "reg delete", "diskpart", "powershell -enc", "curl ", "wget ", "invoke-webrequest", "&&", "||", "|", ">", "<", ";", "&", "%", "^", "`", "$(", "\n", "\r", "git push", "git remote", "git config", "git credential", "git -c", "pip install")`
@@ -284,7 +285,7 @@ Hush includes automated CI testing configured in `.github/workflows/agent-tests.
 
 - **Triggers**: Executes on `push` and `pull_request` targeting the `main` branch when changes are made to files in `agent/**` or `.github/workflows/agent-tests.yml`.
 - **Environment**: Matrix job running on `ubuntu-latest` with Python 3.12 (`actions/setup-python@v5`).
-- **Hermetic & Offline**: Installs dependencies from `agent/requirements.txt` and `agent/requirements-dev.txt` and executes `python -m pytest tests/ -q` directly from the `agent` working directory (`557` pytest tests collected across `49` `test_*.py` files; `tests_real/` has `8` checks requiring Windows GUI packages and must be run via `agent\.venv\Scripts\python.exe` on Windows).
+- **Hermetic & Offline**: Installs dependencies from `agent/requirements.txt` and `agent/requirements-dev.txt` and executes `python -m pytest tests/ -q` directly from the `agent` working directory (`567` pytest tests collected across `50` `test_*.py` files; `tests_real/` has `8` checks requiring Windows GUI packages and must be run via `agent\.venv\Scripts\python.exe` on Windows).
 - **No Secrets Required**: The unit test suite runs entirely offline against mock desktops, simulated world states, and synthetic API responses without requiring external network connectivity or API credentials (`GEMINI_API_KEY`, `OPENAI_API_KEY`).
 
 ## Custom Pipeline (`--pipeline` & `core/pipeline.py`)
