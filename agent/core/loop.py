@@ -561,8 +561,17 @@ def run_loop(
                     return EXIT_KILL
 
                 if ctx.audit:
+                    extra_audit: dict[str, Any] = {}
+                    if tool_name in ("paste_text", "paste_artifact"):
+                        meta = getattr(desktop, "last_paste_meta", None)
+                        if isinstance(meta, dict):
+                            for key in ("sent_len", "clipboard_len", "verified"):
+                                if key in meta and meta[key] is not None:
+                                    extra_audit[key] = meta[key]
+                        elif tool_name == "paste_text" and isinstance(tool_args.get("text"), str):
+                            extra_audit["sent_len"] = len(tool_args["text"])
                     ctx.audit.log(
-                        "tool_result", tool=tool_name, result=res_str
+                        "tool_result", tool=tool_name, result=res_str, **extra_audit
                     )
                 response_parts.append(
                     types.Part.from_function_response(

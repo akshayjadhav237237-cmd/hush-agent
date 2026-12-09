@@ -153,6 +153,10 @@ def _sanitize_fields(
                 is_suppressed_context
                 and k not in TOOL_IDENTIFIER_KEYS
                 and k not in {"status", "call_id", "tool_call_id"}
+                and not (
+                    k in {"sent_len", "clipboard_len", "verified", "input_verified"}
+                    and (v is None or isinstance(v, (int, bool)))
+                )
             ):
                 sanitized[k] = _mask_value(v)
                 continue

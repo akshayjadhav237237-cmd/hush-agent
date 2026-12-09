@@ -81,6 +81,12 @@ class DemoWorld:
     def paste_any(self, text: str, press_enter: bool = False) -> str:
         """Paste any string, updating internal state machine."""
         self.clipboard = text
+        self.last_pasted_text = text
+        self.last_paste_meta = {
+            "sent_len": len(text),
+            "clipboard_len": len(text),
+            "verified": True,
+        }
         self.step_counter += 1
 
         if self.needs_human_asked and not self.human_resolved:

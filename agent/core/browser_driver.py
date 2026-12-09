@@ -533,6 +533,35 @@ class BrowserDriver:
             raise_if_denied_or_aborted(self.ask_human(msg))
         raise RuntimeError(msg)
 
+    @staticmethod
+    def _verify_prompt_landed(prompt_box: Any, prompt: str, app: str) -> Optional[bool]:
+        """Verify pasted/filled prompt prefix, suffix, and length inside prompt_box when readable."""
+        if not prompt:
+            return True
+        landed: Optional[str] = None
+        for reader_name in ("input_value", "inner_text", "text_content"):
+            reader = getattr(prompt_box, reader_name, None)
+            if callable(reader):
+                try:
+                    val = reader()
+                except Exception as exc:
+                    if is_failsafe(exc):
+                        raise
+                    val = None
+                if isinstance(val, str) and val:
+                    landed = val
+                    break
+        if landed is None:
+            return None
+        prefix = prompt[: min(32, len(prompt))]
+        suffix = prompt[-min(32, len(prompt)) :]
+        if len(landed) < len(prompt) or prefix not in landed or suffix not in landed:
+            raise RuntimeError(
+                f"Prompt text verification failed in {app}: expected {len(prompt)} chars "
+                f"with matching prefix/suffix, got {len(landed)} chars."
+            )
+        return True
+
     def send_prompt(self, app: str, prompt: str, kill: Optional[Any] = None) -> str:
         """Send a prompt to the specified app using role/label selector fallbacks."""
         active_kill = kill if kill is not None else self.kill
@@ -569,6 +598,7 @@ class BrowserDriver:
 
         prompt_box.click()
         prompt_box.fill(prompt)
+        input_verified = self._verify_prompt_landed(prompt_box, prompt, app)
         _, aborted = self._sleep_chunked(0.5, kill=active_kill, chunk_seconds=0.25)
         if aborted or is_killed(active_kill):
             raise RuntimeError(f"Sending prompt to {app} aborted by kill switch.")
@@ -588,7 +618,13 @@ class BrowserDriver:
             page.keyboard.press("Enter")
 
         if self.audit:
-            self.audit.log("browser_prompt_sent", app=app, chars=len(prompt))
+            self.audit.log(
+                "browser_prompt_sent",
+                app=app,
+                chars=len(prompt),
+                sent_len=len(prompt),
+                input_verified=input_verified,
+            )
 
         return f"Prompt ({len(prompt)} chars) submitted to {app}."
 

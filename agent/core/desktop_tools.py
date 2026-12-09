@@ -170,6 +170,8 @@ class DesktopTools:
         self._offset_y: int = offset_y
         self._screen_size: Optional[tuple[int, int]] = None
         self._shot_size: Optional[tuple[int, int]] = None
+        self.last_paste_meta: Optional[dict[str, Any]] = None
+        self.last_pasted_text: Optional[str] = None
 
     def clipboard_full(self) -> str:
         """Return complete unfiltered clipboard content."""
@@ -179,17 +181,52 @@ class DesktopTools:
         return text if text is not None else ""
 
     def paste_any(self, text: str, press_enter: bool = False) -> str:
-        """Paste any string regardless of size via clipboard."""
+        """Paste any string regardless of size via clipboard and verify clipboard content."""
+        self.last_pasted_text = text
+        clipboard_len: Optional[int] = None
+        verified: Optional[bool] = None
         if self.pyperclip is not None:
             self.pyperclip.copy(text)
+            try:
+                clip_back = self.pyperclip.paste()
+            except Exception:
+                clip_back = None
+            if isinstance(clip_back, str):
+                clipboard_len = len(clip_back)
+                verified = clip_back == text
         if self.pyautogui is None:
+            self.last_paste_meta = {
+                "sent_len": len(text),
+                "clipboard_len": clipboard_len,
+                "verified": verified,
+            }
             return "pyautogui unavailable."
+        if verified is False:
+            self.last_paste_meta = {
+                "sent_len": len(text),
+                "clipboard_len": clipboard_len,
+                "verified": False,
+            }
+            return (
+                f"WARNING: Paste verification mismatch (sent {len(text)} chars, "
+                f"clipboard has {clipboard_len} chars)."
+            )
         self.pyautogui.hotkey("ctrl", "v")
         _, aborted = self._sleep_chunked(0.5)
         if aborted:
+            self.last_paste_meta = {
+                "sent_len": len(text),
+                "clipboard_len": clipboard_len,
+                "verified": False,
+            }
             return f"Aborted pasting {len(text)} characters (kill switch triggered)."
         if press_enter:
             self.pyautogui.press("enter")
+        self.last_paste_meta = {
+            "sent_len": len(text),
+            "clipboard_len": clipboard_len if clipboard_len is not None else len(text),
+            "verified": True if verified is None else verified,
+        }
         return f"Pasted {len(text)} characters" + (" and pressed Enter." if press_enter else ".")
 
     def screenshot_png(self) -> bytes:
