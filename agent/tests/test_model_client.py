@@ -133,9 +133,9 @@ def test_exhaustion_of_retries_raises_model_unavailable() -> None:
 
     assert "Model generation failed after backoff retries" in str(exc_info.value)
     assert "503" in str(exc_info.value)
-    assert fake_client.models.generate_content.call_count == 6
-    assert sleep_mock.call_count == 5
-    assert audit_mock.log.call_count == 5
+    assert fake_client.models.generate_content.call_count == 3
+    assert sleep_mock.call_count == 2
+    assert audit_mock.log.call_count == 2
 
 
 def test_empty_or_blocked_content_raises_and_retries() -> None:
@@ -160,9 +160,9 @@ def test_empty_or_blocked_content_raises_and_retries() -> None:
         mc.generate(["test"])
 
     assert "empty response" in str(exc_info.value)
-    assert fake_client.models.generate_content.call_count == 6
-    assert sleep_mock.call_count == 5
-    assert audit_mock.log.call_count == 5
+    assert fake_client.models.generate_content.call_count == 3
+    assert sleep_mock.call_count == 2
+    assert audit_mock.log.call_count == 2
 
 
 def test_empty_response_recovers_on_retry() -> None:

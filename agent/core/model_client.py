@@ -29,6 +29,7 @@ class ModelQuotaExhausted(ModelUnavailable):
 
 DEFAULT_MODEL_MIN_INTERVAL_SECONDS: float = 4.0
 QUOTA_RETRY_DELAY_CAP_SECONDS: float = 60.0
+DEFAULT_RETRY_MAX_ATTEMPTS: int = 3
 _STATUS_429_RE = re.compile(r"(?<!\d)429(?!\d)")
 _RETRY_DELAY_RE = re.compile(
     r"(?:retry[\s_-]*(?:after|delay|in)\s*[:=]?\s*['\"]?|"
@@ -239,6 +240,7 @@ class ModelClient:
 
         def _call_for_model(m_name: str) -> tuple[Any, Any]:
             attempt = 0
+            transient_failures = 0
             quota_retried = False
             while True:
                 try:
@@ -274,19 +276,20 @@ class ModelClient:
                             model=m_name,
                             retry_after=retry_delay,
                         ) from exc
-                    if not is_retryable_error(exc) or attempt >= 5:
+                    if not is_retryable_error(exc) or transient_failures >= DEFAULT_RETRY_MAX_ATTEMPTS - 1:
                         raise
-                    delay = min(60.0, 2.0 ** (attempt + 1)) * (0.8 + 0.4 * self.rand())
+                    transient_failures += 1
+                    attempt += 1
+                    delay = min(60.0, 2.0 ** transient_failures) * (0.8 + 0.4 * self.rand())
                     if self.audit:
                         self.audit.log(
                             "retry",
                             model=m_name,
-                            attempt=attempt + 1,
+                            attempt=attempt,
                             error=str(exc)[:200],
                             delay=round(delay, 2),
                         )
                     self.sleep(delay)
-                    attempt += 1
 
         current_model = self.active_model
         try:

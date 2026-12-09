@@ -345,3 +345,144 @@ def test_cli_wires_gemma_fallback_model_only_when_env_set(
         ("gemma-4-26b-a4b-it", None),
         ("gemma-4-26b-a4b-it", "gemma-4-31b-it"),
     ]
+
+
+def test_503_exponential_backoff_caps_at_3_attempts_same_payload_no_duplicate_step(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+) -> None:
+    """503 uses exponential backoff capped at 3 attempts, reuses exact payload, and avoids duplicate step audit entries."""
+    import json
+
+    from core.audit import AuditLog
+    from core.checkpoint import RunState
+    from core.constants import EXIT_OK
+    from core.loop import run_loop
+    from core.loopbreaker import LoopBreaker
+    from core.model_client import DEFAULT_RETRY_MAX_ATTEMPTS, ModelClient, ModelUnavailable
+    from core.types import RunContext
+
+    assert DEFAULT_RETRY_MAX_ATTEMPTS == 3
+    monkeypatch.setenv("HUSH_MODEL_MIN_INTERVAL", "0")
+
+    # 1. Persistent 503 stops after exactly 3 attempts with exponential backoff [2.0s, 4.0s]
+    seen_payloads: list[tuple[Any, Any]] = []
+    sleeps: list[float] = []
+
+    def always_503(model: str, contents: Any, config: Any) -> Any:
+        seen_payloads.append((contents, config))
+        raise RuntimeError("503 Service Unavailable")
+
+    fake_client = MagicMock()
+    fake_client.models.generate_content.side_effect = always_503
+    mc = ModelClient(
+        model_name="gemini-3.5-flash-lite",
+        tools=[],
+        client=fake_client,
+        sleep=sleeps.append,
+        rand=lambda: 0.5,  # jitter factor 1.0 -> [2.0, 4.0]
+    )
+    payload = ["turn-0"]
+    with pytest.raises(ModelUnavailable):
+        mc.generate(payload)
+
+    assert len(seen_payloads) == 3
+    assert sleeps == pytest.approx([2.0, 4.0])
+    assert all(c is payload for c, _cfg in seen_payloads)
+    assert len({id(cfg) for _c, cfg in seen_payloads}) == 1
+
+    # 2. 503 x2 then normal tool step -> finish in run_loop: 3 attempts for step 0, exact same payload, only ONE checkpoint/step
+    step0_call = MagicMock()
+    step0_call.name = "save_artifact"
+    step0_call.args = {"name": "note", "content": "ok"}
+    step0_part = MagicMock()
+    step0_part.text = None
+    step0_part.function_call = step0_call
+    step0_content = MagicMock()
+    step0_content.parts = [step0_part]
+    step0_cand = MagicMock()
+    step0_cand.finish_reason = "STOP"
+    step0_cand.content = step0_content
+    step0_resp = MagicMock()
+    step0_resp.candidates = [step0_cand]
+    step0_resp.usage_metadata = None
+
+    fc_call = MagicMock()
+    fc_call.name = "finish"
+    fc_call.args = {"summary": "done after transient 503"}
+    fc_part = MagicMock()
+    fc_part.text = None
+    fc_part.function_call = fc_call
+    ok_content = MagicMock()
+    ok_content.parts = [fc_part]
+    ok_cand = MagicMock()
+    ok_cand.finish_reason = "STOP"
+    ok_cand.content = ok_content
+    ok_resp = MagicMock()
+    ok_resp.candidates = [ok_cand]
+    ok_resp.usage_metadata = None
+
+    loop_payloads: list[tuple[Any, int]] = []
+    loop_sleeps: list[float] = []
+
+    def two_503_then_ok(model: str, contents: Any, config: Any) -> Any:
+        loop_payloads.append((contents, len(contents)))
+        if len(loop_payloads) <= 2:
+            raise RuntimeError("503 Service Unavailable")
+        if len(loop_payloads) == 3:
+            return step0_resp
+        return ok_resp
+
+    fake_loop_client = MagicMock()
+    fake_loop_client.models.generate_content.side_effect = two_503_then_ok
+
+    run_dir = tmp_path / "runs" / "20261209-173000"
+    run_dir.mkdir(parents=True)
+    proj_dir = tmp_path / "project"
+    proj_dir.mkdir(parents=True)
+    audit = AuditLog(str(run_dir), "20261209-173000", mode="demo", genesis_seed="503-seed")
+    mc2 = ModelClient(
+        model_name="gemini-3.5-flash-lite",
+        tools=[],
+        client=fake_loop_client,
+        sleep=loop_sleeps.append,
+        rand=lambda: 0.5,
+        audit=audit,
+    )
+    kill = MagicMock()
+    kill.is_set.return_value = False
+    desktop = MagicMock()
+    desktop.screenshot_png.return_value = b"\x89PNG\r\n\x1a\n"
+    ctx = RunContext(
+        run_id="20261209-173000",
+        run_dir=str(run_dir),
+        project_dir=str(proj_dir),
+        mode="demo",
+        audit=audit,
+        kill=kill,
+        breaker=LoopBreaker(),
+        notifier=MagicMock(),
+        switcher=None,
+        state=RunState(run_id="20261209-173000", idea="503 dedup", phase="done", step=0),
+        max_steps=5,
+    )
+    registry = {
+        "save_artifact": lambda name="", content="": f"Saved {name}",
+        "finish": lambda summary="": f"FINISHED: {summary}",
+    }
+    code = run_loop(ctx, desktop, registry, mc2, "503 dedup")
+    assert code == EXIT_OK
+    assert len(loop_payloads) == 4
+    assert loop_sleeps == pytest.approx([2.0, 4.0])
+    # First 3 attempts (initial + two 503 retries for step 0) must send the exact same payload list & length
+    assert loop_payloads[0][0] is loop_payloads[1][0] is loop_payloads[2][0]
+    assert [ln for _c, ln in loop_payloads[:3]] == [1, 1, 1]
+
+    events = [json.loads(line) for line in (run_dir / "audit.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+    event_names = [e["event"] for e in events]
+    assert event_names.count("retry") == 2
+    assert event_names.count("checkpoint") == 1
+    assert event_names.count("tool_call") == 2
+    assert event_names.count("finish") == 1
+    checkpoint_ev = next(e for e in events if e["event"] == "checkpoint")
+    assert checkpoint_ev["fields"]["step"] == 1
