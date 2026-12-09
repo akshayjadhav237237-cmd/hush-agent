@@ -206,7 +206,7 @@ class AntigravityDriver:
             args.append("-n")
         args.append(folder)
 
-        popen_kwargs: dict[str, Any] = {}
+        popen_kwargs: dict[str, Any] = {"stdin": subprocess.DEVNULL}
         own_pgroup = False
         if sys.platform == "win32":
             new_group_flag = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)

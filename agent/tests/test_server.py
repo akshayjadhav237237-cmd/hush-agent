@@ -878,6 +878,126 @@ def test_health_endpoint_reads_latest_doctor_json_and_redacts(
     }
 
 
+def test_real_orchestrator_subprocess_receives_panel_answer_in_ask_human(
+    client, tmp_path, monkeypatch
+):
+    """Real subprocess through RunManager.start() -> orchestrator.py receives /api/runs/answer inside Notifier.ask_human()."""
+    import os
+    import time
+
+    stub_dir = tmp_path / "py_stubs"
+    stub_dir.mkdir(parents=True)
+    runs_dir = tmp_path / "orch_runs"
+    runs_dir.mkdir(parents=True)
+
+    # Stub only external SDKs (google.genai + pyautogui) in child sitecustomize so real
+    # orchestrator.py -> cli.main -> run_loop -> Notifier.ask_human runs completely offline.
+    site_code = (
+        "import os, sys, types\n"
+        "from unittest.mock import MagicMock\n"
+        "class _FS(Exception): pass\n"
+        "sys.modules['pyautogui'] = types.SimpleNamespace(\n"
+        "    FAILSAFE=True, PAUSE=0.4, FailSafeException=_FS,\n"
+        "    position=lambda: (500, 500), size=lambda: (1920, 1080)\n"
+        ")\n"
+        "class _Part:\n"
+        "    def __init__(self, *, text=None, function_call=None):\n"
+        "        self.text, self.function_call = text, function_call\n"
+        "    @classmethod\n"
+        "    def from_text(cls, text=''): return cls(text=text)\n"
+        "    @classmethod\n"
+        "    def from_function_response(cls, name='', response=None): return cls(text=str(response))\n"
+        "class _Content:\n"
+        "    def __init__(self, role='user', parts=None):\n"
+        "        self.role, self.parts = role, parts or []\n"
+        "_ft = types.SimpleNamespace(\n"
+        "    Content=_Content, Part=_Part,\n"
+        "    GenerateContentConfig=lambda **kw: kw,\n"
+        "    AutomaticFunctionCallingConfig=lambda **kw: kw,\n"
+        "    FunctionDeclaration=lambda **kw: kw, Tool=lambda **kw: kw,\n"
+        ")\n"
+        "_calls = [0]\n"
+        "def _gen(model=None, contents=None, config=None):\n"
+        "    _calls[0] += 1\n"
+        "    fc = MagicMock()\n"
+        "    if _calls[0] == 1:\n"
+        "        fc.name = 'notify_human'\n"
+        "        fc.args = {'message': 'Which storage engine should Hush use?'}\n"
+        "    else:\n"
+        "        fc.name = 'finish'\n"
+        "        fc.args = {'summary': 'Completed with ' + str(contents[-1].parts[0].text)}\n"
+        "    c = types.SimpleNamespace(finish_reason='STOP', content=_Content(role='model', parts=[_Part(function_call=fc)]))\n"
+        "    return types.SimpleNamespace(candidates=[c], usage_metadata=None)\n"
+        "class _Client:\n"
+        "    def __init__(self, **kw): self.models = types.SimpleNamespace(generate_content=_gen)\n"
+        "_fg = types.SimpleNamespace(Client=_Client, types=_ft)\n"
+        "_g = types.ModuleType('google'); _g.genai = _fg\n"
+        "sys.modules['google'] = _g; sys.modules['google.genai'] = _fg; sys.modules['google.genai.types'] = _ft\n"
+        "import core.constants as _c, core.cli as _cli\n"
+        f"_c.RUNS_DIR = {repr(str(runs_dir))}\n"
+        f"_cli.RUNS_DIR = {repr(str(runs_dir))}\n"
+    )
+    (stub_dir / "sitecustomize.py").write_text(site_code, encoding="utf-8")
+
+    monkeypatch.setattr(runner, "RUNS_DIR", str(runs_dir))
+    monkeypatch.setenv("PYTHONPATH", f"{stub_dir}{os.pathsep}{runner.AGENT_DIR}")
+    monkeypatch.setenv("HUSH_ASK_HUMAN_TIMEOUT", "15")
+
+    mgr = runner.RunManager()  # default entry_script -> real agent/orchestrator.py
+    assert os.path.basename(mgr._entry_script) == "orchestrator.py"
+    mgr.secrets["GEMINI_API_KEY"] = "fake-orch-" + "panel-key-01"
+    monkeypatch.setattr("server.app.manager", mgr)
+
+    try:
+        mgr.start(
+            "panel real orchestrator gate test",
+            {"provider": "gemma", "demo": True, "max_steps": 5, "use_pipeline": False},
+        )
+        question = None
+        deadline = time.monotonic() + 12.0
+        while time.monotonic() < deadline:
+            st = client.get("/api/status").json()
+            if st.get("question") is not None:
+                question = st["question"]
+                break
+            if st.get("state") != "running":
+                pytest.fail(f"orchestrator exited before gate: {st}")
+            time.sleep(0.05)
+
+        assert question is not None
+        assert "Which storage engine should Hush use?" in question["message"]
+
+        ans = client.post("/api/runs/answer", json={"text": "Use SQLite local DB"})
+        assert ans.status_code == 200
+        assert ans.json()["question"] is None
+
+        final_st = None
+        deadline = time.monotonic() + 12.0
+        while time.monotonic() < deadline:
+            final_st = client.get("/api/status").json()
+            if final_st.get("state") != "running":
+                break
+            time.sleep(0.05)
+
+        assert final_st is not None
+        assert final_st["state"] == "finished"
+        assert final_st["exit_code"] == 0
+        run_id = final_st["run_id"]
+        assert run_id is not None
+
+        evs = client.get("/api/events", params={"after": 0, "run_id": run_id}).json()
+        tool_results = [
+            e["fields"]["result"]
+            for e in evs
+            if e["event"] == "tool_result" and e["fields"].get("tool") == "notify_human"
+        ]
+        assert tool_results == ["Human replied: Use SQLite local DB"]
+        assert not any(e["event"] == "gate_input_unavailable" for e in evs)
+    finally:
+        if mgr.running():
+            mgr.stop()
+
+
 
 
 

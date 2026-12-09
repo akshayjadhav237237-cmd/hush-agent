@@ -73,6 +73,7 @@ class ShellTool:
                 command,
                 shell=True,
                 cwd=self.project_dir,
+                stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 text=True,

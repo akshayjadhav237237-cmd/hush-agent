@@ -409,3 +409,56 @@ def test_loop_breaker_exempts_alternating_screenshot_wait_during_deep_research(t
     }
     assert run_loop(ctx2, desktop, reg2, model2, "Stuck loop") == EXIT_OK
     ctx2.notifier.ask_human.assert_called_once()
+
+
+def test_child_subprocesses_isolate_stdin_with_devnull(monkeypatch, tmp_path) -> None:
+    """BrowserDriver, AntigravityDriver, and ShellTool spawn children with stdin=DEVNULL so panel stdin is never shared."""
+    import subprocess
+    from unittest.mock import patch
+
+    from core.antigravity_driver import AntigravityDriver
+    from core.browser_driver import BrowserDriver
+    from core.shell_tool import ShellTool
+
+    seen_stdin: list[tuple[str, Any]] = []
+
+    def fake_popen(cmd: Any, **kwargs: Any) -> Any:
+        seen_stdin.append((str(cmd[0] if isinstance(cmd, list) else cmd), kwargs.get("stdin")))
+        proc = MagicMock()
+        proc.pid = 9991
+        proc.poll.return_value = 0
+        proc.communicate.return_value = ("ok\n", "")
+        return proc
+
+    monkeypatch.setattr(subprocess, "Popen", fake_popen)
+
+    # 1. ShellTool
+    st = ShellTool(project_dir=str(tmp_path))
+    assert st.run_cmd("git status").strip() == "ok"
+
+    # 2. AntigravityDriver.open_workspace
+    no_kill = MagicMock()
+    no_kill.is_set.return_value = False
+    ag = AntigravityDriver(
+        MagicMock(kill=no_kill, clock=None),
+        kill=no_kill,
+        pyautogui=False,
+        sleep=lambda _s: None,
+        clock=None,
+    )
+    monkeypatch.setattr("core.antigravity_driver.find_antigravity_exe", lambda: "antigravity.exe")
+    monkeypatch.setattr(ag, "_try_focus_target_window", lambda: False)
+    ag.open_workspace(str(tmp_path))
+
+    # 3. BrowserDriver.ensure_browser (mock playwright after Popen)
+    bd = BrowserDriver(profile_dir=str(tmp_path / "chrome_prof"), sleep=lambda _s: None)
+    monkeypatch.setattr("core.browser_driver.find_chrome_binary", lambda: "chrome.exe")
+    fake_pw = MagicMock()
+    with patch.dict("sys.modules", {"playwright": fake_pw, "playwright.sync_api": fake_pw}):
+        bd.ensure_browser()
+
+    assert seen_stdin == [
+        ("git status", subprocess.DEVNULL),
+        ("antigravity.exe", subprocess.DEVNULL),
+        ("chrome.exe", subprocess.DEVNULL),
+    ]
