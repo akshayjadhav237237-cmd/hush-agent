@@ -304,7 +304,7 @@ pip install -r requirements.txt
 # Install development & test dependencies (required for pytest)
 pip install -r requirements-dev.txt
 
-# Run unit test suite (581 tests across 52 test files)
+# Run unit test suite (589 tests across 53 test files)
 python -m pytest tests/ -q
 ```
 
@@ -490,9 +490,9 @@ npm run build
 - [`agent/server/runner.py`](agent/server/runner.py) manages a single supervised `orchestrator.py` subprocess (`RunManager`), enforces a single server step ceiling `MAX_STEPS_LIMIT = 200` (`MIN_STEPS_LIMIT = 5`, exposed in `GET /api/settings`, validated in `PUT /api/settings`, and read dynamically by the Settings slider in [`src/app/SettingsView.tsx`](src/app/SettingsView.tsx)), whitelists settings (`agent/config/settings.json`), validates run IDs (`^[0-9]{8}-[0-9]{6}$`), stores secrets only in server memory, scrubs active secrets and token patterns from console, status/`idea`, pending question, and `/api/doctor` HTTP outputs via `runner.redact_text()` (while direct `print()` in [`agent/core/notify.py:95`](agent/core/notify.py#L95) emits raw text when run outside `runner.py`), and relays operator replies from the UI prompt card to subprocess `stdin`.
 - **Simulated Hosted/In-Browser Backend:** Static deployments (such as GitHub Pages) and `?demo=1` views use [`src/app/mock.ts`](src/app/mock.ts), which simulates `/api/*` endpoints entirely in the browser.
 
-### Model Fallback & Process Exit Codes
-- **Fallback Model (`FALLBACK_MODEL`):** [`agent/core/constants.py`](agent/core/constants.py#L16) defines `FALLBACK_MODEL = os.getenv("GEMMA_FALLBACK_MODEL", "gemma-4-31b-it")` and [`agent/core/model_client.py`](agent/core/model_client.py#L75) supports `fallback_model` (unit-tested in `agent/tests/test_reliability.py`), **but [`agent/core/cli.py:447`](agent/core/cli.py#L447) does not wire `fallback_model=FALLBACK_MODEL` into `ModelClient(...)`**, so CLI runs do not automatically fall back on primary model failure.
-- **Exact Exit Codes ([`agent/core/constants.py`](agent/core/constants.py#L8-L16) & [`agent/core/cli.py`](agent/core/cli.py#L21-L39)):** `0` (`EXIT_OK` / alias `EXIT_SUCCESS`), `1` (`EXIT_ERROR`), `2` (`EXIT_FAILSAFE`), `3` (`EXIT_KILL`), `4` (`EXIT_MAX_STEPS`), `5` (`EXIT_MODEL_FAILURE` / alias `EXIT_HUMAN_TIMEOUT`), `6` (`EXIT_NO_INTERACTIVE_DESKTOP`), `7` (`EXIT_KILLTEST_TIMEOUT`).
+### Model Fallback, Quota Pacing & Process Exit Codes
+- **Fallback Model (`GEMMA_FALLBACK_MODEL`) & Pacing:** [`agent/core/cli.py`](agent/core/cli.py#L565-L575) passes `GEMMA_FALLBACK_MODEL` (when set in the environment and distinct from the primary model) to [`agent/core/model_client.py`](agent/core/model_client.py). `ModelClient` enforces a minimum `4.0s` gap between all API calls (`HUSH_MODEL_MIN_INTERVAL`, `0` disables), caps `503`/transient retries at `3` total attempts with identical payload and zero duplicate step entries, waits at most once (`<= 60s`) on `429` errors with an explicit retry delay, switches **once** to `GEMMA_FALLBACK_MODEL` if set (`model_fallback` audit event), and otherwise stops cleanly via `ModelQuotaExhausted` -> `EXIT_QUOTA = 8` (`"quota_exhausted"` audit event, closing browser/Antigravity drivers in `finally`, and surfacing `"Quota reached for <model>"` in the Control Panel).
+- **Exact Exit Codes ([`agent/core/constants.py`](agent/core/constants.py#L8-L18) & [`agent/core/cli.py`](agent/core/cli.py#L21-L55)):** `0` (`EXIT_OK` / alias `EXIT_SUCCESS`), `1` (`EXIT_ERROR`), `2` (`EXIT_FAILSAFE`), `3` (`EXIT_KILL`), `4` (`EXIT_MAX_STEPS`), `5` (`EXIT_MODEL_FAILURE` / alias `EXIT_HUMAN_TIMEOUT`), `6` (`EXIT_NO_INTERACTIVE_DESKTOP`), `7` (`EXIT_KILLTEST_TIMEOUT`), `8` (`EXIT_QUOTA`).
 
 ---
 

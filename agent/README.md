@@ -146,7 +146,7 @@ Usage: `python orchestrator.py [OPTIONS] [idea ...]`
 ## Constants Quoted from Code
 
 - **Default Model**: `os.getenv("GEMMA_MODEL", "gemma-4-26b-a4b-it")`
-- **Fallback Model (defined in `core/constants.py`; not wired in `core/cli.py`)**: `FALLBACK_MODEL = os.getenv("GEMMA_FALLBACK_MODEL", "gemma-4-31b-it")` (`ModelClient` accepts `fallback_model` and falls back after primary retries fail, unit-tested in `tests/test_reliability.py`, but `core/cli.py:447` instantiates `ModelClient` without passing `fallback_model`)
+- **Fallback Model & Quota Pacing**: `FALLBACK_MODEL = os.getenv("GEMMA_FALLBACK_MODEL", "gemma-4-31b-it")`; when `GEMMA_FALLBACK_MODEL` is explicitly set in the environment, `core/cli.py` wires it into `ModelClient` to switch **once** on primary quota/failure (logging `model_fallback` and sticking to it). `ModelClient` also enforces `DEFAULT_MODEL_MIN_INTERVAL_SECONDS = 4.0` (`HUSH_MODEL_MIN_INTERVAL`, `0` disables), caps `503`/transient retries at `3` total attempts, waits at most once (`<= 60s`) on `429` with an explicit retry delay, and raises `ModelQuotaExhausted` -> `EXIT_QUOTA = 8` on bare/exhausted quota.
 - **OpenAI Model**: `os.getenv("OPENAI_MODEL", "gpt-4o")`
 - **Supported Providers**: `PROVIDERS = ("gemma", "openai")`
 - **Default Max Steps**: `MAX_STEPS_DEFAULT = 80`
@@ -163,6 +163,7 @@ Usage: `python orchestrator.py [OPTIONS] [idea ...]`
   - `EXIT_MODEL_FAILURE = 5` (aliased as `EXIT_HUMAN_TIMEOUT = 5` in `core/cli.py`): Unrecoverable model generation failure after retries/escalation or non-interactive human gate timeout/EOF.
   - `EXIT_NO_INTERACTIVE_DESKTOP = 6` (`core/constants.py`, `core/cli.py`): Real desktop mode, `--calibrate`, or browser/Antigravity/`killtest` `--selftest` refused outside an interactive `Default` desktop.
   - `EXIT_KILLTEST_TIMEOUT = 7` (`core/constants.py`, `core/cli.py`): `--selftest killtest` timed out without observing kill hotkey or corner failsafe.
+  - `EXIT_QUOTA = 8` (`core/constants.py`, `core/cli.py`): `429 RESOURCE_EXHAUSTED` stopped cleanly without blind retries (`quota_exhausted` audit event, drivers closed in `finally`).
 - **Emergency Abort Hotkey**: `HOTKEY_DESCRIPTION = "Ctrl+Alt+K (polled at 20 Hz globally)"` (subject to Windows UIPI, UAC Secure Desktop, and lock screen boundaries)
 - **Command Allowlist**: `ALLOWED_COMMANDS = {"git", "npm", "node", "python", "pip", "dir", "type", "echo", "mkdir", "cd"}`
 - **Blocked Substrings**: `("rm -rf", "rmdir /s", "del /s", "format ", "shutdown", "reg delete", "diskpart", "powershell -enc", "curl ", "wget ", "invoke-webrequest", "&&", "||", "|", ">", "<", ";", "&", "%", "^", "`", "$(", "\n", "\r", "git push", "git remote", "git config", "git credential", "git -c", "pip install")`
@@ -207,7 +208,7 @@ Automated Chrome account switching allows alternating profiles when Claude or Ge
 ## Model Providers
 
 Hush supports two model execution providers:
-- **Gemma (Default)**: Driven via Google GenAI SDK (`DEFAULT_MODEL = os.getenv("GEMMA_MODEL", "gemma-4-26b-a4b-it")`). Requires `GEMINI_API_KEY`. Captures token usage metadata from API responses. Note that `FALLBACK_MODEL = os.getenv("GEMMA_FALLBACK_MODEL", "gemma-4-31b-it")` is defined in `core/constants.py` and supported in `ModelClient(..., fallback_model=...)` (unit-tested in `tests/test_reliability.py`), **but is not wired in `core/cli.py`** (`ModelClient` is called without `fallback_model`). *(Implemented and unit-tested; not yet verified on a real desktop)*
+- **Gemma (Default)**: Driven via Google GenAI SDK (`DEFAULT_MODEL = os.getenv("GEMMA_MODEL", "gemma-4-26b-a4b-it")`). Requires `GEMINI_API_KEY`. Captures token usage metadata from API responses. Enforces `4.0s` minimum call interval (`HUSH_MODEL_MIN_INTERVAL`), `3`-attempt cap for `503` backoff, clean `EXIT_QUOTA` (`8`) on bare `429` or single capped retry delay, and single switch to `GEMMA_FALLBACK_MODEL` when set in env. *(Implemented and unit-tested; not yet verified on a real desktop)*
 - **OpenAI**: Driven via OpenAI Chat Completions API (`OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o")`). Requires `OPENAI_API_KEY`. Automatically translates Google GenAI tool declarations and message history into OpenAI function calling format, with deterministic tool call ID pairing and 90-second request timeouts. Captures token usage metadata from API responses. *(Implemented and unit-tested; not yet verified on a real desktop)*
 
 ## Token Usage Tracking
@@ -286,7 +287,7 @@ Hush includes automated CI testing configured in `.github/workflows/agent-tests.
 
 - **Triggers**: Executes on `push` and `pull_request` targeting the `main` branch when changes are made to files in `agent/**` or `.github/workflows/agent-tests.yml`.
 - **Environment**: Matrix job running on `ubuntu-latest` with Python 3.12 (`actions/setup-python@v5`).
-- **Hermetic & Offline**: Installs dependencies from `agent/requirements.txt` and `agent/requirements-dev.txt` and executes `python -m pytest tests/ -q` directly from the `agent` working directory (`581` pytest tests collected across `52` `test_*.py` files; `tests_real/` has `8` checks requiring Windows GUI packages and must be run via `agent\.venv\Scripts\python.exe` on Windows).
+- **Hermetic & Offline**: Installs dependencies from `agent/requirements.txt` and `agent/requirements-dev.txt` and executes `python -m pytest tests/ -q` directly from the `agent` working directory (`589` pytest tests collected across `53` `test_*.py` files; `tests_real/` has `8` checks requiring Windows GUI packages and must be run via `agent\.venv\Scripts\python.exe` on Windows).
 - **No Secrets Required**: The unit test suite runs entirely offline against mock desktops, simulated world states, and synthetic API responses without requiring external network connectivity or API credentials (`GEMINI_API_KEY`, `OPENAI_API_KEY`).
 
 ## Custom Pipeline (`--pipeline` & `core/pipeline.py`)

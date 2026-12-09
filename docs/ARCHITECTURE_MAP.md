@@ -166,10 +166,9 @@ Every safety boundary is implemented at specific code locations with determinist
 - [`agent/server/runner.py`](../agent/server/runner.py): `RunManager` supervises at most one `orchestrator.py` subprocess, enforces `MIN_STEPS_LIMIT = 5` and `MAX_STEPS_LIMIT = 200` via `validate_settings()`, whitelists settings via `clean_settings()`, validates `run_id` against `^[0-9]{8}-[0-9]{6}$`, scrubs active secrets and token patterns from console output, status/`idea`, pending question, and `/api/doctor` HTTP outputs via `redact_text()` (while direct `print()` in `core/notify.py:95` emits raw text when run outside `runner.py`), detects `notify_human` gate events to relay answers to subprocess `stdin`, and maps exit codes to status phases.
 - **Simulated Hosted/In-Browser Backend (`src/app/mock.ts`)**: When `app.html` is hosted statically (e.g. GitHub Pages) or opened with `?demo=1` without the local FastAPI server, [`src/app/main.tsx`](../src/app/main.tsx) installs [`src/app/mock.ts`](../src/app/mock.ts). That in-browser/hosted demo backend is **entirely simulated** (scripted timeline, simulated doctor output, no real subprocess or desktop execution).
 
-### Fallback Model Configuration (`FALLBACK_MODEL`)
-- [`agent/core/constants.py:16`](../agent/core/constants.py#L16) defines `FALLBACK_MODEL = os.getenv("GEMMA_FALLBACK_MODEL", "gemma-4-31b-it")`.
-- [`agent/core/model_client.py:75, 148-156`](../agent/core/model_client.py#L148-L156) implements `ModelClient(..., fallback_model=...)` to fall back if the primary model exhausts backoff retries (unit-tested in [`agent/tests/test_reliability.py`](../agent/tests/test_reliability.py)).
-- **Not wired in CLI:** [`agent/core/cli.py:447`](../agent/core/cli.py#L447) instantiates `ModelClient(model_name, tools, audit=audit)` without passing `fallback_model=FALLBACK_MODEL`, so CLI runs do not automatically switch to `GEMMA_FALLBACK_MODEL`.
+### Fallback Model Configuration (`GEMMA_FALLBACK_MODEL`) & Quota Pacing
+- [`agent/core/constants.py:22`](../agent/core/constants.py#L22) defines `FALLBACK_MODEL = os.getenv("GEMMA_FALLBACK_MODEL", "gemma-4-31b-it")`.
+- [`agent/core/cli.py:565-575`](../agent/core/cli.py#L565-L575) forwards explicit `GEMMA_FALLBACK_MODEL` (when set and distinct from primary) into `ModelClient(..., fallback_model=...)`, which switches **once** on primary quota/failure (`model_fallback`), paces all model calls via `HUSH_MODEL_MIN_INTERVAL` (default `4.0s`), caps `503` retries at `3` attempts, waits at most once (`<= 60s`) on explicit `429` retry delays, and raises `ModelQuotaExhausted` -> `EXIT_QUOTA = 8` when quota is exhausted.
 
 ### Exit Codes (`agent/core/constants.py` & `agent/core/cli.py`)
 | Code | `core/constants.py` | `core/cli.py` Alias | Meaning |
@@ -180,3 +179,6 @@ Every safety boundary is implemented at specific code locations with determinist
 | `3` | `EXIT_KILL` | `EXIT_KILL` | Emergency kill hotkey (`Ctrl+Alt+K`). |
 | `4` | `EXIT_MAX_STEPS` | `EXIT_MAX_STEPS` | Step cap (`--max-steps`, default `80`) exceeded. |
 | `5` | `EXIT_MODEL_FAILURE` | `EXIT_HUMAN_TIMEOUT` | Unrecoverable model failure after retries/escalation. |
+| `6` | `EXIT_NO_INTERACTIVE_DESKTOP` | `EXIT_NO_INTERACTIVE_DESKTOP` | Non-interactive desktop guard blocked real/diagnostic execution. |
+| `7` | `EXIT_KILLTEST_TIMEOUT` | `EXIT_KILLTEST_TIMEOUT` | `--selftest killtest` timed out without kill or failsafe. |
+| `8` | `EXIT_QUOTA` | `EXIT_QUOTA` | Clean stop after `429 RESOURCE_EXHAUSTED` quota exhaustion. |
