@@ -96,6 +96,41 @@ def redact_value(val: Any, secrets_map: Optional[dict[str, str]] = None) -> Any:
     return val
 
 
+_APPROVAL_PROMPT_RE = re.compile(
+    r"(?:\(\s*yes\s*/\s*no\s*\)|\[\s*y\s*/\s*n\s*\]|\(\s*y\s*/\s*n\s*\)|"
+    r"approve proceeding\?|has it completed\?|^approve\b|^confirm\b)",
+    re.IGNORECASE,
+)
+_OPEN_ENDED_PROMPT_RE = re.compile(
+    r"(?:how should i proceed|needs_human|which\b|how long\b|what should\b)",
+    re.IGNORECASE,
+)
+
+
+def _classify_gate_kind(
+    message: str,
+    events: list[dict[str, Any]],
+    gate_seq: int,
+) -> str:
+    """Classify a pending gate as yes/no 'approval' vs open-ended 'text' reply."""
+    for entry in reversed(events):
+        seq = entry.get("seq", 0)
+        if seq >= gate_seq:
+            continue
+        if gate_seq - seq > 3:
+            break
+        ev_name = entry.get("event")
+        if ev_name == "escalation_prompted":
+            return "approval"
+        if ev_name == "gate" and entry.get("fields", {}).get("trigger") == "loop_breaker":
+            return "text"
+    if _OPEN_ENDED_PROMPT_RE.search(message):
+        return "text"
+    if _APPROVAL_PROMPT_RE.search(message):
+        return "approval"
+    return "text"
+
+
 def _is_valid_steps(steps: Any) -> bool:
     return (
         isinstance(steps, int)
@@ -738,7 +773,8 @@ class RunManager:
                 if "ATTENTION NEEDED:" in line:
                     message = self.redact_text(line.split("ATTENTION NEEDED:", 1)[1].strip())
                     break
-            return {"seq": seq, "message": message}
+            kind = _classify_gate_kind(message, events, seq)
+            return {"seq": seq, "message": message, "_kind": kind}
         return None
 
     # -- status ------------------------------------------------------------
@@ -767,6 +803,12 @@ class RunManager:
                 state.phase if state else None,
                 secrets_map=self.secrets,
             )
+            pending = self._pending_question()
+            question_kind: Optional[str] = None
+            public_question: Optional[dict[str, Any]] = None
+            if pending is not None:
+                question_kind = str(pending.get("_kind") or "text")
+                public_question = {"seq": pending["seq"], "message": pending["message"]}
             return {
                 "state": phase,
                 "run_id": run_id,
@@ -777,7 +819,8 @@ class RunManager:
                 "pipeline_phase": state.phase if state else None,
                 "current_stage": current_stage,
                 "in_flight_tool": in_flight_tool,
-                "question": self._pending_question(),
+                "question": public_question,
+                "question_kind": question_kind,
                 "console": console_tail,
             }
 

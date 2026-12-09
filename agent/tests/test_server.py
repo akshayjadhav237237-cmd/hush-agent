@@ -998,6 +998,52 @@ def test_real_orchestrator_subprocess_receives_panel_answer_in_ask_human(
             mgr.stop()
 
 
+def test_gate_kind_distinguishes_open_ended_loop_breaker_vs_approval(
+    client, tmp_path, monkeypatch
+):
+    """Open-ended loop_breaker / NEEDS_HUMAN gates report question_kind='text'; yes/no gates report 'approval'."""
+    import io
+    from unittest.mock import MagicMock
+
+    from core.audit import AuditLog
+
+    runs = tmp_path / "runs"
+    monkeypatch.setattr(runner, "RUNS_DIR", str(runs))
+    run_id = "20261209-183000"
+    audit = AuditLog(str(runs / run_id), run_id, mode="real", genesis_seed="seed-kind")
+    audit.log("run_start", idea="kind test")
+    audit.log("gate", trigger="loop_breaker", reason="Screen static across 3 interactive actions.")
+    audit.log(
+        "gate",
+        trigger="human_notification",
+        reason="Loop breaker alert: Screen static across 3 interactive actions. How should I proceed?",
+    )
+
+    mgr = runner.RunManager()
+    mgr._run_id = run_id
+    proc = MagicMock()
+    proc.poll.return_value = None
+    proc.stdin = io.StringIO()
+    mgr._proc = proc  # type: ignore[assignment]
+    monkeypatch.setattr("server.app.manager", mgr)
+
+    st_open = client.get("/api/status").json()
+    assert st_open["question"]["message"].endswith("How should I proceed?")
+    assert st_open["question_kind"] == "text"
+    client.post("/api/runs/answer", json={"text": "Wait 30s and recheck report"})
+    assert proc.stdin.getvalue() == "Wait 30s and recheck report\n"
+
+    # Approval escalation gate must classify as "approval"
+    audit.log("escalation_prompted", target="browser:claude", preview="Delete old db?")
+    audit.log(
+        "gate",
+        trigger="human_notification",
+        reason="Escalation policy triggered before sending to browser:claude (Delete old db?). Approve proceeding? (yes/no)",
+    )
+    st_app = client.get("/api/status").json()
+    assert st_app["question_kind"] == "approval"
+
+
 
 
 

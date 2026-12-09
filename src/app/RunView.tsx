@@ -48,6 +48,16 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
   }, [status?.run_id, running, shot?.enabled]);
 
   const activeQuestionSeq = status?.question?.seq ?? null;
+  const questionKind =
+    status?.question?.kind ??
+    status?.question_kind ??
+    (status?.question?.message &&
+    /(?:\(\s*yes\s*\/\s*no\s*\)|\[\s*y\s*\/\s*n\s*\]|approve proceeding\?|has it completed\?|^approve\b|^confirm\b)/i.test(
+      status.question.message,
+    ) &&
+    !/(?:how should i proceed|needs_human|which\b|how long\b|what should\b)/i.test(status.question.message)
+      ? 'approval'
+      : 'text');
   useEffect(() => {
     if (activeQuestionSeq === null) {
       setAnsweredSeq(null);
@@ -131,25 +141,27 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
           <section className="rounded-[28px] border border-warning/60 bg-surface p-5 sm:p-6" role="alertdialog" aria-label="Hush needs you">
             <div className="section-label !text-warning">[ Hush needs you · Gate #{status.question.seq} ]</div>
             <p className="mt-3 whitespace-pre-wrap text-sm">{status.question.message}</p>
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              <Button
-                tone="primary"
-                disabled={gateLocked}
-                onClick={() => void sendAnswer('y')}
-              >
-                Approve
-              </Button>
-              <Button
-                tone="danger"
-                disabled={gateLocked}
-                onClick={() => void sendAnswer('n')}
-              >
-                Deny
-              </Button>
-              {answeredSeq === status.question.seq && (
-                <span className="font-mono text-xs text-text-muted">Response sent</span>
-              )}
-            </div>
+            {questionKind === 'approval' && (
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <Button
+                  tone="primary"
+                  disabled={gateLocked}
+                  onClick={() => void sendAnswer('y')}
+                >
+                  Approve
+                </Button>
+                <Button
+                  tone="danger"
+                  disabled={gateLocked}
+                  onClick={() => void sendAnswer('n')}
+                >
+                  Deny
+                </Button>
+                {answeredSeq === status.question.seq && (
+                  <span className="font-mono text-xs text-text-muted">Response sent</span>
+                )}
+              </div>
+            )}
             <form
               className="mt-3 flex gap-2"
               onSubmit={(e) => {
@@ -162,9 +174,19 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
                 value={reply}
                 onChange={(e) => setReply(e.target.value)}
                 disabled={gateLocked}
-                placeholder="Or enter a custom reply and press Send"
+                data-testid={questionKind === 'approval' ? 'approval-custom-reply' : 'open-gate-reply'}
+                placeholder={
+                  questionKind === 'approval'
+                    ? 'Or enter a custom reply and press Send'
+                    : 'Type your reply or instructions for Hush and press Send'
+                }
               />
-              <Button type="submit" disabled={gateLocked || !reply.trim()}>Send</Button>
+              <Button tone={questionKind === 'approval' ? 'ghost' : 'primary'} type="submit" disabled={gateLocked || !reply.trim()}>
+                Send
+              </Button>
+              {questionKind !== 'approval' && answeredSeq === status.question.seq && (
+                <span className="self-center font-mono text-xs text-text-muted">Response sent</span>
+              )}
             </form>
           </section>
         )}

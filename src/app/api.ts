@@ -17,7 +17,8 @@ export interface Status {
   pipeline_phase: string | null;
   current_stage?: string | null;
   in_flight_tool?: InFlightTool | null;
-  question: { seq: number; message: string } | null;
+  question: { seq: number; message: string; kind?: 'approval' | 'text' } | null;
+  question_kind?: 'approval' | 'text' | null;
   console: string[];
 }
 
