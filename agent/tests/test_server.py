@@ -705,3 +705,70 @@ def test_run_survives_panel_close_or_crash_without_killing_child(tmp_path, monke
     proc.send_signal.assert_not_called()
 
 
+def test_approval_answer_yes_no_disables_repeat_and_stop_exposes_exit_code(
+    client, tmp_path, monkeypatch
+):
+    """Approve ('y') / Deny ('n') clear pending gate and forbid duplicate answers; stop surfaces exit_code."""
+    import io
+    from unittest.mock import MagicMock
+
+    from core.audit import AuditLog
+
+    runs = tmp_path / "runs"
+    run_id = "20261209-160500"
+    monkeypatch.setattr(runner, "RUNS_DIR", str(runs))
+    secret_tok = "sk-" + "proj-" + "PanelGateSecret12345"
+    audit = AuditLog(str(runs / run_id), run_id, mode="real", genesis_seed="seed-gate")
+    audit.log("run_start", idea="test")
+    audit.log("gate", trigger="human_notification", reason=f"Approve deploy ({secret_tok})?")
+
+    mgr = runner.RunManager()
+    mgr._run_id = run_id
+    proc = MagicMock()
+    proc.pid = 777
+    proc.poll.return_value = None
+    proc.stdin = io.StringIO()
+    mgr._proc = proc  # type: ignore[assignment]
+    monkeypatch.setattr("server.app.manager", mgr)
+
+    st = client.get("/api/status").json()
+    assert st["question"] is not None
+    assert secret_tok not in st["question"]["message"]
+    assert "[REDACTED]" in st["question"]["message"]
+
+    # Approve sends "y" and prevents duplicate answers (409)
+    res_y = client.post("/api/runs/answer", json={"text": "y"})
+    assert res_y.status_code == 200
+    assert res_y.json()["question"] is None
+    assert proc.stdin.getvalue() == "y\n"
+    assert client.post("/api/runs/answer", json={"text": "y"}).status_code == 409
+
+    # New gate -> Deny sends "n"
+    audit.log("gate", trigger="human_notification", reason="Confirm deletion?")
+    res_n = client.post("/api/runs/answer", json={"text": "n"})
+    assert res_n.status_code == 200
+    assert res_n.json()["question"] is None
+    assert proc.stdin.getvalue() == "y\nn\n"
+
+    # Stop triggers RunManager.stop() cleanup and exposes exit_code once exited
+    tracker = MagicMock()
+    tracker._safe_list_processes.return_value = []
+    tracker._is_pid_alive.return_value = False
+    mgr._tracker = tracker
+    proc.wait.return_value = 3
+
+    def _stop_side_effect(*args, **kwargs):
+        proc.poll.return_value = 3
+        mgr._exit_code = 3
+
+    proc.send_signal.side_effect = _stop_side_effect
+    proc.terminate.side_effect = _stop_side_effect
+
+    stop_res = client.post("/api/runs/stop")
+    assert stop_res.status_code == 200
+    body = stop_res.json()
+    assert body["state"] == "stopped"
+    assert body["exit_code"] == 3
+
+
+
