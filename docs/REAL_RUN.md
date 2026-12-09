@@ -24,10 +24,16 @@ Hush drives Claude and Gemini through a dedicated Chrome window (Playwright over
    ```powershell
    uv tool install graphifyy
    ```
-4. **Set API key:** Get a Gemini API key at `https://aistudio.google.com` and set it (or set `OPENAI_API_KEY` if using `--provider openai`):
+4. **Set API key (and optional model/provider overrides):** Get a Gemini API key at `https://aistudio.google.com` and set it (or set `OPENAI_API_KEY` if using `--provider openai`):
    ```powershell
    set GEMINI_API_KEY=your_key
    ```
+   Defaults remain **`gemma` / `gemma-4-26b-a4b-it`** (`FALLBACK_MODEL`: `gemma-4-31b-it`; OpenAI default: `gpt-4o`). You can override provider/model at runtime without editing code using CLI flags (`--provider gemma|openai`, `--model MODEL_NAME`, including `python orchestrator.py --doctor --model <name>`) or environment variables:
+   - `GEMMA_MODEL` (active Gemma/Gemini model override; e.g., `set GEMMA_MODEL=gemini-3.5-flash-lite`)
+   - `GEMMA_FALLBACK_MODEL` (fallback model checked in `--selftest model`)
+   - `OPENAI_MODEL` (active OpenAI model when `--provider openai` is selected)
+   - `HUSH_PROVIDER` (`gemma` or `openai`; overridden by `--provider`)
+   - `HUSH_MODEL` (generic provider-agnostic model fallback when provider-specific env var is unset)
 5. **Display scaling (recommended 100%):** Hush enables per-monitor DPI awareness (`core/dpi.py:make_dpi_aware()`) and scales screenshot-space coordinates (`screenshot_to_screen()`), while `--calibrate` records raw screen pixels (`click_physical()`). Setting Windows display scaling to **100%** (Settings → System → Display) is still recommended on your first supervised run to minimize coordinate surprises.
 
 ---
@@ -93,3 +99,10 @@ python orchestrator.py "A single-page to-do app with local storage"
     1. Close the isolated terminal completely and open **PowerShell** directly from the **Windows Start menu** (or **`Win+R` -> `powershell`**) on your local unlocked desktop (never from an IDE, agent, or sandbox terminal).
     2. Run `cd agent; python orchestrator.py --doctor` (or `--selftest basic`) and verify **`Interactive Desktop`** prints **`desktop=Default`** (Console or active RDP attached).
     3. Set your API key persistently with `setx GEMINI_API_KEY "your_key"` (or via Windows **System Properties → Environment Variables**), then open a **NEW** Start-menu PowerShell window before running Hush so the environment variable is loaded. *(If `--doctor` reports `ImportError` or `AttributeError` instead of `OSError`, reinstall pinned packages with `pip install -r agent/requirements.txt`.)*
+- **Interpreting `--doctor` / `--selftest model` Gemini API probe errors (`doctor_{stamp}.json`, `selftest_{stamp}.json`):**
+  - `--doctor` prints `Probe Model: <provider> / <model>`, adds a `Model Configuration` check row, and records `status_code` + `classification` inside `api_probe` and check/result entries without ever logging raw keys.
+  - **`401` / `403` / `"API key not valid"` (`FAIL`, `auth_invalid_key`):** Verify `GEMINI_API_KEY` at `aistudio.google.com`, update via `setx`, and open a new terminal.
+  - **`404 NOT_FOUND` (`FAIL`, `model_not_found`):** The configured model is unavailable to this account — list available models (`client.models.list()`) and switch via `set GEMMA_MODEL=<model>` or `--model <model>`.
+  - **`429 RESOURCE_EXHAUSTED` (`WARN`, `rate_limited`):** Quota or rate limit hit; wait for reset, switch model via `GEMMA_MODEL`, or use `--provider openai`.
+  - **`503 UNAVAILABLE` / `5xx` (`WARN`, `transient_server_error`):** Automatically retried up to 3 times (total sleep capped <= 15s); if all attempts fail transiently, `--doctor` warns `"key reached the API; the model is overloaded. Retry later or switch model."` rather than failing the key check.
+  - **Network / TLS failure (`FAIL`, `network_error`):** Check internet access, firewall/proxy settings, system clock, and CA certificates.

@@ -3,7 +3,7 @@
 **Auditor**: Independent QA Auditor (Phase 7 Audit, Updated Post-Hardening)  
 **Date**: 2026-12-09  
 **Target Repository**: `hush-agent` (Windows Desktop Autonomous Agent Orchestrator)  
-**Target Branch**: `fix-interactive-desktop-guard`  
+**Target Branch**: `fix-gemini-probe-diagnostics`  
 **Overall Quality Verdict**: **PASS** (Zero critical defects; all safety and architecture claims verified in code and offline tests; 0 of 8 checks satisfy physical human verification, `TOTAL_VERIFIED_COUNT = 0`, `IS_REAL_DESKTOP_VERIFIED = false`, labeled `"Tests pass; not verified on a real desktop"`; real browser-driven workflow has **no human-run evidence yet**)
 
 ---
@@ -14,7 +14,7 @@ An independent end-to-end quality assurance and security audit was conducted on 
 
 | Audit Pillar | Scope | Results | Status |
 |:---|:---|:---:|:---:|
-| **Unit Test Suite** | Full suite (`agent/tests/`, 50 files) | **567 tests collected** (**567 passed** in fresh pinned venv from `agent/requirements.txt` + `agent/requirements-dev.txt`: 566 mocked unit tests + 1 real subprocess/pipe test, no browser/desktop) | **PASS** |
+| **Unit Test Suite** | Full suite (`agent/tests/`, 51 files) | **571 tests collected** (**571 passed** in fresh pinned venv from `agent/requirements.txt` + `agent/requirements-dev.txt`: 570 mocked unit tests + 1 real subprocess/pipe test, no browser/desktop) | **PASS** |
 | **Desktop Verification Suite** | Non-physical suite (`agent/tests_real/`) | **8 passed** (`tool_automated`: 2, `in_memory_unit`: 2, `injected_input`: 3, `http_probe`: 1), 0 failed; **0 `physical_human`** (`TOTAL_VERIFIED_COUNT = 0`); real workflow has **no human-run evidence yet** | **Tests pass; not verified on a real desktop** |
 | **Claim-versus-Code Audit** | `README.md`, `docs/`, `verification/`, `src/` vs code | 20/20 claims verified | **PASS** |
 | **Secret Scan (Tree & Git)** | Regex scan for API keys, tokens, `.env` | 0 leaked secrets | **PASS** |
@@ -34,11 +34,11 @@ python -m pytest tests/ -q
 ```
 
 ### Exact Test Counts & Collection Results
-- **Test Files**: `50` (`agent/tests/test_*.py`)
-- **Total Tests Collected**: `567` (`python -m pytest tests --collect-only -q`; expanded from earlier `285`, `391`, `517`, `531`, `537`, `542`, `548`, `556`, `557`, and `559` baselines)
-- **Observed Run (Fresh pinned venv from `requirements.txt` + `requirements-dev.txt`)**: `567 passed` (`0` failed, `0` skipped)
+- **Test Files**: `51` (`agent/tests/test_*.py`)
+- **Total Tests Collected**: `571` (`python -m pytest tests --collect-only -q`; expanded from earlier `285`, `391`, `517`, `531`, `537`, `542`, `548`, `556`, `557`, `559`, and `567` baselines)
+- **Observed Run (Fresh pinned venv from `requirements.txt` + `requirements-dev.txt`)**: `571 passed` (`0` failed, `0` skipped)
 
-### Unit Test Breakdown by Subsystem (50 Files, 567 Collected Tests)
+### Unit Test Breakdown by Subsystem (51 Files, 571 Collected Tests)
 - **Chrome Account Switching** ([`agent/tests/test_accounts.py`](../agent/tests/test_accounts.py)): 12 tests (cooldown timers, profile parsing, switch cap of 2, user consent gates, binary resolution).
 - **Run Artifacts & Clipboard Storage** ([`agent/tests/test_artifacts.py`](../agent/tests/test_artifacts.py)): 10 tests (artifact naming, cap enforcement, prompt injection prevention, atomic replace, resume directives).
 - **Tamper-Evident Audit Logging** ([`agent/tests/test_audit.py`](../agent/tests/test_audit.py)): 10 tests (cryptographic SHA-256 hash chaining, deterministic session-seeded `genesis_seed` I-013, `verify_chain()`, automated redaction of Google, OpenAI, Anthropic, and GitHub keys).
@@ -265,8 +265,8 @@ cmd = [
 
 ## 6. Final QA Conclusion
 
-The Hush codebase on `fix-interactive-desktop-guard` exhibits high structural integrity, defensive software engineering practices, and adherence to safety invariants:
-- **Unit test suite**: `567` tests collected across `50` `agent/tests/test_*.py` files (**567 passed** in fresh pinned venv; `566` mocked unit tests + `1` real subprocess/pipe test with no browser/desktop).
+The Hush codebase on `fix-gemini-probe-diagnostics` exhibits high structural integrity, defensive software engineering practices, and adherence to safety invariants:
+- **Unit test suite**: `571` tests collected across `51` `agent/tests/test_*.py` files (**571 passed** in fresh pinned venv; `570` mocked unit tests + `1` real subprocess/pipe test with no browser/desktop).
 - **Desktop smoke test suite**: `8` tests passed across non-physical evidence kinds (`tool_automated`: 2, `in_memory_unit`: 2, `injected_input`: 3, `http_probe`: 1; 0 of 8 `physical_human`, `TOTAL_VERIFIED_COUNT = 0`, `IS_REAL_DESKTOP_VERIFIED = false`; labeled `"Tests pass; not verified on a real desktop"`). Real browser-driven workflow has **no human-run evidence yet**.
 - **Security posture**: Zero credential exposures in tree or history; command execution strictly confined; remote debugging isolated to localhost; tracked process cleanup isolated to Hush-launched PIDs.
 - **Architecture**: 20/20 core claims verified against running code.
