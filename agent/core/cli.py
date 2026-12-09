@@ -28,6 +28,7 @@ EXIT_MAX_STEPS: int = getattr(_constants, "EXIT_MAX_STEPS", 4)
 EXIT_HUMAN_TIMEOUT: int = getattr(_constants, "EXIT_HUMAN_TIMEOUT", getattr(_constants, "EXIT_MODEL_FAILURE", 5))
 EXIT_NO_INTERACTIVE_DESKTOP: int = getattr(_constants, "EXIT_NO_INTERACTIVE_DESKTOP", 6)
 EXIT_KILLTEST_TIMEOUT: int = getattr(_constants, "EXIT_KILLTEST_TIMEOUT", 7)
+EXIT_QUOTA: int = getattr(_constants, "EXIT_QUOTA", 8)
 SELFTEST_STAGES: tuple[str, ...] = (
     "basic",
     "model",
@@ -49,6 +50,8 @@ if not hasattr(_constants, "EXIT_NO_INTERACTIVE_DESKTOP"):
     _constants.EXIT_NO_INTERACTIVE_DESKTOP = EXIT_NO_INTERACTIVE_DESKTOP
 if not hasattr(_constants, "EXIT_KILLTEST_TIMEOUT"):
     _constants.EXIT_KILLTEST_TIMEOUT = EXIT_KILLTEST_TIMEOUT
+if not hasattr(_constants, "EXIT_QUOTA"):
+    _constants.EXIT_QUOTA = EXIT_QUOTA
 
 
 def _require_interactive_desktop(test_mode: bool = False) -> Optional[int]:

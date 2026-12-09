@@ -71,6 +71,8 @@ const LABELS: Record<string, string> = {
   max_steps: 'Step limit reached',
   finish_rejected: 'Finish rejected',
   model_failure: 'Model failure',
+  quota_exhausted: 'Quota reached',
+  model_fallback: 'Model switched',
   plan_only_complete: 'Plan ready',
 };
 
@@ -90,6 +92,10 @@ export function eventDetail(e: AuditEvent): string {
       return s(f.text);
     case 'gate':
       return `${s(f.trigger)}: ${s(f.reason)}`;
+    case 'quota_exhausted':
+      return f.model ? `Quota reached for ${s(f.model)}` : s(f.error);
+    case 'model_fallback':
+      return `Switched from ${s(f.from_model)} to ${s(f.to_model)}`;
     case 'finish':
       return s(f.summary);
     case 'checkpoint':
@@ -101,8 +107,8 @@ export function eventDetail(e: AuditEvent): string {
 
 export type Tone = 'accent' | 'warn' | 'danger' | 'muted';
 export function eventTone(e: string): Tone {
-  if (e === 'gate' || e === 'limit') return 'warn';
-  if (['kill', 'failsafe_abort', 'max_steps', 'model_failure', 'finish_rejected'].includes(e)) return 'danger';
+  if (e === 'gate' || e === 'limit' || e === 'model_fallback') return 'warn';
+  if (['kill', 'failsafe_abort', 'max_steps', 'model_failure', 'quota_exhausted', 'finish_rejected'].includes(e)) return 'danger';
   if (['finish', 'run_start', 'resumed', 'plan_only_complete'].includes(e)) return 'accent';
   return 'muted';
 }
@@ -136,7 +142,7 @@ export function eventOutcome(e: AuditEvent): string | null {
     return 'ok';
   }
   if (e.event === 'finish') return typeof f.status === 'string' ? f.status : 'done';
-  if (['kill', 'failsafe_abort', 'gate_halt', 'max_steps', 'model_failure', 'finish_rejected'].includes(e.event)) {
+  if (['kill', 'failsafe_abort', 'gate_halt', 'max_steps', 'model_failure', 'quota_exhausted', 'finish_rejected'].includes(e.event)) {
     return e.event;
   }
   if (e.event === 'gate') return 'awaiting_human';

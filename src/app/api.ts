@@ -1,4 +1,4 @@
-export type RunState = 'idle' | 'running' | 'finished' | 'stopped' | 'killed' | 'failsafe' | 'max_steps' | 'error';
+export type RunState = 'idle' | 'running' | 'finished' | 'stopped' | 'killed' | 'failsafe' | 'max_steps' | 'quota_exhausted' | 'error';
 
 export interface InFlightTool {
   seq: number;
@@ -17,6 +17,7 @@ export interface Status {
   pipeline_phase: string | null;
   current_stage?: string | null;
   in_flight_tool?: InFlightTool | null;
+  quota_message?: string | null;
   question: { seq: number; message: string } | null;
   console: string[];
 }

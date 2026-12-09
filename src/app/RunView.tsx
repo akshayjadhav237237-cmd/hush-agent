@@ -12,6 +12,7 @@ const STATE_TEXT: Record<Status['state'], string> = {
   killed: 'Killed (Ctrl+Alt+K)',
   failsafe: 'Stopped by mouse failsafe',
   max_steps: 'Hit the step limit',
+  quota_exhausted: 'Quota reached',
   error: 'Stopped with an error',
 };
 
@@ -176,8 +177,12 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
 
       <aside className="min-w-0 space-y-5">
         <Card title="Status">
-          <p className={`text-lg font-medium ${status?.state === 'running' ? 'text-accent' : status?.state === 'error' ? 'text-danger' : ''}`}>
-            {status ? STATE_TEXT[status.state] : 'Connecting…'}
+          <p className={`text-lg font-medium ${status?.state === 'running' ? 'text-accent' : status?.state === 'error' || status?.state === 'quota_exhausted' ? 'text-danger' : ''}`}>
+            {status
+              ? status.state === 'quota_exhausted' && status.quota_message
+                ? status.quota_message
+                : STATE_TEXT[status.state]
+              : 'Connecting…'}
           </p>
           {status?.idea && <p className="mt-1 text-sm text-text-muted">{status.idea}</p>}
           <dl className="mt-4 grid grid-cols-2 gap-y-2 text-sm">

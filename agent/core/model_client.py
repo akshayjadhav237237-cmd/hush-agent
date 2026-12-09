@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import random
+import re
 import time
 from typing import Any, Callable, Optional
 
@@ -11,7 +12,83 @@ class ModelUnavailable(Exception):
     """Raised when model generation fails after exhausting backoff retries."""
 
 
+class ModelQuotaExhausted(ModelUnavailable):
+    """Raised when a model hits 429 / RESOURCE_EXHAUSTED quota without recovery."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        model: str = "",
+        retry_after: Optional[float] = None,
+    ) -> None:
+        super().__init__(message)
+        self.model = model
+        self.retry_after = retry_after
+
+
 DEFAULT_MODEL_MIN_INTERVAL_SECONDS: float = 4.0
+QUOTA_RETRY_DELAY_CAP_SECONDS: float = 60.0
+_STATUS_429_RE = re.compile(r"(?<!\d)429(?!\d)")
+_RETRY_DELAY_RE = re.compile(
+    r"(?:retry[\s_-]*(?:after|delay|in)\s*[:=]?\s*['\"]?|"
+    r"\"retryDelay\"\s*:\s*['\"]|retryDelay['\"]?\s*[:=]\s*['\"]?)"
+    r"(\d+(?:\.\d+)?)\s*(ms|milliseconds?|s|sec|secs|seconds?)?",
+    re.IGNORECASE,
+)
+
+
+def is_quota_error(exc: BaseException) -> bool:
+    """Return True if *exc* (or its __cause__) represents HTTP 429 / RESOURCE_EXHAUSTED."""
+    cur: Optional[BaseException] = exc
+    seen: set[int] = set()
+    while cur is not None and id(cur) not in seen:
+        seen.add(id(cur))
+        for attr in ("status_code", "code"):
+            if getattr(cur, attr, None) == 429:
+                return True
+        msg = str(cur)
+        if _STATUS_429_RE.search(msg) or "resource_exhausted" in msg.lower():
+            return True
+        cur = getattr(cur, "__cause__", None)
+    return False
+
+
+def _parse_delay_seconds(raw_num: str, unit: Optional[str], cap: float) -> float:
+    val = float(raw_num)
+    if unit and unit.lower().startswith("ms"):
+        val /= 1000.0
+    return min(cap, max(0.0, val))
+
+
+def extract_retry_delay_seconds(
+    exc: BaseException,
+    *,
+    cap: float = QUOTA_RETRY_DELAY_CAP_SECONDS,
+) -> Optional[float]:
+    """Extract an explicit retry delay in seconds from headers, details, or message (capped at *cap*)."""
+    cur: Optional[BaseException] = exc
+    seen: set[int] = set()
+    while cur is not None and id(cur) not in seen:
+        seen.add(id(cur))
+        resp = getattr(cur, "response", None)
+        headers = getattr(resp, "headers", None) if resp is not None else getattr(cur, "headers", None)
+        if headers is not None and hasattr(headers, "items"):
+            for k, v in headers.items():
+                if str(k).lower() == "retry-after":
+                    m = re.match(r"^\s*(\d+(?:\.\d+)?)\s*(ms|s|sec|secs|seconds?)?\s*$", str(v), re.IGNORECASE)
+                    if m:
+                        return _parse_delay_seconds(m.group(1), m.group(2), cap)
+        details = getattr(cur, "details", None)
+        if details is not None:
+            m = _RETRY_DELAY_RE.search(str(details))
+            if m:
+                return _parse_delay_seconds(m.group(1), m.group(2), cap)
+        m = _RETRY_DELAY_RE.search(str(cur))
+        if m:
+            return _parse_delay_seconds(m.group(1), m.group(2), cap)
+        cur = getattr(cur, "__cause__", None)
+    return None
 
 
 def resolve_model_min_interval(override: Optional[float] = None) -> float:
@@ -143,41 +220,67 @@ class ModelClient:
 
     def generate(self, contents: list[Any]) -> Any:
         """Generate content from Gemini model with backoff retries and audit logging."""
-        from core.retry import extract_content, with_backoff
+        from core.retry import extract_content, is_retryable_error
 
         config = self.make_config(self.tools)
 
         def _call_for_model(m_name: str) -> tuple[Any, Any]:
-            def _call() -> tuple[Any, Any]:
-                self._enforce_min_interval()
-                resp = self.client.models.generate_content(
-                    model=m_name,
-                    contents=contents,
-                    config=config,
-                )
-                content = extract_content(resp)
-                if content is None:
-                    raise RuntimeError("empty response: model returned no candidates or content was blocked")
-                return content, resp
-
-            def _on_retry(attempt: int, exc: Exception, delay: float) -> None:
-                if self.audit:
-                    self.audit.log("retry", model=m_name, attempt=attempt, error=str(exc)[:200], delay=round(delay, 2))
-
-            return with_backoff(
-                _call,
-                retries=5,
-                base=2.0,
-                cap=60.0,
-                sleep=self.sleep,
-                rand=self.rand,
-                on_retry=_on_retry,
-            )
+            attempt = 0
+            quota_retried = False
+            while True:
+                try:
+                    self._enforce_min_interval()
+                    resp = self.client.models.generate_content(
+                        model=m_name,
+                        contents=contents,
+                        config=config,
+                    )
+                    content = extract_content(resp)
+                    if content is None:
+                        raise RuntimeError("empty response: model returned no candidates or content was blocked")
+                    return content, resp
+                except Exception as exc:
+                    if is_quota_error(exc):
+                        retry_delay = extract_retry_delay_seconds(exc, cap=QUOTA_RETRY_DELAY_CAP_SECONDS)
+                        if retry_delay is not None and not quota_retried:
+                            quota_retried = True
+                            if self.audit:
+                                self.audit.log(
+                                    "retry",
+                                    model=m_name,
+                                    attempt=attempt + 1,
+                                    error=str(exc)[:200],
+                                    delay=round(retry_delay, 2),
+                                )
+                            if retry_delay > 0.0:
+                                self.sleep(retry_delay)
+                            attempt += 1
+                            continue
+                        raise ModelQuotaExhausted(
+                            f"Quota reached for {m_name}: {exc}",
+                            model=m_name,
+                            retry_after=retry_delay,
+                        ) from exc
+                    if not is_retryable_error(exc) or attempt >= 5:
+                        raise
+                    delay = min(60.0, 2.0 ** (attempt + 1)) * (0.8 + 0.4 * self.rand())
+                    if self.audit:
+                        self.audit.log(
+                            "retry",
+                            model=m_name,
+                            attempt=attempt + 1,
+                            error=str(exc)[:200],
+                            delay=round(delay, 2),
+                        )
+                    self.sleep(delay)
+                    attempt += 1
 
         try:
             content, resp = _call_for_model(self.model_name)
             self.last_usage = extract_usage(resp)
             return content
+        except ModelQuotaExhausted:
+            raise
         except Exception as e:
             if self.fallback_model and self.fallback_model != self.model_name:
                 if self.audit:
@@ -186,6 +289,8 @@ class ModelClient:
                     content, resp = _call_for_model(self.fallback_model)
                     self.last_usage = extract_usage(resp)
                     return content
+                except ModelQuotaExhausted:
+                    raise
                 except Exception as fb_err:
                     raise ModelUnavailable(f"Both primary ({self.model_name}) and fallback ({self.fallback_model}) models failed: {fb_err}") from fb_err
             raise ModelUnavailable(f"Model generation failed after backoff retries: {e}") from e

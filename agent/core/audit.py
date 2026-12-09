@@ -63,6 +63,8 @@ EVENTS: frozenset[str] = frozenset({
     "finish",
     "max_steps",
     "kill_switch_unavailable",
+    "quota_exhausted",
+    "model_fallback",
 })
 
 SUPPRESSED_TOOLS: frozenset[str] = frozenset({

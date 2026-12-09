@@ -15,11 +15,12 @@ from core.constants import (
     EXIT_MAX_STEPS,
     EXIT_MODEL_FAILURE,
     EXIT_OK,
+    EXIT_QUOTA,
     KEEP_SCREENSHOTS,
 )
 from core.killswitch import is_failsafe
 from core.loopbreaker import action_kind, dhash
-from core.model_client import ModelUnavailable
+from core.model_client import ModelQuotaExhausted, ModelUnavailable
 from core.notify import HumanGateHalt, is_aborted_reply, is_denied_or_aborted
 from core.retry import is_non_retryable_error, is_retryable_error
 from core.vision import png_part, strip_old_images
@@ -193,6 +194,24 @@ def run_loop(
         content = None
         try:
             content = model.generate(contents)
+        except ModelQuotaExhausted as exc:
+            save_checkpoint(ctx.run_dir, ctx.state)
+            raw_model = (
+                exc.model
+                or getattr(model, "active_model", "")
+                or getattr(model, "model_name", "")
+                or "unknown"
+            )
+            quota_model = redact(str(raw_model), limit=200)
+            if ctx.audit:
+                ctx.audit.log(
+                    "quota_exhausted",
+                    step=step,
+                    model=quota_model,
+                    error=redact(str(exc), limit=200),
+                )
+            print(f"[agent] Quota reached for {quota_model}. Stopping cleanly.")
+            return EXIT_QUOTA
         except ModelUnavailable as exc:
             save_checkpoint(ctx.run_dir, ctx.state)
             if is_non_retryable_error(exc):

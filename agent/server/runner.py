@@ -17,7 +17,16 @@ from typing import Any, Callable, Optional
 
 from core.audit import redact, verify_chain
 from core.checkpoint import load_checkpoint
-from core.constants import AGENT_DIR, MAX_STEPS_DEFAULT, RUNS_DIR
+from core.constants import (
+    AGENT_DIR,
+    EXIT_FAILSAFE,
+    EXIT_KILL,
+    EXIT_MAX_STEPS,
+    EXIT_OK,
+    EXIT_QUOTA,
+    MAX_STEPS_DEFAULT,
+    RUNS_DIR,
+)
 from core.process_tracker import ProcessTracker, _collect_tree_bottom_up, _extract_pid
 
 RUN_ID_RE = re.compile(r"^[0-9]{8}-[0-9]{6}$")
@@ -754,7 +763,13 @@ class RunManager:
             elif self._stopped_by_user:
                 phase = "stopped"
             else:
-                phase = {0: "finished", 3: "killed", 2: "failsafe", 4: "max_steps"}.get(
+                phase = {
+                    EXIT_OK: "finished",
+                    EXIT_KILL: "killed",
+                    EXIT_FAILSAFE: "failsafe",
+                    EXIT_MAX_STEPS: "max_steps",
+                    EXIT_QUOTA: "quota_exhausted",
+                }.get(
                     self._exit_code if self._exit_code is not None else -1, "error"
                 )
             self._drain_console_log()
@@ -767,6 +782,19 @@ class RunManager:
                 state.phase if state else None,
                 secrets_map=self.secrets,
             )
+            quota_message: Optional[str] = None
+            for entry in reversed(events):
+                if entry.get("event") == "quota_exhausted":
+                    model_val = str(entry.get("fields", {}).get("model", "") or "").strip()
+                    redacted_model = self.redact_text(model_val) if model_val else ""
+                    quota_message = (
+                        f"Quota reached for {redacted_model}"
+                        if redacted_model
+                        else "Quota reached"
+                    )
+                    break
+            if quota_message is None and phase == "quota_exhausted":
+                quota_message = "Quota reached"
             return {
                 "state": phase,
                 "run_id": run_id,
@@ -777,6 +805,7 @@ class RunManager:
                 "pipeline_phase": state.phase if state else None,
                 "current_stage": current_stage,
                 "in_flight_tool": in_flight_tool,
+                "quota_message": quota_message,
                 "question": self._pending_question(),
                 "console": console_tail,
             }

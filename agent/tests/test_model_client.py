@@ -76,7 +76,7 @@ def test_transient_errors_trigger_backoff_and_audit_log() -> None:
     resp = make_mock_response("Recovered after error")
     fake_client = MagicMock()
     fake_client.models.generate_content.side_effect = [
-        RuntimeError("429 Resource Exhausted: rate limit reached"),
+        RuntimeError("429 Resource Exhausted: retry in 2s"),
         RuntimeError("503 Service Unavailable"),
         resp,
     ]

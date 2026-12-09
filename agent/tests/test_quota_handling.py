@@ -99,3 +99,159 @@ def test_min_interval_default_and_env_override_applies_to_calls_and_retries(
     mc3.generate(["1"])
     mc3.generate(["2"])
     assert sleeps3 == []
+
+
+def test_429_without_delay_stops_immediately_with_exit_quota_and_closes_drivers(
+    tmp_path,
+) -> None:
+    """Bare 429 without retry delay never retries blindly, returns EXIT_QUOTA, emits redacted audit, and closes drivers."""
+    from core.audit import AuditLog
+    from core.checkpoint import RunState, load_checkpoint
+    from core.constants import EXIT_QUOTA
+    from core.loop import run_loop
+    from core.model_client import ModelClient, ModelQuotaExhausted
+    from core.types import RunContext
+
+    fake_secret = "AIza" + "SyQuotaLeakCheck_" + "123456789"
+    fake_client = MagicMock()
+    fake_client.models.generate_content.side_effect = RuntimeError(
+        f"429 RESOURCE_EXHAUSTED: quota exceeded near {fake_secret}"
+    )
+    sleeps: list[float] = []
+    run_dir = tmp_path / "runs" / "20261209-170000"
+    run_dir.mkdir(parents=True)
+    proj_dir = tmp_path / "project"
+    proj_dir.mkdir(parents=True)
+    audit = AuditLog(str(run_dir), "20261209-170000", mode="real", genesis_seed="quota-seed")
+
+    mc = ModelClient(
+        model_name="gemini-3.5-flash-lite",
+        tools=[],
+        client=fake_client,
+        sleep=sleeps.append,
+        audit=audit,
+        min_interval_seconds=0.0,
+    )
+
+    with pytest.raises(ModelQuotaExhausted):
+        mc.generate(["step 0"])
+    assert fake_client.models.generate_content.call_count == 1
+    assert sleeps == []
+
+    # Verify loop + cli-style finally driver cleanup path
+    fake_client.models.generate_content.side_effect = RuntimeError(
+        f"429 RESOURCE_EXHAUSTED: quota exceeded near {fake_secret}"
+    )
+    mc_loop = ModelClient(
+        model_name="gemini-3.5-flash-lite",
+        tools=[],
+        client=fake_client,
+        sleep=sleeps.append,
+        audit=audit,
+        min_interval_seconds=0.0,
+    )
+    kill = MagicMock()
+    kill.is_set.return_value = False
+    breaker = MagicMock()
+    notifier = MagicMock()
+    browser = MagicMock()
+    antigravity = MagicMock()
+    desktop = MagicMock()
+    desktop.screenshot_png.return_value = b"\x89PNG\r\n\x1a\n"
+
+    ctx = RunContext(
+        run_id="20261209-170000",
+        run_dir=str(run_dir),
+        project_dir=str(proj_dir),
+        mode="real",
+        audit=audit,
+        kill=kill,
+        breaker=breaker,
+        notifier=notifier,
+        switcher=None,
+        state=RunState(run_id="20261209-170000", idea="Build app", phase="research", step=0),
+        max_steps=5,
+        browser=browser,
+        antigravity=antigravity,
+    )
+    try:
+        code = run_loop(ctx, desktop, {}, mc_loop, "Build app")
+    finally:
+        if ctx.browser:
+            ctx.browser.close()
+        if ctx.antigravity:
+            ctx.antigravity.close()
+
+    assert code == EXIT_QUOTA == 8
+    browser.close.assert_called_once()
+    antigravity.close.assert_called_once()
+    assert load_checkpoint(str(run_dir)) is not None
+
+    audit_text = (run_dir / "audit.jsonl").read_text(encoding="utf-8")
+    assert fake_secret not in audit_text
+    assert '"event": "quota_exhausted"' in audit_text
+    assert '"model": "gemini-3.5-flash-lite"' in audit_text
+
+
+def test_429_with_retry_delay_waits_once_capped_at_60s_then_recovers_or_stops() -> None:
+    """When 429 specifies a delay, wait min(delay, 60s) and retry once; stop cleanly if second 429 occurs."""
+    from core.model_client import ModelClient, ModelQuotaExhausted
+
+    # Subcase A: message specifies 12s -> waits once and succeeds on retry
+    now = [0.0]
+    sleeps: list[float] = []
+
+    def fake_sleep(sec: float) -> None:
+        sleeps.append(sec)
+        now[0] += sec
+
+    fake_client = MagicMock()
+    fake_client.models.generate_content.side_effect = [
+        RuntimeError("429 RESOURCE_EXHAUSTED: Please retry in 12s."),
+        _make_resp("recovered"),
+    ]
+    mc = ModelClient(
+        model_name="gemini-3.5-flash-lite",
+        tools=[],
+        client=fake_client,
+        sleep=fake_sleep,
+        clock=lambda: now[0],
+        min_interval_seconds=4.0,
+    )
+    assert mc.generate(["hi"]) is not None
+    assert fake_client.models.generate_content.call_count == 2
+    assert sleeps == pytest.approx([12.0])
+
+    # Subcase B: Retry-After header says 120s -> capped at 60s, retried once, then ModelQuotaExhausted
+    class Header429Error(RuntimeError):
+        status_code = 429
+
+        def __init__(self, msg: str, retry_after: str) -> None:
+            super().__init__(msg)
+            self.response = MagicMock(headers={"Retry-After": retry_after})
+
+    now2 = [0.0]
+    sleeps2: list[float] = []
+
+    def fake_sleep2(sec: float) -> None:
+        sleeps2.append(sec)
+        now2[0] += sec
+
+    fake_client2 = MagicMock()
+    fake_client2.models.generate_content.side_effect = [
+        Header429Error("Rate limited", "120"),
+        Header429Error("Still rate limited", "120"),
+    ]
+    mc2 = ModelClient(
+        model_name="gemini-3.5-flash-lite",
+        tools=[],
+        client=fake_client2,
+        sleep=fake_sleep2,
+        clock=lambda: now2[0],
+        min_interval_seconds=4.0,
+    )
+    with pytest.raises(ModelQuotaExhausted) as exc_info:
+        mc2.generate(["hi"])
+    assert fake_client2.models.generate_content.call_count == 2
+    assert sleeps2 == pytest.approx([60.0])
+    assert exc_info.value.model == "gemini-3.5-flash-lite"

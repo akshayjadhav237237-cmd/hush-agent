@@ -878,6 +878,39 @@ def test_health_endpoint_reads_latest_doctor_json_and_redacts(
     }
 
 
+def test_status_surfaces_quota_reached_message_and_redacts_model(client, tmp_path, monkeypatch):
+    """EXIT_QUOTA maps to state='quota_exhausted' and exposes redacted 'Quota reached for <model>'."""
+    from unittest.mock import MagicMock
+
+    from core.audit import AuditLog
+    from core.constants import EXIT_QUOTA
+
+    runs = tmp_path / "runs"
+    monkeypatch.setattr(runner, "RUNS_DIR", str(runs))
+    run_id = "20261209-171500"
+    secret_val = "AIza" + "SyPanelQuotaSecret_" + "777777"
+    audit = AuditLog(str(runs / run_id), run_id, mode="real", genesis_seed="seed-quota")
+    audit.log("run_start", idea="quota test")
+    audit.log("quota_exhausted", step=1, model=f"gemini-3.5-flash-lite-{secret_val}", error="429")
+
+    mgr = runner.RunManager()
+    mgr._run_id = run_id
+    proc = MagicMock()
+    proc.poll.return_value = EXIT_QUOTA
+    mgr._proc = proc  # type: ignore[assignment]
+    mgr._exit_code = EXIT_QUOTA
+    monkeypatch.setattr("server.app.manager", mgr)
+
+    res = client.get("/api/status")
+    assert res.status_code == 200
+    assert secret_val not in res.text
+    body = res.json()
+    assert body["state"] == "quota_exhausted"
+    assert body["exit_code"] == EXIT_QUOTA
+    assert body["quota_message"].startswith("Quota reached for gemini-3.5-flash-lite-")
+    assert "[REDACTED]" in body["quota_message"]
+
+
 
 
 
