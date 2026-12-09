@@ -27,7 +27,18 @@ EXIT_KILL: int = getattr(_constants, "EXIT_KILL", 3)
 EXIT_MAX_STEPS: int = getattr(_constants, "EXIT_MAX_STEPS", 4)
 EXIT_HUMAN_TIMEOUT: int = getattr(_constants, "EXIT_HUMAN_TIMEOUT", getattr(_constants, "EXIT_MODEL_FAILURE", 5))
 EXIT_NO_INTERACTIVE_DESKTOP: int = getattr(_constants, "EXIT_NO_INTERACTIVE_DESKTOP", 6)
-SELFTEST_STAGES: tuple[str, ...] = ("basic", "model", "chrome", "claude", "gemini", "antigravity", "all")
+EXIT_KILLTEST_TIMEOUT: int = getattr(_constants, "EXIT_KILLTEST_TIMEOUT", 7)
+SELFTEST_STAGES: tuple[str, ...] = (
+    "basic",
+    "model",
+    "chrome",
+    "claude",
+    "gemini",
+    "antigravity",
+    "killtest",
+    "all",
+)
+_VALID_SELFTEST_STAGES: frozenset[str] = frozenset(SELFTEST_STAGES) | {"killtest_gate"}
 
 # Ensure standard exit code aliases exist on core.constants as required by A-018
 if not hasattr(_constants, "EXIT_SUCCESS"):
@@ -36,6 +47,8 @@ if not hasattr(_constants, "EXIT_HUMAN_TIMEOUT"):
     _constants.EXIT_HUMAN_TIMEOUT = EXIT_HUMAN_TIMEOUT
 if not hasattr(_constants, "EXIT_NO_INTERACTIVE_DESKTOP"):
     _constants.EXIT_NO_INTERACTIVE_DESKTOP = EXIT_NO_INTERACTIVE_DESKTOP
+if not hasattr(_constants, "EXIT_KILLTEST_TIMEOUT"):
+    _constants.EXIT_KILLTEST_TIMEOUT = EXIT_KILLTEST_TIMEOUT
 
 
 def _require_interactive_desktop(test_mode: bool = False) -> Optional[int]:
@@ -176,7 +189,7 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
         metavar="STAGE",
         help=(
             "Run opt-in desktop capability self-tests by stage "
-            "(basic, model, chrome, claude, gemini, antigravity, or all; default: basic)."
+            "(basic, model, chrome, claude, gemini, antigravity, killtest [gate], or all; default: basic)."
         ),
     )
     parser.add_argument(
@@ -215,7 +228,14 @@ def main(
         return EXIT_ERROR
 
     selftest_stage = getattr(args, "selftest", None)
-    if selftest_stage is not None and selftest_stage not in SELFTEST_STAGES:
+    if selftest_stage == "killtest" and getattr(args, "idea", None):
+        if len(args.idea) > 1 or args.idea[0] != "gate":
+            print(
+                f"Error: Unknown --selftest killtest subcommand '{' '.join(args.idea)}'. "
+                "Use '--selftest killtest' or '--selftest killtest gate'."
+            )
+            return EXIT_ERROR
+    if selftest_stage is not None and selftest_stage not in _VALID_SELFTEST_STAGES:
         print(
             f"Error: Unknown --selftest stage '{selftest_stage}'. "
             f"Choose from: {', '.join(SELFTEST_STAGES)}"

@@ -30,17 +30,30 @@ from core.constants import (
     DEFAULT_MODEL,
     EXIT_FAILSAFE,
     EXIT_KILL,
+    EXIT_KILLTEST_TIMEOUT,
+    EXIT_NO_INTERACTIVE_DESKTOP,
     FALLBACK_MODEL,
     get_configured_model,
     get_configured_provider,
     get_fallback_model,
 )
-from core.desktop_session import get_desktop_session, non_interactive_desktop_hint
+from core.desktop_session import (
+    allow_non_interactive_for_tests,
+    get_desktop_session,
+    non_interactive_desktop_hint,
+)
 from core.gemini_probe import classify_gemini_exception, probe_gemini_model
-from core.killswitch import is_failsafe, is_killed
+from core.killswitch import (
+    KillSwitch,
+    interruptible_sleep,
+    is_failsafe,
+    is_killed,
+    resolve_live_pyautogui,
+)
 
 PASS, WARN, FAIL, SKIP = "PASS", "WARN", "FAIL", "SKIP"
 STAGES = ("basic", "model", "chrome", "claude", "gemini", "antigravity")
+DEFAULT_KILLTEST_TIMEOUT_SECONDS: float = 60.0
 
 
 @dataclass
@@ -479,6 +492,140 @@ def check_antigravity(kill: Optional[Any] = None) -> list[Result]:
         shutil.rmtree(folder, ignore_errors=True)
 
 
+# --- killtest (interactive safety wait probe) --------------------------------
+def check_killtest(
+    kill: Optional[Any] = None,
+    *,
+    timeout_seconds: float = DEFAULT_KILLTEST_TIMEOUT_SECONDS,
+    sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
+    pyautogui: Optional[Any] = None,
+    test_mode: bool = False,
+    _meta: Optional[dict[str, Any]] = None,
+) -> list[Result]:
+    """Wait passively up to timeout_seconds for KillSwitch or mouse-corner failsafe."""
+    desktop_info = get_desktop_session()
+    if not desktop_info.interactive and not allow_non_interactive_for_tests(test_mode=test_mode):
+        hint = non_interactive_desktop_hint(desktop_info.desktop_name)
+        if _meta is not None:
+            _meta.update(
+                {
+                    "outcome": "blocked_non_interactive",
+                    "latency_seconds": None,
+                    "exit_code": EXIT_NO_INTERACTIVE_DESKTOP,
+                }
+            )
+        return [Result("Interactive Desktop", FAIL, desktop_info.detail, hint)]
+
+    active_kill = kill
+    owns_kill = False
+    if active_kill is None:
+        active_kill = KillSwitch()
+        active_kill.start()
+        owns_kill = True
+
+    active_pya = resolve_live_pyautogui(
+        pyautogui,
+        injected=(pyautogui is not None and pyautogui is not False),
+        disabled=(pyautogui is False),
+    )
+
+    event_ts: dict[str, Optional[float]] = {"kill": None}
+    add_cb = getattr(active_kill, "add_callback", None)
+    if callable(add_cb):
+        add_cb(lambda: event_ts.__setitem__("kill", event_ts["kill"] or clock()))
+
+    last_tick = [clock()]
+
+    def _tracked_sleep(seconds: float) -> None:
+        last_tick[0] = clock()
+        sleep(seconds)
+
+    wait_secs = max(0.0, float(timeout_seconds))
+    print(
+        f"Press Ctrl+Alt+K now, or move the mouse to the top-left corner. "
+        f"Waiting up to {int(wait_secs)}s."
+    )
+
+    try:
+        try:
+            _elapsed, aborted = interruptible_sleep(
+                wait_secs,
+                kill=active_kill,
+                sleep=_tracked_sleep,
+                clock=clock,
+                chunk_seconds=0.5,
+                max_chunk_seconds=1.0,
+                pyautogui=active_pya,
+            )
+        except Exception as exc:
+            if is_failsafe(exc):
+                exit_ts = clock()
+                latency = round(max(0.0, exit_ts - last_tick[0]), 6)
+                print(f"Failsafe observed; reaction latency: {latency:.3f}s")
+                if _meta is not None:
+                    _meta.update(
+                        {
+                            "outcome": "failsafe",
+                            "latency_seconds": latency,
+                            "exit_code": EXIT_FAILSAFE,
+                        }
+                    )
+                return [
+                    Result(
+                        "killtest (failsafe)",
+                        PASS,
+                        f"failsafe observed (latency={latency:.3f}s; not marked verified)",
+                    )
+                ]
+            raise
+
+        if aborted or is_killed(active_kill):
+            exit_ts = clock()
+            ref_ts = event_ts["kill"] if event_ts["kill"] is not None else last_tick[0]
+            latency = round(max(0.0, exit_ts - ref_ts), 6)
+            print(f"Kill switch observed; reaction latency: {latency:.3f}s")
+            if _meta is not None:
+                _meta.update(
+                    {
+                        "outcome": "kill",
+                        "latency_seconds": latency,
+                        "exit_code": EXIT_KILL,
+                    }
+                )
+            return [
+                Result(
+                    "killtest (kill switch)",
+                    PASS,
+                    f"kill observed (latency={latency:.3f}s; not marked verified)",
+                )
+            ]
+
+        print("no kill or failsafe observed")
+        if _meta is not None:
+            _meta.update(
+                {
+                    "outcome": "timeout",
+                    "latency_seconds": None,
+                    "exit_code": EXIT_KILLTEST_TIMEOUT,
+                }
+            )
+        return [
+            Result(
+                "killtest",
+                FAIL,
+                "no kill or failsafe observed",
+                "Press Ctrl+Alt+K or move cursor to (0, 0) within 60s on interactive Default desktop.",
+            )
+        ]
+    finally:
+        if owns_kill and hasattr(active_kill, "stop"):
+            try:
+                active_kill.stop()
+            except Exception:
+                pass
+
+
 # --- runner ------------------------------------------------------------------
 RUNNERS: dict[str, Callable[..., list[Result]]] = {
     "basic": basic,
@@ -487,6 +634,7 @@ RUNNERS: dict[str, Callable[..., list[Result]]] = {
     "claude": check_claude,
     "gemini": check_gemini,
     "antigravity": check_antigravity,
+    "killtest": check_killtest,
 }
 
 
@@ -504,6 +652,7 @@ def run_selftest(
     stages = list(STAGES) if stage == "all" else [stage]
     results: list[Result] = []
     aborted_exit: Optional[int] = None
+    killtest_meta: dict[str, Any] = {}
     print("\n" + "=" * 70 + "\n HUSH SELF-TEST\n" + "=" * 70)
     for name in stages:
         if is_killed(kill):
@@ -512,22 +661,31 @@ def run_selftest(
             print(f"[{r.status}] {r.name}: {r.detail}")
             results.append(r)
             aborted_exit = EXIT_KILL
+            if name in ("killtest", "killtest_gate"):
+                killtest_meta.setdefault("outcome", "kill")
+                killtest_meta.setdefault("latency_seconds", 0.0)
+                killtest_meta.setdefault("exit_code", EXIT_KILL)
             break
         print(f"\n--- {name} ---")
         try:
             runner_fn = RUNNERS[name]
             extra_kw: dict[str, Any] = {}
-            if model_name:
-                try:
-                    if "model_name" in inspect.signature(runner_fn).parameters:
-                        extra_kw["model_name"] = model_name
-                except (TypeError, ValueError):
-                    pass
+            try:
+                sig_params = inspect.signature(runner_fn).parameters
+                if model_name and "model_name" in sig_params:
+                    extra_kw["model_name"] = model_name
+                if "_meta" in sig_params:
+                    extra_kw["_meta"] = killtest_meta
+            except (TypeError, ValueError):
+                pass
             batch = _call_with_kill(runner_fn, kill=kill, **extra_kw)
         except Exception as exc:
             if is_failsafe(exc):
                 batch = [Result(name, FAIL, f"aborted by failsafe: {redact(str(exc), limit=200)}")]
                 aborted_exit = EXIT_FAILSAFE
+                if name in ("killtest", "killtest_gate"):
+                    killtest_meta.setdefault("outcome", "failsafe")
+                    killtest_meta.setdefault("exit_code", EXIT_FAILSAFE)
             else:
                 batch = [Result(name, FAIL, f"crashed: {redact(str(exc), limit=200)}")]
         sanitized = [
@@ -548,6 +706,9 @@ def run_selftest(
         results.extend(sanitized)
         if aborted_exit is not None:
             break
+        if "exit_code" in killtest_meta:
+            aborted_exit = int(killtest_meta["exit_code"])
+            break
         if is_killed(kill):
             aborted_exit = EXIT_KILL
             break
@@ -560,6 +721,7 @@ def run_selftest(
     try:
         os.makedirs(target, exist_ok=True)
         stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+        timestamp_iso = datetime.datetime.now(datetime.timezone.utc).astimezone().isoformat()
         path = os.path.join(target, f"selftest_{stamp}.json")
         desktop_info = get_desktop_session()
         probe_entry = next(
@@ -575,17 +737,19 @@ def run_selftest(
             "status_code": probe_entry.status_code if probe_entry else None,
             "classification": probe_entry.classification if probe_entry else None,
         }
+        payload: dict[str, Any] = {
+            "stage": stage,
+            "timestamp": timestamp_iso,
+            "desktop_session": desktop_info.to_dict(),
+            "api_probe": api_probe,
+            "results": [asdict(r) for r in results],
+        }
+        if killtest_meta:
+            payload["outcome"] = killtest_meta.get("outcome")
+            payload["latency_seconds"] = killtest_meta.get("latency_seconds")
+            payload["reaction_latency_seconds"] = killtest_meta.get("latency_seconds")
         with open(path, "w", encoding="utf-8") as f:
-            json.dump(
-                {
-                    "stage": stage,
-                    "desktop_session": desktop_info.to_dict(),
-                    "api_probe": api_probe,
-                    "results": [asdict(r) for r in results],
-                },
-                f,
-                indent=2,
-            )
+            json.dump(payload, f, indent=2)
         print(f"Evidence saved: {path}")
     except OSError:
         pass
