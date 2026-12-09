@@ -178,7 +178,20 @@ class ModelClient:
         if not model_name or not isinstance(model_name, str) or not model_name.strip():
             raise ValueError("model_name must be a non-empty string.")
         self.model_name = model_name
-        self.fallback_model = fallback_model
+        resolved_fallback = (
+            fallback_model.strip()
+            if isinstance(fallback_model, str)
+            else (
+                os.getenv("GEMMA_FALLBACK_MODEL", "").strip()
+                if fallback_model is None
+                else None
+            )
+        )
+        self.fallback_model: Optional[str] = (
+            resolved_fallback if (resolved_fallback and resolved_fallback != model_name) else None
+        )
+        self.active_model: str = model_name
+        self._fallback_switched: bool = False
         self.tools = tools
         self.sleep = sleep
         self.rand = rand
@@ -275,16 +288,26 @@ class ModelClient:
                     self.sleep(delay)
                     attempt += 1
 
+        current_model = self.active_model
         try:
-            content, resp = _call_for_model(self.model_name)
+            content, resp = _call_for_model(current_model)
             self.last_usage = extract_usage(resp)
             return content
-        except ModelQuotaExhausted:
-            raise
         except Exception as e:
-            if self.fallback_model and self.fallback_model != self.model_name:
+            if (
+                self.fallback_model
+                and not self._fallback_switched
+                and current_model != self.fallback_model
+            ):
+                self._fallback_switched = True
+                self.active_model = self.fallback_model
                 if self.audit:
-                    self.audit.log("model_fallback", from_model=self.model_name, to_model=self.fallback_model, error=str(e)[:200])
+                    self.audit.log(
+                        "model_fallback",
+                        from_model=current_model,
+                        to_model=self.fallback_model,
+                        error=str(e)[:200],
+                    )
                 try:
                     content, resp = _call_for_model(self.fallback_model)
                     self.last_usage = extract_usage(resp)
@@ -292,5 +315,9 @@ class ModelClient:
                 except ModelQuotaExhausted:
                     raise
                 except Exception as fb_err:
-                    raise ModelUnavailable(f"Both primary ({self.model_name}) and fallback ({self.fallback_model}) models failed: {fb_err}") from fb_err
+                    raise ModelUnavailable(
+                        f"Both primary ({current_model}) and fallback ({self.fallback_model}) models failed: {fb_err}"
+                    ) from fb_err
+            if isinstance(e, ModelQuotaExhausted):
+                raise
             raise ModelUnavailable(f"Model generation failed after backoff retries: {e}") from e

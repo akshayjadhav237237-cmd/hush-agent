@@ -104,6 +104,7 @@ function status(): Status {
     current_stage: s?.phase ?? null,
     in_flight_tool: inFlight,
     quota_message: null,
+    model_fallback: null,
     question: running && gate ? { seq: gate.seq, message: String(gate.fields.reason) + ' Please sign in in the Chrome window, then reply "done".' } : null,
     console: s ? ['PROVIDER: gemma / gemma-4-26b-a4b-it', 'DEMO MODE: simulated desktop, real gemma calls', ...s.events.map((e) => `[${e.event}] ${JSON.stringify(e.fields).slice(0, 80)}`)] : [],
   };

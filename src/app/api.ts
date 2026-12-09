@@ -18,6 +18,7 @@ export interface Status {
   current_stage?: string | null;
   in_flight_tool?: InFlightTool | null;
   quota_message?: string | null;
+  model_fallback?: { from_model: string; to_model: string } | null;
   question: { seq: number; message: string } | null;
   console: string[];
 }

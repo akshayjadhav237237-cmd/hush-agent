@@ -255,3 +255,93 @@ def test_429_with_retry_delay_waits_once_capped_at_60s_then_recovers_or_stops() 
     assert fake_client2.models.generate_content.call_count == 2
     assert sleeps2 == pytest.approx([60.0])
     assert exc_info.value.model == "gemini-3.5-flash-lite"
+
+
+def test_gemma_fallback_model_switches_once_on_quota_and_stops_when_exhausted(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+) -> None:
+    """When GEMMA_FALLBACK_MODEL is set, primary quota switches once, logs model_fallback once, and sticks to fallback."""
+    from core.audit import AuditLog
+    from core.model_client import ModelClient, ModelQuotaExhausted
+
+    monkeypatch.setenv("GEMMA_FALLBACK_MODEL", "gemma-4-31b-it")
+    monkeypatch.setenv("HUSH_MODEL_MIN_INTERVAL", "0")
+
+    calls: list[str] = []
+
+    def fake_generate_content(model: str, contents: Any, config: Any) -> Any:
+        calls.append(model)
+        if model == "gemini-3.5-flash-lite":
+            raise RuntimeError("429 RESOURCE_EXHAUSTED: primary exhausted")
+        if model == "gemma-4-31b-it" and len(calls) < 4:
+            return _make_resp(f"ok-from-{model}")
+        raise RuntimeError("429 RESOURCE_EXHAUSTED: fallback exhausted")
+
+    fake_client = MagicMock()
+    fake_client.models.generate_content.side_effect = fake_generate_content
+    run_dir = tmp_path / "runs" / "20261209-172000"
+    run_dir.mkdir(parents=True)
+    audit = AuditLog(str(run_dir), "20261209-172000", mode="real", genesis_seed="fb-seed")
+
+    mc = ModelClient(
+        model_name="gemini-3.5-flash-lite",
+        tools=[],
+        client=fake_client,
+        sleep=lambda _s: None,
+        audit=audit,
+    )
+    assert mc.generate(["turn 1"]) is not None
+    assert mc.generate(["turn 2"]) is not None
+    assert calls == ["gemini-3.5-flash-lite", "gemma-4-31b-it", "gemma-4-31b-it"]
+
+    with pytest.raises(ModelQuotaExhausted) as exc_info:
+        mc.generate(["turn 3"])
+    assert exc_info.value.model == "gemma-4-31b-it"
+    assert calls == [
+        "gemini-3.5-flash-lite",
+        "gemma-4-31b-it",
+        "gemma-4-31b-it",
+        "gemma-4-31b-it",
+    ]
+
+    lines = [line for line in (run_dir / "audit.jsonl").read_text(encoding="utf-8").splitlines() if '"model_fallback"' in line]
+    assert len(lines) == 1
+    assert '"from_model": "gemini-3.5-flash-lite"' in lines[0]
+    assert '"to_model": "gemma-4-31b-it"' in lines[0]
+
+
+def test_cli_wires_gemma_fallback_model_only_when_env_set(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+) -> None:
+    """cli.main passes GEMMA_FALLBACK_MODEL to ModelClient only when set and distinct from primary."""
+    import core.cli as cli
+
+    seen_fallbacks: list[Any] = []
+
+    class FakeModel:
+        def __init__(self, model_name: str, tools: Any, **kwargs: Any) -> None:
+            seen_fallbacks.append((model_name, kwargs.get("fallback_model")))
+
+    monkeypatch.setattr("core.model_client.ModelClient", FakeModel)
+    monkeypatch.setattr("core.loop.run_loop", lambda *a, **kw: 0)
+    monkeypatch.setattr("core.notify.Notifier", lambda *a, **kw: MagicMock())
+    monkeypatch.setattr("core.desktop_tools.DesktopTools", lambda *a, **kw: MagicMock(funcs=lambda: {}))
+    monkeypatch.setattr("core.killswitch.KillSwitch", lambda *a, **kw: MagicMock(is_set=lambda: False))
+    monkeypatch.setattr("core.audit.AuditLog", lambda *a, **kw: MagicMock())
+    monkeypatch.setattr("core.cli.RUNS_DIR", str(tmp_path / "runs"))
+    monkeypatch.setattr("core.constants.RUNS_DIR", str(tmp_path / "runs"))
+    monkeypatch.setattr("core.cli.resolve_project_dir", lambda _mode, _run_dir: str(tmp_path / "ws"))
+    monkeypatch.setenv("GEMINI_API_KEY", "fake-gemini-" + "unit-test")
+
+    monkeypatch.delenv("GEMMA_FALLBACK_MODEL", raising=False)
+    assert cli.main(["--demo", "Demo A"], desktop_factory=lambda **kw: MagicMock(funcs=lambda: {})) == 0
+
+    monkeypatch.setenv("GEMMA_FALLBACK_MODEL", "gemma-4-31b-it")
+    assert cli.main(["--demo", "Demo B"], desktop_factory=lambda **kw: MagicMock(funcs=lambda: {})) == 0
+
+    assert seen_fallbacks == [
+        ("gemma-4-26b-a4b-it", None),
+        ("gemma-4-26b-a4b-it", "gemma-4-31b-it"),
+    ]

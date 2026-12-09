@@ -795,6 +795,15 @@ class RunManager:
                     break
             if quota_message is None and phase == "quota_exhausted":
                 quota_message = "Quota reached"
+            model_fallback: Optional[dict[str, str]] = None
+            for entry in reversed(events):
+                if entry.get("event") == "model_fallback":
+                    fields = entry.get("fields", {})
+                    from_m = self.redact_text(str(fields.get("from_model", "") or "").strip())
+                    to_m = self.redact_text(str(fields.get("to_model", "") or "").strip())
+                    if from_m or to_m:
+                        model_fallback = {"from_model": from_m, "to_model": to_m}
+                    break
             return {
                 "state": phase,
                 "run_id": run_id,
@@ -806,6 +815,7 @@ class RunManager:
                 "current_stage": current_stage,
                 "in_flight_tool": in_flight_tool,
                 "quota_message": quota_message,
+                "model_fallback": model_fallback,
                 "question": self._pending_question(),
                 "console": console_tail,
             }

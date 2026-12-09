@@ -911,6 +911,39 @@ def test_status_surfaces_quota_reached_message_and_redacts_model(client, tmp_pat
     assert "[REDACTED]" in body["quota_message"]
 
 
+def test_status_surfaces_model_fallback_switch(client, tmp_path, monkeypatch):
+    """model_fallback audit event is exposed cleanly on /api/status for Control Panel visibility."""
+    from unittest.mock import MagicMock
+
+    from core.audit import AuditLog
+
+    runs = tmp_path / "runs"
+    monkeypatch.setattr(runner, "RUNS_DIR", str(runs))
+    run_id = "20261209-172500"
+    audit = AuditLog(str(runs / run_id), run_id, mode="real", genesis_seed="seed-fb")
+    audit.log("run_start", idea="fallback test")
+    audit.log(
+        "model_fallback",
+        from_model="gemini-3.5-flash-lite",
+        to_model="gemma-4-31b-it",
+        error="429 RESOURCE_EXHAUSTED",
+    )
+
+    mgr = runner.RunManager()
+    mgr._run_id = run_id
+    proc = MagicMock()
+    proc.poll.return_value = None
+    mgr._proc = proc  # type: ignore[assignment]
+    monkeypatch.setattr("server.app.manager", mgr)
+
+    res = client.get("/api/status")
+    assert res.status_code == 200
+    assert res.json()["model_fallback"] == {
+        "from_model": "gemini-3.5-flash-lite",
+        "to_model": "gemma-4-31b-it",
+    }
+
+
 
 
 

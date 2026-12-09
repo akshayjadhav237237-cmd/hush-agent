@@ -563,8 +563,16 @@ def main(
         elif provider == "gemma":
             from core.model_client import ModelClient
 
+            env_fallback = os.getenv("GEMMA_FALLBACK_MODEL", "").strip() or None
+            if env_fallback == model_name:
+                env_fallback = None
             try:
-                model = ModelClient(model_name, tools, audit=audit)
+                model = ModelClient(
+                    model_name,
+                    tools,
+                    fallback_model=env_fallback,
+                    audit=audit,
+                )
             except ValueError as exc:
                 print(
                     "Error: GEMINI_API_KEY environment variable is required "

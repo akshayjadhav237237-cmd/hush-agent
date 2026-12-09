@@ -185,6 +185,11 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
               : 'Connecting…'}
           </p>
           {status?.idea && <p className="mt-1 text-sm text-text-muted">{status.idea}</p>}
+          {status?.model_fallback && (
+            <p className="mt-2 rounded-lg border border-warning/30 bg-warning/10 px-2.5 py-1.5 text-xs text-warning" data-testid="model-fallback-banner">
+              Fallback switched: {status.model_fallback.from_model} → {status.model_fallback.to_model}
+            </p>
+          )}
           <dl className="mt-4 grid grid-cols-2 gap-y-2 text-sm">
             <dt className="text-text-muted">Run</dt>
             <dd className="font-mono text-xs">{status?.run_id ?? '—'}</dd>
