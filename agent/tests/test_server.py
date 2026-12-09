@@ -980,7 +980,7 @@ def test_real_orchestrator_subprocess_receives_panel_answer_in_ask_human(
             time.sleep(0.05)
 
         assert final_st is not None
-        assert final_st["state"] == "finished"
+        assert final_st["state"] == "finished", f"unexpected final status: {final_st}"
         assert final_st["exit_code"] == 0
         run_id = final_st["run_id"]
         assert run_id is not None

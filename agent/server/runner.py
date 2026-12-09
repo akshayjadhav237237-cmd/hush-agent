@@ -782,6 +782,10 @@ class RunManager:
         with self._lock:
             run_id = self._resolve_run_id()
             running = self.running()
+            if not running and self._proc is not None and self._exit_code is None:
+                rc = self._proc.poll()
+                if rc is not None:
+                    self._exit_code = rc
             state = load_checkpoint(os.path.join(RUNS_DIR, run_id)) if run_id else None
             if running:
                 phase = "running"
@@ -793,7 +797,7 @@ class RunManager:
                 phase = {0: "finished", 3: "killed", 2: "failsafe", 4: "max_steps"}.get(
                     self._exit_code if self._exit_code is not None else -1, "error"
                 )
-            self._drain_console_log()
+            self._drain_console_log(flush_partial=not running)
             with self._console_lock:
                 console_tail = list(self._console)[-120:]
             events = read_events(run_id, 0, 100000, secrets_map=self.secrets) if run_id else []
