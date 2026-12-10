@@ -372,3 +372,22 @@ def build_playbook(pipeline: dict[str, Any], mode: str = "real") -> str:
     lines.append(f"{n}. {_SAFETY_TAIL}")
     note = f"\n\n{_REAL_NOTE}" if mode != "demo" else ""
     return f"{_PLAYBOOK_HEAD}{note}\n\nPLAYBOOK\n" + "\n".join(lines)
+
+
+def pipeline_notices(pipe: dict[str, Any], real: bool, custom_saved: bool) -> list[str]:
+    """Plain-language notes about which pipeline a run is using (printed at start-up)."""
+    notes: list[str] = []
+    if custom_saved:
+        notes.append(
+            "PIPELINE: using your saved pipeline (agent/config/pipeline.json). Delete it to use the built-in one."
+        )
+    if real:
+        enabled = [s for s in pipe.get("stages", []) if s.get("enabled")]
+        text = " ".join(str(s.get("instructions", "")) for s in enabled)
+        if not any(tool in text for tool in ("browser_", "antigravity_")):
+            notes.append(
+                "WARNING: this pipeline never uses the browser or Antigravity tools, so a real run will fall back to "
+                "clicking the screen. Use 'Reset to default' on the dashboard's Pipeline tab, or delete "
+                "agent/config/pipeline.json."
+            )
+    return notes

@@ -381,6 +381,10 @@ def main(
         try:
             pipe = load_pipeline() if args.pipeline == "default" else load_pipeline(args.pipeline)
             playbook_mode = "real" if real_workflow else "demo"
+            from core.pipeline import PIPELINE_PATH, pipeline_notices
+
+            for note in pipeline_notices(pipe, real_workflow, os.path.lexists(PIPELINE_PATH)):
+                print(note)
             playbook = build_playbook(pipe, mode=playbook_mode)
         except (PipelineError, OSError, ValueError) as exc:
             print(f"Error: invalid pipeline: {exc}")

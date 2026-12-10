@@ -73,3 +73,18 @@ def test_failure_detection_and_project_signature(tmp_path):
     count, newest, total = project_signature(str(tmp_path))
     assert count == 1 and total == 5 and newest > 0
     assert project_signature("/definitely/missing/folder") == (0, 0.0, 0)
+
+
+def test_pipeline_notices_flag_a_stale_saved_pipeline():
+    from core.pipeline import default_pipeline, pipeline_notices
+
+    good = default_pipeline()
+    assert pipeline_notices(good, real=True, custom_saved=False) == []
+    assert "saved pipeline" in pipeline_notices(good, real=True, custom_saved=True)[0]
+
+    stale = default_pipeline()
+    for stage in stale["stages"]:
+        stage["instructions"] = "Click the prompt box, paste the text and press Enter."
+    notes = pipeline_notices(stale, real=True, custom_saved=True)
+    assert any("never uses the browser" in n for n in notes)
+    assert pipeline_notices(stale, real=False, custom_saved=False) == []  # demo mode does not need those tools
