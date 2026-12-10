@@ -15,12 +15,14 @@ from core.constants import (
     EXIT_MAX_STEPS,
     EXIT_MODEL_FAILURE,
     EXIT_OK,
+    EXIT_STUCK,
     KEEP_SCREENSHOTS,
 )
 from core.killswitch import is_failsafe
 from core.loopbreaker import action_kind, dhash
 from core.model_client import ModelUnavailable
 from core.notify import HumanGateHalt, is_aborted_reply, is_denied_or_aborted
+from core.progress_guard import ProgressGuard, Verdict, project_signature
 from core.retry import is_non_retryable_error, is_retryable_error
 from core.vision import png_part, strip_old_images
 
@@ -163,6 +165,30 @@ def _infer_phase(tool_name: str, tool_args: dict[str, Any]) -> str | None:
     return None
 
 
+def _handle_guard(ctx: RunContext, verdict: Verdict, step: int, contents: list[Any], types: Any) -> int | None:
+    """Act on a ProgressGuard verdict: ask the human for help, or stop the run.
+
+    Returns an exit code when the run must end, otherwise ``None``.
+    """
+    if verdict.ok:
+        return None
+    if ctx.audit:
+        ctx.audit.log("gate", trigger="progress_guard", action=verdict.action, reason=verdict.reason[:200])
+    if verdict.action == "abort":
+        if ctx.audit:
+            ctx.audit.log("stuck", step=step, reason=verdict.reason[:200])
+        print(f"STOPPED: the agent is stuck. {verdict.reason}")
+        return EXIT_STUCK
+    reply = ctx.notifier.ask_human(f"The agent seems stuck: {verdict.reason} How should I proceed?")
+    if is_denied_or_aborted(reply):
+        aborted = is_aborted_reply(reply)
+        if ctx.audit:
+            ctx.audit.log("gate_halt", step=step, tool="progress_guard", reason=reply[:200], aborted=aborted)
+        return EXIT_KILL if aborted else EXIT_HUMAN_TIMEOUT
+    contents.append(types.Content(role="user", parts=[types.Part.from_text(text=f"Human note: {reply}")]))
+    return None
+
+
 def run_loop(
     ctx: RunContext,
     desktop: Desktop,
@@ -177,6 +203,7 @@ def run_loop(
     contents: list[Any] = [types.Content(role="user", parts=[types.Part.from_text(text=first_message)])]
     previous_tool: str = ""
     tool_history: list[tuple[str, str]] = []
+    guard = ProgressGuard()
 
     for step in range(start_step, ctx.max_steps):
         # 1. Responsive kill switch check before step starts
@@ -277,6 +304,9 @@ def run_loop(
             if ctx.audit:
                 ctx.audit.log("checkpoint", step=ctx.state.step)
             strip_old_images(contents, keep=KEEP_SCREENSHOTS)
+            stop = _handle_guard(ctx, guard.idle_turn(), step, contents, types)
+            if stop is not None:
+                return stop
             continue
 
         # Check plan_only dry-run mode
@@ -390,6 +420,9 @@ def run_loop(
                     ctx.breaker.reset()
                     tool_history.clear()
                     response_parts.append(types.Part.from_text(text=f"Human note on screen: {reply}"))
+                    stop = _handle_guard(ctx, guard.loop_alert(), step, contents, types)
+                    if stop is not None:
+                        return stop
 
                 response_parts.append(png_part(png))
                 if ctx.audit:
@@ -443,6 +476,9 @@ def run_loop(
                     ctx.breaker.reset()
                     tool_history.clear()
                     response_parts.append(types.Part.from_text(text=f"Human note on screen: {reply}"))
+                    stop = _handle_guard(ctx, guard.loop_alert(), step, contents, types)
+                    if stop is not None:
+                        return stop
 
                 # General tool registry dispatch with bounded retries & backoff
                 fn = registry.get(tool_name)
@@ -513,6 +549,9 @@ def run_loop(
 
                 if ctx.audit:
                     ctx.audit.log("tool_result", tool=tool_name, result=res_str)
+                stop = _handle_guard(ctx, guard.tool_result(tool_name, res_str), step, contents, types)
+                if stop is not None:
+                    return stop
                 response_parts.append(
                     types.Part.from_function_response(
                         name=tool_name,
@@ -530,6 +569,9 @@ def run_loop(
         if ctx.audit:
             ctx.audit.log("checkpoint", step=ctx.state.step)
         strip_old_images(contents, keep=KEEP_SCREENSHOTS)
+        stop = _handle_guard(ctx, guard.step_done(project_signature(ctx.project_dir)), step, contents, types)
+        if stop is not None:
+            return stop
 
     # 7. Max steps exhausted
     if ctx.audit:
