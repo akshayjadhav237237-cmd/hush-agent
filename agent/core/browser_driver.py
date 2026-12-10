@@ -221,12 +221,30 @@ class BrowserDriver:
             from playwright.sync_api import sync_playwright
 
             self._playwright = sync_playwright().start()
-            self._browser = self._playwright.chromium.connect_over_cdp(f"http://127.0.0.1:{self.port}")
+            self._browser = self._connect_cdp()
             return self._browser
         except BaseException as exc:
             reason = "failsafe" if is_failsafe(exc) else ("kill_switch" if is_killed(self.kill) else "startup_error")
             self.close(reason=reason)
             raise
+
+    def _connect_cdp(self, attempts: int = 30, delay: float = 0.5) -> Any:
+        """Connect to Chrome over CDP, waiting for it to start listening (slow starts are normal)."""
+        pw = self._playwright
+        if pw is None:
+            raise RuntimeError("Playwright is not started.")
+        last_exc: Exception | None = None
+        for _ in range(attempts):
+            if self._proc is not None and self._proc.poll() is not None:
+                raise RuntimeError(f"Chrome exited during startup (code {self._proc.returncode}).")
+            try:
+                return pw.chromium.connect_over_cdp(f"http://127.0.0.1:{self.port}")
+            except Exception as exc:
+                last_exc = exc
+                _, aborted = self._sleep_chunked(delay, chunk_seconds=0.25)
+                if aborted or is_killed(self.kill):
+                    raise RuntimeError("Browser startup aborted by kill switch.") from exc
+        raise RuntimeError(f"Chrome did not accept a debugging connection after {attempts * delay:.0f}s: {last_exc}")
 
     def close(self, reason: str = "close") -> None:
         """Close browser CDP connection and terminate ONLY tracked dedicated process tree."""

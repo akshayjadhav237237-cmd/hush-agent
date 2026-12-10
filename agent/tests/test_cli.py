@@ -676,6 +676,10 @@ def test_cli_wires_genesis_seed_on_new_runs_and_preserves_on_resume(
     tmp_path: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Verify all new runs pass genesis_seed into AuditLog and verify_chain passes across new & resume runs (I-013)."""
+    from core.killswitch import KillSwitch
+
+    # Off Windows the hotkey hook is unavailable and would log an extra audit event.
+    monkeypatch.setattr(KillSwitch, "start", lambda self: True)
     import json
 
     from core.audit import INITIAL_PREV_HASH, verify_chain
@@ -753,6 +757,10 @@ def test_main_default_real_mode_wires_dpi_bootstrap_pipeline_and_genesis_seed(
     tmp_path: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Verify default real mode calls make_dpi_aware, saves claude_bootstrap, uses default load_pipeline, and seeds AuditLog."""
+    from core.killswitch import KillSwitch
+
+    # Off Windows the hotkey hook is unavailable and would log an extra audit event.
+    monkeypatch.setattr(KillSwitch, "start", lambda self: True)
     import json
 
     from core.artifacts import load_artifact
