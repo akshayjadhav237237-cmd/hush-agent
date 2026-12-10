@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sys
 
 import pytest
 
@@ -146,6 +147,10 @@ def test_doctor_interactive_desktop_pass_and_isolated_downgrade(
     fake_ctypes = types.SimpleNamespace(windll=types.SimpleNamespace(user32=fake_user32))
     monkeypatch.setattr(doc_mod, "ctypes", fake_ctypes)
     monkeypatch.setattr(doc_mod.sys, "platform", "win32")
+    # pyautogui cannot even be imported on a machine with no display (CI); the check only reads FAILSAFE.
+    monkeypatch.setitem(sys.modules, "pyautogui", types.SimpleNamespace(FAILSAFE=True))
+    # With platform faked to win32, shutil.which would call Windows-only APIs; the checks only need "not found".
+    monkeypatch.setattr(doc_mod.shutil, "which", lambda *a, **k: None)
 
     default_info = DesktopSessionInfo(
         platform="win32",
