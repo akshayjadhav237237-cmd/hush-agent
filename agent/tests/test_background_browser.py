@@ -73,6 +73,7 @@ def test_background_browser_full_chat_roundtrip(tmp_path, monkeypatch, chat_serv
     monkeypatch.setenv("HUSH_CHROME_PATH", CHROME)
     # GitHub runners block unprivileged user namespaces, so Chrome cannot sandbox itself there.
     monkeypatch.setenv("HUSH_CHROME_NO_SANDBOX", "1")
+    monkeypatch.setenv("HUSH_CHROME_START_TIMEOUT", "90")  # shared CI machines start Chrome slowly
     driver = bd.BrowserDriver(
         profile_dir=str(tmp_path / "profile"),
         port=free_port(),

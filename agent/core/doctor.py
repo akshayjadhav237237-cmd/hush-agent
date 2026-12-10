@@ -19,6 +19,7 @@ from core.desktop_session import (
     non_interactive_desktop_hint,
 )
 from core.gemini_probe import probe_gemini_model
+from core.graphify_locator import find_graphify
 
 TOS_WARNING = (
     "Terms of Service Notice: Scripting consumer chat UIs (Claude, Gemini) "
@@ -346,7 +347,7 @@ def _check_chrome() -> dict[str, Any]:
 
 
 def _check_graphify() -> dict[str, Any]:
-    cmd = shutil.which("graphify") or shutil.which("graphifyy")
+    cmd = find_graphify()
     if cmd:
         return {
             "name": "Graphify Code Knowledge Graph",

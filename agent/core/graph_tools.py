@@ -8,6 +8,7 @@ import subprocess
 from collections.abc import Callable
 from typing import Any
 
+from core.graphify_locator import find_graphify
 from core.notify import raise_if_denied_or_aborted
 from core.types import ToolFunc
 
@@ -37,7 +38,7 @@ class GraphTools:
         """Run the Graphify CLI with given arguments."""
         try:
             r = self.run(
-                ["graphify", *args],
+                [find_graphify() or "graphify", *args],
                 cwd=self.project_dir,
                 capture_output=True,
                 text=True,

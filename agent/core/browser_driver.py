@@ -192,6 +192,11 @@ class BrowserDriver:
             "--no-first-run",
             "--no-default-browser-check",
             "--hide-crash-restore-bubble",
+            # Skip update checks, sync and other background network work: faster, quieter startup.
+            "--disable-background-networking",
+            "--disable-component-update",
+            "--disable-sync",
+            "--disable-dev-shm-usage",
         ]
         if self.background:
             # Real Chrome without a window: keeps working while you use the computer.
@@ -230,11 +235,17 @@ class BrowserDriver:
             self.close(reason=reason)
             raise
 
-    def _connect_cdp(self, attempts: int = 30, delay: float = 0.5) -> Any:
+    def _connect_cdp(self, attempts: int | None = None, delay: float = 0.5) -> Any:
         """Connect to Chrome over CDP, waiting for it to start listening (slow starts are normal)."""
         pw = self._playwright
         if pw is None:
             raise RuntimeError("Playwright is not started.")
+        if attempts is None:
+            try:
+                budget = float(os.getenv("HUSH_CHROME_START_TIMEOUT", "30"))
+            except ValueError:
+                budget = 30.0
+            attempts = max(1, int(budget / delay))
         last_exc: Exception | None = None
         for _ in range(attempts):
             if self._proc is not None and self._proc.poll() is not None:
