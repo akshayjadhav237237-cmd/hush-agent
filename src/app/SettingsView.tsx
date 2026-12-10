@@ -64,6 +64,7 @@ export const SettingsView: React.FC<{ locked: boolean }> = ({ locked }) => {
         {locked && <Notice tone="error">A run is in progress. Changes apply to the next run.</Notice>}
         <Card title="Mode">
           <Row label="Demo mode" hint="Simulated desktop. Safe to try; real model calls still need an API key." checked={s.demo} onChange={(v) => set('demo', v)} />
+          <Row label="Background mode" hint="Real runs only. Claude and Gemini work in a hidden browser and Antigravity is minimized, so you can keep using your computer. Run the login once first." checked={s.background} onChange={(v) => set('background', v)} />
           <Row label="Plan only (dry run)" hint="Produce the plan without touching the desktop." checked={s.plan_only} onChange={(v) => set('plan_only', v)} />
           <Row label="Use my custom pipeline" hint="Off = the built-in playbook order." checked={s.use_pipeline} onChange={(v) => set('use_pipeline', v)} />
           <Row label="Log raw text in audit" hint="Off keeps pasted text out of logs (hash and length only)." checked={s.log_text} onChange={(v) => set('log_text', v)} />

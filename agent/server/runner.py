@@ -37,6 +37,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "plan_only": False,
     "log_text": False,
     "use_pipeline": True,
+    "background": False,
 }
 
 
@@ -85,7 +86,7 @@ def clean_settings(data: dict[str, Any]) -> dict[str, Any]:
     steps = data.get("max_steps", DEFAULT_SETTINGS["max_steps"])
     if _is_valid_steps(steps):
         out["max_steps"] = steps
-    for key in ("demo", "demo_limit", "plan_only", "log_text", "use_pipeline"):
+    for key in ("demo", "demo_limit", "plan_only", "log_text", "use_pipeline", "background"):
         if key in data:
             out[key] = bool(data[key])
     out["demo_answer"] = str(data.get("demo_answer", "") or "")[:500]
@@ -326,6 +327,8 @@ class RunManager:
                 args.append("--plan-only")
             if s["log_text"]:
                 args.append("--log-text")
+            if s["background"] and not s["demo"]:
+                args.append("--background")
             if s["use_pipeline"]:
                 args.append("--pipeline")
             args += ["--provider", s["provider"], "--max-steps", str(s["max_steps"])]

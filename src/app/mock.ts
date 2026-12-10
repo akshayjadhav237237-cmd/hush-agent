@@ -25,7 +25,7 @@ const TAIL = `Attention rules:
    - Call finish when done.`;
 
 let pipeline: Pipeline = JSON.parse(JSON.stringify(DEFAULT));
-let settings: Settings = { provider: 'gemma', model: '', max_steps: 80, demo: true, demo_answer: '', demo_limit: false, plan_only: false, log_text: false, use_pipeline: true };
+let settings: Settings = { provider: 'gemma', model: '', max_steps: 80, demo: true, demo_answer: '', demo_limit: false, background: false, plan_only: false, log_text: false, use_pipeline: true };
 let secrets: Record<string, boolean> = { GEMINI_API_KEY: false, OPENAI_API_KEY: false, NTFY_TOPIC: false };
 
 const preview = (p: Pipeline) => {

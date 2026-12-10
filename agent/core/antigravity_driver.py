@@ -73,7 +73,12 @@ class AntigravityDriver:
         process_tracker: ProcessTracker | None = None,
         pyautogui: Any | None = None,
         enforce_escalation: bool = True,
+        background: bool = False,
+        locator: Callable[..., Any] | None = None,
     ) -> None:
+        self.background = background
+        self._locator = locator
+        self.last_locate_strategy: str | None = None
         self.desktop = desktop_tools
         self.ask_human = ask_human
         self.audit = audit
@@ -307,18 +312,59 @@ class AntigravityDriver:
         if aborted:
             return False
 
-        # Only click calibrated coordinates when explicitly calibrated by the user.
-        x = cal.get("x")
-        y = cal.get("y")
-        is_calibrated = bool(cal.get("calibrated"))
-        if is_calibrated and isinstance(x, (int, float)) and isinstance(y, (int, float)) and x > 0 and y > 0:
-            # Calibrated coordinates are raw screen pixels, so they must not be rescaled.
-            click = getattr(self.desktop, "click_physical", self.desktop.click)
-            click(int(x), int(y))
+        # Find the chat input from the real UI (UI Automation, then YOLO); never from fixed coordinates.
+        click = getattr(self.desktop, "click_physical", self.desktop.click)
+        found = self._locate_input()
+        if found is not None:
+            box, strategy = found
+            self.last_locate_strategy = strategy
+            if self.audit:
+                self.audit.log("antigravity_input_located", strategy=strategy, x=box.center[0], y=box.center[1])
+            click(*box.center)
             _, aborted = self._sleep_chunked(0.3, kill=active_kill)
             if aborted:
                 return False
+        else:
+            # Last resort: coordinates the user recorded themselves with --calibrate.
+            x = cal.get("x")
+            y = cal.get("y")
+            is_calibrated = bool(cal.get("calibrated"))
+            if is_calibrated and isinstance(x, (int, float)) and isinstance(y, (int, float)) and x > 0 and y > 0:
+                self.last_locate_strategy = "calibration"
+                click(int(x), int(y))
+                _, aborted = self._sleep_chunked(0.3, kill=active_kill)
+                if aborted:
+                    return False
+            else:
+                self.last_locate_strategy = "hotkey-only"
+                if self.audit:
+                    self.audit.log("antigravity_input_not_located", note="relying on the focus hotkey")
         return True
+
+    def _locate_input(self) -> tuple[Any, str] | None:
+        """Find the agent chat input with the injected locator or the default strategies."""
+        try:
+            if self._locator is not None:
+                return self._locator()
+            from core.ui_locator import locate_agent_input
+
+            return locate_agent_input("Antigravity", screenshot=getattr(self.desktop, "screenshot_png", None))
+        except Exception as exc:
+            if is_failsafe(exc):
+                raise
+            return None
+
+    def minimize_window(self) -> None:
+        """Send the Antigravity window to the taskbar so it stays out of the way (background mode)."""
+        gw = getattr(self.desktop, "gw", None)
+        if gw is None:
+            return
+        try:
+            for win in gw.getWindowsWithTitle("Antigravity"):
+                win.minimize()
+        except Exception as exc:
+            if is_failsafe(exc):
+                raise
 
     def submit_prompt(self, prompt: str, kill: Any | None = None) -> str:
         """Paste prompt into focused input and press Enter."""
@@ -349,6 +395,8 @@ class AntigravityDriver:
         res = self.desktop.paste_any(prompt, press_enter=True)
         if self.audit:
             self.audit.log("antigravity_prompt_submitted", chars=len(prompt))
+        if self.background:
+            self.minimize_window()
         return res
 
     def wait_completion(

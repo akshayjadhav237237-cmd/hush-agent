@@ -61,3 +61,6 @@ def resolve_project_dir(mode: str, run_dir: str) -> str:
 
     os.makedirs(target, exist_ok=True)
     return target
+
+
+EXIT_STUCK: int = 8

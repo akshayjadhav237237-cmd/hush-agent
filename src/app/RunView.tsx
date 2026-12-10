@@ -3,6 +3,7 @@ import { api, type Status } from './api';
 import { Button, Card, Notice, inputCls } from './ui';
 import { useEvents } from './hooks';
 import { EventFeed } from './EventFeed';
+import { LiveView } from './LiveView';
 
 const STATE_TEXT: Record<Status['state'], string> = {
   idle: 'Idle',
@@ -85,6 +86,8 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
             </form>
           </section>
         )}
+
+        <LiveView runId={status?.run_id ?? null} events={events} running={running} />
 
         <Card title="Activity">
           <EventFeed events={events} />

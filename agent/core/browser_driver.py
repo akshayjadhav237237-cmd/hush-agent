@@ -41,6 +41,9 @@ def load_selectors() -> dict[str, Any]:
 
 
 def find_chrome_binary() -> str | None:
+    override = os.getenv("HUSH_CHROME_PATH", "").strip()
+    if override and os.path.exists(override):
+        return override
     """Locate Google Chrome executable on Windows."""
     candidates = [
         shutil.which("chrome"),
@@ -70,7 +73,12 @@ class BrowserDriver:
         process_tracker: ProcessTracker | None = None,
         pyautogui: Any | None = None,
         enforce_escalation: bool = True,
+        background: bool = False,
+        frame_dir: str | None = None,
     ) -> None:
+        self.background = background
+        self.frame_dir = frame_dir
+        self._last_frame_at = 0.0
         self.profile_dir = profile_dir
         self.port = port
         self.ask_human = ask_human
@@ -184,8 +192,13 @@ class BrowserDriver:
             "--no-first-run",
             "--no-default-browser-check",
             "--hide-crash-restore-bubble",
-            "about:blank",
         ]
+        if self.background:
+            # Real Chrome without a window: keeps working while you use the computer.
+            cmd += ["--headless=new", "--window-size=1280,900", "--mute-audio", "--disable-gpu"]
+        if os.name != "nt" and os.geteuid() == 0:
+            cmd.append("--no-sandbox")  # Chrome refuses to start as root (containers, CI) without it
+        cmd.append("about:blank")
         popen_kwargs: dict[str, Any] = {}
         own_pgroup = False
         if sys.platform == "win32":
@@ -309,6 +322,22 @@ class BrowserDriver:
                 return True
         return False
 
+    def capture_frame(self, page: Any, label: str, min_interval: float = 2.0) -> None:
+        """Save a screenshot of the page for the dashboard live view (throttled, never raises)."""
+        if not self.frame_dir:
+            return
+        now = time.monotonic()
+        if now - self._last_frame_at < min_interval:
+            return
+        self._last_frame_at = now
+        try:
+            from core.frames import save_frame
+
+            save_frame(self.frame_dir, page.screenshot(type="png"), label=label, source="browser")
+        except Exception as exc:
+            if is_failsafe(exc):
+                raise
+
     def navigate_app(
         self,
         app: str,
@@ -346,6 +375,15 @@ class BrowserDriver:
                 if self.audit:
                     self.audit.log("browser_login_aborted_kill", app=app)
                 raise RuntimeError(f"Login wait for {app} aborted by kill switch.")
+
+            if self.background:
+                msg = (
+                    f"{app.title()} is logged out in the background browser. Run "
+                    "'python orchestrator.py --login' once (a visible window opens), log in, then start again."
+                )
+                if self.ask_human:
+                    self.ask_human(msg)
+                raise RuntimeError(msg)
 
             if self.ask_human and not prompted:
                 prompt = (
@@ -567,6 +605,7 @@ class BrowserDriver:
 
         if self.audit:
             self.audit.log("browser_prompt_sent", app=app, chars=len(prompt))
+        self.capture_frame(page, f"prompt sent to {app}", min_interval=0.0)
 
         return f"Prompt ({len(prompt)} chars) submitted to {app}."
 
@@ -651,6 +690,7 @@ class BrowserDriver:
 
             # 2. Extract current reply text and block count
             current_text, current_count = self._latest_reply_state(page, app_cfg)
+            self.capture_frame(page, f"waiting for {app}", min_interval=3.0)
 
             # 3. In Deep Research mode, do not resolve while plan confirmation button is visible
             confirm_visible = False
@@ -746,6 +786,7 @@ class BrowserDriver:
         if not reply_text:
             raise RuntimeError(f"No reply text found in {app} window.")
 
+        self.capture_frame(page, f"read reply from {app}", min_interval=0.0)
         art_path = save_artifact(run_dir, artifact_name, reply_text)
         if self.audit:
             self.audit.log(
@@ -927,3 +968,23 @@ def run_doctor_ui() -> int:
         return 0
     finally:
         driver.close()
+
+
+def run_login() -> int:
+    """Open a visible Chrome window so you can log in to Claude and Gemini once.
+
+    The login is stored in the dedicated Hush profile, which background (headless) runs then reuse.
+    """
+    driver = BrowserDriver(ask_human=lambda msg: input(f"\n>>> {msg}\n    ") or "ok", background=False)
+    try:
+        for app in ("claude", "gemini"):
+            print(f"Opening {app.title()}...")
+            driver.navigate_app(app)
+            print(f"  {app.title()}: logged in.")
+        print("\nDone. Background runs can now use these logins.")
+        return 0
+    except Exception as exc:
+        print(f"Login check failed: {exc}")
+        return 1
+    finally:
+        driver.close(reason="login_done")

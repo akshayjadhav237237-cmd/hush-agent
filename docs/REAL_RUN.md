@@ -108,3 +108,28 @@ python orchestrator.py "A single-page to-do app with local storage"
   - **`429 RESOURCE_EXHAUSTED` (`WARN`, `rate_limited`):** Quota or rate limit hit; wait for reset, switch model via `GEMMA_MODEL`, or use `--provider openai`.
   - **`503 UNAVAILABLE` / `5xx` (`WARN`, `transient_server_error`):** Automatically retried up to 3 times (total sleep capped <= 15s); if all attempts fail transiently, `--doctor` warns `"key reached the API; the model is overloaded. Retry later or switch model."` rather than failing the key check.
   - **Network / TLS failure (`FAIL`, `network_error`):** Check internet access, firewall/proxy settings, system clock, and CA certificates.
+
+## Background mode (keep working while Hush runs)
+
+```
+python orchestrator.py --login          # once: a visible Chrome opens, log in to Claude and Gemini
+python orchestrator.py --background "A single-page to-do app"
+```
+
+- Claude and Gemini run in a **headless Chrome** (Playwright over CDP) that reuses the saved login, so no window appears.
+- Antigravity is a desktop app and cannot be hidden, so Hush **minimizes** it after sending each prompt.
+- If a site logs you out, Hush asks you to run `--login` again instead of guessing.
+- In the control panel, switch on **Background mode** in Settings (real runs only).
+
+## Live view and no hard-coded coordinates
+
+- The dashboard's **Live view** shows the stage, a plain-English line for what the agent is doing, and the newest picture of what it is looking at (the hidden browser page or the desktop).
+- Antigravity's chat box is found from the real UI: Windows UI Automation first, then an optional YOLO UI-element model
+  (`pip install ultralytics`, then set `HUSH_YOLO_WEIGHTS` to a weights file that detects text fields).
+  Coordinates you record with `--calibrate` are only a last resort.
+
+## When the agent gets stuck
+
+Besides the screen-loop and repeating-action detectors, a progress guard watches for a model that keeps answering
+without acting, a tool that keeps failing, and long stretches with no new artifact or file change. It asks you for
+help a few times, then stops the run with **exit code 8 (stuck)** instead of burning every step.

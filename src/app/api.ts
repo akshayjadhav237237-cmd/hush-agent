@@ -41,6 +41,7 @@ export interface Settings {
   demo: boolean;
   demo_answer: string;
   demo_limit: boolean;
+  background: boolean;
   plan_only: boolean;
   log_text: boolean;
   use_pipeline: boolean;
