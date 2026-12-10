@@ -1,4 +1,5 @@
 """OpenAI model client for Hush agent with backoff retries, tool translation, and audit logging."""
+
 from __future__ import annotations
 
 import base64
@@ -6,7 +7,8 @@ import json
 import os
 import random
 import time
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any
 
 from core.model_client import ModelUnavailable
 from core.retry import with_backoff
@@ -22,11 +24,15 @@ def _get(obj: Any, attr: str, default: Any = None) -> Any:
     return val if val is not None else (obj.get(attr, default) if isinstance(obj, dict) else default)
 
 
-def _extract_usage(resp: Any) -> Optional[dict[str, int]]:
+def _extract_usage(resp: Any) -> dict[str, int] | None:
     usage = _get(resp, "usage")
     if not usage:
         return None
-    res = {k: v for k in ("prompt_tokens", "completion_tokens") if isinstance(v := _get(usage, k), int) and not isinstance(v, bool)}
+    res = {
+        k: v
+        for k in ("prompt_tokens", "completion_tokens")
+        if isinstance(v := _get(usage, k), int) and not isinstance(v, bool)
+    }
     return res or None
 
 
@@ -37,6 +43,19 @@ def _normalize_schema(val: Any) -> Any:
     if isinstance(val, dict):
         return {k: (v.lower() if k == "type" and isinstance(v, str) else _normalize_schema(v)) for k, v in val.items()}
     return [_normalize_schema(i) for i in val] if isinstance(val, list) else val
+
+
+def _schema_to_dict(params: Any) -> dict[str, Any]:
+    """Turn a GenAI schema object (or dict) into a plain JSON-schema dict."""
+    if params is None:
+        return {"type": "object", "properties": {}}
+    if hasattr(params, "to_json_dict"):
+        return dict(params.to_json_dict())
+    if hasattr(params, "model_dump"):
+        return dict(params.model_dump(exclude_none=True))
+    if isinstance(params, dict):
+        return params
+    return {"type": "object", "properties": {}}
 
 
 def convert_tools_to_openai(tools: Any) -> list[dict[str, Any]]:
@@ -57,9 +76,17 @@ def convert_tools_to_openai(tools: Any) -> list[dict[str, Any]]:
         if isinstance(d, dict) and d.get("type") == "function":
             out.append(d)
             continue
-        p = getattr(d, "parameters", None)
-        raw = p.to_json_dict() if hasattr(p, "to_json_dict") else p.model_dump(exclude_none=True) if hasattr(p, "model_dump") else p if isinstance(p, dict) else {"type": "object", "properties": {}}
-        out.append({"type": "function", "function": {"name": getattr(d, "name", ""), "description": getattr(d, "description", "") or "", "parameters": _normalize_schema(raw)}})
+        raw = _schema_to_dict(getattr(d, "parameters", None))
+        out.append(
+            {
+                "type": "function",
+                "function": {
+                    "name": getattr(d, "name", ""),
+                    "description": getattr(d, "description", "") or "",
+                    "parameters": _normalize_schema(raw),
+                },
+            }
+        )
     return out
 
 
@@ -73,12 +100,18 @@ def validate_openai_messages(messages: list[dict[str, Any]]) -> None:
             for j, tc in enumerate(tcs):
                 idx = i + 1 + j
                 if idx >= len(messages):
-                    raise ValueError(f"Message index {i}: assistant with tool_calls missing tool response for id {tc.get('id')!r}")
+                    raise ValueError(
+                        f"Message index {i}: assistant with tool_calls missing tool response for id {tc.get('id')!r}"
+                    )
                 tm = messages[idx]
                 if tm.get("role") != "tool":
-                    raise ValueError(f"Message index {idx}: expected role 'tool' after assistant tool_calls, got {tm.get('role')!r}")
+                    raise ValueError(
+                        f"Message index {idx}: expected role 'tool' after assistant tool_calls, got {tm.get('role')!r}"
+                    )
                 if tm.get("tool_call_id") != tc.get("id"):
-                    raise ValueError(f"Message index {idx}: expected tool_call_id {tc.get('id')!r}, got {tm.get('tool_call_id')!r}")
+                    raise ValueError(
+                        f"Message index {idx}: expected tool_call_id {tc.get('id')!r}, got {tm.get('tool_call_id')!r}"
+                    )
                 if not isinstance(tm.get("content"), str):
                     raise ValueError(f"Message index {idx}: tool message content must be string")
             i += 1 + len(tcs)
@@ -98,7 +131,9 @@ def _pack_user_media(texts: list[str], images: list[tuple[bytes, str]]) -> dict[
     if images:
         items: list[dict[str, Any]] = [{"type": "text", "text": t} for t in texts]
         for b, m in images:
-            items.append({"type": "image_url", "image_url": {"url": f"data:{m};base64,{base64.b64encode(b).decode('ascii')}"}})
+            items.append(
+                {"type": "image_url", "image_url": {"url": f"data:{m};base64,{base64.b64encode(b).decode('ascii')}"}}
+            )
         return {"role": "user", "content": items}
     return {"role": "user", "content": "\n".join(texts)}
 
@@ -113,7 +148,8 @@ def convert_contents_to_openai_messages(contents: list[Any]) -> list[dict[str, A
         role, parts = _get(content, "role", "user"), _get(content, "parts", []) or []
 
         if role in ("model", "assistant"):
-            texts, tcs = [], []
+            texts: list[str] = []
+            tcs: list[dict[str, Any]] = []
             for p in parts:
                 if t := _get(p, "text"):
                     texts.append(str(t))
@@ -121,7 +157,16 @@ def convert_contents_to_openai_messages(contents: list[Any]) -> list[dict[str, A
                     cid = _get(fc, "id") or f"call_{call_counter}"
                     call_counter += 1
                     fa = _get(fc, "args", {})
-                    tcs.append({"id": cid, "type": "function", "function": {"name": _get(fc, "name", ""), "arguments": json.dumps(fa) if isinstance(fa, dict) else str(fa or "{}")}})
+                    tcs.append(
+                        {
+                            "id": cid,
+                            "type": "function",
+                            "function": {
+                                "name": _get(fc, "name", ""),
+                                "arguments": json.dumps(fa) if isinstance(fa, dict) else str(fa or "{}"),
+                            },
+                        }
+                    )
 
             asst_msg: dict[str, Any] = {"role": "assistant", "content": "\n".join(texts) if texts else None}
             if tcs:
@@ -129,11 +174,15 @@ def convert_contents_to_openai_messages(contents: list[Any]) -> list[dict[str, A
             messages.append(asst_msg)
 
             if tcs:
-                user_c = contents[k + 1] if (k + 1 < len(contents) and _get(contents[k + 1], "role", "user") not in ("model", "assistant")) else None
+                user_c = (
+                    contents[k + 1]
+                    if (k + 1 < len(contents) and _get(contents[k + 1], "role", "user") not in ("model", "assistant"))
+                    else None
+                )
                 if user_c:
                     k += 1
                 frs, u_texts, u_imgs = [], [], []
-                for p in (_get(user_c, "parts", []) or []):
+                for p in _get(user_c, "parts", []) or []:
                     if (fr := _get(p, "function_response")) is not None:
                         frs.append(fr)
                     elif t := _get(p, "text"):
@@ -145,22 +194,25 @@ def convert_contents_to_openai_messages(contents: list[Any]) -> list[dict[str, A
                 used_fr: set[int] = set()
                 # 1. Match by id if present
                 for j, fr in enumerate(frs):
-                    if (fid := _get(fr, "id")):
+                    if fid := _get(fr, "id"):
                         for i, tc in enumerate(tcs):
                             if i not in paired and tc["id"] == fid:
-                                paired[i], _ = _format_fr(fr), used_fr.add(j)
+                                paired[i] = _format_fr(fr)
+                                used_fr.add(j)
                                 break
                 # 2. Match by position
                 for i, tc in enumerate(tcs):
                     if i not in paired and i < len(frs) and i not in used_fr:
                         if not (fn := _get(frs[i], "name", "")) or fn == tc["function"]["name"]:
-                            paired[i], _ = _format_fr(frs[i]), used_fr.add(i)
+                            paired[i] = _format_fr(frs[i])
+                            used_fr.add(i)
                 # 3. Match by name
                 for i, tc in enumerate(tcs):
                     if i not in paired:
                         for j, fr in enumerate(frs):
                             if j not in used_fr and _get(fr, "name", "") == tc["function"]["name"]:
-                                paired[i], _ = _format_fr(fr), used_fr.add(j)
+                                paired[i] = _format_fr(fr)
+                                used_fr.add(j)
                                 break
 
                 for i, tc in enumerate(tcs):
@@ -202,7 +254,13 @@ def convert_openai_response_to_genai_content(resp: Any) -> Any:
         if (func := _get(tc, "function")) is None:
             continue
         raw_args = _get(func, "arguments", "")
-        args = json.loads(raw_args) if isinstance(raw_args, str) and raw_args.strip() else raw_args if isinstance(raw_args, dict) else {}
+        args = (
+            json.loads(raw_args)
+            if isinstance(raw_args, str) and raw_args.strip()
+            else raw_args
+            if isinstance(raw_args, dict)
+            else {}
+        )
         cid = f"call_{i}"
         parts.append(types.Part(function_call=types.FunctionCall(name=_get(func, "name", ""), args=args, id=cid)))
 
@@ -217,10 +275,10 @@ class OpenAIModelClient:
         model_name: str,
         tools: Any,
         *,
-        client: Optional[Any] = None,
+        client: Any | None = None,
         sleep: Callable[[float], None] = time.sleep,
         rand: Callable[[], float] = random.random,
-        audit: Optional[Any] = None,
+        audit: Any | None = None,
     ) -> None:
         if not model_name or not isinstance(model_name, str) or not model_name.strip():
             raise ValueError("model_name must be a non-empty string.")
@@ -229,12 +287,15 @@ class OpenAIModelClient:
         self.sleep = sleep
         self.rand = rand
         self.audit = audit
-        self.last_usage: Optional[dict[str, int]] = None
+        self.last_usage: dict[str, int] | None = None
 
         if client is None:
             if not os.getenv("OPENAI_API_KEY"):
-                raise ValueError("OPENAI_API_KEY environment variable is not set. Please set it to use OpenAIModelClient.")
+                raise ValueError(
+                    "OPENAI_API_KEY environment variable is not set. Please set it to use OpenAIModelClient."
+                )
             import openai
+
             self.client = openai.OpenAI(timeout=DEFAULT_TIMEOUT)
         else:
             self.client = client
@@ -260,7 +321,15 @@ class OpenAIModelClient:
                 self.audit.log("retry", attempt=attempt, error=str(exc)[:200], delay=round(delay, 2))
 
         try:
-            content, resp = with_backoff(_call, retries=REQUEST_RETRIES, base=BACKOFF_BASE, cap=BACKOFF_CAP, sleep=self.sleep, rand=self.rand, on_retry=_on_retry)
+            content, resp = with_backoff(
+                _call,
+                retries=REQUEST_RETRIES,
+                base=BACKOFF_BASE,
+                cap=BACKOFF_CAP,
+                sleep=self.sleep,
+                rand=self.rand,
+                on_retry=_on_retry,
+            )
             self.last_usage = _extract_usage(resp)
             return content
         except Exception as e:

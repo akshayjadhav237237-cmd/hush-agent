@@ -1,11 +1,13 @@
 """Shared Gemini API diagnostic probe, retry logic, and error classification."""
+
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
 import ssl
 import time
-from typing import Any, Callable, Optional
 import urllib.error
+from collections.abc import Callable
+from dataclasses import asdict, dataclass
+from typing import Any
 
 from core.audit import redact
 from core.constants import DEFAULT_MODEL
@@ -14,9 +16,7 @@ MAX_TRANSIENT_RETRIES: int = 3
 TRANSIENT_RETRY_DELAYS: tuple[float, ...] = (2.0, 4.0, 8.0)
 MAX_TOTAL_RETRY_WAIT_SECONDS: float = 15.0
 
-OVERLOADED_5XX_HINT = (
-    "key reached the API; the model is overloaded. Retry later or switch model."
-)
+OVERLOADED_5XX_HINT = "key reached the API; the model is overloaded. Retry later or switch model."
 
 _NETWORK_MESSAGE_TOKENS = (
     "ssl",
@@ -43,8 +43,8 @@ class GeminiErrorInfo:
     """Structured error classification for Gemini API diagnostic probes."""
 
     exc_type: str
-    status_code: Optional[int]
-    api_status: Optional[str]
+    status_code: int | None
+    api_status: str | None
     status: str  # "FAIL" or "WARN"
     classification: str
     detail: str
@@ -59,12 +59,12 @@ class GeminiProbeResult:
     provider: str
     model: str
     status: str  # "PASS", "WARN", or "FAIL"
-    status_code: Optional[int]
+    status_code: int | None
     classification: str
     detail: str
-    hint: Optional[str]
+    hint: str | None
     attempts: int
-    response: Optional[Any] = None
+    response: Any | None = None
 
     def to_metadata(self) -> dict[str, Any]:
         """Serialize probe status metadata for doctor/selftest JSON evidence."""
@@ -105,9 +105,9 @@ def _scrub_message(raw_text: str, api_key: str = "", limit: int = 200) -> str:
     return redact(cleaned, limit=limit) if cleaned else ""
 
 
-def _extract_error_fields(exc: BaseException) -> tuple[Optional[int], Optional[str], str]:
+def _extract_error_fields(exc: BaseException) -> tuple[int | None, str | None, str]:
     """Extract numeric HTTP code, status string, and message from an exception."""
-    code: Optional[int] = None
+    code: int | None = None
     for attr in ("code", "status_code"):
         val = getattr(exc, attr, None)
         if isinstance(val, int) and not isinstance(val, bool):
@@ -325,7 +325,7 @@ def probe_gemini_model(
     """Probe Gemini generate_content with capped retries on transient 5xx responses."""
     attempts = 0
     slept_total = 0.0
-    last_info: Optional[GeminiErrorInfo] = None
+    last_info: GeminiErrorInfo | None = None
 
     while True:
         attempts += 1
@@ -371,7 +371,8 @@ def probe_gemini_model(
                 sleep(sleep_for)
                 slept_total += sleep_for
 
-    assert last_info is not None
+    if last_info is None:
+        raise RuntimeError("probe finished without a result")
     detail = last_info.detail
     if last_info.retryable and attempts > 1:
         detail = _scrub_message(

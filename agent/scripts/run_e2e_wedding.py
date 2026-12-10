@@ -9,6 +9,7 @@ Executes agent.core.cli.main with a scripted model driving real tools:
 - Full cryptographic audit logging in agent/runs/<run_id>/audit.jsonl
 - Generates verification/e2e_run_20261026.md
 """
+
 from __future__ import annotations
 
 import difflib
@@ -16,7 +17,7 @@ import json
 import os
 import sys
 import time
-from typing import Any, Callable, Optional
+from typing import Any
 from unittest.mock import patch
 
 # Ensure agent directory is in sys.path
@@ -24,10 +25,11 @@ AGENT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if AGENT_DIR not in sys.path:
     sys.path.insert(0, AGENT_DIR)
 
+from google.genai import types
+
 from core.audit import verify_chain
 from core.cli import main
-from core.constants import EXIT_OK, RUNS_DIR, WORKSPACE_DIR
-from google.genai import types
+from core.constants import WORKSPACE_DIR
 
 # Source Code Definitions for Wedding Photo Booking CLI
 
@@ -626,7 +628,7 @@ if __name__ == "__main__":
 class WeddingScriptedModel:
     """Scripted model driving the real tools through the Wedding Photo Booking lifecycle."""
 
-    def __init__(self, project_dir: str, audit: Optional[Any] = None) -> None:
+    def __init__(self, project_dir: str, audit: Any | None = None) -> None:
         self.project_dir = project_dir
         self.audit = audit
         self.step = 0
@@ -645,26 +647,31 @@ class WeddingScriptedModel:
         now = time.time()
         if self.step > 0:
             duration = round(now - self._current_step_start, 3)
-            self.step_timings.append({
-                "step": self.step,
-                "duration": duration,
-            })
+            self.step_timings.append(
+                {
+                    "step": self.step,
+                    "duration": duration,
+                }
+            )
         self._current_step_start = time.time()
         self.step += 1
 
         # Step 1: Initial requirements / schema consultation
         if self.step == 1:
-            return types.Content(role="model", parts=[
-                types.Part.from_text(
-                    text="Initiating project orchestration for Wedding Photo Booking CLI. Consulting human operator to confirm schema requirements and package pricing tiers."
-                ),
-                types.Part.from_function_call(
-                    name="notify_human",
-                    args={
-                        "message": "Starting Wedding Photo Booking CLI. Schema proposal: SQLite database with client names, wedding date, package tier (Silver, Gold, Platinum), total fee, deposit paid, and status (confirmed, completed, cancelled). Please confirm."
-                    },
-                ),
-            ])
+            return types.Content(
+                role="model",
+                parts=[
+                    types.Part.from_text(
+                        text="Initiating project orchestration for Wedding Photo Booking CLI. Consulting human operator to confirm schema requirements and package pricing tiers."
+                    ),
+                    types.Part.from_function_call(
+                        name="notify_human",
+                        args={
+                            "message": "Starting Wedding Photo Booking CLI. Schema proposal: SQLite database with client names, wedding date, package tier (Silver, Gold, Platinum), total fee, deposit paid, and status (confirmed, completed, cancelled). Please confirm."
+                        },
+                    ),
+                ],
+            )
 
         # Step 2: Write Round 1 codebase and build AST graph
         elif self.step == 2:
@@ -673,137 +680,165 @@ class WeddingScriptedModel:
             self._write_file("wedding.py", WEDDING_CODE_V1)
             self._write_file("test_wedding.py", TEST_WEDDING_CODE_V1)
 
-            return types.Content(role="model", parts=[
-                types.Part.from_text(
-                    text="Created initial project files: models.py, storage.py, wedding.py, test_wedding.py. Building initial code knowledge graph via graph_build."
-                ),
-                types.Part.from_function_call(
-                    name="graph_build",
-                    args={},
-                ),
-            ])
+            return types.Content(
+                role="model",
+                parts=[
+                    types.Part.from_text(
+                        text="Created initial project files: models.py, storage.py, wedding.py, test_wedding.py. Building initial code knowledge graph via graph_build."
+                    ),
+                    types.Part.from_function_call(
+                        name="graph_build",
+                        args={},
+                    ),
+                ],
+            )
 
         # Step 3: Inspect initial graph report
         elif self.step == 3:
             # Capture report v1 for verification diff
             rep_path = os.path.join(self.project_dir, "graphify-out", "GRAPH_REPORT.md")
             if os.path.exists(rep_path):
-                with open(rep_path, "r", encoding="utf-8") as f:
+                with open(rep_path, encoding="utf-8") as f:
                     self.graph_report_v1 = f.read()
 
-            return types.Content(role="model", parts=[
-                types.Part.from_text(
-                    text="Graph build complete. Reading initial Graphify knowledge graph report."
-                ),
-                types.Part.from_function_call(
-                    name="graph_report",
-                    args={},
-                ),
-            ])
+            return types.Content(
+                role="model",
+                parts=[
+                    types.Part.from_text(text="Graph build complete. Reading initial Graphify knowledge graph report."),
+                    types.Part.from_function_call(
+                        name="graph_report",
+                        args={},
+                    ),
+                ],
+            )
 
         # Step 4: Run initial unit tests
         elif self.step == 4:
-            return types.Content(role="model", parts=[
-                types.Part.from_text(
-                    text="Executing pytest test suite to verify data models and SQLite storage layer."
-                ),
-                types.Part.from_function_call(
-                    name="run_cmd",
-                    args={"command": "python -m pytest test_wedding.py -v"},
-                ),
-            ])
+            return types.Content(
+                role="model",
+                parts=[
+                    types.Part.from_text(
+                        text="Executing pytest test suite to verify data models and SQLite storage layer."
+                    ),
+                    types.Part.from_function_call(
+                        name="run_cmd",
+                        args={"command": "python -m pytest test_wedding.py -v"},
+                    ),
+                ],
+            )
 
         # Step 5: Add Booking #1
         elif self.step == 5:
-            return types.Content(role="model", parts=[
-                types.Part.from_text(
-                    text="Unit tests passed. Adding Booking #1 for Alice and Bob (Gold package, $2800 total, $1000 deposit)."
-                ),
-                types.Part.from_function_call(
-                    name="run_cmd",
-                    args={
-                        "command": 'python wedding.py add "Alice and Bob" 2026-11-15 --package Gold --price 2800 --deposit 1000'
-                    },
-                ),
-            ])
+            return types.Content(
+                role="model",
+                parts=[
+                    types.Part.from_text(
+                        text="Unit tests passed. Adding Booking #1 for Alice and Bob (Gold package, $2800 total, $1000 deposit)."
+                    ),
+                    types.Part.from_function_call(
+                        name="run_cmd",
+                        args={
+                            "command": 'python wedding.py add "Alice and Bob" 2026-11-15 --package Gold --price 2800 --deposit 1000'
+                        },
+                    ),
+                ],
+            )
 
         # Step 6: Add Booking #2
         elif self.step == 6:
-            return types.Content(role="model", parts=[
-                types.Part.from_text(
-                    text="Adding Booking #2 for Clara and David (Platinum package, $4500 total, $1500 deposit)."
-                ),
-                types.Part.from_function_call(
-                    name="run_cmd",
-                    args={
-                        "command": 'python wedding.py add "Clara and David" 2026-12-05 --package Platinum --price 4500 --deposit 1500'
-                    },
-                ),
-            ])
+            return types.Content(
+                role="model",
+                parts=[
+                    types.Part.from_text(
+                        text="Adding Booking #2 for Clara and David (Platinum package, $4500 total, $1500 deposit)."
+                    ),
+                    types.Part.from_function_call(
+                        name="run_cmd",
+                        args={
+                            "command": 'python wedding.py add "Clara and David" 2026-12-05 --package Platinum --price 4500 --deposit 1500'
+                        },
+                    ),
+                ],
+            )
 
         # Step 7: List bookings
         elif self.step == 7:
-            return types.Content(role="model", parts=[
-                types.Part.from_text(
-                    text="Listing all current bookings to verify table output and balance calculations."
-                ),
-                types.Part.from_function_call(
-                    name="run_cmd",
-                    args={"command": "python wedding.py list"},
-                ),
-            ])
+            return types.Content(
+                role="model",
+                parts=[
+                    types.Part.from_text(
+                        text="Listing all current bookings to verify table output and balance calculations."
+                    ),
+                    types.Part.from_function_call(
+                        name="run_cmd",
+                        args={"command": "python wedding.py list"},
+                    ),
+                ],
+            )
 
         # Step 8: Intentional validation test failure (Bronze package)
         elif self.step == 8:
-            return types.Content(role="model", parts=[
-                types.Part.from_text(
-                    text="Testing input validation guard: attempting to add a booking with unsupported tier 'Bronze'."
-                ),
-                types.Part.from_function_call(
-                    name="run_cmd",
-                    args={
-                        "command": 'python wedding.py add "Elena and Mark" 2026-05-10 --package Bronze --price 1200 --deposit 300'
-                    },
-                ),
-            ])
+            return types.Content(
+                role="model",
+                parts=[
+                    types.Part.from_text(
+                        text="Testing input validation guard: attempting to add a booking with unsupported tier 'Bronze'."
+                    ),
+                    types.Part.from_function_call(
+                        name="run_cmd",
+                        args={
+                            "command": 'python wedding.py add "Elena and Mark" 2026-05-10 --package Bronze --price 1200 --deposit 300'
+                        },
+                    ),
+                ],
+            )
 
         # Step 9: Report validation failure to human operator for supervision decision
         elif self.step == 9:
-            return types.Content(role="model", parts=[
-                types.Part.from_text(
-                    text="The validation guard correctly rejected unsupported package 'Bronze'. Consulting human operator on business policy."
-                ),
-                types.Part.from_function_call(
-                    name="notify_human",
-                    args={
-                        "message": "Validation rejected unsupported package 'Bronze': Error: Invalid package 'Bronze'. Allowed: Silver, Gold, Platinum. Should we reject Bronze or add Bronze package to pricing tiers?"
-                    },
-                ),
-            ])
+            return types.Content(
+                role="model",
+                parts=[
+                    types.Part.from_text(
+                        text="The validation guard correctly rejected unsupported package 'Bronze'. Consulting human operator on business policy."
+                    ),
+                    types.Part.from_function_call(
+                        name="notify_human",
+                        args={
+                            "message": "Validation rejected unsupported package 'Bronze': Error: Invalid package 'Bronze'. Allowed: Silver, Gold, Platinum. Should we reject Bronze or add Bronze package to pricing tiers?"
+                        },
+                    ),
+                ],
+            )
 
         # Step 10: Record payment for Booking #1
         elif self.step == 10:
-            return types.Content(role="model", parts=[
-                types.Part.from_text(
-                    text="Human confirmed strict tier enforcement. Recording additional payment of $800 toward Booking #1."
-                ),
-                types.Part.from_function_call(
-                    name="run_cmd",
-                    args={"command": "python wedding.py pay 1 800"},
-                ),
-            ])
+            return types.Content(
+                role="model",
+                parts=[
+                    types.Part.from_text(
+                        text="Human confirmed strict tier enforcement. Recording additional payment of $800 toward Booking #1."
+                    ),
+                    types.Part.from_function_call(
+                        name="run_cmd",
+                        args={"command": "python wedding.py pay 1 800"},
+                    ),
+                ],
+            )
 
         # Step 11: Check financial summary
         elif self.step == 11:
-            return types.Content(role="model", parts=[
-                types.Part.from_text(
-                    text="Displaying overall financial summary across all active wedding bookings."
-                ),
-                types.Part.from_function_call(
-                    name="run_cmd",
-                    args={"command": "python wedding.py summary"},
-                ),
-            ])
+            return types.Content(
+                role="model",
+                parts=[
+                    types.Part.from_text(
+                        text="Displaying overall financial summary across all active wedding bookings."
+                    ),
+                    types.Part.from_function_call(
+                        name="run_cmd",
+                        args={"command": "python wedding.py summary"},
+                    ),
+                ],
+            )
 
         # Step 12: Round 2 Expansion - add reports.py, update wedding.py, update AST
         elif self.step == 12:
@@ -811,70 +846,81 @@ class WeddingScriptedModel:
             self._write_file("wedding.py", WEDDING_CODE_V2)
             self._write_file("test_wedding.py", TEST_WEDDING_CODE_V2)
 
-            return types.Content(role="model", parts=[
-                types.Part.from_text(
-                    text="Round 2 expansion: Added reports.py, wired 'report' subcommand into wedding.py, and updated test suite. Updating AST graph via graph_update."
-                ),
-                types.Part.from_function_call(
-                    name="graph_update",
-                    args={},
-                ),
-            ])
+            return types.Content(
+                role="model",
+                parts=[
+                    types.Part.from_text(
+                        text="Round 2 expansion: Added reports.py, wired 'report' subcommand into wedding.py, and updated test suite. Updating AST graph via graph_update."
+                    ),
+                    types.Part.from_function_call(
+                        name="graph_update",
+                        args={},
+                    ),
+                ],
+            )
 
         # Step 13: Read updated graph report
         elif self.step == 13:
             rep_path = os.path.join(self.project_dir, "graphify-out", "GRAPH_REPORT.md")
             if os.path.exists(rep_path):
-                with open(rep_path, "r", encoding="utf-8") as f:
+                with open(rep_path, encoding="utf-8") as f:
                     self.graph_report_v2 = f.read()
 
-            return types.Content(role="model", parts=[
-                types.Part.from_text(
-                    text="Reading updated Graphify report to verify AST expansion diff."
-                ),
-                types.Part.from_function_call(
-                    name="graph_report",
-                    args={},
-                ),
-            ])
+            return types.Content(
+                role="model",
+                parts=[
+                    types.Part.from_text(text="Reading updated Graphify report to verify AST expansion diff."),
+                    types.Part.from_function_call(
+                        name="graph_report",
+                        args={},
+                    ),
+                ],
+            )
 
         # Step 14: Test new CLI report command
         elif self.step == 14:
-            return types.Content(role="model", parts=[
-                types.Part.from_text(
-                    text="Executing new 'report' CLI command to verify formatted schedule and countdown output."
-                ),
-                types.Part.from_function_call(
-                    name="run_cmd",
-                    args={"command": "python wedding.py report"},
-                ),
-            ])
+            return types.Content(
+                role="model",
+                parts=[
+                    types.Part.from_text(
+                        text="Executing new 'report' CLI command to verify formatted schedule and countdown output."
+                    ),
+                    types.Part.from_function_call(
+                        name="run_cmd",
+                        args={"command": "python wedding.py report"},
+                    ),
+                ],
+            )
 
         # Step 15: Run complete test suite (5 tests)
         elif self.step == 15:
-            return types.Content(role="model", parts=[
-                types.Part.from_text(
-                    text="Executing complete pytest suite to verify all units including new report test."
-                ),
-                types.Part.from_function_call(
-                    name="run_cmd",
-                    args={"command": "python -m pytest test_wedding.py -v"},
-                ),
-            ])
+            return types.Content(
+                role="model",
+                parts=[
+                    types.Part.from_text(
+                        text="Executing complete pytest suite to verify all units including new report test."
+                    ),
+                    types.Part.from_function_call(
+                        name="run_cmd",
+                        args={"command": "python -m pytest test_wedding.py -v"},
+                    ),
+                ],
+            )
 
         # Step 16: Finish task
         else:
-            return types.Content(role="model", parts=[
-                types.Part.from_text(
-                    text="All steps completed successfully. Finalizing run."
-                ),
-                types.Part.from_function_call(
-                    name="finish",
-                    args={
-                        "summary": "Wedding photo booking CLI successfully built and verified in real mode with SQLite storage, full test suite, Graphify AST analysis, and report generation."
-                    },
-                ),
-            ])
+            return types.Content(
+                role="model",
+                parts=[
+                    types.Part.from_text(text="All steps completed successfully. Finalizing run."),
+                    types.Part.from_function_call(
+                        name="finish",
+                        args={
+                            "summary": "Wedding photo booking CLI successfully built and verified in real mode with SQLite storage, full test suite, Graphify AST analysis, and report generation."
+                        },
+                    ),
+                ],
+            )
 
 
 class ExecutionTracker:
@@ -884,7 +930,7 @@ class ExecutionTracker:
         self.run_id: str = ""
         self.run_dir: str = ""
         self.human_events: list[dict[str, Any]] = []
-        self.model_instance: Optional[WeddingScriptedModel] = None
+        self.model_instance: WeddingScriptedModel | None = None
         self.human_answers = [
             "Confirmed: SQLite schema with Silver, Gold, Platinum tiers and balance calculation.",
             "Keep strictly Silver, Gold, Platinum to preserve pricing strategy.",
@@ -895,11 +941,13 @@ class ExecutionTracker:
             reply = self.human_answers.pop(0)
         else:
             reply = "Approved"
-        self.human_events.append({
-            "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
-            "prompt": prompt,
-            "reply": reply,
-        })
+        self.human_events.append(
+            {
+                "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
+                "prompt": prompt,
+                "reply": reply,
+            }
+        )
         print(f"\n[HUMAN OPERATOR INTERVENTION]: {reply}\n")
         return reply
 
@@ -964,18 +1012,20 @@ def run_e2e_wedding() -> tuple[int, str, str]:
     rep_v2 = model_inst.graph_report_v2 if model_inst else ""
 
     # Generate unified diff
-    diff_lines = list(difflib.unified_diff(
-        rep_v1.splitlines(keepends=True),
-        rep_v2.splitlines(keepends=True),
-        fromfile="GRAPH_REPORT.md (Round 1: Initial)",
-        tofile="GRAPH_REPORT.md (Round 2: After reports.py)",
-    ))
+    diff_lines = list(
+        difflib.unified_diff(
+            rep_v1.splitlines(keepends=True),
+            rep_v2.splitlines(keepends=True),
+            fromfile="GRAPH_REPORT.md (Round 1: Initial)",
+            tofile="GRAPH_REPORT.md (Round 2: After reports.py)",
+        )
+    )
     diff_text = "".join(diff_lines) if diff_lines else "(No textual diff detected in report)"
 
     # Parse audit entries to extract events and timings
     audit_events: list[dict[str, Any]] = []
     if os.path.exists(audit_file):
-        with open(audit_file, "r", encoding="utf-8") as f:
+        with open(audit_file, encoding="utf-8") as f:
             for line in f:
                 line = line.strip()
                 if line:
@@ -993,8 +1043,8 @@ def run_e2e_wedding() -> tuple[int, str, str]:
 **Idea:** "a small Python CLI that tracks wedding photo bookings"  
 **Exit Status:** `EXIT_OK (0)`  
 **Total Wall-Clock Time:** {total_duration} seconds  
-**Audit Log Path:** [`{audit_file}`](file:///{audit_file.replace(os.sep, '/')})  
-**Audit Chain Integrity:** {'PASS (Cryptographically unbroken SHA-256 chain)' if chain_valid else f'FAIL: {chain_err}'} ({event_count} events verified)
+**Audit Log Path:** [`{audit_file}`](file:///{audit_file.replace(os.sep, "/")})  
+**Audit Chain Integrity:** {"PASS (Cryptographically unbroken SHA-256 chain)" if chain_valid else f"FAIL: {chain_err}"} ({event_count} events verified)
 
 ---
 

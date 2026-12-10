@@ -1,17 +1,19 @@
 """Model client for interacting with Gemini API with backoff retry and audit logging."""
+
 from __future__ import annotations
 
 import os
 import random
 import time
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any
 
 
 class ModelUnavailable(Exception):
     """Raised when model generation fails after exhausting backoff retries."""
 
 
-def extract_usage(resp: Any) -> Optional[dict[str, int]]:
+def extract_usage(resp: Any) -> dict[str, int] | None:
     """Safely extract token usage metadata from GenAI response."""
     try:
         if resp is None:
@@ -71,11 +73,11 @@ class ModelClient:
         model_name: str,
         tools: Any,
         *,
-        client: Optional[Any] = None,
-        fallback_model: Optional[str] = None,
+        client: Any | None = None,
+        fallback_model: str | None = None,
         sleep: Callable[[float], None] = time.sleep,
         rand: Callable[[], float] = random.random,
-        audit: Optional[Any] = None,
+        audit: Any | None = None,
     ) -> None:
         """Initialize ModelClient with model name, tools, client, and retry settings."""
         if not model_name or not isinstance(model_name, str) or not model_name.strip():
@@ -86,7 +88,7 @@ class ModelClient:
         self.sleep = sleep
         self.rand = rand
         self.audit = audit
-        self.last_usage: Optional[dict[str, int]] = None
+        self.last_usage: dict[str, int] | None = None
         if client is None:
             if not os.getenv("GEMINI_API_KEY"):
                 raise ValueError("GEMINI_API_KEY environment variable is not set. Please set it to use ModelClient.")
@@ -147,11 +149,15 @@ class ModelClient:
         except Exception as e:
             if self.fallback_model and self.fallback_model != self.model_name:
                 if self.audit:
-                    self.audit.log("model_fallback", from_model=self.model_name, to_model=self.fallback_model, error=str(e)[:200])
+                    self.audit.log(
+                        "model_fallback", from_model=self.model_name, to_model=self.fallback_model, error=str(e)[:200]
+                    )
                 try:
                     content, resp = _call_for_model(self.fallback_model)
                     self.last_usage = extract_usage(resp)
                     return content
                 except Exception as fb_err:
-                    raise ModelUnavailable(f"Both primary ({self.model_name}) and fallback ({self.fallback_model}) models failed: {fb_err}") from fb_err
+                    raise ModelUnavailable(
+                        f"Both primary ({self.model_name}) and fallback ({self.fallback_model}) models failed: {fb_err}"
+                    ) from fb_err
             raise ModelUnavailable(f"Model generation failed after backoff retries: {e}") from e

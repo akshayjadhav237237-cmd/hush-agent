@@ -1,8 +1,8 @@
 """Unit tests for system prompts and prompt builders."""
+
 from __future__ import annotations
 
 import re
-import pytest
 
 from core.prompts import (
     CLAUDE_BOOTSTRAP,
@@ -111,13 +111,11 @@ def test_referenced_tool_names_match_tool_schema() -> None:
 
     expected_modes = (
         (False, False, 22),  # default / --plan-only / --demo
-        (True, False, 23),   # --account-switch
-        (False, True, 31),   # real browser workflow
+        (True, False, 23),  # --account-switch
+        (False, True, 31),  # real browser workflow
     )
     for switch_enabled, browser_enabled, expected_count in expected_modes:
-        schema_tools = set(
-            TOOL_NAMES(switch_enabled=switch_enabled, browser_enabled=browser_enabled)
-        )
+        schema_tools = set(TOOL_NAMES(switch_enabled=switch_enabled, browser_enabled=browser_enabled))
         mode_prompt_tools = prompt_tools_for_mode(
             switch_enabled=switch_enabled,
             browser_enabled=browser_enabled,
@@ -173,7 +171,7 @@ def test_starting_instructions_structure() -> None:
 
 def test_mandatory_escalation_rules_and_safety_guardrails() -> None:
     """Verify prompt mandates escalation for login, credentials, and destructive actions (I-007)."""
-    from core.prompts import SYSTEM_PLAYBOOK, requires_human_escalation
+    from core.prompts import requires_human_escalation
 
     assert "MANDATORY ESCALATION" in SYSTEM_PLAYBOOK
     assert "Login, authentication, CAPTCHA, MFA, password, or credentials" in SYSTEM_PLAYBOOK
@@ -189,7 +187,7 @@ def test_mandatory_escalation_rules_and_safety_guardrails() -> None:
 def test_prompt_tools_and_mode_schemas_never_diverge() -> None:
     """PROMPT_TOOLS and prompt_tools_for_mode() stay synced with active schemas across 22 / 23 / 31 modes."""
     from core.prompts import prompt_tools_for_mode
-    from core.tool_schema import get_tool_counts, TOOL_NAMES
+    from core.tool_schema import TOOL_NAMES, get_tool_counts
 
     counts_default = get_tool_counts(account_switch=False, browser_enabled=False)
     counts_switch = get_tool_counts(account_switch=True, browser_enabled=False)
@@ -199,9 +197,4 @@ def test_prompt_tools_and_mode_schemas_never_diverge() -> None:
     assert len(prompt_tools_for_mode(True, False)) == counts_switch["active_schema"] == 23
     assert len(prompt_tools_for_mode(False, True)) == counts_browser["active_schema"] == 31
     assert len(PROMPT_TOOLS) == counts_browser["total_declared"] == 32
-    assert PROMPT_TOOLS == (
-        set(TOOL_NAMES(False, False))
-        | set(TOOL_NAMES(True, False))
-        | set(TOOL_NAMES(False, True))
-    )
-
+    assert PROMPT_TOOLS == (set(TOOL_NAMES(False, False)) | set(TOOL_NAMES(True, False)) | set(TOOL_NAMES(False, True)))

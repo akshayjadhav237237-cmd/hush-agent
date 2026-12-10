@@ -11,6 +11,7 @@ tools inherently allows code execution within the project boundaries.
 True OS-level isolation requires OS sandbox primitives (such as Windows AppContainer,
 Windows Sandbox, or containerized execution).
 """
+
 import os
 import re
 import shlex
@@ -169,11 +170,7 @@ def _check_python_invocation(tokens: list[str], clean_tokens: list[str]) -> str 
     if not first_arg.lower().endswith(".py"):
         return f"BLOCKED: python script must be a .py file, got '{raw_first}'"
 
-    if (
-        os.path.isabs(first_arg)
-        or bool(re.match(r"^[a-zA-Z]:", first_arg))
-        or first_arg.startswith(("\\", "/"))
-    ):
+    if os.path.isabs(first_arg) or bool(re.match(r"^[a-zA-Z]:", first_arg)) or first_arg.startswith(("\\", "/")):
         return f"BLOCKED: python script must be a relative path, got '{raw_first}'"
 
     return None
@@ -250,18 +247,16 @@ def check_command(command: str, project_dir: str) -> str | None:
     if base_binary == "npm":
         for t in clean_tokens[1:]:
             tl = t.lower()
-            if (
-                tl in ("-g", "--global", "--location=global")
-                or tl.startswith(("-g=", "--global=", "--location=global"))
+            if tl in ("-g", "--global", "--location=global") or tl.startswith(
+                ("-g=", "--global=", "--location=global")
             ):
                 return "BLOCKED: global npm installation is disallowed"
 
     if base_binary == "node":
         for t in clean_tokens[1:]:
             tl = t.lower()
-            if (
-                tl in ("-e", "--eval", "-p", "--print", "-pe", "-ep")
-                or tl.startswith(("-e=", "--eval=", "-p=", "--print="))
+            if tl in ("-e", "--eval", "-p", "--print", "-pe", "-ep") or tl.startswith(
+                ("-e=", "--eval=", "-p=", "--print=")
             ):
                 return "BLOCKED: inline node evaluation is disallowed"
 
@@ -295,9 +290,7 @@ def check_command(command: str, project_dir: str) -> str | None:
                 return f"BLOCKED: access to sensitive file '{name}' is disallowed"
 
         # Determine path token (support --flag=val or /flag=val)
-        if (
-            clean_token.startswith("-") or clean_token.startswith("/")
-        ) and "=" in clean_token:
+        if (clean_token.startswith("-") or clean_token.startswith("/")) and "=" in clean_token:
             path_token = clean_token.partition("=")[2]
         else:
             path_token = clean_token
@@ -312,10 +305,10 @@ def check_command(command: str, project_dir: str) -> str | None:
             if seg not in (".", "..") and (seg.endswith(".") or seg.endswith(" ")):
                 return f"BLOCKED: trailing dot or space in path '{token}' is disallowed"
 
-        looks_like_path = (
+        looks_like_path = (  # noqa: S105 - a filename-looking token, not a credential
             any(c in path_token for c in ("\\", "/", ":"))
             or path_token.startswith(("~", "%", "$"))
-            or path_token == ".."
+            or path_token == ".."  # noqa: S105 - a path-looking token, not a credential
         )
         if not looks_like_path:
             continue
@@ -323,10 +316,7 @@ def check_command(command: str, project_dir: str) -> str | None:
         # ADS check: Any colon not at index 1 (like C:) or multiple colons
         if ":" in path_token:
             if not (
-                len(path_token) >= 2
-                and path_token[1] == ":"
-                and path_token[0].isalpha()
-                and ":" not in path_token[2:]
+                len(path_token) >= 2 and path_token[1] == ":" and path_token[0].isalpha() and ":" not in path_token[2:]
             ):
                 return f"BLOCKED: alternate data stream (ADS) path '{token}' is disallowed"
 
@@ -361,10 +351,7 @@ def check_command(command: str, project_dir: str) -> str | None:
 
         try:
             common = os.path.commonpath([resolved, project_real])
-            if (
-                common != project_real
-                and os.path.normcase(common) != os.path.normcase(project_real)
-            ):
+            if common != project_real and os.path.normcase(common) != os.path.normcase(project_real):
                 return f"BLOCKED: path '{token}' escapes project directory"
         except ValueError:
             return f"BLOCKED: path '{token}' escapes project directory"

@@ -1,4 +1,5 @@
 """System prompts and bootstrap templates for orchestrating the Hush build pipeline."""
+
 from __future__ import annotations
 
 import hashlib
@@ -68,14 +69,10 @@ def prompt_tools_for_mode(
     browser_enabled: bool = False,
 ) -> frozenset[str]:
     """Return active tool names from core.tool_schema for the given run mode."""
-    return frozenset(
-        TOOL_NAMES(switch_enabled=switch_enabled, browser_enabled=browser_enabled)
-    )
+    return frozenset(TOOL_NAMES(switch_enabled=switch_enabled, browser_enabled=browser_enabled))
 
 
-def build_first_message(
-    idea: str, demo: bool = False, playbook: str | None = None, browser: bool = False
-) -> str:
+def build_first_message(idea: str, demo: bool = False, playbook: str | None = None, browser: bool = False) -> str:
     """Build the initial prompt message for the orchestrator.
 
     ``playbook`` overrides the default ``SYSTEM_PLAYBOOK`` (used for custom pipelines).
@@ -92,10 +89,7 @@ def build_first_message(
         parts.append(f"User idea: {idea}\nStart now. Take a screenshot first.")
         return "\n\n".join(parts)
     bootstrap_formatted = CLAUDE_BOOTSTRAP.format(idea=idea)
-    parts.append(
-        "BOOTSTRAP prompt to paste into Claude (fill-in already done):\n<<<\n"
-        f"{bootstrap_formatted}\n>>>"
-    )
+    parts.append(f"BOOTSTRAP prompt to paste into Claude (fill-in already done):\n<<<\n{bootstrap_formatted}\n>>>")
     parts.append(f"User idea: {idea}\nStart now. Take a screenshot first.")
     return "\n\n".join(parts)
 
@@ -117,9 +111,7 @@ ESCALATION_TRIGGERS: tuple[str, ...] = (
 )
 
 
-_CLAUDE_BOOTSTRAP_SHA256: str = hashlib.sha256(
-    CLAUDE_BOOTSTRAP.encode("utf-8")
-).hexdigest()
+_CLAUDE_BOOTSTRAP_SHA256: str = hashlib.sha256(CLAUDE_BOOTSTRAP.encode("utf-8")).hexdigest()
 _BOOTSTRAP_PREFIX, _BOOTSTRAP_SUFFIX = CLAUDE_BOOTSTRAP.split("{idea}")
 _MAX_BOOTSTRAP_IDEA_CHARS: int = 500
 
@@ -158,4 +150,3 @@ def requires_human_escalation(text: str) -> bool:
         return False
     low = text.lower()
     return any(trigger in low for trigger in ESCALATION_TRIGGERS)
-

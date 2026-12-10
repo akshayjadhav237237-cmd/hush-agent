@@ -1,30 +1,24 @@
 """Unit tests for Hush environment doctor."""
+
 from __future__ import annotations
 
 import os
-import sys
-from unittest.mock import MagicMock, patch
+
 import pytest
 
-from core.cli import parse_args, main
+from core.cli import parse_args
 from core.desktop_session import DesktopSessionInfo
 from core.doctor import (
-    TOS_WARNING,
-    _check_python_version,
-    _check_packages,
-    _check_gemini_api,
-    _check_ntfy,
-    _check_interactive_desktop,
-    _check_display_and_dpi,
-    _check_screenshot_capture,
-    _check_chrome,
-    _check_graphify,
-    _check_clipboard,
-    _check_keyboard_hook,
-    _check_pyautogui_failsafe,
-    _check_antigravity,
     _check_disk_space,
+    _check_gemini_api,
+    _check_interactive_desktop,
+    _check_keyboard_hook,
+    _check_ntfy,
+    _check_packages,
     _check_project_dir_writable,
+    _check_pyautogui_failsafe,
+    _check_python_version,
+    _check_screenshot_capture,
     run_doctor,
 )
 
@@ -85,7 +79,9 @@ def test_check_screenshot_capture_pass_flat_and_failure(
 ) -> None:
     """Doctor _check_screenshot_capture matches selftest on pass, flat screen, and typed errors."""
     import io
+
     from PIL import Image, ImageDraw
+
     import core.desktop_tools as dt_mod
     import core.dpi as dpi_mod
 
@@ -143,6 +139,7 @@ def test_doctor_interactive_desktop_pass_and_isolated_downgrade(
     """Doctor fails Interactive Desktop and downgrades kill/failsafe to WARN off Default desktop."""
     import json
     import types
+
     import core.doctor as doc_mod
 
     fake_user32 = types.SimpleNamespace(GetAsyncKeyState=lambda vk: 0)
@@ -196,13 +193,24 @@ def test_doctor_interactive_desktop_pass_and_isolated_downgrade(
     assert fs_res["detail"] == "unverified: not running on the interactive desktop"
 
     # 3. run_doctor records desktop_session in JSON payload
-    monkeypatch.setattr(doc_mod, "_check_screenshot_capture", lambda: {
-        "name": "Screenshot Capture", "status": "FAIL", "detail": "OSError: screen grab failed", "fix_hint": "local"
-    })
-    monkeypatch.setattr(doc_mod, "_check_display_and_dpi", lambda: (
-        {"name": "Display Scaling & DPI", "status": "PASS", "detail": "ok", "fix_hint": None},
-        {"name": "Monitor Count", "status": "PASS", "detail": "1", "fix_hint": None},
-    ))
+    monkeypatch.setattr(
+        doc_mod,
+        "_check_screenshot_capture",
+        lambda: {
+            "name": "Screenshot Capture",
+            "status": "FAIL",
+            "detail": "OSError: screen grab failed",
+            "fix_hint": "local",
+        },
+    )
+    monkeypatch.setattr(
+        doc_mod,
+        "_check_display_and_dpi",
+        lambda: (
+            {"name": "Display Scaling & DPI", "status": "PASS", "detail": "ok", "fix_hint": None},
+            {"name": "Monitor Count", "status": "PASS", "detail": "1", "fix_hint": None},
+        ),
+    )
     ver_dir = str(tmp_path / "ver")
     code, payload = run_doctor(project_dir=str(tmp_path), verification_dir=ver_dir)
     assert code == 1

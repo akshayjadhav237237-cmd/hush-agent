@@ -1,8 +1,10 @@
 """Unit tests for DesktopTools implementation and safety behavior."""
+
 from __future__ import annotations
 
 import io
 from unittest.mock import MagicMock
+
 import pytest
 
 from core.desktop_tools import (
@@ -36,7 +38,7 @@ def test_funcs_returns_all_standard_desktop_tools() -> None:
         "wait",
     }
     assert set(tools.keys()) == expected_tools
-    for name, func in tools.items():
+    for func in tools.values():
         assert callable(func)
 
 
@@ -151,9 +153,11 @@ def test_wait_caps_at_max_wait_seconds() -> None:
 
 def test_wait_aborts_early_on_killswitch() -> None:
     """Verify wait() stops sleeping when kill switch is triggered (A-008)."""
+
     class MockKill:
         def __init__(self) -> None:
             self.calls = 0
+
         def is_set(self) -> bool:
             self.calls += 1
             return self.calls >= 3

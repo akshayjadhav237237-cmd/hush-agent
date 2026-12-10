@@ -1,4 +1,5 @@
 """Tests for R3 wait loops, kill-switch responsiveness, FailSafe propagation, and bounded clocks."""
+
 from __future__ import annotations
 
 import os
@@ -356,7 +357,9 @@ def test_desktop_tools_wait_kill_failsafe_and_max_cap() -> None:
 
     # 3. Max wait capped via fake clock
     clock_cap = FakeClock(initial=0.0)
-    dt_cap = DesktopTools(pyautogui=_make_fake_pyautogui(), sleep=clock_cap.sleep, kill=FakeKill(), clock=clock_cap.time)
+    dt_cap = DesktopTools(
+        pyautogui=_make_fake_pyautogui(), sleep=clock_cap.sleep, kill=FakeKill(), clock=clock_cap.time
+    )
     res_cap = dt_cap.wait(MAX_WAIT_SECONDS + 500)
     assert res_cap == f"Waited {MAX_WAIT_SECONDS}s"
     assert clock_cap.now == pytest.approx(float(MAX_WAIT_SECONDS))
@@ -422,13 +425,27 @@ def test_live_mode_desktop_tools_wait_and_paste_any_trigger_failsafe(
     monkeypatch.setitem(sys.modules, "pyautogui", fake_pya)
 
     clock = FakeClock()
-    dt = DesktopTools(pyperclip=MagicMock(), gw=MagicMock(), webbrowser=MagicMock(), sleep=clock.sleep, kill=FakeKill(), clock=clock.time)
+    dt = DesktopTools(
+        pyperclip=MagicMock(),
+        gw=MagicMock(),
+        webbrowser=MagicMock(),
+        sleep=clock.sleep,
+        kill=FakeKill(),
+        clock=clock.time,
+    )
     with pytest.raises(FailSafeException):
         dt.wait(10)
 
     fake_pya_paste = _make_fake_pyautogui(corner_after=1)
     monkeypatch.setitem(sys.modules, "pyautogui", fake_pya_paste)
-    dt_paste = DesktopTools(pyperclip=MagicMock(), gw=MagicMock(), webbrowser=MagicMock(), sleep=FakeClock().sleep, kill=FakeKill(), clock=FakeClock().time)
+    dt_paste = DesktopTools(
+        pyperclip=MagicMock(),
+        gw=MagicMock(),
+        webbrowser=MagicMock(),
+        sleep=FakeClock().sleep,
+        kill=FakeKill(),
+        clock=FakeClock().time,
+    )
     with pytest.raises(FailSafeException):
         dt_paste.paste_any("hello", press_enter=True)
 
@@ -442,7 +459,14 @@ def test_live_mode_antigravity_wait_completion_triggers_failsafe(
     monkeypatch.setitem(sys.modules, "pyautogui", fake_pya)
 
     clock = FakeClock()
-    desktop = DesktopTools(pyperclip=MagicMock(), gw=MagicMock(), webbrowser=MagicMock(), sleep=clock.sleep, kill=FakeKill(), clock=clock.time)
+    desktop = DesktopTools(
+        pyperclip=MagicMock(),
+        gw=MagicMock(),
+        webbrowser=MagicMock(),
+        sleep=clock.sleep,
+        kill=FakeKill(),
+        clock=clock.time,
+    )
     ag = AntigravityDriver(desktop)
     with pytest.raises(FailSafeException):
         ag.wait_completion(str(tmp_path), stable_seconds=10, timeout_seconds=60)

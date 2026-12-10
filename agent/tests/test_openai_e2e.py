@@ -1,4 +1,5 @@
 """Offline end-to-end test driving run_loop with OpenAIModelClient and DemoWorld."""
+
 from __future__ import annotations
 
 import json

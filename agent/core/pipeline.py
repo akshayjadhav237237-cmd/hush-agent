@@ -5,13 +5,14 @@ dashboard lets an operator reorder stages, disable them, tweak their instruction
 change the build-round limit. Safety rules (human escalation, kill switch) are *not*
 part of the pipeline and are always appended verbatim.
 """
+
 from __future__ import annotations
 
 import copy
 import json
 import os
 import re
-from typing import Any, Optional
+from typing import Any
 
 from core.constants import AGENT_DIR
 
@@ -23,9 +24,9 @@ MAX_TEXT: int = 4000
 MAX_ROUNDS_CAP: int = 10
 AGENTS: tuple[str, ...] = ("claude", "gemini", "antigravity", "graphify", "hush")
 
+
 def _stage(sid, title, agent, real, demo):
-    return {"id": sid, "title": title, "agent": agent, "enabled": True,
-            "instructions": real, "demo_instructions": demo}
+    return {"id": sid, "title": title, "agent": agent, "enabled": True, "instructions": real, "demo_instructions": demo}
 
 
 DEFAULT_PIPELINE: dict[str, Any] = {
@@ -33,60 +34,70 @@ DEFAULT_PIPELINE: dict[str, Any] = {
     "max_build_rounds": 3,
     "stages": [
         _stage(
-            "research_prompt", "Research brief", "claude",
-            "Send the saved bootstrap prompt to Claude: browser_send_artifact(app=\"claude\", "
-            "artifact_name=\"claude_bootstrap\"). Then browser_wait_done(app=\"claude\") and "
-            "browser_get_reply(app=\"claude\", artifact_name=\"research_prompt\"). The reply is the "
+            "research_prompt",
+            "Research brief",
+            "claude",
+            'Send the saved bootstrap prompt to Claude: browser_send_artifact(app="claude", '
+            'artifact_name="claude_bootstrap"). Then browser_wait_done(app="claude") and '
+            'browser_get_reply(app="claude", artifact_name="research_prompt"). The reply is the '
             "research prompt. If Claude replies NEEDS_HUMAN, the tool asks the human for you.",
             "open_url https://claude.ai/new. Paste the BOOTSTRAP prompt into Claude and "
             "press Enter. Wait until the reply finishes. Use the copy button on the reply, "
             "then read_clipboard. That text is the research_prompt. Call "
-            "save_artifact(\"research_prompt\") to persist it.",
+            'save_artifact("research_prompt") to persist it.',
         ),
         _stage(
-            "deep_research", "Deep research", "gemini",
-            "browser_select_mode(app=\"gemini\", mode=\"Deep Research\"), then "
-            "browser_send_artifact(app=\"gemini\", artifact_name=\"research_prompt\"). If Gemini shows a "
+            "deep_research",
+            "Deep research",
+            "gemini",
+            'browser_select_mode(app="gemini", mode="Deep Research"), then '
+            'browser_send_artifact(app="gemini", artifact_name="research_prompt"). If Gemini shows a '
             "research plan with a Start research button, take a screenshot and click it. Then "
-            "browser_wait_done(app=\"gemini\", timeout_seconds=1800) and "
-            "browser_get_reply(app=\"gemini\", artifact_name=\"research_report\"). If browser_get_reply "
+            'browser_wait_done(app="gemini", timeout_seconds=1800) and '
+            'browser_get_reply(app="gemini", artifact_name="research_report"). If browser_get_reply '
             "fails (Deep Research reports often render in a side panel), take a screenshot, click "
-            "the copy button, call read_clipboard, then save_artifact(\"research_report\").",
+            'the copy button, call read_clipboard, then save_artifact("research_report").',
             "Open Gemini Deep Research: open_url https://gemini.google.com/app (take a "
-            "screenshot to find it). Paste research_prompt via paste_artifact(\"research_prompt\"), "
+            'screenshot to find it). Paste research_prompt via paste_artifact("research_prompt"), '
             "submit, and confirm any start-research button. Poll with wait and screenshot "
             "until complete. Copy the reply with the copy button and read_clipboard, then "
-            "call save_artifact(\"research_report\").",
+            'call save_artifact("research_report").',
         ),
         _stage(
-            "build_spec", "Architecture & build prompt", "claude",
-            "browser_send_artifact(app=\"claude\", artifact_name=\"research_report\", preface=\"Using this "
+            "build_spec",
+            "Architecture & build prompt",
+            "claude",
+            'browser_send_artifact(app="claude", artifact_name="research_report", preface="Using this '
             "research, write build prompt 1 for the Antigravity coding agent: exact files, features and "
-            "acceptance criteria, no placeholder code.\"). Then browser_wait_done(app=\"claude\") and "
-            "browser_get_reply(app=\"claude\", artifact_name=\"build_prompt_1\").",
-            "Return to the Claude chat. Paste the report via paste_artifact(\"research_report\"), "
+            'acceptance criteria, no placeholder code."). Then browser_wait_done(app="claude") and '
+            'browser_get_reply(app="claude", artifact_name="build_prompt_1").',
+            'Return to the Claude chat. Paste the report via paste_artifact("research_report"), '
             "ask for build prompt 1 for Antigravity, wait until the reply finishes, copy the "
-            "reply, and call save_artifact(\"build_prompt_1\").",
+            'reply, and call save_artifact("build_prompt_1").',
         ),
         _stage(
-            "build", "Build in Antigravity", "antigravity",
+            "build",
+            "Build in Antigravity",
+            "antigravity",
             "Call antigravity_open_workspace once, then antigravity_send_artifact(artifact_name="
-            "\"build_prompt_1\") and antigravity_wait_done. Afterwards take a screenshot: if Antigravity "
+            '"build_prompt_1") and antigravity_wait_done. Afterwards take a screenshot: if Antigravity '
             "shows an approval dialog for edits inside the project, accept it; for anything else "
             "(sign-in, installs outside the project, deletions) call notify_human. Inspect results "
             "with run_cmd or screenshot.",
             "Open Antigravity with open_app. Paste the build prompt via "
-            "paste_artifact(\"build_prompt_1\"), submit, and wait until done. Inspect files "
+            'paste_artifact("build_prompt_1"), submit, and wait until done. Inspect files '
             "with run_cmd or screenshot if needed.",
         ),
         _stage(
-            "graph_review", "Code graph review & next round", "graphify",
+            "graph_review",
+            "Code graph review & next round",
+            "graphify",
             "Call graph_build the first time (graph_update later), then snapshot_project(round=N) "
-            "and browser_send_artifact(app=\"claude\", artifact_name=\"build_report_N\", preface=\"Antigravity "
+            'and browser_send_artifact(app="claude", artifact_name="build_report_N", preface="Antigravity '
             "finished round N. Below is the project state. If the idea is fully built, reply with exactly "
-            "DONE. Otherwise write build prompt N+1.\"). Then browser_wait_done(app=\"claude\") and "
-            "browser_get_reply(app=\"claude\", artifact_name=\"build_prompt_N+1\"). If the reply is DONE, "
-            "call finish. Otherwise antigravity_send_artifact(\"build_prompt_N+1\"), "
+            'DONE. Otherwise write build prompt N+1."). Then browser_wait_done(app="claude") and '
+            'browser_get_reply(app="claude", artifact_name="build_prompt_N+1"). If the reply is DONE, '
+            'call finish. Otherwise antigravity_send_artifact("build_prompt_N+1"), '
             "antigravity_wait_done, and repeat this stage.",
             "Build the code graph with Graphify: call graph_build the first time, "
             "graph_update after later rounds. Inspect with graph_report, graph_query, "
@@ -158,9 +169,7 @@ def _coerce_artifact_names(value: Any, sid: str, field: str) -> list[str]:
         names: list[str] = []
         for item in value:
             if not isinstance(item, str) or not item.strip():
-                raise PipelineError(
-                    f"Stage '{sid}' field '{field}' must contain non-empty artifact names."
-                )
+                raise PipelineError(f"Stage '{sid}' field '{field}' must contain non-empty artifact names.")
             names.append(item.strip())
         return names
     raise PipelineError(f"Stage '{sid}' field '{field}' must be a list of artifact names.")
@@ -198,13 +207,9 @@ def _extract_stage_artifacts(
         if not isinstance(artifacts_decl, dict):
             raise PipelineError(f"Stage '{sid}' field 'artifacts' must be an object.")
         for key in _READ_DECL_KEYS:
-            reads.extend(
-                _coerce_artifact_names(artifacts_decl.get(key), sid, f"artifacts.{key}")
-            )
+            reads.extend(_coerce_artifact_names(artifacts_decl.get(key), sid, f"artifacts.{key}"))
         for key in _WRITE_DECL_KEYS:
-            writes.extend(
-                _coerce_artifact_names(artifacts_decl.get(key), sid, f"artifacts.{key}")
-            )
+            writes.extend(_coerce_artifact_names(artifacts_decl.get(key), sid, f"artifacts.{key}"))
 
     return list(dict.fromkeys(reads)), list(dict.fromkeys(writes))
 
@@ -226,12 +231,8 @@ def _validate_stage_dependencies(
             if artifact in available:
                 continue
             all_producers = producers.get(artifact, [])
-            later_enabled = [
-                p for p_idx, p in all_producers if p_idx > idx and p["enabled"]
-            ]
-            disabled_producers = [
-                p for _p_idx, p in all_producers if not p["enabled"]
-            ]
+            later_enabled = [p for p_idx, p in all_producers if p_idx > idx and p["enabled"]]
+            disabled_producers = [p for _p_idx, p in all_producers if not p["enabled"]]
             if later_enabled:
                 target = later_enabled[0]
                 raise PipelineValidationError(
@@ -316,7 +317,7 @@ def validate_pipeline(data: Any) -> dict[str, Any]:
 def _load_pipeline_file(target: str) -> dict[str, Any]:
     """Read, parse, and validate a pipeline JSON file."""
     try:
-        with open(target, "r", encoding="utf-8") as f:
+        with open(target, encoding="utf-8") as f:
             raw = json.load(f)
     except OSError as exc:
         raise PipelineError(f"Cannot read pipeline file '{target}': {exc}") from exc
@@ -325,7 +326,7 @@ def _load_pipeline_file(target: str) -> dict[str, Any]:
     return validate_pipeline(raw)
 
 
-def load_pipeline(path: Optional[str] = None) -> dict[str, Any]:
+def load_pipeline(path: str | None = None) -> dict[str, Any]:
     """Load a pipeline from an explicit path, user override, tracked default, or built-in default."""
     if path is not None:
         return _load_pipeline_file(path)
@@ -336,7 +337,7 @@ def load_pipeline(path: Optional[str] = None) -> dict[str, Any]:
     return default_pipeline()
 
 
-def save_pipeline(data: Any, path: Optional[str] = None) -> dict[str, Any]:
+def save_pipeline(data: Any, path: str | None = None) -> dict[str, Any]:
     """Validate then atomically persist a pipeline. Returns the normalized pipeline."""
     clean = validate_pipeline(data)
     target = PIPELINE_PATH if path is None else path

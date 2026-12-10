@@ -30,7 +30,19 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r agent/requirements.txt
           pip install -r agent/requirements-dev.txt
-      - name: Run pytest
+      - name: Lint (ruff)
+        working-directory: agent
+        run: ruff check .
+      - name: Type check (mypy)
+        working-directory: agent
+        run: mypy core server
+      - name: Security scan (bandit, medium and above)
+        working-directory: agent
+        run: bandit -q -r core server -ll
+      - name: Dependency audit
+        working-directory: agent
+        run: pip-audit -r requirements.txt
+      - name: Run pytest with coverage
         working-directory: agent
         run: |
-          python -m pytest -q
+          python -m pytest -q --cov=core --cov=server --cov-report=term-missing --cov-fail-under=75

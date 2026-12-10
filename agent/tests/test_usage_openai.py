@@ -1,10 +1,10 @@
 """Unit tests for OpenAI model client usage tracking."""
+
 from __future__ import annotations
 
 from typing import Any
 from unittest.mock import MagicMock
 
-import pytest
 from google.genai import types
 
 from core.openai_client import OpenAIModelClient, extract_usage

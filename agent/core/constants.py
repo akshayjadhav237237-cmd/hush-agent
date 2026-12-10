@@ -1,6 +1,6 @@
 """Constants and configuration paths for the Hush agent."""
+
 import os
-from typing import Optional
 
 AGENT_DIR: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RUNS_DIR: str = os.path.join(AGENT_DIR, "runs")
@@ -26,7 +26,7 @@ KEEP_SCREENSHOTS: int = 2
 SHOT_WIDTH: int = 1280
 
 
-def get_configured_provider(explicit: Optional[str] = None) -> str:
+def get_configured_provider(explicit: str | None = None) -> str:
     """Resolve provider from explicit argument, HUSH_PROVIDER env var, or DEFAULT_PROVIDER."""
     if explicit is not None and explicit.strip():
         return explicit.strip().lower()
@@ -34,24 +34,14 @@ def get_configured_provider(explicit: Optional[str] = None) -> str:
     return env_prov or DEFAULT_PROVIDER
 
 
-def get_configured_model(
-    provider: Optional[str] = None, explicit: Optional[str] = None
-) -> str:
+def get_configured_model(provider: str | None = None, explicit: str | None = None) -> str:
     """Resolve active model from explicit argument or runtime env overrides."""
     if explicit is not None and explicit.strip():
         return explicit.strip()
     prov = get_configured_provider(provider)
     if prov == "openai":
-        return (
-            os.getenv("OPENAI_MODEL", "").strip()
-            or os.getenv("HUSH_MODEL", "").strip()
-            or OPENAI_MODEL
-        )
-    return (
-        os.getenv("GEMMA_MODEL", "").strip()
-        or os.getenv("HUSH_MODEL", "").strip()
-        or DEFAULT_MODEL
-    )
+        return os.getenv("OPENAI_MODEL", "").strip() or os.getenv("HUSH_MODEL", "").strip() or OPENAI_MODEL
+    return os.getenv("GEMMA_MODEL", "").strip() or os.getenv("HUSH_MODEL", "").strip() or DEFAULT_MODEL
 
 
 def get_fallback_model() -> str:

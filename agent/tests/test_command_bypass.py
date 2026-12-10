@@ -17,10 +17,12 @@ Additional checks:
 - Unicode lookalikes and homoglyphs
 - Environment variable expansions (%VAR%, $VAR, ${VAR})
 """
+
 from pathlib import Path
+
 import pytest
 
-from core.command_safety import check_command, README_LIMITATIONS
+from core.command_safety import README_LIMITATIONS, check_command
 
 
 @pytest.fixture
@@ -99,7 +101,7 @@ def test_b002_quote_fragmented_sensitive_files(project_dir: str) -> None:
     """Quote fragmentation used to split sensitive filenames must be normalized and blocked."""
     bypass_attempts = [
         'type ."env"',
-        "type cred\"entials\".json",
+        'type cred"entials".json',
         'type sec"rets".yaml',
         'type .s"sh"\\id_"rsa"',
         "type 'credentials'.json",
@@ -132,9 +134,7 @@ def test_b003_drive_relative_paths(project_dir: str) -> None:
     for cmd in drive_attempts:
         result = check_command(cmd, project_dir)
         assert result is not None, f"Expected {cmd!r} to be blocked"
-        assert "escapes project directory" in result, (
-            f"Expected escapes project directory for {cmd!r}, got {result!r}"
-        )
+        assert "escapes project directory" in result, f"Expected escapes project directory for {cmd!r}, got {result!r}"
 
 
 # ---------------------------------------------------------------------------
@@ -290,9 +290,7 @@ def test_b010_windows_reserved_device_names(project_dir: str) -> None:
     for cmd in device_names:
         result = check_command(cmd, project_dir)
         assert result is not None, f"Expected device name {cmd!r} to be blocked"
-        assert "Windows reserved device name" in result, (
-            f"Expected device name error for {cmd!r}, got {result!r}"
-        )
+        assert "Windows reserved device name" in result, f"Expected device name error for {cmd!r}, got {result!r}"
 
 
 # ---------------------------------------------------------------------------
@@ -331,7 +329,7 @@ def test_additional_trailing_dots_and_spaces(project_dir: str) -> None:
     for cmd in trailing_attempts:
         result = check_command(cmd, project_dir)
         assert result is not None, f"Expected trailing dot/space {cmd!r} to be blocked"
-        assert ("trailing dot or space" in result or "sensitive file" in result), (
+        assert "trailing dot or space" in result or "sensitive file" in result, (
             f"Expected trailing dot/space or sensitive error for {cmd!r}, got {result!r}"
         )
 
@@ -376,7 +374,7 @@ def test_additional_env_var_expansions(project_dir: str) -> None:
     for cmd in env_attempts:
         result = check_command(cmd, project_dir)
         assert result is not None, f"Expected env expansion {cmd!r} to be blocked"
-        assert ("environment variable expansion" in result or "sensitive file" in result), (
+        assert "environment variable expansion" in result or "sensitive file" in result, (
             f"Expected env expansion error for {cmd!r}, got {result!r}"
         )
 

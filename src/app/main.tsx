@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import './app.css';
 import { ControlApp } from './ControlApp';
+import { ErrorBoundary } from './ErrorBoundary';
 import { installMock } from './mock';
 
 /**
@@ -23,7 +24,9 @@ async function boot(): Promise<void> {
   }
   ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
-      <ControlApp />
+      <ErrorBoundary>
+        <ControlApp />
+      </ErrorBoundary>
     </React.StrictMode>
   );
 }

@@ -1,4 +1,5 @@
 """Tamper-evident audit logging with secret redaction and hash chaining."""
+
 from __future__ import annotations
 
 import datetime
@@ -8,7 +9,8 @@ import os
 import re
 import secrets
 import time
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any
 
 INITIAL_PREV_HASH: str = "0" * 64
 GENESIS_HASH: str = INITIAL_PREV_HASH
@@ -20,7 +22,7 @@ def generate_genesis_seed() -> str:
     return secrets.token_hex(32)
 
 
-def compute_genesis_hash(session_seed: Optional[str] = None) -> str:
+def compute_genesis_hash(session_seed: str | None = None) -> str:
     """Return deterministic genesis digest: session-seeded digest if provided, else '0' * 64 (I-013)."""
     if not session_seed:
         return INITIAL_PREV_HASH
@@ -32,6 +34,7 @@ def _seed_path_for(audit_path: str) -> str:
     if os.path.basename(audit_path) == "audit.jsonl":
         return os.path.join(os.path.dirname(audit_path), "audit.seed")
     return f"{audit_path}.seed"
+
 
 SECRET_PATTERNS: list[str] = [
     r"(?<![A-Za-z0-9])Bearer[ \t]+[A-Za-z0-9_.\-~+/=]+",
@@ -46,40 +49,46 @@ SECRET_PATTERNS: list[str] = [
     r"(?<![A-Za-z0-9])github_pat_[A-Za-z0-9_-]{20,}",
 ]
 
-EVENTS: frozenset[str] = frozenset({
-    "run_start",
-    "model_text",
-    "tool_call",
-    "tool_result",
-    "screenshot",
-    "gate",
-    "limit",
-    "switch",
-    "checkpoint",
-    "retry",
-    "kill",
-    "failsafe_abort",
-    "resumed",
-    "finish",
-    "max_steps",
-    "kill_switch_unavailable",
-})
+EVENTS: frozenset[str] = frozenset(
+    {
+        "run_start",
+        "model_text",
+        "tool_call",
+        "tool_result",
+        "screenshot",
+        "gate",
+        "limit",
+        "switch",
+        "checkpoint",
+        "retry",
+        "kill",
+        "failsafe_abort",
+        "resumed",
+        "finish",
+        "max_steps",
+        "kill_switch_unavailable",
+    }
+)
 
-SUPPRESSED_TOOLS: frozenset[str] = frozenset({
-    "paste_text",
-    "read_clipboard",
-    "paste_artifact",
-    "browser_send_prompt",
-    "browser_get_reply",
-})
+SUPPRESSED_TOOLS: frozenset[str] = frozenset(
+    {
+        "paste_text",
+        "read_clipboard",
+        "paste_artifact",
+        "browser_send_prompt",
+        "browser_get_reply",
+    }
+)
 
-TOOL_IDENTIFIER_KEYS: frozenset[str] = frozenset({
-    "tool",
-    "tool_name",
-    "name",
-    "action",
-    "function",
-})
+TOOL_IDENTIFIER_KEYS: frozenset[str] = frozenset(
+    {
+        "tool",
+        "tool_name",
+        "name",
+        "action",
+        "function",
+    }
+)
 
 
 def redact(text: str, limit: int = DEFAULT_REDACT_LIMIT) -> str:
@@ -128,9 +137,7 @@ def _is_suppressed_tool(name: Any) -> bool:
     return isinstance(name, str) and name in SUPPRESSED_TOOLS
 
 
-def _sanitize_fields(
-    event: str, fields: dict[str, Any], log_text: bool
-) -> dict[str, Any]:
+def _sanitize_fields(event: str, fields: dict[str, Any], log_text: bool) -> dict[str, Any]:
     """Sanitize fields according to log_text setting and redaction rules."""
     sanitized: dict[str, Any] = {}
 
@@ -172,7 +179,7 @@ class AuditLog:
         mode: str,
         log_text: bool = False,
         clock: Callable[[], float] = time.time,
-        genesis_seed: Optional[str] = None,
+        genesis_seed: str | None = None,
     ) -> None:
         """Initialize or resume an audit log chain with deterministic genesis digest (I-013)."""
         self.run_dir = run_dir
@@ -189,7 +196,7 @@ class AuditLog:
         effective_seed = genesis_seed
         if not effective_seed and os.path.exists(self.path) and os.path.isfile(self.seed_path):
             try:
-                with open(self.seed_path, "r", encoding="utf-8") as sf:
+                with open(self.seed_path, encoding="utf-8") as sf:
                     effective_seed = sf.read().strip() or None
             except OSError:
                 effective_seed = None
@@ -203,7 +210,7 @@ class AuditLog:
                 sf.flush()
 
         if os.path.exists(self.path):
-            with open(self.path, "r", encoding="utf-8") as f:
+            with open(self.path, encoding="utf-8") as f:
                 for raw_line in f:
                     line = raw_line.rstrip("\r\n")
                     if not line:
@@ -216,9 +223,7 @@ class AuditLog:
                             self.seq += 1
                     except Exception:
                         self.seq += 1
-                    self.prev_hash = hashlib.sha256(
-                        line.encode("utf-8")
-                    ).hexdigest()
+                    self.prev_hash = hashlib.sha256(line.encode("utf-8")).hexdigest()
 
     def log(self, event: str, **fields: Any) -> dict[str, Any]:
         """Record an audit event, update the hash chain, and flush to disk."""
@@ -250,8 +255,8 @@ class AuditLog:
 
 def verify_chain(
     path: str,
-    genesis_seed: Optional[str] = None,
-    initial_prev: Optional[str] = None,
+    genesis_seed: str | None = None,
+    initial_prev: str | None = None,
 ) -> tuple[bool, int, str | None]:
     """Verify sequence ordering, valid JSON, and cryptographic hash chain (I-013)."""
     if not os.path.exists(path):
@@ -266,7 +271,7 @@ def verify_chain(
         seed_file = _seed_path_for(path)
         if os.path.isfile(seed_file):
             try:
-                with open(seed_file, "r", encoding="utf-8") as sf:
+                with open(seed_file, encoding="utf-8") as sf:
                     loaded_seed = sf.read().strip()
             except OSError:
                 loaded_seed = ""
@@ -275,7 +280,7 @@ def verify_chain(
             expected_prev = GENESIS_HASH
     count = 0
 
-    with open(path, "r", encoding="utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         for line_num, raw_line in enumerate(f, start=1):
             line = raw_line.rstrip("\r\n")
             if not line:

@@ -1,4 +1,5 @@
 """Mocked unit tests for core/desktop_session.py (no real Win32 calls)."""
+
 from __future__ import annotations
 
 import ctypes
@@ -46,9 +47,7 @@ def _make_fake_ctypes(
                 raise OSError("desktop lookup failed")
             return desktop_handle
 
-        def GetUserObjectInformationW(
-            self, _hdesk: int, info_idx: int, buf: Any, _size: int, needed_ptr: Any
-        ) -> int:
+        def GetUserObjectInformationW(self, _hdesk: int, info_idx: int, buf: Any, _size: int, needed_ptr: Any) -> int:
             assert info_idx == UOI_NAME
             if raise_on == "GetUserObjectInformationW":
                 raise OSError("uoi failed")
@@ -70,9 +69,7 @@ def _make_fake_ctypes(
 
 def test_default_console_and_rdp_desktops_are_interactive() -> None:
     fake_ct = _make_fake_ctypes(desktop_name="Default", session_id=1, active_console_id=1)
-    info = get_desktop_session(
-        ctypes_module=fake_ct, platform="win32", env={"SESSIONNAME": "Console"}
-    )
+    info = get_desktop_session(ctypes_module=fake_ct, platform="win32", env={"SESSIONNAME": "Console"})
     assert info.interactive is True
     assert info.desktop_name == "Default"
     assert info.session_id == 1
@@ -81,21 +78,12 @@ def test_default_console_and_rdp_desktops_are_interactive() -> None:
 
     # Case-insensitive "default" and active RDP session also qualify.
     fake_rdp = _make_fake_ctypes(desktop_name="default", session_id=2, active_console_id=1)
-    assert (
-        is_interactive_desktop(
-            ctypes_module=fake_rdp, platform="win32", env={"SESSIONNAME": "RDP-Tcp#0"}
-        )
-        is True
-    )
+    assert is_interactive_desktop(ctypes_module=fake_rdp, platform="win32", env={"SESSIONNAME": "RDP-Tcp#0"}) is True
 
 
 def test_isolated_sandbox_and_disconnected_sessions_not_interactive() -> None:
-    fake_exebox = _make_fake_ctypes(
-        desktop_name="exebox-QAEJ1234", session_id=3, active_console_id=3
-    )
-    info = get_desktop_session(
-        ctypes_module=fake_exebox, platform="win32", env={"SESSIONNAME": "Console"}
-    )
+    fake_exebox = _make_fake_ctypes(desktop_name="exebox-QAEJ1234", session_id=3, active_console_id=3)
+    info = get_desktop_session(ctypes_module=fake_exebox, platform="win32", env={"SESSIONNAME": "Console"})
     assert info.interactive is False
     assert info.desktop_name == "exebox-QAEJ1234"
     assert info.session_id == 3
@@ -106,17 +94,9 @@ def test_isolated_sandbox_and_disconnected_sessions_not_interactive() -> None:
     # Services or detached console session must also return False even on Default desktop.
     fake_default = _make_fake_ctypes(desktop_name="Default", session_id=3, active_console_id=1)
     assert (
-        is_interactive_desktop(
-            ctypes_module=fake_default, platform="win32", env={"SESSIONNAME": "Services"}
-        )
-        is False
+        is_interactive_desktop(ctypes_module=fake_default, platform="win32", env={"SESSIONNAME": "Services"}) is False
     )
-    assert (
-        is_interactive_desktop(
-            ctypes_module=fake_default, platform="win32", env={"SESSIONNAME": "Console"}
-        )
-        is False
-    )
+    assert is_interactive_desktop(ctypes_module=fake_default, platform="win32", env={"SESSIONNAME": "Console"}) is False
 
 
 def test_api_failure_never_raises_and_returns_unknown_not_interactive() -> None:
@@ -127,9 +107,7 @@ def test_api_failure_never_raises_and_returns_unknown_not_interactive() -> None:
         "GetUserObjectInformationW",
     ):
         fake_ct = _make_fake_ctypes(raise_on=err_point)
-        info = get_desktop_session(
-            ctypes_module=fake_ct, platform="win32", env={"SESSIONNAME": "Console"}
-        )
+        info = get_desktop_session(ctypes_module=fake_ct, platform="win32", env={"SESSIONNAME": "Console"})
         assert info.interactive is False
         assert info.desktop_name == "unknown" if err_point != "ProcessIdToSessionId" else info.session_id is None
 

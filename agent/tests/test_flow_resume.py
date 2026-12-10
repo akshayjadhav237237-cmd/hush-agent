@@ -1,15 +1,15 @@
 """Integration test flow for checkpoint saving, resume from artifacts, and state restoration."""
+
 from __future__ import annotations
 
 import io
-import json
 import os
 from typing import Any
 from unittest.mock import MagicMock, patch
 
-from PIL import Image
 import pytest
 from google.genai import types
+from PIL import Image
 
 from core.artifacts import save_artifact
 from core.checkpoint import RunState, load_checkpoint, save_checkpoint
@@ -87,15 +87,24 @@ def test_checkpoint_exists_after_every_step(tmp_path: Any) -> None:
     registry = {"echo": lambda text: f"echo: {text}"}
 
     turns = [
-        types.Content(role="model", parts=[
-            types.Part.from_function_call(name="echo", args={"text": "round 1"}),
-        ]),
-        types.Content(role="model", parts=[
-            types.Part.from_function_call(name="echo", args={"text": "round 2"}),
-        ]),
-        types.Content(role="model", parts=[
-            types.Part.from_function_call(name="finish", args={"summary": "all done"}),
-        ]),
+        types.Content(
+            role="model",
+            parts=[
+                types.Part.from_function_call(name="echo", args={"text": "round 1"}),
+            ],
+        ),
+        types.Content(
+            role="model",
+            parts=[
+                types.Part.from_function_call(name="echo", args={"text": "round 2"}),
+            ],
+        ),
+        types.Content(
+            role="model",
+            parts=[
+                types.Part.from_function_call(name="finish", args={"summary": "all done"}),
+            ],
+        ),
     ]
     model = ScriptedModel(turns)
 
@@ -146,7 +155,6 @@ def test_resume_from_artifacts_does_not_redo_finished_stages(tmp_path: Any, monk
         assert code == EXIT_OK
         mock_loop.assert_called_once()
 
-        passed_ctx = mock_loop.call_args[0][0]
         first_msg = mock_loop.call_args[0][4]
         start_step = mock_loop.call_args[1].get("start_step") or mock_loop.call_args[0][5]
 

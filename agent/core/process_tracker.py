@@ -10,6 +10,7 @@ those processes (and their child process trees) are terminated cleanly on:
 
 Never scans for or terminates untracked processes (e.g. user's personal Chrome).
 """
+
 from __future__ import annotations
 
 import atexit
@@ -22,8 +23,9 @@ import sys
 import threading
 import time
 import weakref
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
-from typing import Any, Callable, Iterable, Optional, Sequence, Union
+from typing import Any, Literal
 
 ProcessTableFn = Callable[[], Iterable[tuple[int, int]]]
 PidActionFn = Callable[[int], None]
@@ -37,7 +39,7 @@ _ERROR_ACCESS_DENIED = 5
 _ERROR_INVALID_PARAMETER = 87
 
 
-def is_failsafe_exception(exc: Optional[BaseException]) -> bool:
+def is_failsafe_exception(exc: BaseException | None) -> bool:
     """Return True if *exc* is a pyautogui FailSafeException."""
     if exc is None:
         return False
@@ -49,7 +51,7 @@ def is_failsafe_exception(exc: Optional[BaseException]) -> bool:
         return type(exc).__name__ == "FailSafeException"
 
 
-def _extract_pid(target: Union[int, Any]) -> Optional[int]:
+def _extract_pid(target: int | Any) -> int | None:
     """Extract a positive integer PID from an int or Popen-like object."""
     if isinstance(target, bool):
         return None
@@ -140,7 +142,7 @@ def _posix_list_processes() -> list[tuple[int, int]]:
                 if not name.isdigit():
                     continue
                 try:
-                    with open(f"/proc/{name}/stat", "r", encoding="utf-8", errors="replace") as f:
+                    with open(f"/proc/{name}/stat", encoding="utf-8", errors="replace") as f:
                         stat_line = f.read()
                     rparen = stat_line.rfind(")")
                     if rparen == -1:
@@ -262,7 +264,7 @@ def _collect_tree_bottom_up(
 @dataclass
 class _TrackedEntry:
     pid: int
-    proc: Optional[Any] = None
+    proc: Any | None = None
     label: str = ""
     own_pgroup: bool = False
 
@@ -279,20 +281,20 @@ class ProcessTracker:
     def __init__(
         self,
         *,
-        kill: Optional[Any] = None,
-        audit: Optional[Any] = None,
+        kill: Any | None = None,
+        audit: Any | None = None,
         grace_seconds: float = 2.0,
         poll_interval: float = 0.05,
-        list_processes: Optional[ProcessTableFn] = None,
-        terminate_pid: Optional[PidActionFn] = None,
-        kill_pid: Optional[PidActionFn] = None,
-        is_alive: Optional[PidAliveFn] = None,
+        list_processes: ProcessTableFn | None = None,
+        terminate_pid: PidActionFn | None = None,
+        kill_pid: PidActionFn | None = None,
+        is_alive: PidAliveFn | None = None,
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
-        popen_fn: Optional[Callable[..., Any]] = None,
+        popen_fn: Callable[..., Any] | None = None,
         register_atexit: bool = True,
-        atexit_register: Optional[Callable[..., Any]] = None,
-        atexit_unregister: Optional[Callable[..., Any]] = None,
+        atexit_register: Callable[..., Any] | None = None,
+        atexit_unregister: Callable[..., Any] | None = None,
     ) -> None:
         self._lock = threading.RLock()
         self._tracked: dict[int, _TrackedEntry] = {}
@@ -308,12 +310,8 @@ class ProcessTracker:
         self._custom_kill = kill_pid is not None
         self._custom_alive = is_alive is not None
 
-        self._list_processes: ProcessTableFn = (
-            list_processes if list_processes is not None else _default_list_processes
-        )
-        self._terminate_pid: PidActionFn = (
-            terminate_pid if terminate_pid is not None else _default_terminate_pid
-        )
+        self._list_processes: ProcessTableFn = list_processes if list_processes is not None else _default_list_processes
+        self._terminate_pid: PidActionFn = terminate_pid if terminate_pid is not None else _default_terminate_pid
         if kill_pid is not None:
             self._kill_pid: PidActionFn = kill_pid
         elif terminate_pid is not None:
@@ -322,17 +320,15 @@ class ProcessTracker:
         else:
             self._kill_pid = _default_kill_pid
 
-        self._is_alive_fn: Optional[PidAliveFn] = is_alive
+        self._is_alive_fn: PidAliveFn | None = is_alive
         self._popen_fn = popen_fn
         self._register_atexit_enabled = register_atexit
         self._atexit_register = atexit_register if atexit_register is not None else atexit.register
-        self._atexit_unregister = (
-            atexit_unregister if atexit_unregister is not None else atexit.unregister
-        )
-        self._atexit_cb: Optional[Callable[[], None]] = None
+        self._atexit_unregister = atexit_unregister if atexit_unregister is not None else atexit.unregister
+        self._atexit_cb: Callable[[], None] | None = None
         self._attached_kill_ids: set[int] = set()
 
-        self.last_cleanup_reason: Optional[str] = None
+        self.last_cleanup_reason: str | None = None
         self.cleanup_history: list[dict[str, Any]] = []
 
         if kill is not None:
@@ -390,11 +386,11 @@ class ProcessTracker:
 
     def track(
         self,
-        target: Union[int, Any],
+        target: int | Any,
         *,
         label: str = "",
         own_pgroup: bool = False,
-    ) -> Optional[int]:
+    ) -> int | None:
         """Register a PID or Popen-like object for managed lifecycle cleanup."""
         pid = _extract_pid(target)
         if pid is None or pid == os.getpid():
@@ -412,7 +408,7 @@ class ProcessTracker:
             self.cleanup(reason="kill_switch")
         return pid
 
-    def untrack(self, target: Union[int, Any]) -> bool:
+    def untrack(self, target: int | Any) -> bool:
         """Remove a PID or Popen-like object from tracking. Returns True if present."""
         pid = _extract_pid(target)
         if pid is None:
@@ -457,8 +453,8 @@ class ProcessTracker:
     def _is_pid_alive(
         self,
         pid: int,
-        entry: Optional[_TrackedEntry] = None,
-        known_live_pids: Optional[set[int]] = None,
+        entry: _TrackedEntry | None = None,
+        known_live_pids: set[int] | None = None,
     ) -> bool:
         if pid <= 0 or pid == os.getpid():
             return False
@@ -484,7 +480,7 @@ class ProcessTracker:
     def _signal_one(
         self,
         pid: int,
-        entry: Optional[_TrackedEntry],
+        entry: _TrackedEntry | None,
         *,
         force: bool,
     ) -> None:
@@ -510,7 +506,7 @@ class ProcessTracker:
         except Exception:
             return
 
-    def _reap_proc(self, entry: Optional[_TrackedEntry]) -> None:
+    def _reap_proc(self, entry: _TrackedEntry | None) -> None:
         if entry is None or entry.proc is None:
             return
         wait_fn = getattr(entry.proc, "wait", None)
@@ -582,9 +578,7 @@ class ProcessTracker:
                         break
                     self._sleep(self.poll_interval)
             elif still_alive:
-                still_alive = [
-                    pid for pid in still_alive if self._is_pid_alive(pid, entries.get(pid))
-                ]
+                still_alive = [pid for pid in still_alive if self._is_pid_alive(pid, entries.get(pid))]
 
             for pid in still_alive:
                 entry = entries.get(pid)
@@ -622,10 +616,10 @@ class ProcessTracker:
 
     def __exit__(
         self,
-        exc_type: Optional[type[BaseException]],
-        exc_val: Optional[BaseException],
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
         exc_tb: Any,
-    ) -> bool:
+    ) -> Literal[False]:
         if exc_val is not None:
             reason = "failsafe" if is_failsafe_exception(exc_val) else "exception"
         elif self.kill is not None and getattr(self.kill, "is_set", lambda: False)():

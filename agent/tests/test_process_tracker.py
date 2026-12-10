@@ -1,4 +1,5 @@
 """Unit tests for ProcessTracker using a completely fake process table."""
+
 from __future__ import annotations
 
 import os
@@ -138,11 +139,11 @@ def _make_tracker(
 def test_normal_exit_terminates_tracked_tree_and_spares_untracked_chrome() -> None:
     table = FakeProcessTable(
         [
-            FakeProcRecord(pid=100, ppid=1, name="chrome.exe"),      # tracked Hush Chrome
-            FakeProcRecord(pid=101, ppid=100, name="chrome.exe"),    # child renderer
-            FakeProcRecord(pid=102, ppid=101, name="chrome.exe"),    # grandchild GPU/utility
-            FakeProcRecord(pid=200, ppid=1, name="chrome.exe"),      # user's personal Chrome!
-            FakeProcRecord(pid=201, ppid=200, name="chrome.exe"),    # personal Chrome child
+            FakeProcRecord(pid=100, ppid=1, name="chrome.exe"),  # tracked Hush Chrome
+            FakeProcRecord(pid=101, ppid=100, name="chrome.exe"),  # child renderer
+            FakeProcRecord(pid=102, ppid=101, name="chrome.exe"),  # grandchild GPU/utility
+            FakeProcRecord(pid=200, ppid=1, name="chrome.exe"),  # user's personal Chrome!
+            FakeProcRecord(pid=201, ppid=200, name="chrome.exe"),  # personal Chrome child
         ]
     )
     atexit_cbs: list[Any] = []
@@ -485,7 +486,7 @@ def test_browser_driver_context_manager_normal_exit_spares_unrelated_chrome(
 ) -> None:
     table = FakeProcessTable(
         [
-            FakeProcRecord(pid=9000, ppid=1, name="chrome.exe"),    # user's unrelated Chrome
+            FakeProcRecord(pid=9000, ppid=1, name="chrome.exe"),  # user's unrelated Chrome
             FakeProcRecord(pid=9001, ppid=9000, name="chrome.exe"),
         ]
     )
@@ -563,9 +564,7 @@ def test_browser_driver_close_never_swallows_failsafe_from_playwright(
     assert table.is_alive(9200)
 
 
-def test_browser_driver_killswitch_and_atexit_cleanup(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Any
-) -> None:
+def test_browser_driver_killswitch_and_atexit_cleanup(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
     table = FakeProcessTable([FakeProcRecord(pid=9300, ppid=1)])
     _patch_fake_chrome_and_playwright(monkeypatch, table, [2400, 2500])
 
@@ -592,14 +591,10 @@ def test_browser_driver_killswitch_and_atexit_cleanup(
     assert table.is_alive(9300)
 
 
-def test_ensure_browser_relaunches_when_stale_or_disconnected(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Any
-) -> None:
+def test_ensure_browser_relaunches_when_stale_or_disconnected(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
     table = FakeProcessTable([FakeProcRecord(pid=9400, ppid=1)])
     connected = [True]
-    state = _patch_fake_chrome_and_playwright(
-        monkeypatch, table, [2600, 2700, 2800], connected_flag=connected
-    )
+    state = _patch_fake_chrome_and_playwright(monkeypatch, table, [2600, 2700, 2800], connected_flag=connected)
     driver = _make_driver(table, tmp_path)
 
     with driver:
@@ -716,6 +711,7 @@ def test_antigravity_open_workspace_tracks_and_close_cleans_only_tracked_subtree
     """AntigravityDriver.open_workspace tracks spawned PIDs; close() cleans only that subtree."""
     import subprocess
     from unittest.mock import MagicMock
+
     from core import antigravity_driver as ag_mod
 
     unrelated_pid = 9600
@@ -760,6 +756,7 @@ def test_selftest_check_antigravity_calls_close_on_midway_failure(
 ) -> None:
     """selftest.check_antigravity() calls ag.close() in finally even when submit_prompt fails midway."""
     from unittest.mock import MagicMock
+
     from core import antigravity_driver as ag_mod
     from core import selftest
 

@@ -1,24 +1,26 @@
 """Loop breaker and static screen detection."""
+
 from __future__ import annotations
 
-from collections import deque
 import io
-from typing import Optional
+from collections import deque
 
 DEFAULT_SAME_THRESHOLD: int = 3
 DEFAULT_WAIT_THRESHOLD: int = 15
 DEFAULT_MAX_DISTANCE: int = 4
 
-ACT_ACTIONS: frozenset[str] = frozenset({
-    "click",
-    "press_keys",
-    "paste_text",
-    "paste_artifact",
-    "open_app",
-    "open_url",
-    "focus_window",
-    "scroll",
-})
+ACT_ACTIONS: frozenset[str] = frozenset(
+    {
+        "click",
+        "press_keys",
+        "paste_text",
+        "paste_artifact",
+        "open_app",
+        "open_url",
+        "focus_window",
+        "scroll",
+    }
+)
 
 
 def action_kind(tool_name: str) -> str:
@@ -40,14 +42,15 @@ def dhash(png_bytes: bytes) -> int:
     from PIL import Image
 
     image = Image.open(io.BytesIO(png_bytes)).convert("L")
-    resample = getattr(Image.Resampling, "LANCZOS", Image.LANCZOS) if hasattr(Image, "Resampling") else Image.LANCZOS
-    resized = image.resize((9, 8), resample=resample)
-    pixels = resized.load()
+    resized = image.resize((9, 8), resample=Image.Resampling.LANCZOS)
+    flatten = getattr(resized, "get_flattened_data", None) or resized.getdata  # getdata is deprecated
+    pixels = list(flatten())  # 9 columns x 8 rows, row-major
 
     hash_val = 0
     for y in range(8):
         for x in range(8):
-            hash_val = (hash_val << 1) | (1 if pixels[x, y] > pixels[x + 1, y] else 0)
+            left, right = pixels[y * 9 + x], pixels[y * 9 + x + 1]
+            hash_val = (hash_val << 1) | (1 if left > right else 0)
     return hash_val
 
 
@@ -63,7 +66,7 @@ class LoopBreaker:
         self.same_threshold: int = same_threshold
         self.wait_threshold: int = wait_threshold
         self.max_distance: int = max_distance
-        self.last_hash: Optional[int] = None
+        self.last_hash: int | None = None
         self.same_count: int = 0
         self.wait_count: int = 0
         self.cycle_count: int = 0
@@ -77,7 +80,7 @@ class LoopBreaker:
         self.last_hash = None
         self.history.clear()
 
-    def observe(self, image_hash: int, last_action_kind: str) -> Optional[str]:
+    def observe(self, image_hash: int, last_action_kind: str) -> str | None:
         """Observe screen hash and return reason string if static threshold or cycle met."""
         if self.last_hash is None:
             self.last_hash = image_hash
@@ -101,7 +104,9 @@ class LoopBreaker:
             if last_action_kind == "act":
                 self.cycle_count += 1
                 if self.cycle_count >= self.same_threshold:
-                    return f"Alternating screen cycle detected across {self.cycle_count} consecutive interactive actions."
+                    return (
+                        f"Alternating screen cycle detected across {self.cycle_count} consecutive interactive actions."
+                    )
             self.same_count = 0
             self.wait_count = 0
             return None

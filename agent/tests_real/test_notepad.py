@@ -1,11 +1,11 @@
 """Real desktop test: Notepad open, paste text, read back, and close cleanly."""
-import os
+
 import subprocess
 import time
+
 import psutil
 import pyautogui
 import pyperclip
-import pytest
 
 from core.desktop_tools import DesktopTools
 from tests_real.real_test_helper import pre_gui_warning, record_result, sha256_text
@@ -18,17 +18,17 @@ def test_real_desktop_notepad_interaction() -> None:
     desktop = DesktopTools()
 
     # Launch Notepad
-    proc = subprocess.Popen(["notepad.exe"])
+    subprocess.Popen(["notepad.exe"])
     time.sleep(2.0)
 
     # Find running Notepad process PID
     notepad_pids = [
-        p.pid for p in psutil.process_iter(["name", "pid"])
-        if p.info["name"] and "notepad" in p.info["name"].lower()
+        p.pid for p in psutil.process_iter(["name", "pid"]) if p.info["name"] and "notepad" in p.info["name"].lower()
     ]
 
     try:
         import ctypes
+
         import pygetwindow as gw
 
         wins = gw.getWindowsWithTitle("Notepad")
@@ -37,6 +37,7 @@ def test_real_desktop_notepad_interaction() -> None:
         rich_hwnd = None
 
         if hwnd:
+
             def enum_child_proc(h: int, lp: int) -> bool:
                 nonlocal rich_hwnd
                 cls = ctypes.create_unicode_buffer(256)
@@ -91,11 +92,10 @@ def test_real_desktop_notepad_interaction() -> None:
             window_text = buf.value
 
         assert (test_content in copied) or (test_content in window_text), (
-            f"Expected '{test_content}' in copied buffer or window text. "
-            f"Copied: '{copied}', Window: '{window_text}'"
+            f"Expected '{test_content}' in copied buffer or window text. Copied: '{copied}', Window: '{window_text}'"
         )
 
-        detail = f"Notepad opened, text pasted and verified via buffer on real Windows desktop."
+        detail = "Notepad opened, text pasted and verified via buffer on real Windows desktop."
         record_result(
             feature_id="desktop-notepad-paste-verify",
             status="PASS",

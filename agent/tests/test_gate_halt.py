@@ -1,4 +1,5 @@
 """Mocked unit tests verifying every ask_human() caller halts cleanly on DENIED/ABORTED."""
+
 from __future__ import annotations
 
 import os
@@ -12,7 +13,7 @@ from core.antigravity_driver import AntigravityDriver
 from core.artifacts import save_artifact
 from core.browser_driver import BrowserDriver
 from core.checkpoint import RunState
-from core.constants import EXIT_HUMAN_TIMEOUT, EXIT_KILL, EXIT_OK
+from core.constants import EXIT_HUMAN_TIMEOUT, EXIT_KILL
 from core.desktop_tools import request_escalation_approval
 from core.graph_tools import GraphTools
 from core.loop import run_loop
@@ -75,6 +76,7 @@ def _make_ctx(tmp_path: Any, name: str, ask_return: str) -> RunContext:
 
 def _fake_desktop() -> MagicMock:
     import io
+
     from PIL import Image
 
     buf = io.BytesIO()
@@ -101,13 +103,17 @@ def test_pass_through_and_wait_callers_halt_run_without_leaking_to_llm(
     """Every non-approval ask_human caller stops run cleanly with non-zero/EXIT_KILL and hides reply from LLM."""
     second_turn_reached = False
 
-    def _run_tool_in_loop(ctx: RunContext, tool_name: str, args: dict[str, Any], extra_reg: dict[str, Any] | None = None) -> tuple[int, list[Any]]:
+    def _run_tool_in_loop(
+        ctx: RunContext, tool_name: str, args: dict[str, Any], extra_reg: dict[str, Any] | None = None
+    ) -> tuple[int, list[Any]]:
         nonlocal second_turn_reached
         second_turn_reached = False
         seen_contents: list[Any] = []
         calls = [
             types.Content(role="model", parts=[types.Part.from_function_call(name=tool_name, args=args)]),
-            types.Content(role="model", parts=[types.Part.from_function_call(name="finish", args={"summary": "should not reach"})]),
+            types.Content(
+                role="model", parts=[types.Part.from_function_call(name="finish", args={"summary": "should not reach"})]
+            ),
         ]
 
         class _Model:
@@ -116,8 +122,6 @@ def test_pass_through_and_wait_callers_halt_run_without_leaking_to_llm(
 
             def generate(self, contents: list[Any]) -> Any:
                 seen_contents.append(list(contents))
-                if self.idx >= 1:
-                    second_turn_reached = True
                 resp = calls[self.idx]
                 self.idx += 1
                 return resp
@@ -160,9 +164,7 @@ def test_pass_through_and_wait_callers_halt_run_without_leaking_to_llm(
         save_artifact(rdir, name, "NEEDS_HUMAN: choose backend"),
     )
     ctx3.browser = fake_br
-    code3, _ = _run_tool_in_loop(
-        ctx3, "browser_get_reply", {"app": "claude", "artifact_name": "research_prompt"}
-    )
+    code3, _ = _run_tool_in_loop(ctx3, "browser_get_reply", {"app": "claude", "artifact_name": "research_prompt"})
     assert code3 == expected_code
 
     # 4. Pass-through: graph_update 2-round stall
@@ -172,6 +174,7 @@ def test_pass_through_and_wait_callers_halt_run_without_leaking_to_llm(
     with open(report_path, "w", encoding="utf-8") as f:
         f.write("report")
     import hashlib
+
     h = hashlib.sha256(b"report").hexdigest()
     ctx4.state.graph_last_hash = h
     ctx4.state.graph_stalls = 1
@@ -320,8 +323,8 @@ def test_cli_closes_drivers_and_returns_nonzero_when_ask_human_denies_or_aborts(
             def push(self, _msg: str) -> bool:
                 return True
 
-            def ask_human(self, _msg: str) -> str:
-                return ask_reply
+            def ask_human(self, _msg: str, reply: str = ask_reply) -> str:
+                return reply
 
         class _NotifyModel:
             def generate(self, _contents: list[Any]) -> Any:
@@ -330,10 +333,12 @@ def test_cli_closes_drivers_and_returns_nonzero_when_ask_human_denies_or_aborts(
                     parts=[types.Part.from_function_call(name="notify_human", args={"message": "help"})],
                 )
 
-        with patch("core.dpi.make_dpi_aware", return_value="ok"), \
-             patch("core.notify.Notifier", _Notifier), \
-             patch("core.browser_driver.BrowserDriver", return_value=mock_browser), \
-             patch("core.antigravity_driver.AntigravityDriver", return_value=mock_ag):
+        with (
+            patch("core.dpi.make_dpi_aware", return_value="ok"),
+            patch("core.notify.Notifier", _Notifier),
+            patch("core.browser_driver.BrowserDriver", return_value=mock_browser),
+            patch("core.antigravity_driver.AntigravityDriver", return_value=mock_ag),
+        ):
             rc = main(
                 ["Build app"],
                 model_factory=lambda **kw: _NotifyModel(),

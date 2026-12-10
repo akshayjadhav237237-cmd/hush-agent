@@ -1,4 +1,5 @@
 """Unit tests for Hush CLI parser and entrypoint."""
+
 from __future__ import annotations
 
 import os
@@ -75,18 +76,20 @@ def test_parse_args_resume_flag() -> None:
 
 
 def test_parse_args_all_flags() -> None:
-    args = parse_args([
-        "portfolio",
-        "--demo",
-        "--demo-limit",
-        "--demo-answer",
-        "PostgreSQL",
-        "--account-switch",
-        "--i-accept-account-switch-terms",
-        "--log-text",
-        "--max-steps",
-        "42",
-    ])
+    args = parse_args(
+        [
+            "portfolio",
+            "--demo",
+            "--demo-limit",
+            "--demo-answer",
+            "PostgreSQL",
+            "--account-switch",
+            "--i-accept-account-switch-terms",
+            "--log-text",
+            "--max-steps",
+            "42",
+        ]
+    )
     assert args.idea == ["portfolio"]
     assert args.demo is True
     assert args.demo_limit is True
@@ -97,7 +100,9 @@ def test_parse_args_all_flags() -> None:
     assert args.max_steps == 42
 
 
-def test_main_help_exits_zero_without_api_key(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+def test_main_help_exits_zero_without_api_key(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     with pytest.raises(SystemExit) as exc_info:
@@ -194,14 +199,18 @@ def test_parse_args_provider() -> None:
         parse_args(["some", "idea", "--provider", "unsupported"])
 
 
-def test_main_provider_routing_default_gemma(tmp_path: Any, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+def test_main_provider_routing_default_gemma(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
     fake_runs = str(tmp_path / "runs")
     monkeypatch.setattr("core.cli.RUNS_DIR", fake_runs)
     monkeypatch.setattr("core.constants.RUNS_DIR", fake_runs)
     monkeypatch.setenv("GEMINI_API_KEY", "mock-gemini-key")
 
-    with patch("core.model_client.ModelClient", return_value=FakeModel()) as mock_client_cls, \
-         patch("core.loop.run_loop", return_value=EXIT_OK) as mock_loop:
+    with (
+        patch("core.model_client.ModelClient", return_value=FakeModel()) as mock_client_cls,
+        patch("core.loop.run_loop", return_value=EXIT_OK) as mock_loop,
+    ):
         code = main(
             ["test", "gemma", "flow"],
             desktop_factory=lambda **kw: FakeDesktop(),
@@ -224,14 +233,18 @@ def test_main_provider_routing_default_gemma(tmp_path: Any, monkeypatch: pytest.
     assert "PROVIDER: gemma / gemma-4-26b-a4b-it" in captured.out
 
 
-def test_main_provider_routing_openai(tmp_path: Any, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+def test_main_provider_routing_openai(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
     fake_runs = str(tmp_path / "runs")
     monkeypatch.setattr("core.cli.RUNS_DIR", fake_runs)
     monkeypatch.setattr("core.constants.RUNS_DIR", fake_runs)
     monkeypatch.setenv("OPENAI_API_KEY", "mock-openai-key")
 
-    with patch("core.openai_client.OpenAIModelClient", return_value=FakeModel()) as mock_openai_cls, \
-         patch("core.loop.run_loop", return_value=EXIT_OK) as mock_loop:
+    with (
+        patch("core.openai_client.OpenAIModelClient", return_value=FakeModel()) as mock_openai_cls,
+        patch("core.loop.run_loop", return_value=EXIT_OK) as mock_loop,
+    ):
         code = main(
             ["test", "openai", "flow", "--provider", "openai"],
             desktop_factory=lambda **kw: FakeDesktop(),
@@ -253,22 +266,28 @@ def test_main_provider_routing_openai(tmp_path: Any, monkeypatch: pytest.MonkeyP
     assert "PROVIDER: openai / gpt-4o" in captured.out
 
 
-def test_main_demo_mode_prints_provider(tmp_path: Any, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+def test_main_demo_mode_prints_provider(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
     fake_runs = str(tmp_path / "runs")
     monkeypatch.setattr("core.cli.RUNS_DIR", fake_runs)
     monkeypatch.setattr("core.constants.RUNS_DIR", fake_runs)
     monkeypatch.setenv("GEMINI_API_KEY", "mock-gemini-key")
     monkeypatch.setenv("OPENAI_API_KEY", "mock-openai-key")
 
-    with patch("core.model_client.ModelClient", return_value=FakeModel()), \
-         patch("core.loop.run_loop", return_value=EXIT_OK):
+    with (
+        patch("core.model_client.ModelClient", return_value=FakeModel()),
+        patch("core.loop.run_loop", return_value=EXIT_OK),
+    ):
         code = main(["test", "demo", "--demo", "--demo-answer", "sqlite"])
         assert code == EXIT_OK
     captured = capsys.readouterr()
     assert "DEMO MODE: simulated desktop, real gemma calls" in captured.out
 
-    with patch("core.openai_client.OpenAIModelClient", return_value=FakeModel()), \
-         patch("core.loop.run_loop", return_value=EXIT_OK):
+    with (
+        patch("core.openai_client.OpenAIModelClient", return_value=FakeModel()),
+        patch("core.loop.run_loop", return_value=EXIT_OK),
+    ):
         code = main(["test", "demo", "--demo", "--provider", "openai", "--demo-answer", "sqlite"])
         assert code == EXIT_OK
     captured = capsys.readouterr()
@@ -277,7 +296,10 @@ def test_main_demo_mode_prints_provider(tmp_path: Any, monkeypatch: pytest.Monke
 
 # --- J-001 Regression Tests ---
 
-def test_main_demo_missing_gemini_api_key_exits_error(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+
+def test_main_demo_missing_gemini_api_key_exits_error(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     code = main(["--demo", "--demo-answer", "SQLite", "a modern task board application"])
     assert code == EXIT_ERROR
@@ -289,7 +311,9 @@ def test_main_demo_missing_gemini_api_key_exits_error(monkeypatch: pytest.Monkey
     ) in captured.out
 
 
-def test_main_demo_bare_missing_gemini_api_key_exits_error(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+def test_main_demo_bare_missing_gemini_api_key_exits_error(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     code = main(["--demo"])
     assert code == EXIT_ERROR
@@ -301,7 +325,9 @@ def test_main_demo_bare_missing_gemini_api_key_exits_error(monkeypatch: pytest.M
     ) in captured.out
 
 
-def test_main_real_missing_gemini_api_key_exits_error(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+def test_main_real_missing_gemini_api_key_exits_error(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     code = main(["build", "something"])
     assert code == EXIT_ERROR
@@ -313,7 +339,9 @@ def test_main_real_missing_gemini_api_key_exits_error(monkeypatch: pytest.Monkey
     ) in captured.out
 
 
-def test_main_openai_missing_api_key_exits_error(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+def test_main_openai_missing_api_key_exits_error(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     code = main(["build", "something", "--provider", "openai"])
     assert code == EXIT_ERROR
@@ -326,6 +354,7 @@ def test_main_openai_missing_api_key_exits_error(monkeypatch: pytest.MonkeyPatch
 
 
 # --- A-018 Regression Tests ---
+
 
 def test_exit_code_constants() -> None:
     import core.constants as constants
@@ -358,12 +387,15 @@ def test_main_maps_exit_codes_consistently(tmp_path: Any, monkeypatch: pytest.Mo
 
 # --- Provider and Model Validation Tests ---
 
+
 def test_main_unknown_provider_cli_exits_error() -> None:
     code = main(["some", "idea", "--provider", "unsupported"])
     assert code == EXIT_ERROR
 
 
-def test_main_unknown_provider_bypassing_parse_args(tmp_path: Any, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+def test_main_unknown_provider_bypassing_parse_args(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
     fake_runs = str(tmp_path / "runs")
     monkeypatch.setattr("core.cli.RUNS_DIR", fake_runs)
     fake_args = MagicMock(
@@ -416,9 +448,7 @@ def test_help_includes_selftest_and_pr11_flags(capsys: pytest.CaptureFixture[str
         ["an", "idea", "--max-steps", "0"],
     ],
 )
-def test_invalid_and_conflicting_cli_flags_fail_nonzero(
-    argv: list[str], capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_invalid_and_conflicting_cli_flags_fail_nonzero(argv: list[str], capsys: pytest.CaptureFixture[str]) -> None:
     """Verify unknown flags, invalid selftest stage, and conflicting flags fail with EXIT_ERROR."""
     code = main(argv)
     assert code == EXIT_ERROR
@@ -449,16 +479,13 @@ def test_selftest_invalid_stage_bypassing_parse_args(capsys: pytest.CaptureFixtu
         assert "Unknown --selftest stage 'bogus'" in capsys.readouterr().out
 
 
-def test_selftest_is_opt_in_and_never_runs_on_normal_invocation(
-    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_selftest_is_opt_in_and_never_runs_on_normal_invocation(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     """Verify run_selftest is never invoked during normal CLI runs and runs only when --selftest is given."""
     fake_runs = str(tmp_path / "runs")
     monkeypatch.setattr("core.cli.RUNS_DIR", fake_runs)
     monkeypatch.setattr("core.constants.RUNS_DIR", fake_runs)
 
-    with patch("core.selftest.run_selftest") as mock_selftest, \
-         patch("core.loop.run_loop", return_value=EXIT_OK):
+    with patch("core.selftest.run_selftest") as mock_selftest, patch("core.loop.run_loop", return_value=EXIT_OK):
         code = main(
             ["build", "app", "--demo"],
             model_factory=lambda **kw: FakeModel(),
@@ -467,9 +494,11 @@ def test_selftest_is_opt_in_and_never_runs_on_normal_invocation(
         assert code == EXIT_OK
         mock_selftest.assert_not_called()
 
-    with patch("core.dpi.make_dpi_aware", return_value="dpi-ok") as mock_dpi, \
-         patch("core.selftest.run_selftest", return_value=0) as mock_selftest, \
-         patch("core.killswitch.KillSwitch") as mock_ks_cls:
+    with (
+        patch("core.dpi.make_dpi_aware", return_value="dpi-ok") as mock_dpi,
+        patch("core.selftest.run_selftest", return_value=0) as mock_selftest,
+        patch("core.killswitch.KillSwitch") as mock_ks_cls,
+    ):
         diag_kill = MagicMock()
         diag_kill.is_set.return_value = False
         mock_ks_cls.return_value = diag_kill
@@ -484,9 +513,11 @@ def test_selftest_is_opt_in_and_never_runs_on_normal_invocation(
 
 def test_diagnostic_modes_call_make_dpi_aware(tmp_path: Any) -> None:
     """Verify --calibrate, --doctor, and --doctor-ui call make_dpi_aware before executing."""
-    with patch("core.dpi.make_dpi_aware", return_value="dpi-ok") as mock_dpi, \
-         patch("core.antigravity_driver.run_calibration", return_value=0) as mock_cal, \
-         patch("core.killswitch.KillSwitch") as mock_ks_cls:
+    with (
+        patch("core.dpi.make_dpi_aware", return_value="dpi-ok") as mock_dpi,
+        patch("core.antigravity_driver.run_calibration", return_value=0) as mock_cal,
+        patch("core.killswitch.KillSwitch") as mock_ks_cls,
+    ):
         diag_kill = MagicMock()
         diag_kill.is_set.return_value = False
         mock_ks_cls.return_value = diag_kill
@@ -497,14 +528,18 @@ def test_diagnostic_modes_call_make_dpi_aware(tmp_path: Any) -> None:
         diag_kill.stop.assert_called_once()
         mock_cal.assert_called_once_with(kill=diag_kill)
 
-    with patch("core.dpi.make_dpi_aware", return_value="dpi-ok") as mock_dpi, \
-         patch("core.doctor.run_doctor", return_value=(0, [])) as mock_doc:
+    with (
+        patch("core.dpi.make_dpi_aware", return_value="dpi-ok") as mock_dpi,
+        patch("core.doctor.run_doctor", return_value=(0, [])) as mock_doc,
+    ):
         assert main(["--doctor"]) == 0
         mock_dpi.assert_called_once()
         mock_doc.assert_called_once()
 
-    with patch("core.dpi.make_dpi_aware", return_value="dpi-ok") as mock_dpi, \
-         patch("core.browser_driver.run_doctor_ui", return_value=0) as mock_doc_ui:
+    with (
+        patch("core.dpi.make_dpi_aware", return_value="dpi-ok") as mock_dpi,
+        patch("core.browser_driver.run_doctor_ui", return_value=0) as mock_doc_ui,
+    ):
         assert main(["--doctor-ui"]) == 0
         mock_dpi.assert_called_once()
         mock_doc_ui.assert_called_once()
@@ -520,8 +555,7 @@ def test_diagnostics_abort_cleanly_on_kill_and_failsafe(
         pass
 
     # 1. --calibrate aborted via triggered KillSwitch
-    with patch("core.dpi.make_dpi_aware", return_value="dpi-ok"), \
-         patch("core.killswitch.KillSwitch") as mock_ks_cls:
+    with patch("core.dpi.make_dpi_aware", return_value="dpi-ok"), patch("core.killswitch.KillSwitch") as mock_ks_cls:
         diag_kill = MagicMock()
         diag_kill.is_set.side_effect = [True]
 
@@ -540,8 +574,7 @@ def test_diagnostics_abort_cleanly_on_kill_and_failsafe(
         assert "Traceback" not in out
 
     # 2. --selftest aborted via triggered KillSwitch (and cleans up KillSwitch)
-    with patch("core.dpi.make_dpi_aware", return_value="dpi-ok"), \
-         patch("core.killswitch.KillSwitch") as mock_ks_cls:
+    with patch("core.dpi.make_dpi_aware", return_value="dpi-ok"), patch("core.killswitch.KillSwitch") as mock_ks_cls:
         diag_kill = MagicMock()
         diag_kill.is_set.return_value = True
         mock_ks_cls.return_value = diag_kill
@@ -565,8 +598,10 @@ def test_diagnostics_abort_cleanly_on_kill_and_failsafe(
         (["--calibrate"], "core.antigravity_driver.run_calibration"),
         (["--selftest", "basic"], "core.selftest.run_selftest"),
     ):
-        with patch("core.dpi.make_dpi_aware", return_value="dpi-ok"), \
-             patch("core.killswitch.KillSwitch") as mock_ks_cls:
+        with (
+            patch("core.dpi.make_dpi_aware", return_value="dpi-ok"),
+            patch("core.killswitch.KillSwitch") as mock_ks_cls,
+        ):
             diag_kill = MagicMock()
             diag_kill.is_set.return_value = False
             mock_ks_cls.return_value = diag_kill
@@ -579,16 +614,16 @@ def test_diagnostics_abort_cleanly_on_kill_and_failsafe(
             assert "Traceback" not in out
 
 
-def test_plan_only_aligns_schema_and_playbook(
-    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_plan_only_aligns_schema_and_playbook(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     """Verify --plan-only disables browser tools and omits browser_send_artifact instructions (F6)."""
     fake_runs = str(tmp_path / "runs")
     monkeypatch.setattr("core.cli.RUNS_DIR", fake_runs)
     monkeypatch.setattr("core.constants.RUNS_DIR", fake_runs)
 
-    with patch("core.tool_schema.build_tools", return_value=MagicMock()) as mock_build_tools, \
-         patch("core.loop.run_loop", return_value=EXIT_OK) as mock_loop:
+    with (
+        patch("core.tool_schema.build_tools", return_value=MagicMock()) as mock_build_tools,
+        patch("core.loop.run_loop", return_value=EXIT_OK) as mock_loop,
+    ):
         code = main(
             ["a", "notes", "app", "--plan-only"],
             model_factory=lambda **kw: FakeModel(),
@@ -642,6 +677,7 @@ def test_cli_wires_genesis_seed_on_new_runs_and_preserves_on_resume(
 ) -> None:
     """Verify all new runs pass genesis_seed into AuditLog and verify_chain passes across new & resume runs (I-013)."""
     import json
+
     from core.audit import INITIAL_PREV_HASH, verify_chain
 
     fake_runs = str(tmp_path / "runs")
@@ -679,9 +715,7 @@ def test_cli_wires_genesis_seed_on_new_runs_and_preserves_on_resume(
         assert verify_chain(audit_file) == (True, 2, None)
 
 
-def test_cli_passes_kill_to_antigravity_driver_when_supported(
-    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_cli_passes_kill_to_antigravity_driver_when_supported(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     """Verify cli passes kill=kill into AntigravityDriver when accepted (F3b)."""
     fake_runs = str(tmp_path / "runs")
     monkeypatch.setattr("core.cli.RUNS_DIR", fake_runs)
@@ -693,9 +727,11 @@ def test_cli_passes_kill_to_antigravity_driver_when_supported(
         def __init__(self, desktop_tools: Any, ask_human: Any = None, audit: Any = None, kill: Any = None) -> None:
             captured_kwargs["kill"] = kill
 
-    with patch("core.antigravity_driver.AntigravityDriver", _FakeAGWithKill), \
-         patch("core.browser_driver.BrowserDriver", return_value=MagicMock()), \
-         patch("core.loop.run_loop", return_value=EXIT_OK):
+    with (
+        patch("core.antigravity_driver.AntigravityDriver", _FakeAGWithKill),
+        patch("core.browser_driver.BrowserDriver", return_value=MagicMock()),
+        patch("core.loop.run_loop", return_value=EXIT_OK),
+    ):
         code = main(
             ["real", "app"],
             model_factory=lambda **kw: FakeModel(),
@@ -718,6 +754,7 @@ def test_main_default_real_mode_wires_dpi_bootstrap_pipeline_and_genesis_seed(
 ) -> None:
     """Verify default real mode calls make_dpi_aware, saves claude_bootstrap, uses default load_pipeline, and seeds AuditLog."""
     import json
+
     from core.artifacts import load_artifact
     from core.audit import INITIAL_PREV_HASH, verify_chain
     from core.pipeline import default_pipeline
@@ -729,16 +766,18 @@ def test_main_default_real_mode_wires_dpi_bootstrap_pipeline_and_genesis_seed(
 
     sentinel_pipe = default_pipeline()
     sentinel_pipe["stages"][0]["instructions"] = (
-        "DEFAULT_PIPELINE_SENTINEL: call browser_send_artifact(app=\"claude\", artifact_name=\"claude_bootstrap\")"
+        'DEFAULT_PIPELINE_SENTINEL: call browser_send_artifact(app="claude", artifact_name="claude_bootstrap")'
     )
     mock_browser = MagicMock()
     mock_ag = MagicMock()
 
-    with patch("core.dpi.make_dpi_aware", return_value="per-monitor DPI aware") as mock_dpi, \
-         patch("core.pipeline.load_pipeline", return_value=sentinel_pipe) as mock_load_pipe, \
-         patch("core.browser_driver.BrowserDriver", return_value=mock_browser) as mock_browser_cls, \
-         patch("core.antigravity_driver.AntigravityDriver", return_value=mock_ag) as mock_ag_cls, \
-         patch("core.loop.run_loop", return_value=EXIT_OK) as mock_loop:
+    with (
+        patch("core.dpi.make_dpi_aware", return_value="per-monitor DPI aware") as mock_dpi,
+        patch("core.pipeline.load_pipeline", return_value=sentinel_pipe) as mock_load_pipe,
+        patch("core.browser_driver.BrowserDriver", return_value=mock_browser) as mock_browser_cls,
+        patch("core.antigravity_driver.AntigravityDriver", return_value=mock_ag) as mock_ag_cls,
+        patch("core.loop.run_loop", return_value=EXIT_OK) as mock_loop,
+    ):
         code = main(
             ["Build an app"],
             model_factory=lambda **kw: FakeModel(),
@@ -777,8 +816,8 @@ def test_real_mode_enables_enforce_escalation_while_plan_only_and_demo_do_not(
     tmp_path: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Verify real mode sets enforce_escalation=True on DesktopTools while --plan-only and --demo stay unchanged."""
-    from core.desktop_tools import DesktopTools
     from core.demo.world import DemoWorld
+    from core.desktop_tools import DesktopTools
 
     fake_runs = str(tmp_path / "runs")
     monkeypatch.setattr("core.cli.RUNS_DIR", fake_runs)
@@ -799,20 +838,24 @@ def test_real_mode_enables_enforce_escalation_while_plan_only_and_demo_do_not(
         )
 
     # 1. Real mode (default) -> enforce_escalation=True
-    with patch("core.dpi.make_dpi_aware", return_value="ok"), \
-         patch("core.desktop_tools.DesktopTools", side_effect=_fake_dt), \
-         patch("core.browser_driver.BrowserDriver", return_value=MagicMock()), \
-         patch("core.antigravity_driver.AntigravityDriver", return_value=MagicMock()), \
-         patch("core.loop.run_loop", return_value=EXIT_OK):
+    with (
+        patch("core.dpi.make_dpi_aware", return_value="ok"),
+        patch("core.desktop_tools.DesktopTools", side_effect=_fake_dt),
+        patch("core.browser_driver.BrowserDriver", return_value=MagicMock()),
+        patch("core.antigravity_driver.AntigravityDriver", return_value=MagicMock()),
+        patch("core.loop.run_loop", return_value=EXIT_OK),
+    ):
         code = main(["Build a task tracker"], model_factory=lambda **kw: FakeModel())
     assert code == EXIT_OK
     assert captured_desktop_kwargs[-1]["enforce_escalation"] is True
 
     # 2. --plan-only -> enforce_escalation=False
     captured_desktop_kwargs.clear()
-    with patch("core.dpi.make_dpi_aware", return_value="ok"), \
-         patch("core.desktop_tools.DesktopTools", side_effect=_fake_dt), \
-         patch("core.loop.run_loop", return_value=EXIT_OK):
+    with (
+        patch("core.dpi.make_dpi_aware", return_value="ok"),
+        patch("core.desktop_tools.DesktopTools", side_effect=_fake_dt),
+        patch("core.loop.run_loop", return_value=EXIT_OK),
+    ):
         code = main(["Build a task tracker", "--plan-only"], model_factory=lambda **kw: FakeModel())
     assert code == EXIT_OK
     assert captured_desktop_kwargs[-1]["enforce_escalation"] is False
@@ -856,10 +899,12 @@ def test_cli_blocks_non_interactive_desktop_in_real_calibrate_and_selftest_chrom
         return FakeModel()
 
     # 1. Real mode refused before DPI/Chrome/mouse/model API
-    with patch("core.dpi.make_dpi_aware") as mock_dpi, \
-         patch("core.browser_driver.BrowserDriver") as mock_bd, \
-         patch("core.antigravity_driver.AntigravityDriver") as mock_ag, \
-         patch("core.loop.run_loop") as mock_loop:
+    with (
+        patch("core.dpi.make_dpi_aware") as mock_dpi,
+        patch("core.browser_driver.BrowserDriver") as mock_bd,
+        patch("core.antigravity_driver.AntigravityDriver") as mock_ag,
+        patch("core.loop.run_loop") as mock_loop,
+    ):
         code_real = main(["Build an app"], model_factory=_fail_model)
     assert code_real == EXIT_NO_INTERACTIVE_DESKTOP
     assert model_called is False
@@ -896,26 +941,29 @@ def test_cli_blocks_non_interactive_desktop_in_real_calibrate_and_selftest_chrom
     capsys.readouterr()
 
     # Explicit test_mode=True + HUSH_ALLOW_NON_INTERACTIVE=1 allows bypass in test harnesses
-    with patch("core.dpi.make_dpi_aware", return_value="ok"), \
-         patch("core.desktop_tools.DesktopTools", return_value=FakeDesktop()), \
-         patch("core.browser_driver.BrowserDriver", return_value=MagicMock()), \
-         patch("core.antigravity_driver.AntigravityDriver", return_value=MagicMock()), \
-         patch("core.loop.run_loop", return_value=EXIT_OK):
-        code_test_mode = main(
-            ["Build an app"], model_factory=lambda **kw: FakeModel(), test_mode=True
-        )
+    with (
+        patch("core.dpi.make_dpi_aware", return_value="ok"),
+        patch("core.desktop_tools.DesktopTools", return_value=FakeDesktop()),
+        patch("core.browser_driver.BrowserDriver", return_value=MagicMock()),
+        patch("core.antigravity_driver.AntigravityDriver", return_value=MagicMock()),
+        patch("core.loop.run_loop", return_value=EXIT_OK),
+    ):
+        code_test_mode = main(["Build an app"], model_factory=lambda **kw: FakeModel(), test_mode=True)
     assert code_test_mode == EXIT_OK
     monkeypatch.delenv("HUSH_ALLOW_NON_INTERACTIVE", raising=False)
 
     # 5. --demo and --plan-only and --selftest basic remain unaffected
     with patch("core.loop.run_loop", return_value=EXIT_OK):
         assert main(["Build an app", "--demo"], model_factory=lambda **kw: FakeModel()) == EXIT_OK
-    with patch("core.dpi.make_dpi_aware", return_value="ok"), \
-         patch("core.desktop_tools.DesktopTools", return_value=FakeDesktop()), \
-         patch("core.loop.run_loop", return_value=EXIT_OK):
+    with (
+        patch("core.dpi.make_dpi_aware", return_value="ok"),
+        patch("core.desktop_tools.DesktopTools", return_value=FakeDesktop()),
+        patch("core.loop.run_loop", return_value=EXIT_OK),
+    ):
         assert main(["Build an app", "--plan-only"], model_factory=lambda **kw: FakeModel()) == EXIT_OK
-    with patch("core.dpi.make_dpi_aware", return_value="ok"), \
-         patch("core.selftest.run_selftest", return_value=1) as mock_st_basic:
+    with (
+        patch("core.dpi.make_dpi_aware", return_value="ok"),
+        patch("core.selftest.run_selftest", return_value=1) as mock_st_basic,
+    ):
         assert main(["--selftest", "basic"]) == 1
         mock_st_basic.assert_called_once()
-

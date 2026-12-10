@@ -1,16 +1,19 @@
 """Tests for the tamper-evident audit logging module."""
+
 from __future__ import annotations
 
 import hashlib
 import json
 import os
+
 import pytest
+
 from core.audit import (
-    AuditLog,
-    verify_chain,
-    redact,
     EVENTS,
     INITIAL_PREV_HASH,
+    AuditLog,
+    redact,
+    verify_chain,
 )
 
 
@@ -130,9 +133,11 @@ def test_redaction_of_each_secret_pattern() -> None:
     sk_underscore_key = "sk" + "_" + "live_" + "abc123_def456-ghi789"
     sk_mixed_key = "sk" + "-" + "abc_123-" + "def_456-ghi_789"
     jwt_token = (
-        "eyJ" + "hbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9"
+        "eyJ"
+        + "hbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9"
         + "."
-        + "eyJ" + "zdWIiOiIxMjM0NTY3ODkwIn0"
+        + "eyJ"
+        + "zdWIiOiIxMjM0NTY3ODkwIn0"
         + "."
         + "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"
     )
@@ -170,9 +175,7 @@ def test_redaction_of_each_secret_pattern() -> None:
     assert redact("Authorization: " + "Bearer" + " " + sk_proj_key) == "Authorization: [REDACTED]"
 
     # Verify multiple secrets in one string
-    multi = (
-        "Config: " + aiza_key + " and " + sk_classic + " and " + bearer_token
-    )
+    multi = "Config: " + aiza_key + " and " + sk_classic + " and " + bearer_token
     redacted_multi = redact(multi)
     assert redacted_multi.count("[REDACTED]") == 3
     assert "AIza" not in redacted_multi
@@ -243,9 +246,7 @@ def test_truncation_to_200_chars(
     assert boundary_res == ("P" * 195) + " [RED"
 
     # Secret longer than 200 chars alone is fully redacted, not truncated mid-secret
-    long_jwt = (
-        "eyJ" + ("a" * 100) + "." + "eyJ" + ("b" * 100) + "." + ("c" * 60)
-    )
+    long_jwt = "eyJ" + ("a" * 100) + "." + "eyJ" + ("b" * 100) + "." + ("c" * 60)
     assert redact(long_jwt) == "[REDACTED]"
 
     custom = redact("hello world", limit=5)
@@ -275,15 +276,9 @@ def test_log_text_false_hides_raw_text(
     secret_clip = "confidential_clipboard_content"
     secret_art = "secret_artifact_data"
 
-    e1 = log_false.log(
-        "tool_call", tool="paste_text", args={"text": secret_paste}
-    )
-    e2 = log_false.log(
-        "tool_result", tool="read_clipboard", result=secret_clip
-    )
-    e3 = log_false.log(
-        "tool_call", tool="paste_artifact", args={"artifact": secret_art}
-    )
+    e1 = log_false.log("tool_call", tool="paste_text", args={"text": secret_paste})
+    e2 = log_false.log("tool_result", tool="read_clipboard", result=secret_clip)
+    e3 = log_false.log("tool_call", tool="paste_artifact", args={"artifact": secret_art})
 
     expected_paste = {
         "len": len(secret_paste),
@@ -310,12 +305,8 @@ def test_log_text_false_hides_raw_text(
 
     # Contrast with log_text=True
     run_dir_true = str(tmp_path / "reveal_run")
-    log_true = AuditLog(
-        run_dir_true, run_id="run-show", mode="real", log_text=True
-    )
-    e4 = log_true.log(
-        "tool_call", tool="paste_text", args={"text": "visible_text"}
-    )
+    log_true = AuditLog(run_dir_true, run_id="run-show", mode="real", log_text=True)
+    e4 = log_true.log("tool_call", tool="paste_text", args={"text": "visible_text"})
     assert e4["fields"]["args"]["text"] == "visible_text"
 
 
@@ -390,11 +381,10 @@ def test_deterministic_session_seeded_genesis_digest(tmp_path: pytest.TempPathFa
     run_dir = str(tmp_path / "seeded_run")
     log = AuditLog(run_dir, run_id="run-seeded", mode="demo", genesis_seed=seed)
     e1 = log.log("run_start", user="developer")
-    e2 = log.log("finish", summary="done")
+    log.log("finish", summary="done")
 
     assert e1["prev"] == expected_genesis
     ok, count, err = verify_chain(log.path, genesis_seed=seed)
     assert ok is True
     assert count == 2
     assert err is None
-

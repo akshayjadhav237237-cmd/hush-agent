@@ -1,13 +1,12 @@
 """Tests for service usage limit reset waiting."""
+
 from __future__ import annotations
 
-from typing import Any
 import pytest
 
 from core.killswitch import KillSwitch
 from core.limits import (
     DEFAULT_CHUNK_SECONDS,
-    DEFAULT_MAX_MINUTES,
     wait_for_reset,
 )
 
@@ -223,4 +222,3 @@ def test_default_chunk_seconds_is_one_second() -> None:
     assert sum(sleep_calls) == 60
     assert len(sleep_calls) == 60
     assert all(c == 1 for c in sleep_calls)
-

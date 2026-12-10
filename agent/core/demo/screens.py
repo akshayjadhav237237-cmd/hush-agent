@@ -1,4 +1,5 @@
 """Synthetic screen generation for demo mode."""
+
 from __future__ import annotations
 
 import io

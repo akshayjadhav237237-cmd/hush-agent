@@ -1,4 +1,5 @@
 """Offline unit tests for BrowserDriver tab matching, login recheck, Deep Research modes, and wait_done."""
+
 from __future__ import annotations
 
 from typing import Any, Callable, Optional

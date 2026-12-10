@@ -1,4 +1,5 @@
 """Unit tests for main execution loop, failsafe handling, and model dispatch."""
+
 from __future__ import annotations
 
 import io
@@ -6,9 +7,9 @@ import os
 from typing import Any
 from unittest.mock import MagicMock
 
-from PIL import Image
 import pytest
 from google.genai import types
+from PIL import Image
 
 from core.checkpoint import RunState
 from core.constants import (
@@ -25,6 +26,7 @@ from core.types import RunContext
 
 class FailSafeException(Exception):
     """Simulated pyautogui FailSafeException."""
+
     pass
 
 
@@ -234,12 +236,14 @@ def test_loop_model_unavailable_escalates_and_fails(loop_context: RunContext) ->
     desktop = FakeDesktop()
     registry = {}
 
-    model = ScriptedModel([
-        ModelUnavailable("Quota exhausted"),
-        ModelUnavailable("Quota exhausted"),
-        ModelUnavailable("Quota exhausted"),
-        ModelUnavailable("Quota exhausted"),
-    ])
+    model = ScriptedModel(
+        [
+            ModelUnavailable("Quota exhausted"),
+            ModelUnavailable("Quota exhausted"),
+            ModelUnavailable("Quota exhausted"),
+            ModelUnavailable("Quota exhausted"),
+        ]
+    )
 
     code = run_loop(loop_context, desktop, registry, model, "Start idea")
     assert code == EXIT_MODEL_FAILURE
@@ -487,8 +491,7 @@ def test_loopbreaker_detects_alternating_non_screenshot_loop(loop_context: RunCo
     code = run_loop(loop_context, desktop, registry, model, "Start idea")
     assert code == EXIT_OK
     gate_calls = [
-        c for c in loop_context.audit.log.call_args_list
-        if c[0][0] == "gate" and c[1].get("trigger") == "loop_breaker"
+        c for c in loop_context.audit.log.call_args_list if c[0][0] == "gate" and c[1].get("trigger") == "loop_breaker"
     ]
     assert len(gate_calls) >= 1
     assert "Alternating/repeating non-screenshot tool sequence detected" in gate_calls[0][1]["reason"]
@@ -578,5 +581,3 @@ def test_loop_finish_precondition_validator_hook(loop_context: RunContext) -> No
         args={"summary": "Attempting early finish"},
     )
     loop_context.audit.log.assert_any_call("finish", summary="Finished after tests pass")
-
-

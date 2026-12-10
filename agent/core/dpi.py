@@ -3,13 +3,14 @@
 Without this, a laptop at 125% or 150% scaling reports a smaller virtual screen to Python
 than the physical one, so screenshots and clicks land in the wrong place.
 """
+
 from __future__ import annotations
 
 import sys
-from typing import Any, Optional
+from typing import Any
 
 
-def make_dpi_aware(ctypes_module: Optional[Any] = None, platform: Optional[str] = None) -> str:
+def make_dpi_aware(ctypes_module: Any | None = None, platform: str | None = None) -> str:
     """Opt this process into per-monitor DPI awareness. Returns a short status string.
 
     Safe to call more than once and on non-Windows systems (no-op).
@@ -17,9 +18,11 @@ def make_dpi_aware(ctypes_module: Optional[Any] = None, platform: Optional[str] 
     if (platform or sys.platform) != "win32":
         return "not windows: skipped"
     try:
-        ctypes = ctypes_module
+        ctypes: Any = ctypes_module
         if ctypes is None:
-            import ctypes  # type: ignore[no-redef]
+            import ctypes as _ctypes
+
+            ctypes = _ctypes
         try:
             # 2 = PROCESS_PER_MONITOR_DPI_AWARE
             ctypes.windll.shcore.SetProcessDpiAwareness(2)
@@ -37,12 +40,12 @@ def screenshot_to_screen(
     x: int | float,
     y: int | float,
     *,
-    scale: Optional[float] = None,
+    scale: float | None = None,
     dpi_scale: float = 1.0,
-    screenshot_width: Optional[int] = None,
-    screenshot_height: Optional[int] = None,
-    screen_width: Optional[int] = None,
-    screen_height: Optional[int] = None,
+    screenshot_width: int | None = None,
+    screenshot_height: int | None = None,
+    screen_width: int | None = None,
+    screen_height: int | None = None,
     offset_x: int = 0,
     offset_y: int = 0,
 ) -> tuple[int, int]:

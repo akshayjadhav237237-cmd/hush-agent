@@ -28,13 +28,15 @@ Operators and engineers must be aware of the following architectural boundaries:
    strictly wrapped in exception handlers. Any transient OS/ctypes errors are captured
    gracefully without causing silent thread death.
 """
+
 from __future__ import annotations
 
 import os
 import sys
 import threading
 import time
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any
 
 HOTKEY_DESCRIPTION: str = "Ctrl+Alt+K (polled at 20 Hz globally)"
 MAX_SLEEP_CHUNK_SECONDS: float = 1.0
@@ -52,7 +54,7 @@ def is_failsafe(exc: BaseException) -> bool:
     return False
 
 
-def is_killed(kill: Optional[Any]) -> bool:
+def is_killed(kill: Any | None) -> bool:
     """Return True if a kill switch / cancellation event is currently triggered."""
     if kill is None:
         return False
@@ -63,11 +65,11 @@ def is_killed(kill: Optional[Any]) -> bool:
 
 
 def resolve_live_pyautogui(
-    pyautogui_mod: Optional[Any] = None,
+    pyautogui_mod: Any | None = None,
     *,
     injected: bool = False,
     disabled: bool = False,
-) -> Optional[Any]:
+) -> Any | None:
     """Return active pyautogui module for wait-loop corner-slam checks.
 
     Uses ``pyautogui_mod`` when explicitly injected, or imports/returns live
@@ -91,7 +93,7 @@ def resolve_live_pyautogui(
         return None
 
 
-def check_failsafe(pyautogui_mod: Optional[Any] = None) -> None:
+def check_failsafe(pyautogui_mod: Any | None = None) -> None:
     """Invoke PyAutoGUI corner-slam fail-safe check when available and enabled.
 
     Any FailSafeException raised by PyAutoGUI or a mock propagates uncaught.
@@ -108,12 +110,12 @@ def check_failsafe(pyautogui_mod: Optional[Any] = None) -> None:
 def interruptible_sleep(
     seconds: float,
     *,
-    kill: Optional[Any] = None,
-    sleep: Optional[Callable[[float], None]] = None,
-    clock: Optional[Callable[[], float]] = None,
+    kill: Any | None = None,
+    sleep: Callable[[float], None] | None = None,
+    clock: Callable[[], float] | None = None,
     chunk_seconds: float = 0.5,
     max_chunk_seconds: float = MAX_SLEEP_CHUNK_SECONDS,
-    pyautogui: Optional[Any] = None,
+    pyautogui: Any | None = None,
 ) -> tuple[float, bool]:
     """Sleep up to ``seconds`` in chunks <= max_chunk_seconds (default 1.0s).
 
@@ -161,21 +163,21 @@ class KillSwitch:
 
     def __init__(
         self,
-        get_key_state: Optional[Callable[[int], int]] = None,
+        get_key_state: Callable[[int], int] | None = None,
         poll_hz: float = 20.0,
         sleep: Callable[[float], None] = time.sleep,
-        on_trigger: Optional[Callable[[], None]] = None,
+        on_trigger: Callable[[], None] | None = None,
     ) -> None:
         self._triggered = threading.Event()
         self._stop_event = threading.Event()
         self.poll_hz = poll_hz
         self.sleep = sleep
         self.get_key_state = get_key_state
-        self._thread: Optional[threading.Thread] = None
+        self._thread: threading.Thread | None = None
         self._callbacks: list[Callable[[], None]] = []
         if on_trigger is not None:
             self._callbacks.append(on_trigger)
-        self.last_error: Optional[Exception] = None
+        self.last_error: Exception | None = None
         self.error_count: int = 0
 
     def add_callback(self, callback: Callable[[], None]) -> None:
