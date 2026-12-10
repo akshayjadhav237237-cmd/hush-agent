@@ -267,6 +267,33 @@ def basic(kill: Any | None = None) -> list[Result]:
 
 
 # --- model -------------------------------------------------------------------
+def _generate_retrying(
+    client: Any,
+    *,
+    model: str,
+    contents: Any,
+    config: Any = None,
+    api_key: str = "",
+    sleep: Callable[[float], None] = time.sleep,
+    retries: int = 3,
+) -> Any:
+    """generate_content that rides out temporary overloads (HTTP 429/503) with growing pauses."""
+    delay = 2.0
+    for attempt in range(retries + 1):
+        try:
+            kwargs: dict[str, Any] = {"model": model, "contents": contents}
+            if config is not None:
+                kwargs["config"] = config
+            return client.models.generate_content(**kwargs)
+        except Exception as exc:
+            info = classify_gemini_exception(exc, model=model, api_key=api_key)
+            if attempt < retries and info.retryable:
+                sleep(delay)
+                delay *= 2
+                continue
+            raise
+
+
 def check_model(
     kill: Any | None = None,
     *,
@@ -348,10 +375,13 @@ def check_model(
         return out
 
     try:
-        resp = client.models.generate_content(
+        resp = _generate_retrying(
+            client,
             model=working,
             contents="Call the echo tool with text 'hello'.",
             config=types.GenerateContentConfig(tools=[echo]),
+            api_key=api_key,
+            sleep=sleep,
         )
         cands = resp.candidates or []
         parts = (cands[0].content.parts or []) if cands and cands[0].content else []
@@ -380,7 +410,8 @@ def check_model(
         )
 
     try:
-        resp = client.models.generate_content(
+        resp = _generate_retrying(
+            client,
             model=working,
             contents=cast(
                 Any,
@@ -389,6 +420,8 @@ def check_model(
                     "What single colour fills this image? Answer with one word.",
                 ],
             ),
+            api_key=api_key,
+            sleep=sleep,
         )
         text = (resp.text or "").strip().lower()
         out.append(

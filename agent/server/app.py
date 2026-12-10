@@ -202,6 +202,18 @@ def events(run_id: str, after: int = 0) -> list[dict[str, Any]]:
     return read_events(run_id, max(after, 0))
 
 
+@app.get("/api/runs/{run_id}/report")
+def run_report(run_id: str) -> Response:
+    """The plain-language end-of-run report (Markdown)."""
+    _check_run(run_id)
+    path = os.path.join(runner_mod.RUNS_DIR, run_id, "REPORT.md")
+    try:
+        with open(path, encoding="utf-8") as f:
+            return Response(content=f.read(), media_type="text/markdown; charset=utf-8")
+    except OSError as exc:
+        raise HTTPException(404, "no report yet") from exc
+
+
 @app.get("/api/runs/{run_id}/frame.png")
 def frame_png(run_id: str) -> Response:
     """Newest screenshot of what the agent is looking at (browser page or desktop)."""

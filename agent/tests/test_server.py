@@ -559,3 +559,16 @@ def test_background_setting_is_whitelisted(client):
     saved = client.put("/api/settings", json={"background": True, "demo": False}).json()["settings"]
     assert saved["background"] is True and saved["demo"] is False
     assert client.put("/api/settings", json={"background": "yes-please"}).json()["settings"]["background"] is True
+
+
+def test_report_endpoint(client, tmp_path):
+    from core.run_report import write_report
+
+    rid = "20261211-050505"
+    assert client.get(f"/api/runs/{rid}/report").status_code == 404
+    run = tmp_path / "runs" / rid
+    run.mkdir(parents=True)
+    write_report(str(run), 4, idea="demo")
+    r = client.get(f"/api/runs/{rid}/report")
+    assert r.status_code == 200 and "Hit the step limit" in r.text
+    assert client.get("/api/runs/abc/report").status_code == 400

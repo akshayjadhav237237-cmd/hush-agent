@@ -323,13 +323,20 @@ npm install && npm run build   # the server then also serves the UI at http://12
 # or for live development: npm run dev  ->  http://localhost:5173/app.html
 ```
 
-- **Run**: start/stop/resume, live activity feed, and a prompt card that appears when Hush needs you.
+- **Run**: start/stop/resume, a **Live view** (workflow stage, what the agent is doing in plain words, and the newest picture of what it sees), the activity feed, a prompt card when Hush needs you, and a plain-language **run report** when a run ends.
 - **Pipeline**: drag to reorder, toggle, and edit stages (saved to `agent/config/pipeline.json`). Safety and escalation rules are always appended and cannot be removed.
 - **History**: past runs, audit-chain verification, resume.
-- **Settings**: demo / plan-only mode, provider, step limit, and API keys (kept in server memory only).
+- **Settings**: demo / plan-only mode, **Background mode**, provider, step limit, and API keys (kept in server memory only).
 
 > [!NOTE]
 > **Simulated Hosted/In-Browser Demo:** When `app.html` is hosted statically (e.g., on GitHub Pages) or opened with `?demo=1` without a running local `python -m server.app` process, the UI installs [`src/app/mock.ts`](src/app/mock.ts) — an entirely simulated in-browser backend (scripted run events, simulated doctor output, no real agent execution).
+
+### Background mode and stuck-run protection
+- `python orchestrator.py --login` opens a visible Chrome once so you can sign in to Claude and Gemini.
+- `python orchestrator.py --background "your idea"` then runs Claude and Gemini in a hidden browser and minimizes Antigravity, so you can keep using your computer.
+- Antigravity's chat box is located from the real window controls (Windows UI Automation, then an optional YOLO model via `HUSH_YOLO_WEIGHTS`), not from fixed coordinates.
+- A progress guard stops runs that idle, keep failing or stall (exit code 8) after asking you a few times. Every run writes `runs/<id>/REPORT.md` explaining what happened.
+- Step-by-step setup checks: `python orchestrator.py --selftest basic|model|chrome|claude|gemini|antigravity` (see [docs/REAL_RUN.md](docs/REAL_RUN.md)).
 
 ### 1. Simulated Desktop Demo (Requires GEMINI_API_KEY for model inference)
 Run a simulated multi-agent build without touching your physical mouse or keyboard (requires `GEMINI_API_KEY` for model inference):

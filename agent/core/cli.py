@@ -638,6 +638,11 @@ def main(
             first_message,
             start_step=state.step,
         )
+        from core.run_report import write_report
+
+        report_path = write_report(run_dir, int(exit_code), idea=getattr(state, "idea", ""))
+        if report_path:
+            print(f"Run report: {report_path}")
         return int(exit_code)
     finally:
         for sig_num, prev in prev_sig_handlers:
