@@ -44,6 +44,7 @@ from core.desktop_session import (
     non_interactive_desktop_hint,
 )
 from core.gemini_probe import classify_gemini_exception, probe_gemini_model
+from core.graphify_locator import find_graphify
 from core.killswitch import (
     KillSwitch,
     interruptible_sleep,
@@ -199,7 +200,7 @@ def check_tools() -> list[Result]:
 
     chrome = find_chrome_binary()
     ag = find_antigravity_exe()
-    gr = shutil.which("graphify")
+    gr = find_graphify()
     return [
         Result(
             "chrome installed",
