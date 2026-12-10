@@ -62,3 +62,32 @@ def test_yolo_only_when_weights_exist(tmp_path, monkeypatch):
     weights.write_bytes(b"x")
     monkeypatch.setenv("HUSH_YOLO_WEIGHTS", str(weights))
     assert yolo_available() is True
+
+
+def test_chrome_sandbox_is_only_disabled_on_explicit_request(monkeypatch, tmp_path):
+    """The browser sandbox must stay on by default; only the opt-in variable (or root) turns it off."""
+    import os
+
+    import core.browser_driver as bd
+
+    seen = {}
+
+    class Boom(Exception):
+        pass
+
+    def fake_popen(cmd, **kw):
+        seen["cmd"] = cmd
+        raise Boom
+
+    monkeypatch.setattr(bd, "find_chrome_binary", lambda: "/usr/bin/chrome")
+    monkeypatch.setattr(bd.subprocess, "Popen", fake_popen)
+    monkeypatch.setattr(os, "geteuid", lambda: 1000, raising=False)
+    for flag, expected in (("", False), ("1", True)):
+        monkeypatch.setenv("HUSH_CHROME_NO_SANDBOX", flag)
+        d = bd.BrowserDriver(profile_dir=str(tmp_path / "p"), port=1, background=True)
+        try:
+            d.ensure_browser()
+        except Boom:
+            pass
+        assert ("--no-sandbox" in seen["cmd"]) is expected
+        assert "--headless=new" in seen["cmd"]

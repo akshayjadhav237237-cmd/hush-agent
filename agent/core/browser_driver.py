@@ -196,8 +196,10 @@ class BrowserDriver:
         if self.background:
             # Real Chrome without a window: keeps working while you use the computer.
             cmd += ["--headless=new", "--window-size=1280,900", "--mute-audio", "--disable-gpu"]
-        if os.name != "nt" and os.geteuid() == 0:
-            cmd.append("--no-sandbox")  # Chrome refuses to start as root (containers, CI) without it
+        # Chrome's sandbox stays ON for normal use. It is only disabled when Chrome cannot run with it:
+        # as root, or when HUSH_CHROME_NO_SANDBOX=1 is set explicitly (locked-down CI runners).
+        if (os.name != "nt" and os.geteuid() == 0) or os.getenv("HUSH_CHROME_NO_SANDBOX") == "1":
+            cmd.append("--no-sandbox")
         cmd.append("about:blank")
         popen_kwargs: dict[str, Any] = {}
         own_pgroup = False
