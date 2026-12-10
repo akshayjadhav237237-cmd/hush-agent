@@ -18,6 +18,7 @@ from core.constants import (
     EXIT_STUCK,
     KEEP_SCREENSHOTS,
 )
+from core.frames import save_frame
 from core.killswitch import is_failsafe
 from core.loopbreaker import action_kind, dhash
 from core.model_client import ModelUnavailable
@@ -400,6 +401,7 @@ def run_loop(
                     return EXIT_KILL
 
                 tool_history.append(("screenshot", ""))
+                save_frame(ctx.run_dir, png, label="desktop screenshot", source="desktop", step=step)
                 h = dhash(png)
                 reason = ctx.breaker.observe(h, action_kind(previous_tool))
                 if reason:

@@ -533,3 +533,29 @@ def test_real_subprocess_panel_gate_answer_and_stop_tree(client, tmp_path, monke
             except subprocess.TimeoutExpired:
                 unrelated.kill()
                 unrelated.wait(timeout=2)
+
+
+def test_frame_endpoints_serve_latest_frame(client, tmp_path):
+    import io
+
+    from PIL import Image
+
+    from core.frames import save_frame
+
+    rid = "20261210-010101"
+    assert client.get(f"/api/runs/{rid}/frame.png").status_code == 404
+    buf = io.BytesIO()
+    Image.new("RGB", (8, 8), (1, 2, 3)).save(buf, format="PNG")
+    save_frame(str(tmp_path / "runs" / rid), buf.getvalue(), label="prompt sent to claude", source="browser", step=2)
+    r = client.get(f"/api/runs/{rid}/frame.png")
+    assert r.status_code == 200 and r.headers["content-type"] == "image/png" and r.content.startswith(b"\x89PNG")
+    meta = client.get(f"/api/runs/{rid}/frame.json").json()
+    assert meta["label"] == "prompt sent to claude" and meta["source"] == "browser"
+    assert client.get("/api/runs/..%2f..%2fetc/frame.png").status_code in (400, 404)
+    assert client.get("/api/runs/abc/frame.png").status_code == 400
+
+
+def test_background_setting_is_whitelisted(client):
+    saved = client.put("/api/settings", json={"background": True, "demo": False}).json()["settings"]
+    assert saved["background"] is True and saved["demo"] is False
+    assert client.put("/api/settings", json={"background": "yes-please"}).json()["settings"]["background"] is True

@@ -13,11 +13,12 @@ from typing import Any
 from urllib.parse import urlparse
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from core.constants import AGENT_DIR
+from core.frames import latest_frame
 from core.pipeline import (
     PipelineError,
     build_playbook,
@@ -25,6 +26,7 @@ from core.pipeline import (
     load_pipeline,
     save_pipeline,
 )
+from server import runner as runner_mod
 from server.runner import (
     MAX_STEPS_LIMIT,
     RUN_ID_RE,
@@ -198,6 +200,25 @@ def _check_run(run_id: str) -> None:
 def events(run_id: str, after: int = 0) -> list[dict[str, Any]]:
     _check_run(run_id)
     return read_events(run_id, max(after, 0))
+
+
+@app.get("/api/runs/{run_id}/frame.png")
+def frame_png(run_id: str) -> Response:
+    """Newest screenshot of what the agent is looking at (browser page or desktop)."""
+    _check_run(run_id)
+    found = latest_frame(os.path.join(runner_mod.RUNS_DIR, run_id))
+    if found is None:
+        raise HTTPException(404, "no frame yet")
+    return Response(content=found[0], media_type="image/png")
+
+
+@app.get("/api/runs/{run_id}/frame.json")
+def frame_meta(run_id: str) -> dict[str, Any]:
+    _check_run(run_id)
+    found = latest_frame(os.path.join(runner_mod.RUNS_DIR, run_id))
+    if found is None:
+        raise HTTPException(404, "no frame yet")
+    return found[1]
 
 
 @app.get("/api/runs/{run_id}/verify")
