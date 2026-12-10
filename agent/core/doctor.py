@@ -1,4 +1,5 @@
 """Environment diagnostic doctor for Hush real desktop automation."""
+
 from __future__ import annotations
 
 import ctypes
@@ -9,7 +10,8 @@ import shutil
 import sys
 import time
 import uuid
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any, cast
 
 from core.desktop_session import (
     DesktopSessionInfo,
@@ -17,7 +19,6 @@ from core.desktop_session import (
     non_interactive_desktop_hint,
 )
 from core.gemini_probe import probe_gemini_model
-
 
 TOS_WARNING = (
     "Terms of Service Notice: Scripting consumer chat UIs (Claude, Gemini) "
@@ -29,7 +30,7 @@ TOS_WARNING = (
 def _check_python_version() -> dict[str, Any]:
     major, minor, micro = sys.version_info[:3]
     version_str = f"{major}.{minor}.{micro}"
-    if sys.version_info >= (3, 10):
+    if sys.version_info >= (3, 10):  # noqa: UP036 - kept so the doctor can still report an old interpreter
         return {
             "name": "Python Version",
             "status": "PASS",
@@ -59,9 +60,10 @@ def _check_packages() -> dict[str, Any]:
     ]
     missing = []
     import importlib.util
+
     for mod_name, pkg_name in required:
         try:
-            top_mod = mod_name.split('.')[0]
+            top_mod = mod_name.split(".")[0]
             spec = importlib.util.find_spec(top_mod)
             if spec is None:
                 missing.append(pkg_name)
@@ -86,9 +88,9 @@ def _check_packages() -> dict[str, Any]:
 def _check_gemini_api(
     timeout_seconds: int = 10,
     *,
-    provider: Optional[str] = None,
-    model_name: Optional[str] = None,
-    sleep: Optional[Callable[[float], None]] = None,
+    provider: str | None = None,
+    model_name: str | None = None,
+    sleep: Callable[[float], None] | None = None,
 ) -> dict[str, Any]:
     key = os.getenv("GEMINI_API_KEY")
     from core.constants import get_configured_model
@@ -105,7 +107,7 @@ def _check_gemini_api(
             "name": "Gemini API Credentials",
             "status": "FAIL",
             "detail": f"GEMINI_API_KEY environment variable is not set (target: {probe_provider} / {probe_model})",
-            "fix_hint": "Set your key in Windows: setx GEMINI_API_KEY \"your_key\"",
+            "fix_hint": 'Set your key in Windows: setx GEMINI_API_KEY "your_key"',
             "status_code": None,
             "classification": "missing_key",
             "attempts": 0,
@@ -159,13 +161,14 @@ def _check_ntfy() -> dict[str, Any]:
             "name": "Push Notifications (ntfy.sh)",
             "status": "WARN",
             "detail": "NTFY_TOPIC is unset; mobile push notifications disabled",
-            "fix_hint": "Optional: setx NTFY_TOPIC \"your-private-topic\"",
+            "fix_hint": 'Optional: setx NTFY_TOPIC "your-private-topic"',
         }
     try:
         import requests
+
         res = requests.post(
             f"https://ntfy.sh/{topic.strip()}",
-            data="Hush Doctor probe test".encode("utf-8"),
+            data=b"Hush Doctor probe test",
             headers={"Title": "Hush Doctor Probe"},
             timeout=5,
         )
@@ -193,12 +196,11 @@ def _check_ntfy() -> dict[str, Any]:
 
 def _check_display_and_dpi() -> tuple[dict[str, Any], dict[str, Any]]:
     # 1. Resolution & DPI
-    res_status = "PASS"
     res_detail = "Display checked"
-    dpi_hint = None
 
     try:
         import pyautogui
+
         size = pyautogui.size()
         width, height = size.width, size.height
         res_detail = f"{width}x{height} resolution"
@@ -237,7 +239,7 @@ def _check_display_and_dpi() -> tuple[dict[str, Any], dict[str, Any]]:
     monitor_count = 1
     if sys.platform == "win32":
         try:
-            monitor_count = ctypes.windll.user32.GetSystemMetrics(80) # SM_CMONITORS
+            monitor_count = ctypes.windll.user32.GetSystemMetrics(80)  # SM_CMONITORS
         except Exception:
             monitor_count = 1
 
@@ -262,7 +264,9 @@ def _check_display_and_dpi() -> tuple[dict[str, Any], dict[str, Any]]:
 def _check_screenshot_capture() -> dict[str, Any]:
     """Verify desktop screenshot capture works end-to-end and report captured size or real error."""
     import io
+
     from PIL import Image
+
     from core.desktop_tools import DesktopTools
     from core.dpi import make_dpi_aware
     from core.killswitch import is_failsafe
@@ -272,7 +276,7 @@ def _check_screenshot_capture() -> dict[str, Any]:
         make_dpi_aware()
         png = DesktopTools().screenshot_png()
         img = Image.open(io.BytesIO(png)).convert("L")
-        lo, hi = img.getextrema()
+        lo, hi = cast(tuple[int, int], img.getextrema())
         if hi - lo < 5:
             return {
                 "name": "Screenshot Capture",
@@ -355,6 +359,7 @@ def _check_graphify() -> dict[str, Any]:
     uv_path = shutil.which("uv")
     if uv_path:
         import subprocess
+
         try:
             res = subprocess.run([uv_path, "tool", "list"], capture_output=True, text=True, timeout=5)
             if "graphify" in res.stdout.lower():
@@ -378,6 +383,7 @@ def _check_graphify() -> dict[str, Any]:
 def _check_clipboard() -> dict[str, Any]:
     try:
         import pyperclip
+
         original = ""
         try:
             original = pyperclip.paste()
@@ -417,7 +423,7 @@ def _check_clipboard() -> dict[str, Any]:
 
 
 def _check_interactive_desktop(
-    desktop_info: Optional[DesktopSessionInfo] = None,
+    desktop_info: DesktopSessionInfo | None = None,
 ) -> dict[str, Any]:
     info = desktop_info or get_desktop_session()
     if info.interactive:
@@ -436,7 +442,7 @@ def _check_interactive_desktop(
 
 
 def _check_keyboard_hook(
-    desktop_info: Optional[DesktopSessionInfo] = None,
+    desktop_info: DesktopSessionInfo | None = None,
 ) -> dict[str, Any]:
     if sys.platform != "win32":
         return {
@@ -480,10 +486,11 @@ def _check_keyboard_hook(
 
 
 def _check_pyautogui_failsafe(
-    desktop_info: Optional[DesktopSessionInfo] = None,
+    desktop_info: DesktopSessionInfo | None = None,
 ) -> dict[str, Any]:
     try:
         import pyautogui
+
         if pyautogui.FAILSAFE is True:
             info = desktop_info or get_desktop_session()
             if info.platform == "win32" and not info.interactive:
@@ -558,7 +565,7 @@ def _check_antigravity() -> dict[str, Any]:
 def _check_disk_space(project_dir: str) -> dict[str, Any]:
     try:
         usage = shutil.disk_usage(project_dir)
-        free_gb = usage.free / (1024 ** 3)
+        free_gb = usage.free / (1024**3)
         if free_gb >= 2.0:
             return {
                 "name": "Available Disk Space",
@@ -602,7 +609,7 @@ def _check_project_dir_writable(project_dir: str) -> dict[str, Any]:
     try:
         with open(probe, "w", encoding="utf-8") as f:
             f.write("probe")
-        with open(probe, "r", encoding="utf-8") as f:
+        with open(probe, encoding="utf-8") as f:
             content = f.read()
         os.remove(probe)
         if content == "probe":
@@ -631,17 +638,15 @@ def run_doctor(
     project_dir: str,
     verification_dir: str = "verification",
     *,
-    provider: Optional[str] = None,
-    model_name: Optional[str] = None,
+    provider: str | None = None,
+    model_name: str | None = None,
 ) -> tuple[int, dict[str, Any]]:
     """Run full environment diagnostics, print report, and write results json."""
     from core.constants import get_configured_model, get_configured_provider
 
     probe_provider = get_configured_provider(provider)
     probe_model = get_configured_model(probe_provider, model_name)
-    gemini_probe_model = (
-        probe_model if probe_provider == "gemma" else get_configured_model("gemma")
-    )
+    gemini_probe_model = probe_model if probe_provider == "gemma" else get_configured_model("gemma")
 
     timestamp_iso = datetime.datetime.now(datetime.timezone.utc).astimezone().isoformat()
     timestamp_file = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")

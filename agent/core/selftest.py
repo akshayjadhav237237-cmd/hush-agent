@@ -10,6 +10,7 @@ Run one stage at a time so a failure points at exactly one thing:
     antigravity  open a scratch folder, send a prompt, see a file appear
     all          everything above, in order
 """
+
 from __future__ import annotations
 
 import datetime
@@ -21,19 +22,18 @@ import shutil
 import sys
 import tempfile
 import time
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
-from typing import Any, Callable, Optional
+from typing import Any, cast
 
 from core.audit import redact
 from core.constants import (
     AGENT_DIR,
-    DEFAULT_MODEL,
     EXIT_FAILSAFE,
     EXIT_HUMAN_TIMEOUT,
     EXIT_KILL,
     EXIT_KILLTEST_TIMEOUT,
     EXIT_NO_INTERACTIVE_DESKTOP,
-    FALLBACK_MODEL,
     get_configured_model,
     get_configured_provider,
     get_fallback_model,
@@ -66,15 +66,15 @@ class Result:
     status: str
     detail: str = ""
     hint: str = ""
-    status_code: Optional[int] = None
-    classification: Optional[str] = None
+    status_code: int | None = None
+    classification: str | None = None
 
 
 def _ask(message: str) -> str:
     return input(f"\n>>> {message}\n    (press Enter when done) ")
 
 
-def _call_with_kill(fn: Callable[..., Any], *args: Any, kill: Optional[Any] = None, **kwargs: Any) -> Any:
+def _call_with_kill(fn: Callable[..., Any], *args: Any, kill: Any | None = None, **kwargs: Any) -> Any:
     """Invoke ``fn`` passing ``kill=kill`` only if its signature accepts ``kill``."""
     try:
         params = inspect.signature(fn).parameters
@@ -106,8 +106,12 @@ def check_display() -> Result:
             pw = ctypes.windll.user32.GetSystemMetrics(0)
             ph = ctypes.windll.user32.GetSystemMetrics(1)
             if (pw, ph) != (w, h):
-                return Result("display", FAIL, f"{detail}; Windows reports {pw}x{ph}",
-                              "Display scaling is still mismatched. Set Windows scaling to 100% and retry.")
+                return Result(
+                    "display",
+                    FAIL,
+                    f"{detail}; Windows reports {pw}x{ph}",
+                    "Display scaling is still mismatched. Set Windows scaling to 100% and retry.",
+                )
             detail += f" (matches Windows {pw}x{ph})"
         except Exception:
             pass
@@ -121,8 +125,12 @@ def check_clipboard() -> Result:
         probe = "hush-selftest-" + os.urandom(4).hex()
         pyperclip.copy(probe)
         ok = pyperclip.paste() == probe
-        return Result("clipboard", PASS if ok else FAIL, "round trip " + ("ok" if ok else "mismatch"),
-                      "" if ok else "Close clipboard managers and retry.")
+        return Result(
+            "clipboard",
+            PASS if ok else FAIL,
+            "round trip " + ("ok" if ok else "mismatch"),
+            "" if ok else "Close clipboard managers and retry.",
+        )
     except Exception as exc:
         if is_failsafe(exc):
             raise
@@ -140,10 +148,7 @@ def diagnose_screenshot_exception(exc: BaseException) -> tuple[str, str]:
     if isinstance(exc, ImportError):
         hint = "Install missing screenshot packages: pip install pyautogui pillow"
     elif isinstance(exc, (AttributeError, TypeError)):
-        hint = (
-            "Pillow/pyscreeze version mismatch. Reinstall pinned dependencies: "
-            "pip install -r requirements.txt"
-        )
+        hint = "Pillow/pyscreeze version mismatch. Reinstall pinned dependencies: pip install -r requirements.txt"
     elif isinstance(exc, PermissionError):
         hint = (
             "Screen capture permission denied. Allow desktop/screen capture access "
@@ -157,24 +162,15 @@ def diagnose_screenshot_exception(exc: BaseException) -> tuple[str, str]:
                 "local Windows desktop."
             )
         else:
-            hint = (
-                "Desktop screen capture OS error; ensure an unlocked interactive "
-                "display session is active."
-            )
+            hint = "Desktop screen capture OS error; ensure an unlocked interactive display session is active."
     elif isinstance(exc, RuntimeError) and "pyautogui" in low:
-        hint = (
-            "Install pyautogui and Pillow (pip install -r requirements.txt) and "
-            "run in an active desktop session."
-        )
+        hint = "Install pyautogui and Pillow (pip install -r requirements.txt) and run in an active desktop session."
     else:
-        hint = (
-            "Screen capture failed unexpectedly; inspect the error above and run "
-            "from an unlocked local desktop."
-        )
+        hint = "Screen capture failed unexpectedly; inspect the error above and run from an unlocked local desktop."
     return detail, redact(hint, limit=200)
 
 
-def check_screenshot(kill: Optional[Any] = None) -> Result:
+def check_screenshot(kill: Any | None = None) -> Result:
     if is_killed(kill):
         return Result("screenshot", FAIL, "aborted by kill switch")
     try:
@@ -186,7 +182,7 @@ def check_screenshot(kill: Optional[Any] = None) -> Result:
         from PIL import Image
 
         img = Image.open(io.BytesIO(png)).convert("L")
-        lo, hi = img.getextrema()
+        lo, hi = cast(tuple[int, int], img.getextrema())
         if hi - lo < 5:
             return Result("screenshot", FAIL, "image is a flat colour", "Screen may be locked or capture blocked.")
         return Result("screenshot", PASS, f"{img.size[0]}x{img.size[1]} PNG captured")
@@ -205,11 +201,21 @@ def check_tools() -> list[Result]:
     ag = find_antigravity_exe()
     gr = shutil.which("graphify")
     return [
-        Result("chrome installed", PASS if chrome else FAIL, chrome or "not found", "" if chrome else "Install Google Chrome."),
-        Result("antigravity installed", PASS if ag else FAIL, ag or "not found",
-               "" if ag else "Install Antigravity, or add it to PATH (antigravity or agy)."),
-        Result("graphify installed", PASS if gr else FAIL, gr or "not found",
-               "" if gr else "uv tool install graphifyy"),
+        Result(
+            "chrome installed",
+            PASS if chrome else FAIL,
+            chrome or "not found",
+            "" if chrome else "Install Google Chrome.",
+        ),
+        Result(
+            "antigravity installed",
+            PASS if ag else FAIL,
+            ag or "not found",
+            "" if ag else "Install Antigravity, or add it to PATH (antigravity or agy).",
+        ),
+        Result(
+            "graphify installed", PASS if gr else FAIL, gr or "not found", "" if gr else "uv tool install graphifyy"
+        ),
     ]
 
 
@@ -237,7 +243,7 @@ def check_interactive_desktop() -> Result:
     )
 
 
-def basic(kill: Optional[Any] = None) -> list[Result]:
+def basic(kill: Any | None = None) -> list[Result]:
     results: list[Result] = []
     checks: list[Callable[[], Any]] = [
         check_interactive_desktop,
@@ -261,9 +267,9 @@ def basic(kill: Optional[Any] = None) -> list[Result]:
 
 # --- model -------------------------------------------------------------------
 def check_model(
-    kill: Optional[Any] = None,
+    kill: Any | None = None,
     *,
-    model_name: Optional[str] = None,
+    model_name: str | None = None,
     sleep: Callable[[float], None] = time.sleep,
 ) -> list[Result]:
     if is_killed(kill):
@@ -286,9 +292,17 @@ def check_model(
 
     client = genai.Client(api_key=api_key)
     out: list[Result] = []
-    echo = types.Tool(function_declarations=[types.FunctionDeclaration(
-        name="echo", description="Echo text back.",
-        parameters={"type": "OBJECT", "properties": {"text": {"type": "STRING"}}, "required": ["text"]})])
+    echo = types.Tool(
+        function_declarations=[
+            types.FunctionDeclaration(
+                name="echo",
+                description="Echo text back.",
+                parameters=cast(
+                    Any, {"type": "OBJECT", "properties": {"text": {"type": "STRING"}}, "required": ["text"]}
+                ),
+            )
+        ]
+    )
     red = io.BytesIO()
     Image.new("RGB", (96, 96), (255, 0, 0)).save(red, format="PNG")
 
@@ -334,9 +348,13 @@ def check_model(
 
     try:
         resp = client.models.generate_content(
-            model=working, contents="Call the echo tool with text 'hello'.",
-            config=types.GenerateContentConfig(tools=[echo]))
-        calls = [p.function_call for p in resp.candidates[0].content.parts if getattr(p, "function_call", None)]
+            model=working,
+            contents="Call the echo tool with text 'hello'.",
+            config=types.GenerateContentConfig(tools=[echo]),
+        )
+        cands = resp.candidates or []
+        parts = (cands[0].content.parts or []) if cands and cands[0].content else []
+        calls = [p.function_call for p in parts if getattr(p, "function_call", None)]
         out.append(
             Result(
                 "model tool calls",
@@ -361,9 +379,16 @@ def check_model(
         )
 
     try:
-        resp = client.models.generate_content(model=working, contents=[
-            types.Part.from_bytes(data=red.getvalue(), mime_type="image/png"),
-            "What single colour fills this image? Answer with one word."])
+        resp = client.models.generate_content(
+            model=working,
+            contents=cast(
+                Any,
+                [
+                    types.Part.from_bytes(data=red.getvalue(), mime_type="image/png"),
+                    "What single colour fills this image? Answer with one word.",
+                ],
+            ),
+        )
         text = (resp.text or "").strip().lower()
         out.append(
             Result(
@@ -391,13 +416,13 @@ def check_model(
 
 
 # --- browser -----------------------------------------------------------------
-def _driver(kill: Optional[Any] = None) -> Any:
+def _driver(kill: Any | None = None) -> Any:
     from core.browser_driver import BrowserDriver
 
     return BrowserDriver(ask_human=_ask, kill=kill)
 
 
-def check_chrome(kill: Optional[Any] = None) -> list[Result]:
+def check_chrome(kill: Any | None = None) -> list[Result]:
     if is_killed(kill):
         return [Result("chrome CDP", FAIL, "aborted by kill switch")]
     d = _call_with_kill(_driver, kill=kill)
@@ -409,13 +434,19 @@ def check_chrome(kill: Optional[Any] = None) -> list[Result]:
     except Exception as exc:
         if is_failsafe(exc):
             raise
-        return [Result("chrome CDP", FAIL, redact(str(exc), limit=200),
-                       "Close all Chrome windows using that profile, then retry. Make sure Playwright is installed.")]
+        return [
+            Result(
+                "chrome CDP",
+                FAIL,
+                redact(str(exc), limit=200),
+                "Close all Chrome windows using that profile, then retry. Make sure Playwright is installed.",
+            )
+        ]
     finally:
         d.close()
 
 
-def _check_chat(app: str, kill: Optional[Any] = None) -> list[Result]:
+def _check_chat(app: str, kill: Any | None = None) -> list[Result]:
     if is_killed(kill):
         return [Result(f"{app} chat", FAIL, "aborted by kill switch")]
     d = _call_with_kill(_driver, kill=kill)
@@ -431,26 +462,32 @@ def _check_chat(app: str, kill: Optional[Any] = None) -> list[Result]:
         text = d._latest_reply_text(page, d.selectors[app])
         ok = done and "pong" in text.lower()
         excerpt = redact(text.strip(), limit=200)
-        return [Result(f"{app} chat", PASS if ok else FAIL, f"reply: {excerpt!r}",
-                       "" if ok else f"Run: python orchestrator.py --doctor-ui   (shows which {app} selectors are stale)")]
+        return [
+            Result(
+                f"{app} chat",
+                PASS if ok else FAIL,
+                f"reply: {excerpt!r}",
+                "" if ok else f"Run: python orchestrator.py --doctor-ui   (shows which {app} selectors are stale)",
+            )
+        ]
     except Exception as exc:
         if is_failsafe(exc):
             raise
-        return [Result(f"{app} chat", FAIL, redact(str(exc), limit=200), f"Run: python orchestrator.py --doctor-ui")]
+        return [Result(f"{app} chat", FAIL, redact(str(exc), limit=200), "Run: python orchestrator.py --doctor-ui")]
     finally:
         d.close()
 
 
-def check_claude(kill: Optional[Any] = None) -> list[Result]:
+def check_claude(kill: Any | None = None) -> list[Result]:
     return _check_chat("claude", kill=kill)
 
 
-def check_gemini(kill: Optional[Any] = None) -> list[Result]:
+def check_gemini(kill: Any | None = None) -> list[Result]:
     return _check_chat("gemini", kill=kill)
 
 
 # --- antigravity -------------------------------------------------------------
-def check_antigravity(kill: Optional[Any] = None) -> list[Result]:
+def check_antigravity(kill: Any | None = None) -> list[Result]:
     from core.antigravity_driver import AntigravityDriver, find_antigravity_exe
     from core.desktop_tools import DesktopTools
     from core.dpi import make_dpi_aware
@@ -460,7 +497,7 @@ def check_antigravity(kill: Optional[Any] = None) -> list[Result]:
     if not find_antigravity_exe():
         return [Result("antigravity", SKIP, "not installed", "Install Antigravity first.")]
     folder = tempfile.mkdtemp(prefix="hush-ag-")
-    ag: Optional[Any] = None
+    ag: Any | None = None
     try:
         make_dpi_aware()
         desk = _call_with_kill(DesktopTools, kill=kill)
@@ -478,14 +515,23 @@ def check_antigravity(kill: Optional[Any] = None) -> list[Result]:
         if is_killed(kill):
             return [Result("antigravity prompt", FAIL, "aborted by kill switch")]
         made = os.path.isfile(os.path.join(folder, "hello.txt"))
-        return [Result("antigravity prompt", PASS if made else FAIL,
-                       "hello.txt was created" if made else "no file appeared",
-                       "" if made else "Run: python orchestrator.py --calibrate  (re-record the agent input position), "
-                                       "or approve any permission dialog in Antigravity.")]
+        return [
+            Result(
+                "antigravity prompt",
+                PASS if made else FAIL,
+                "hello.txt was created" if made else "no file appeared",
+                ""
+                if made
+                else "Run: python orchestrator.py --calibrate  (re-record the agent input position), "
+                "or approve any permission dialog in Antigravity.",
+            )
+        ]
     except Exception as exc:
         if is_failsafe(exc):
             raise
-        return [Result("antigravity prompt", FAIL, redact(str(exc), limit=200), "Run: python orchestrator.py --calibrate")]
+        return [
+            Result("antigravity prompt", FAIL, redact(str(exc), limit=200), "Run: python orchestrator.py --calibrate")
+        ]
     finally:
         if ag is not None and hasattr(ag, "close"):
             try:
@@ -498,14 +544,14 @@ def check_antigravity(kill: Optional[Any] = None) -> list[Result]:
 
 # --- killtest (interactive safety wait probe) --------------------------------
 def check_killtest(
-    kill: Optional[Any] = None,
+    kill: Any | None = None,
     *,
     timeout_seconds: float = DEFAULT_KILLTEST_TIMEOUT_SECONDS,
     sleep: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = time.monotonic,
-    pyautogui: Optional[Any] = None,
+    pyautogui: Any | None = None,
     test_mode: bool = False,
-    _meta: Optional[dict[str, Any]] = None,
+    _meta: dict[str, Any] | None = None,
 ) -> list[Result]:
     """Wait passively up to timeout_seconds for KillSwitch or mouse-corner failsafe."""
     desktop_info = get_desktop_session()
@@ -534,7 +580,7 @@ def check_killtest(
         disabled=(pyautogui is False),
     )
 
-    event_ts: dict[str, Optional[float]] = {"kill": None}
+    event_ts: dict[str, float | None] = {"kill": None}
     add_cb = getattr(active_kill, "add_callback", None)
     if callable(add_cb):
         add_cb(lambda: event_ts.__setitem__("kill", event_ts["kill"] or clock()))
@@ -546,10 +592,7 @@ def check_killtest(
         sleep(seconds)
 
     wait_secs = max(0.0, float(timeout_seconds))
-    print(
-        f"Press Ctrl+Alt+K now, or move the mouse to the top-left corner. "
-        f"Waiting up to {int(wait_secs)}s."
-    )
+    print(f"Press Ctrl+Alt+K now, or move the mouse to the top-left corner. Waiting up to {int(wait_secs)}s.")
 
     try:
         try:
@@ -631,15 +674,15 @@ def check_killtest(
 
 
 def check_killtest_gate(
-    kill: Optional[Any] = None,
+    kill: Any | None = None,
     *,
     timeout_seconds: float = DEFAULT_KILLTEST_TIMEOUT_SECONDS,
     input_fn: Callable[[], str] = input,
-    sleep: Optional[Callable[[float], None]] = None,
+    sleep: Callable[[float], None] | None = None,
     clock: Callable[[], float] = time.monotonic,
-    pyautogui: Optional[Any] = None,
+    pyautogui: Any | None = None,
     test_mode: bool = False,
-    _meta: Optional[dict[str, Any]] = None,
+    _meta: dict[str, Any] | None = None,
 ) -> list[Result]:
     """Block inside real Notifier.ask_human() via request_escalation_approval() to test abort/deny/approve/timeout."""
     desktop_info = get_desktop_session()
@@ -671,7 +714,7 @@ def check_killtest_gate(
         disabled=(pyautogui is False),
     )
 
-    event_ts: dict[str, Optional[float]] = {"kill": None, "failsafe": None}
+    event_ts: dict[str, float | None] = {"kill": None, "failsafe": None}
     add_cb = getattr(active_kill, "add_callback", None)
     if callable(add_cb):
         add_cb(lambda: event_ts.__setitem__("kill", event_ts["kill"] or clock()))
@@ -849,9 +892,9 @@ RUNNERS: dict[str, Callable[..., list[Result]]] = {
 def run_selftest(
     stage: str = "basic",
     out_dir: str | None = None,
-    kill: Optional[Any] = None,
+    kill: Any | None = None,
     *,
-    model_name: Optional[str] = None,
+    model_name: str | None = None,
 ) -> int:
     """Run the requested stage(s), print results, save JSON evidence. Returns 0 if nothing failed."""
     if stage != "all" and stage not in RUNNERS:
@@ -859,7 +902,7 @@ def run_selftest(
         return 1
     stages = list(STAGES) if stage == "all" else [stage]
     results: list[Result] = []
-    aborted_exit: Optional[int] = None
+    aborted_exit: int | None = None
     killtest_meta: dict[str, Any] = {}
     print("\n" + "=" * 70 + "\n HUSH SELF-TEST\n" + "=" * 70)
     for name in stages:
@@ -923,8 +966,10 @@ def run_selftest(
 
     failed = [r for r in results if r.status == FAIL]
     print("\n" + "-" * 70)
-    print(f"{sum(r.status == PASS for r in results)} passed, {len(failed)} failed, "
-          f"{sum(r.status == SKIP for r in results)} skipped")
+    print(
+        f"{sum(r.status == PASS for r in results)} passed, {len(failed)} failed, "
+        f"{sum(r.status == SKIP for r in results)} skipped"
+    )
     target = out_dir or os.path.join(os.path.dirname(AGENT_DIR), "verification")
     try:
         os.makedirs(target, exist_ok=True)

@@ -1,19 +1,18 @@
 """Tests for compare_runs module."""
+
 from __future__ import annotations
 
 import json
 from pathlib import Path
+
 import pytest
 
-from core.audit import AuditLog
 from compare_runs import (
     compare_runs,
-    format_table,
-    locate_audit_log,
     main,
     parse_audit_log,
-    RunMetrics,
 )
+from core.audit import AuditLog
 
 
 def _parse_table_rows(table_str: str) -> dict[str, tuple[str, str]]:
@@ -90,14 +89,16 @@ def test_cost_calculation_with_price_flags(tmp_path: Path, capsys: pytest.Captur
     # Prices: $2.50 per 1M input, $10.00 per 1M output
     # Run A: (100,000 * 2.5 / 1,000,000) + (50,000 * 10 / 1,000,000) = 0.25 + 0.50 = 0.7500
     # Run B: (200,000 * 2.5 / 1,000,000) + (100,000 * 10 / 1,000,000) = 0.50 + 1.00 = 1.5000
-    exit_code = main([
-        str(dir_a),
-        str(dir_b),
-        "--price-in",
-        "2.50",
-        "--price-out",
-        "10.00",
-    ])
+    exit_code = main(
+        [
+            str(dir_a),
+            str(dir_b),
+            "--price-in",
+            "2.50",
+            "--price-out",
+            "10.00",
+        ]
+    )
     assert exit_code == 0
 
     captured = capsys.readouterr()
@@ -167,7 +168,9 @@ def test_refusal_when_tampered(tmp_path: Path, capsys: pytest.CaptureFixture[str
         compare_runs(str(dir_tampered), str(dir_valid))
 
 
-def test_locate_runs_in_runs_dir(tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
+def test_locate_runs_in_runs_dir(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Verify locating runs by ID inside RUNS_DIR."""
     runs_dir = tmp_path / "runs"
     run_1_dir = runs_dir / "run_001"

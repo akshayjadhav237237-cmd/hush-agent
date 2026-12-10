@@ -1,4 +1,5 @@
 """Mocked unit tests for --selftest killtest wait and approval-gate modes."""
+
 from __future__ import annotations
 
 import json
@@ -17,9 +18,9 @@ def test_killtest_wait_kill_failsafe_timeout_and_latency(
     tmp_path: Any, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Wait-mode killtest maps kill/failsafe/timeout to exit codes, prints/records latency, and stays passive."""
+    import core.selftest as st
     from core import constants
     from core.desktop_session import DesktopSessionInfo
-    import core.selftest as st
 
     monkeypatch.setattr(
         st,
@@ -142,7 +143,13 @@ def test_killtest_wait_kill_failsafe_timeout_and_latency(
     out_to = tmp_path / "timeout"
     code_to = st.run_selftest("killtest", out_dir=str(out_to), kill=MagicMock(is_set=lambda: False))
     assert code_to == constants.EXIT_KILLTEST_TIMEOUT
-    assert code_to not in (0, constants.EXIT_ERROR, constants.EXIT_FAILSAFE, constants.EXIT_KILL, constants.EXIT_HUMAN_TIMEOUT)
+    assert code_to not in (
+        0,
+        constants.EXIT_ERROR,
+        constants.EXIT_FAILSAFE,
+        constants.EXIT_KILL,
+        constants.EXIT_HUMAN_TIMEOUT,
+    )
     assert "no kill or failsafe observed" in capsys.readouterr().out
     to_json = json.loads((out_to / os.listdir(out_to)[0]).read_text(encoding="utf-8"))
     assert to_json["outcome"] == "timeout"
@@ -153,10 +160,10 @@ def test_killtest_refuses_non_interactive_and_has_no_browser_desktop_network_sid
     tmp_path: Any, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """killtest refuses off Default desktop and never invokes browser, mouse/keyboard clicks, or network APIs."""
+    import core.selftest as st
     from core import cli as cli_mod
     from core import constants
     from core.desktop_session import DesktopSessionInfo
-    import core.selftest as st
 
     monkeypatch.delenv("HUSH_ALLOW_NON_INTERACTIVE", raising=False)
     isolated = DesktopSessionInfo(
@@ -206,13 +213,15 @@ def test_killtest_refuses_non_interactive_and_has_no_browser_desktop_network_sid
         def is_set(self) -> bool:
             return True
 
-    with patch("core.dpi.make_dpi_aware", return_value="ok"), \
-         patch("core.killswitch.KillSwitch", return_value=_FakeKill()), \
-         patch("core.browser_driver.BrowserDriver") as mock_bd, \
-         patch("core.antigravity_driver.AntigravityDriver") as mock_ag, \
-         patch("core.desktop_tools.DesktopTools") as mock_dt, \
-         patch("requests.post") as mock_req, \
-         patch("google.genai.Client") as mock_genai:
+    with (
+        patch("core.dpi.make_dpi_aware", return_value="ok"),
+        patch("core.killswitch.KillSwitch", return_value=_FakeKill()),
+        patch("core.browser_driver.BrowserDriver") as mock_bd,
+        patch("core.antigravity_driver.AntigravityDriver") as mock_ag,
+        patch("core.desktop_tools.DesktopTools") as mock_dt,
+        patch("requests.post") as mock_req,
+        patch("google.genai.Client") as mock_genai,
+    ):
         code = cli_mod.main(["--selftest", "killtest"])
     assert code == constants.EXIT_KILL
     mock_bd.assert_not_called()
@@ -227,9 +236,10 @@ def test_killtest_gate_outcomes_kill_failsafe_deny_approve_timeout(
 ) -> None:
     """Gate-mode killtest tests kill, failsafe, typed n, typed y, and HUSH_ASK_HUMAN_TIMEOUT via real Notifier."""
     import threading
+
+    import core.selftest as st
     from core import constants
     from core.desktop_session import DesktopSessionInfo
-    import core.selftest as st
 
     monkeypatch.setattr(
         st,
@@ -341,9 +351,11 @@ def test_killtest_gate_outcomes_kill_failsafe_deny_approve_timeout(
     assert "gate denied correctly" in out_n
 
     # 4. Typed "y" -> exit 0 + "gate approved", nothing sent
-    with patch("core.browser_driver.BrowserDriver") as mock_bd, \
-         patch("core.antigravity_driver.AntigravityDriver") as mock_ag, \
-         patch("core.desktop_tools.DesktopTools") as mock_dt:
+    with (
+        patch("core.browser_driver.BrowserDriver") as mock_bd,
+        patch("core.antigravity_driver.AntigravityDriver") as mock_ag,
+        patch("core.desktop_tools.DesktopTools") as mock_dt,
+    ):
         code_y, js_y, out_y = _run_gate_case(
             "gate_approve",
             kill_arg=MagicMock(is_set=lambda: False),
@@ -414,9 +426,11 @@ def test_killtest_gate_cli_dispatch_extra_arg_error_and_non_interactive_guard(
     assert "isolated desktop (exebox-NOPE)" in capsys.readouterr().out
 
     monkeypatch.setenv("HUSH_ALLOW_NON_INTERACTIVE", "1")
-    with patch("core.dpi.make_dpi_aware", return_value="ok"), \
-         patch("core.killswitch.KillSwitch") as mock_ks_cls, \
-         patch("core.selftest.run_selftest", return_value=0) as mock_st:
+    with (
+        patch("core.dpi.make_dpi_aware", return_value="ok"),
+        patch("core.killswitch.KillSwitch") as mock_ks_cls,
+        patch("core.selftest.run_selftest", return_value=0) as mock_st,
+    ):
         fake_ks = MagicMock()
         fake_ks.is_set.return_value = False
         mock_ks_cls.return_value = fake_ks

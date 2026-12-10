@@ -1,8 +1,10 @@
 """Rate and usage limit wait management."""
+
 from __future__ import annotations
 
 import time
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any
 
 from core.killswitch import interruptible_sleep, is_killed, resolve_live_pyautogui
 
@@ -15,11 +17,11 @@ def wait_for_reset(
     *,
     notify: Callable[[str], Any],
     kill: Any,
-    sleep: Optional[Callable[[float], None]] = None,
+    sleep: Callable[[float], None] | None = None,
     max_minutes: int = DEFAULT_MAX_MINUTES,
     chunk_seconds: int = DEFAULT_CHUNK_SECONDS,
-    clock: Optional[Callable[[], float]] = None,
-    pyautogui: Optional[Any] = None,
+    clock: Callable[[], float] | None = None,
+    pyautogui: Any | None = None,
 ) -> str:
     """Wait for service usage limit reset with periodic kill and failsafe checks."""
     actual_sleep = sleep if sleep is not None else time.sleep

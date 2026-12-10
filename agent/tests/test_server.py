@@ -1,4 +1,5 @@
 """Control-server API tests (no subprocess is started)."""
+
 import pytest
 
 pytest.importorskip("fastapi")
@@ -114,10 +115,14 @@ def test_human_answer_roundtrip(tmp_path, monkeypatch):
     mgr = runner.RunManager()
     mgr._run_id = run_id
     mgr._proc = subprocess.Popen(
-        [sys.executable, "-c", script], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT, text=True,
+        [sys.executable, "-c", script],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
     )
     import threading
+
     threading.Thread(target=mgr._reader, args=(mgr._proc,), daemon=True).start()
     time.sleep(0.5)
     assert mgr.status()["question"] is None  # no gate logged yet
@@ -215,7 +220,7 @@ def test_runner_stop_graceful_timeout_tree_kill_and_already_exited():
     terminated: list[int] = []
     killed: list[int] = []
     proc_table = [
-        (1000, 1),     # orchestrator.py
+        (1000, 1),  # orchestrator.py
         (2001, 1000),  # launched Chrome root
         (2002, 2001),  # Chrome renderer child
         (unrelated_chrome_pid, 1),  # user's personal Chrome
@@ -277,9 +282,7 @@ def test_runner_stop_graceful_timeout_tree_kill_and_already_exited():
     proc_stuck.pid = 1000
     proc_stuck.poll.return_value = None
     proc_stuck.wait.side_effect = lambda timeout=None: (
-        (_ for _ in ()).throw(subprocess.TimeoutExpired("orchestrator.py", 5))
-        if timeout == 5
-        else 0
+        (_ for _ in ()).throw(subprocess.TimeoutExpired("orchestrator.py", 5)) if timeout == 5 else 0
     )
 
     mgr_stuck = runner.RunManager(tracker_factory=lambda: tracker_timeout)
@@ -507,9 +510,7 @@ def test_real_subprocess_panel_gate_answer_and_stop_tree(client, tmp_path, monke
         # 3. stop() must terminate BOTH child and grandchild while sparing unrelated process.
         mgr.stop()
         deadline = time.monotonic() + 5.0
-        while time.monotonic() < deadline and (
-            _default_is_alive(child_pid) or _default_is_alive(grandchild_pid)
-        ):
+        while time.monotonic() < deadline and (_default_is_alive(child_pid) or _default_is_alive(grandchild_pid)):
             time.sleep(0.05)
 
         assert not _default_is_alive(child_pid)
@@ -532,4 +533,3 @@ def test_real_subprocess_panel_gate_answer_and_stop_tree(client, tmp_path, monke
             except subprocess.TimeoutExpired:
                 unrelated.kill()
                 unrelated.wait(timeout=2)
-

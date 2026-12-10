@@ -1,4 +1,5 @@
 """Antigravity IDE desktop driver and coordinate calibration."""
+
 from __future__ import annotations
 
 import json
@@ -7,7 +8,8 @@ import shutil
 import subprocess
 import sys
 import time
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any, Literal
 
 from core.constants import EXIT_KILL
 from core.dpi import make_dpi_aware
@@ -25,16 +27,14 @@ CALIBRATION_PATH = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config", "calibration.json"
 )
 
-DEFAULT_ANTIGRAVITY_PATH = os.path.expandvars(
-    r"%LOCALAPPDATA%\Programs\antigravity\Antigravity.exe"
-)
+DEFAULT_ANTIGRAVITY_PATH = os.path.expandvars(r"%LOCALAPPDATA%\Programs\antigravity\Antigravity.exe")
 
 
 def load_calibration() -> dict[str, Any]:
     """Load UI coordinates and hotkeys from config/calibration.json."""
     if os.path.exists(CALIBRATION_PATH):
         try:
-            with open(CALIBRATION_PATH, "r", encoding="utf-8") as f:
+            with open(CALIBRATION_PATH, encoding="utf-8") as f:
                 data = json.load(f)
                 if isinstance(data, dict):
                     return data
@@ -46,7 +46,7 @@ def load_calibration() -> dict[str, Any]:
     }
 
 
-def find_antigravity_exe() -> Optional[str]:
+def find_antigravity_exe() -> str | None:
     """Locate the Antigravity executable."""
     candidates = [
         shutil.which("antigravity"),
@@ -65,13 +65,13 @@ class AntigravityDriver:
     def __init__(
         self,
         desktop_tools: Any,
-        ask_human: Optional[Callable[[str], str]] = None,
-        audit: Optional[Any] = None,
-        kill: Optional[Any] = None,
-        sleep: Optional[Callable[[float], None]] = None,
-        clock: Optional[Callable[[], float]] = None,
-        process_tracker: Optional[ProcessTracker] = None,
-        pyautogui: Optional[Any] = None,
+        ask_human: Callable[[str], str] | None = None,
+        audit: Any | None = None,
+        kill: Any | None = None,
+        sleep: Callable[[float], None] | None = None,
+        clock: Callable[[], float] | None = None,
+        process_tracker: ProcessTracker | None = None,
+        pyautogui: Any | None = None,
         enforce_escalation: bool = True,
     ) -> None:
         self.desktop = desktop_tools
@@ -85,9 +85,9 @@ class AntigravityDriver:
         self._pyautogui_injected = pyautogui is not None and pyautogui is not False
         self._pyautogui_override = None if pyautogui is False else pyautogui
         self.calibration = load_calibration()
-        self._proc: Optional[subprocess.Popen[Any]] = None
-        self._workspace_dir: Optional[str] = None
-        self._workspace_name: Optional[str] = None
+        self._proc: subprocess.Popen[Any] | None = None
+        self._workspace_dir: str | None = None
+        self._workspace_name: str | None = None
         if process_tracker is not None:
             self._tracker = process_tracker
             if self.kill is not None:
@@ -112,7 +112,7 @@ class AntigravityDriver:
         desktop_clock = getattr(self.desktop, "clock", None)
         return desktop_clock if callable(desktop_clock) else time.monotonic
 
-    def _pyautogui(self) -> Optional[Any]:
+    def _pyautogui(self) -> Any | None:
         if self._pyautogui_disabled:
             return None
         if self._pyautogui_injected:
@@ -131,7 +131,7 @@ class AntigravityDriver:
         self,
         seconds: float,
         *,
-        kill: Optional[Any] = None,
+        kill: Any | None = None,
         chunk_seconds: float = 0.5,
     ) -> tuple[float, bool]:
         active_kill = kill if kill is not None else self.kill
@@ -148,7 +148,7 @@ class AntigravityDriver:
         """Verify focus_window() returned a Focused window title matching the target Antigravity window."""
         if not isinstance(focus_result, str) or not focus_result.startswith("Focused window:"):
             return False
-        title = focus_result[len("Focused window:"):].strip().lower()
+        title = focus_result[len("Focused window:") :].strip().lower()
         if "antigravity" not in title:
             return False
         if self._workspace_name and self._workspace_name.lower() not in title:
@@ -183,7 +183,7 @@ class AntigravityDriver:
         self,
         folder: str,
         new_window: bool = True,
-        kill: Optional[Any] = None,
+        kill: Any | None = None,
     ) -> str:
         """Open a directory in Antigravity in a separate window."""
         active_kill = kill if kill is not None else self.kill
@@ -234,11 +234,7 @@ class AntigravityDriver:
         self._proc = None
         tracked_pids = self._tracker.tracked_pids
         proc_pid = getattr(proc, "pid", None) if proc is not None else None
-        proc_was_tracked = (
-            isinstance(proc_pid, int)
-            and not isinstance(proc_pid, bool)
-            and proc_pid in tracked_pids
-        )
+        proc_was_tracked = isinstance(proc_pid, int) and not isinstance(proc_pid, bool) and proc_pid in tracked_pids
         self._tracker.close(reason=reason)
         if proc is not None and not proc_was_tracked:
             try:
@@ -256,10 +252,10 @@ class AntigravityDriver:
 
     def __exit__(
         self,
-        exc_type: Optional[type[BaseException]],
-        exc_val: Optional[BaseException],
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
         exc_tb: Any,
-    ) -> bool:
+    ) -> Literal[False]:
         if exc_val is not None:
             reason = "failsafe" if is_failsafe(exc_val) else "exception"
         elif is_killed(self.kill):
@@ -269,7 +265,7 @@ class AntigravityDriver:
         self.close(reason=reason)
         return False
 
-    def focus_agent_input(self, kill: Optional[Any] = None) -> bool:
+    def focus_agent_input(self, kill: Any | None = None) -> bool:
         """Focus the verified Antigravity window and activate agent input via hotkey."""
         active_kill = kill if kill is not None else self.kill
         check_failsafe(self._pyautogui())
@@ -324,7 +320,7 @@ class AntigravityDriver:
                 return False
         return True
 
-    def submit_prompt(self, prompt: str, kill: Optional[Any] = None) -> str:
+    def submit_prompt(self, prompt: str, kill: Any | None = None) -> str:
         """Paste prompt into focused input and press Enter."""
         active_kill = kill if kill is not None else self.kill
         if is_killed(active_kill):
@@ -360,7 +356,7 @@ class AntigravityDriver:
         project_dir: str,
         stable_seconds: int = 10,
         timeout_seconds: int = 600,
-        kill: Optional[Any] = None,
+        kill: Any | None = None,
     ) -> bool:
         """Wait until code generation finishes (no filesystem updates for stable_seconds)."""
         active_kill = kill if kill is not None else self.kill
@@ -416,8 +412,7 @@ class AntigravityDriver:
         if self.ask_human:
             reply = raise_if_denied_or_aborted(
                 self.ask_human(
-                    "Antigravity build has been running for 10 minutes. "
-                    "Has it finished generating code? [y/N]: "
+                    "Antigravity build has been running for 10 minutes. Has it finished generating code? [y/N]: "
                 )
             )
             return reply.strip().lower() in ("y", "yes")
@@ -443,10 +438,10 @@ class AntigravityDriver:
 
 def run_calibration(
     *,
-    kill: Optional[Any] = None,
-    sleep: Optional[Callable[[float], None]] = None,
-    clock: Optional[Callable[[], float]] = None,
-    pyautogui_module: Optional[Any] = None,
+    kill: Any | None = None,
+    sleep: Callable[[float], None] | None = None,
+    clock: Callable[[], float] | None = None,
+    pyautogui_module: Any | None = None,
     countdown_seconds: int = 5,
 ) -> int:
     """Interactive CLI routine to calibrate Antigravity UI coordinates."""

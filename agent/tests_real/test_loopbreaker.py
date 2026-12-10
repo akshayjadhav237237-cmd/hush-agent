@@ -1,7 +1,8 @@
 """Real desktop test: Perceptual loop breaker on static vs changed screen frames."""
+
 import io
+
 from PIL import Image, ImageDraw
-import pytest
 
 from core.loopbreaker import LoopBreaker, dhash, hamming
 from tests_real.real_test_helper import record_result, sha256_bytes
@@ -41,7 +42,7 @@ def test_real_loopbreaker_static_and_progress_tuning() -> None:
 
     base_lines = [
         "def process_booking(booking_id: str) -> bool:",
-        "    \"\"\"Validate and persist customer photo session.\"\"\"",
+        '    """Validate and persist customer photo session."""',
         "    if not booking_id:",
         "        return False",
     ]
@@ -88,7 +89,7 @@ def test_real_loopbreaker_static_and_progress_tuning() -> None:
 
     # Feed changed screen to breaker -> MUST reset counters and produce NO false alert
     breaker.reset()
-    alert_change1 = breaker.observe(hash_base, last_action_kind="act")
+    breaker.observe(hash_base, last_action_kind="act")
     alert_change2 = breaker.observe(hash_changed, last_action_kind="act")
     assert alert_change2 is None
     assert breaker.same_count == 0, "Counter must reset upon genuine progress"

@@ -1,7 +1,9 @@
 """Unit tests for the Notifier class and human intervention gating."""
+
 from __future__ import annotations
 
 from typing import Any
+
 import pytest
 
 from core.notify import Notifier
@@ -51,6 +53,7 @@ def test_push_calls_injected_post_with_redacted_bytes_and_timeout() -> None:
 
 def test_push_handles_network_exceptions_silently() -> None:
     """Verify push catches any exception during HTTP request and returns False."""
+
     def failing_post(*args: Any, **kwargs: Any) -> None:
         raise RuntimeError("Connection dropped")
 
@@ -93,6 +96,7 @@ def test_ask_human_pushes_logs_gate_and_reads_input() -> None:
 
 def test_auto_answer_returns_canned_response_without_reading_input() -> None:
     """Verify auto_answer bypasses input_fn entirely."""
+
     def uncalled_input() -> str:
         raise AssertionError("input_fn must not be called when auto_answer is set")
 
@@ -154,6 +158,7 @@ def test_ask_human_without_audit_object() -> None:
 def test_lazy_import_requests_when_post_is_none(monkeypatch: pytest.MonkeyPatch) -> None:
     """Verify push imports requests lazily only when post is None."""
     import sys
+
     import core.notify as notify_module
 
     assert "requests" not in dir(notify_module)
@@ -193,6 +198,7 @@ def test_ask_human_fail_closed_on_timeout_and_env_override(
 ) -> None:
     """Notifier.ask_human enforces timeout with <=1s poll chunks and denies cleanly on timeout."""
     import threading
+
     from core.desktop_tools import request_escalation_approval
 
     class FakeClock:
@@ -258,10 +264,12 @@ def test_ask_human_fail_closed_on_eof_oserror_runtime_and_stdin_none(
 ) -> None:
     """Notifier.ask_human catches EOFError/OSError/RuntimeError and missing sys.stdin cleanly."""
     import sys
+
     from core.desktop_tools import request_escalation_approval
 
     audit = DummyAudit()
     for exc_cls in (EOFError, OSError, RuntimeError):
+
         def _raising(e: type[BaseException] = exc_cls) -> str:
             raise e("no tty")
 
@@ -291,6 +299,7 @@ def test_ask_human_fail_closed_on_eof_oserror_runtime_and_stdin_none(
 def test_ask_human_kill_and_failsafe_abort_during_wait() -> None:
     """Notifier.ask_human polls KillSwitch and check_failsafe in <=1s chunks and aborts immediately."""
     import threading
+
     from core.desktop_tools import request_escalation_approval
 
     class FakeKill:
@@ -355,9 +364,7 @@ def test_ask_human_kill_and_failsafe_abort_during_wait() -> None:
             (),
             {
                 "FAILSAFE": True,
-                "failSafeCheck": staticmethod(
-                    lambda: (_ for _ in ()).throw(FailSafeException("corner hit"))
-                ),
+                "failSafeCheck": staticmethod(lambda: (_ for _ in ()).throw(FailSafeException("corner hit"))),
             },
         )()
         notifier_fs = Notifier(
@@ -422,5 +429,3 @@ def test_ask_human_timeout_reader_cannot_swallow_next_answer() -> None:
         assert calls == ["q1", "q2"]
     finally:
         gate_q1.set()
-
-

@@ -1,4 +1,5 @@
 """Integration test flow for service usage limit waiting, account switching, and kill during wait."""
+
 from __future__ import annotations
 
 import io
@@ -6,9 +7,8 @@ import os
 from typing import Any
 from unittest.mock import MagicMock, patch
 
-from PIL import Image
-import pytest
 from google.genai import types
+from PIL import Image
 
 from core.accounts import AccountSwitcher
 from core.checkpoint import RunState
@@ -85,12 +85,20 @@ def test_report_limit_waits_via_injected_clock_and_resumes(tmp_path: Any) -> Non
 
     with patch("core.limits.time.sleep", side_effect=lambda s: sleep_calls.append(s)):
         turns = [
-            types.Content(role="model", parts=[
-                types.Part.from_function_call(name="report_limit", args={"app": "claude", "minutes_until_reset": 2}),
-            ]),
-            types.Content(role="model", parts=[
-                types.Part.from_function_call(name="finish", args={"summary": "resumed and done"}),
-            ]),
+            types.Content(
+                role="model",
+                parts=[
+                    types.Part.from_function_call(
+                        name="report_limit", args={"app": "claude", "minutes_until_reset": 2}
+                    ),
+                ],
+            ),
+            types.Content(
+                role="model",
+                parts=[
+                    types.Part.from_function_call(name="finish", args={"summary": "resumed and done"}),
+                ],
+            ),
         ]
         model = ScriptedModel(turns)
 
@@ -135,15 +143,24 @@ def test_report_limit_with_switching_routes_to_switch_account(tmp_path: Any) -> 
     registry = build_registry(ctx, desktop)
 
     turns = [
-        types.Content(role="model", parts=[
-            types.Part.from_function_call(name="report_limit", args={"app": "claude", "minutes_until_reset": 15}),
-        ]),
-        types.Content(role="model", parts=[
-            types.Part.from_function_call(name="switch_account", args={"app": "claude"}),
-        ]),
-        types.Content(role="model", parts=[
-            types.Part.from_function_call(name="finish", args={"summary": "all done"}),
-        ]),
+        types.Content(
+            role="model",
+            parts=[
+                types.Part.from_function_call(name="report_limit", args={"app": "claude", "minutes_until_reset": 15}),
+            ],
+        ),
+        types.Content(
+            role="model",
+            parts=[
+                types.Part.from_function_call(name="switch_account", args={"app": "claude"}),
+            ],
+        ),
+        types.Content(
+            role="model",
+            parts=[
+                types.Part.from_function_call(name="finish", args={"summary": "all done"}),
+            ],
+        ),
     ]
     model = ScriptedModel(turns)
 
@@ -229,9 +246,14 @@ def test_kill_during_wait_aborts_and_returns_exit_kill(tmp_path: Any) -> None:
 
     with patch("core.limits.time.sleep", side_effect=lambda s: None):
         turns = [
-            types.Content(role="model", parts=[
-                types.Part.from_function_call(name="report_limit", args={"app": "claude", "minutes_until_reset": 5}),
-            ]),
+            types.Content(
+                role="model",
+                parts=[
+                    types.Part.from_function_call(
+                        name="report_limit", args={"app": "claude", "minutes_until_reset": 5}
+                    ),
+                ],
+            ),
         ]
         model = ScriptedModel(turns)
 
@@ -242,4 +264,5 @@ def test_kill_during_wait_aborts_and_returns_exit_kill(tmp_path: Any) -> None:
 
 def unittest_mock_any():
     from unittest.mock import ANY
+
     return ANY

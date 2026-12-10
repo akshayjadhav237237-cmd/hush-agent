@@ -1,8 +1,8 @@
 """Unit tests for OpenAI client, tool conversion, history conversion, and retries."""
+
 from __future__ import annotations
 
 import base64
-from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
@@ -49,11 +49,7 @@ def test_history_conversion_with_image_part() -> None:
         types.Content(role="user", parts=[types.Part.from_text(text="Build an app")]),
         types.Content(
             role="model",
-            parts=[
-                types.Part(
-                    function_call=types.FunctionCall(name="screenshot", args={}, id="call_0")
-                )
-            ],
+            parts=[types.Part(function_call=types.FunctionCall(name="screenshot", args={}, id="call_0"))],
         ),
         types.Content(
             role="user",

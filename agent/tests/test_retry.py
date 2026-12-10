@@ -1,6 +1,8 @@
 """Unit tests for retry logic, backoff calculation, and content extraction."""
+
 from enum import Enum
 from typing import Any
+
 import pytest
 
 from core.retry import (
@@ -276,6 +278,7 @@ def test_extract_content_normal_and_edge_cases() -> None:
 
 def test_400_invalid_request_error_is_not_retryable() -> None:
     """Verify 400 invalid_request_error raises immediately without retry."""
+
     class Custom400(Exception):
         def __init__(self, msg: str) -> None:
             super().__init__(msg)
@@ -288,6 +291,7 @@ def test_400_invalid_request_error_is_not_retryable() -> None:
     assert not is_retryable_error(err2)
 
     calls = 0
+
     def bad_fn() -> None:
         nonlocal calls
         calls += 1
@@ -301,6 +305,7 @@ def test_400_invalid_request_error_is_not_retryable() -> None:
 
 def test_auth_and_forbidden_errors_are_non_retryable() -> None:
     """Verify 401, 403, 404, invalid_api_key, and permission_denied are non-retryable (A-004)."""
+
     class HttpError(Exception):
         def __init__(self, msg: str, code: int) -> None:
             super().__init__(msg)
@@ -318,6 +323,7 @@ def test_auth_and_forbidden_errors_are_non_retryable() -> None:
 
 def test_retryable_substring_with_non_retryable_status_is_blocked() -> None:
     """Verify error with retryable substring (e.g. timeout) but non-retryable status is blocked (D-008)."""
+
     class Http400WithTimeout(Exception):
         def __init__(self) -> None:
             super().__init__("400 invalid_request: timeout exceeded during client validation")
@@ -335,5 +341,3 @@ def test_retryable_substring_with_non_retryable_status_is_blocked() -> None:
 
     # Conversely, a genuine retryable timeout without non-retryable guard returns True
     assert is_retryable_error(Exception("Gateway timeout while waiting")) is True
-
-

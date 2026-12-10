@@ -1,10 +1,12 @@
 """Graphify code knowledge graph tools."""
+
 from __future__ import annotations
 
 import hashlib
 import os
 import subprocess
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any
 
 from core.notify import raise_if_denied_or_aborted
 from core.types import ToolFunc
@@ -20,9 +22,9 @@ class GraphTools:
         self,
         project_dir: str,
         run: Callable[..., Any] = subprocess.run,
-        notifier: Optional[Any] = None,
-        audit: Optional[Any] = None,
-        state: Optional[Any] = None,
+        notifier: Any | None = None,
+        audit: Any | None = None,
+        state: Any | None = None,
     ) -> None:
         """Initialize GraphTools with project directory and optional dependencies."""
         self.project_dir = project_dir
@@ -60,11 +62,7 @@ class GraphTools:
             self._graphify("cluster-only", ".", "--no-label"),
             self._graphify("export", "html"),
         ]
-        return (
-            "\n".join(out)
-            + "\nGraph HTML: "
-            + os.path.join(self.project_dir, "graphify-out", "graph.html")
-        )
+        return "\n".join(out) + "\nGraph HTML: " + os.path.join(self.project_dir, "graphify-out", "graph.html")
 
     def graph_update(self) -> str:
         """Refresh the code graph and detect stalls across build rounds."""
@@ -80,14 +78,9 @@ class GraphTools:
                     self.state.graph_stalls = 0
                 self.state.graph_last_hash = h
                 if self.state.graph_stalls >= 2:
-                    alert_msg = (
-                        "The code graph has not changed for 2 rounds in a row. "
-                        "The build may be stuck."
-                    )
+                    alert_msg = "The code graph has not changed for 2 rounds in a row. The build may be stuck."
                     if self.notifier:
-                        reply = raise_if_denied_or_aborted(
-                            self.notifier.ask_human(alert_msg)
-                        )
+                        reply = raise_if_denied_or_aborted(self.notifier.ask_human(alert_msg))
                         out += f"\n[!] ATTENTION: {alert_msg}\n{reply}"
                     else:
                         out += f"\n[!] ATTENTION: {alert_msg}"

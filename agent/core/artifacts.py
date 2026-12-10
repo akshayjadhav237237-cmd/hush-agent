@@ -1,8 +1,9 @@
 """Artifact management and run resumption for Hush agent."""
+
 import hashlib
 import os
 import re
-from typing import Any, Optional
+from typing import Any
 
 ARTIFACT_NAME_PATTERN: re.Pattern[str] = re.compile(
     r"^(research_prompt|research_report|claude_bootstrap|build_prompt_[1-9]|build_report_[1-9])$"
@@ -39,7 +40,7 @@ def save_artifact(run_dir: str, name: str, text: str) -> str:
     return f"Saved {name} ({len(text)} chars, sha {sha})"
 
 
-def load_artifact(run_dir: str, name: str) -> Optional[str]:
+def load_artifact(run_dir: str, name: str) -> str | None:
     """Load and return artifact content if it exists, otherwise None."""
     if not is_valid_artifact_name(name):
         return None
@@ -49,7 +50,7 @@ def load_artifact(run_dir: str, name: str) -> Optional[str]:
         return None
 
     try:
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             return f.read()
     except OSError:
         return None
@@ -86,16 +87,8 @@ def build_resume_message(
     browser: bool = False,
 ) -> str:
     """Generate prompt text resuming an interrupted run."""
-    build_nums = [
-        int(m.group(1))
-        for name in artifacts
-        if (m := re.match(r"^build_prompt_([1-9])$", name))
-    ]
-    report_nums = [
-        int(m.group(1))
-        for name in artifacts
-        if (m := re.match(r"^build_report_([1-9])$", name))
-    ]
+    build_nums = [int(m.group(1)) for name in artifacts if (m := re.match(r"^build_prompt_([1-9])$", name))]
+    report_nums = [int(m.group(1)) for name in artifacts if (m := re.match(r"^build_report_([1-9])$", name))]
 
     highest_build = max(build_nums) if build_nums else 0
     highest_report = max(report_nums) if report_nums else 0
@@ -105,8 +98,7 @@ def build_resume_message(
         if highest_report >= highest_build and highest_report > 0:
             if highest_report < 9:
                 next_stage = (
-                    f"build prompt {highest_report + 1} for Antigravity "
-                    f"(reviewing build_report_{highest_report})"
+                    f"build prompt {highest_report + 1} for Antigravity (reviewing build_report_{highest_report})"
                 )
             else:
                 next_stage = "final verification and completion"
@@ -149,7 +141,7 @@ def build_resume_message(
 
     phase_str = ""
     if state is not None and getattr(state, "phase", None):
-        phase_str = f"- Current phase: {getattr(state, 'phase')}\n"
+        phase_str = f"- Current phase: {state.phase}\n"
 
     if browser:
         handoff_directive = (
@@ -173,7 +165,9 @@ def build_resume_message(
     )
 
 
-SNAPSHOT_SKIP_DIRS = frozenset({".git", "node_modules", "__pycache__", "graphify-out", ".venv", "venv", "dist", "build"})
+SNAPSHOT_SKIP_DIRS = frozenset(
+    {".git", "node_modules", "__pycache__", "graphify-out", ".venv", "venv", "dist", "build"}
+)
 
 
 def snapshot_text(project_dir: str, graph_report: str = "", max_files: int = 200) -> str:

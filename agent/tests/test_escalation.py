@@ -1,4 +1,5 @@
 """Mocked unit tests for real-mode escalation policy enforcement across drivers and prompt tools."""
+
 from __future__ import annotations
 
 import os
@@ -17,7 +18,9 @@ from core.tool_registry import build_registry
 from core.types import RunContext
 
 
-def _make_run_ctx(tmp_path: Any, *, mode: str = "real", ask_return: str = "Human replied: no") -> tuple[RunContext, MagicMock]:
+def _make_run_ctx(
+    tmp_path: Any, *, mode: str = "real", ask_return: str = "Human replied: no"
+) -> tuple[RunContext, MagicMock]:
     run_dir = str(tmp_path / f"run_{mode}")
     os.makedirs(run_dir, exist_ok=True)
     project_dir = str(tmp_path / f"proj_{mode}")
@@ -46,7 +49,7 @@ def test_browser_send_prompt_escalation_blocks_and_never_navigates() -> None:
     """BrowserDriver.send_prompt calls requires_human_escalation + ask_human and blocks before navigation."""
     asked: list[str] = []
     driver = BrowserDriver(
-        ask_human=lambda msg: (asked.append(msg) or "Human replied: no"),
+        ask_human=lambda msg: asked.append(msg) or "Human replied: no",
         audit=MagicMock(),
         kill=MagicMock(is_set=lambda: False),
         pyautogui=False,
@@ -139,7 +142,7 @@ def test_antigravity_submit_prompt_escalation_blocks_asks_and_rechecks_kill() ->
     asked: list[str] = []
     driver = AntigravityDriver(
         desktop,
-        ask_human=lambda msg: (asked.append(msg) or "no"),
+        ask_human=lambda msg: asked.append(msg) or "no",
         audit=MagicMock(),
         kill=MagicMock(is_set=lambda: False),
         sleep=lambda _dt: None,
@@ -279,7 +282,7 @@ def test_exact_claude_bootstrap_exempted_while_modified_or_user_prompts_trigger(
     box = MagicMock()
     send_btn = MagicMock()
     br = BrowserDriver(
-        ask_human=lambda msg: (asked.append(msg) or "Human replied: no"),
+        ask_human=lambda msg: asked.append(msg) or "Human replied: no",
         audit=MagicMock(),
         kill=MagicMock(is_set=lambda: False),
         sleep=lambda _dt: None,

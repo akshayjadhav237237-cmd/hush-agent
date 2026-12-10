@@ -1,11 +1,11 @@
 """Unit tests for GraphTools and Graphify integrations."""
+
 from __future__ import annotations
 
 import hashlib
 import os
 import subprocess
 from typing import Any
-import pytest
 
 from core.checkpoint import RunState
 from core.graph_tools import (
@@ -28,12 +28,13 @@ def test_funcs_returns_all_six_tools(tmp_path: Any) -> None:
         "graph_path",
     }
     assert set(funcs.keys()) == expected_keys
-    for name, func in funcs.items():
+    for func in funcs.values():
         assert callable(func)
 
 
 def test_file_not_found_returns_install_help() -> None:
     """Verify FileNotFoundError returns exact install message with two y's."""
+
     def mock_run(*args: Any, **kwargs: Any) -> Any:
         raise FileNotFoundError("graphify binary not found")
 
@@ -116,10 +117,7 @@ def test_graph_update_detects_stall_twice_and_calls_notifier(tmp_path: Any) -> N
     res3 = tools.graph_update()
     assert state.graph_stalls == 2
     assert len(notifier.calls) == 1
-    alert_msg = (
-        "The code graph has not changed for 2 rounds in a row. "
-        "The build may be stuck."
-    )
+    alert_msg = "The code graph has not changed for 2 rounds in a row. The build may be stuck."
     assert notifier.calls[0] == alert_msg
     assert f"[!] ATTENTION: {alert_msg}" in res3
     assert "Human acknowledges build issue" in res3
@@ -199,6 +197,7 @@ def test_graph_query_explain_path_pass_arguments(tmp_path: Any) -> None:
 
 def test_timeout_expired_returns_timed_out(tmp_path: Any) -> None:
     """Verify subprocess.TimeoutExpired returns timeout message."""
+
     def mock_run(*args: Any, **kwargs: Any) -> Any:
         raise subprocess.TimeoutExpired(cmd=["graphify", "query"], timeout=300)
 
@@ -208,6 +207,7 @@ def test_timeout_expired_returns_timed_out(tmp_path: Any) -> None:
 
 def test_graph_update_missing_report_file(tmp_path: Any) -> None:
     """Verify graph_update returns note when GRAPH_REPORT.md is absent."""
+
     def mock_run(cmd: list[str], **kwargs: Any) -> Any:
         return subprocess.CompletedProcess(args=cmd, returncode=0, stdout="done", stderr="")
 
@@ -236,8 +236,5 @@ def test_graph_update_stall_without_notifier(tmp_path: Any) -> None:
     tools = GraphTools(project_dir=str(tmp_path), run=mock_run, notifier=None, state=state)
     res = tools.graph_update()
     assert state.graph_stalls == 2
-    alert_msg = (
-        "The code graph has not changed for 2 rounds in a row. "
-        "The build may be stuck."
-    )
+    alert_msg = "The code graph has not changed for 2 rounds in a row. The build may be stuck."
     assert f"\n[!] ATTENTION: {alert_msg}" in res

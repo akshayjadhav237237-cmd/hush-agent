@@ -1,4 +1,5 @@
 """Mobile push notifications and human intervention gating."""
+
 from __future__ import annotations
 
 import os
@@ -8,7 +9,8 @@ import sys
 import threading
 import time
 import warnings
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any
 
 from core.killswitch import check_failsafe, is_killed, resolve_live_pyautogui
 
@@ -16,17 +18,17 @@ DEFAULT_ASK_HUMAN_TIMEOUT_SECONDS: float = 600.0
 MAX_ASK_HUMAN_POLL_SECONDS: float = 1.0
 
 
-def is_aborted_reply(reply: Optional[str]) -> bool:
+def is_aborted_reply(reply: str | None) -> bool:
     """Return True if an ask_human() reply indicates a KillSwitch abort."""
     return isinstance(reply, str) and reply.startswith("ABORTED:")
 
 
-def is_denied_reply(reply: Optional[str]) -> bool:
+def is_denied_reply(reply: str | None) -> bool:
     """Return True if an ask_human() reply indicates fail-closed denial (timeout/EOF/no stdin)."""
     return isinstance(reply, str) and reply.startswith("DENIED:")
 
 
-def is_denied_or_aborted(reply: Optional[str]) -> bool:
+def is_denied_or_aborted(reply: str | None) -> bool:
     """Return True if an ask_human() reply is either DENIED or ABORTED."""
     return is_denied_reply(reply) or is_aborted_reply(reply)
 
@@ -40,11 +42,12 @@ class HumanGateHalt(Exception):
         self.aborted = is_aborted_reply(reply)
 
 
-def raise_if_denied_or_aborted(reply: Optional[str]) -> str:
+def raise_if_denied_or_aborted(reply: str | None) -> str:
     """Raise HumanGateHalt when reply is DENIED/ABORTED; otherwise return string safely."""
     if is_denied_or_aborted(reply):
         raise HumanGateHalt(str(reply))
     return "" if reply is None else reply
+
 
 SECURITY_NOTICE: str = (
     "SECURITY NOTICE: ntfy.sh topics are public by default. Anyone who knows or guesses "
@@ -52,14 +55,16 @@ SECURITY_NOTICE: str = (
     "random topic or a self-hosted instance with authentication tokens (I-012)."
 )
 
-DEFAULT_PUBLIC_TOPICS: frozenset[str] = frozenset({
-    "hush",
-    "default",
-    "test",
-    "alerts",
-    "notifications",
-    "hush-agent",
-})
+DEFAULT_PUBLIC_TOPICS: frozenset[str] = frozenset(
+    {
+        "hush",
+        "default",
+        "test",
+        "alerts",
+        "notifications",
+        "hush-agent",
+    }
+)
 
 
 def generate_random_topic(prefix: str = "hush") -> str:
@@ -72,18 +77,18 @@ class Notifier:
 
     def __init__(
         self,
-        topic: Optional[str] = None,
-        post: Optional[Callable[..., Any]] = None,
+        topic: str | None = None,
+        post: Callable[..., Any] | None = None,
         input_fn: Callable[[], str] = input,
-        auto_answer: Optional[str] = None,
-        audit: Optional[Any] = None,
-        auth_token: Optional[str] = None,
+        auto_answer: str | None = None,
+        audit: Any | None = None,
+        auth_token: str | None = None,
         timeout: int = 10,
-        prompt_timeout_seconds: Optional[float] = None,
-        kill: Optional[Any] = None,
-        clock: Optional[Callable[[], float]] = None,
-        sleep: Optional[Callable[[float], None]] = None,
-        pyautogui: Optional[Any] = None,
+        prompt_timeout_seconds: float | None = None,
+        kill: Any | None = None,
+        clock: Callable[[], float] | None = None,
+        sleep: Callable[[float], None] | None = None,
+        pyautogui: Any | None = None,
         chunk_seconds: float = 0.25,
     ) -> None:
         """Initialize Notifier with topic, HTTP post function, input prompt, and audit log."""
@@ -116,11 +121,11 @@ class Notifier:
         self._reader_lock = threading.Lock()
         self._read_req = threading.Event()
         self._reply_queue: queue.Queue[tuple[str, Any]] = queue.Queue()
-        self._reader_thread: Optional[threading.Thread] = None
+        self._reader_thread: threading.Thread | None = None
         self._inflight = False
 
     @staticmethod
-    def _resolve_prompt_timeout(override: Optional[float]) -> float:
+    def _resolve_prompt_timeout(override: float | None) -> float:
         if override is not None:
             return max(0.0, float(override))
         raw = (os.getenv("HUSH_ASK_HUMAN_TIMEOUT") or "").strip()
@@ -136,7 +141,7 @@ class Notifier:
     def _clock_fn(self) -> Callable[[], float]:
         return self._clock if self._clock is not None else time.monotonic
 
-    def _pyautogui(self) -> Optional[Any]:
+    def _pyautogui(self) -> Any | None:
         return resolve_live_pyautogui(
             self._pyautogui_mod,
             injected=self._pyautogui_injected,
@@ -212,7 +217,7 @@ class Notifier:
         except Exception:
             return False
 
-    def ask_human(self, message: str, *, timeout_seconds: Optional[float] = None) -> str:
+    def ask_human(self, message: str, *, timeout_seconds: float | None = None) -> str:
         """Alert human operator via push, log gate event, and obtain reply safely.
 
         Polls in bounded chunks (<= 1.0s) checking KillSwitch and mouse failsafe,
@@ -239,11 +244,7 @@ class Notifier:
                 self.audit.log("gate_input_unavailable", reason="stdin_missing_or_closed")
             return "DENIED: No interactive stdin available (stdin missing or closed)."
 
-        wait_limit = (
-            max(0.0, float(timeout_seconds))
-            if timeout_seconds is not None
-            else self.prompt_timeout_seconds
-        )
+        wait_limit = max(0.0, float(timeout_seconds)) if timeout_seconds is not None else self.prompt_timeout_seconds
         clock_fn = self._clock_fn()
         deadline = clock_fn() + wait_limit
 
@@ -275,9 +276,7 @@ class Notifier:
                         self.audit.log("gate_aborted_kill")
                     return "ABORTED: Kill switch triggered while waiting for human input."
                 if clock_fn() >= deadline:
-                    print(
-                        f"[!] Human input timed out after {int(wait_limit)}s: denying by default."
-                    )
+                    print(f"[!] Human input timed out after {int(wait_limit)}s: denying by default.")
                     if self.audit:
                         self.audit.log("gate_timeout", timeout_seconds=wait_limit)
                     return f"DENIED: Human input timed out after {int(wait_limit)}s."
@@ -294,9 +293,7 @@ class Notifier:
 
             exc = payload
             if isinstance(exc, (EOFError, OSError, RuntimeError, ValueError)):
-                print(
-                    f"[!] Human input unavailable ({type(exc).__name__}): denying by default."
-                )
+                print(f"[!] Human input unavailable ({type(exc).__name__}): denying by default.")
                 if self.audit:
                     self.audit.log("gate_input_unavailable", reason=type(exc).__name__)
                 return f"DENIED: Human input unavailable ({type(exc).__name__})."

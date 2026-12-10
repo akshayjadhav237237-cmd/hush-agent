@@ -1,4 +1,5 @@
 """Subprocess supervisor for a single Hush orchestrator run."""
+
 from __future__ import annotations
 
 import collections
@@ -10,7 +11,8 @@ import subprocess
 import sys
 import threading
 import time
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any
 
 from core.audit import redact, verify_chain
 from core.checkpoint import load_checkpoint
@@ -23,9 +25,7 @@ SECRET_KEYS = ("GEMINI_API_KEY", "OPENAI_API_KEY", "NTFY_TOPIC")
 MIN_STEPS_LIMIT = 5
 MAX_STEPS_LIMIT = 200
 
-_EXTRA_SECRET_RE = re.compile(
-    r"\b(?:sk-[a-zA-Z0-9_-]{16,}|gho_[a-zA-Z0-9]{20,}|xox[baprs]-[a-zA-Z0-9_-]{16,})\b"
-)
+_EXTRA_SECRET_RE = re.compile(r"\b(?:sk-[a-zA-Z0-9_-]{16,}|gho_[a-zA-Z0-9]{20,}|xox[baprs]-[a-zA-Z0-9_-]{16,})\b")
 
 DEFAULT_SETTINGS: dict[str, Any] = {
     "provider": "gemma",
@@ -48,7 +48,7 @@ class SettingsError(ValueError):
     """Raised when incoming settings fail validation."""
 
 
-def redact_text(text: str, secrets_map: Optional[dict[str, str]] = None) -> str:
+def redact_text(text: str, secrets_map: dict[str, str] | None = None) -> str:
     """Scrub active secret values and known token patterns from text."""
     if not isinstance(text, str):
         return text
@@ -71,11 +71,7 @@ def redact_text(text: str, secrets_map: Optional[dict[str, str]] = None) -> str:
 
 
 def _is_valid_steps(steps: Any) -> bool:
-    return (
-        isinstance(steps, int)
-        and not isinstance(steps, bool)
-        and MIN_STEPS_LIMIT <= steps <= MAX_STEPS_LIMIT
-    )
+    return isinstance(steps, int) and not isinstance(steps, bool) and MIN_STEPS_LIMIT <= steps <= MAX_STEPS_LIMIT
 
 
 def clean_settings(data: dict[str, Any]) -> dict[str, Any]:
@@ -101,15 +97,13 @@ def validate_settings(data: Any) -> dict[str, Any]:
     if not isinstance(data, dict):
         raise SettingsError("Settings must be a JSON object.")
     if "max_steps" in data and not _is_valid_steps(data["max_steps"]):
-        raise SettingsError(
-            f"max_steps must be an integer between {MIN_STEPS_LIMIT} and {MAX_STEPS_LIMIT}."
-        )
+        raise SettingsError(f"max_steps must be an integer between {MIN_STEPS_LIMIT} and {MAX_STEPS_LIMIT}.")
     return clean_settings(data)
 
 
 def load_settings() -> dict[str, Any]:
     try:
-        with open(SETTINGS_PATH, "r", encoding="utf-8") as f:
+        with open(SETTINGS_PATH, encoding="utf-8") as f:
             data = json.load(f)
         if not isinstance(data, dict):
             return dict(DEFAULT_SETTINGS)
@@ -128,26 +122,83 @@ def save_settings(data: dict[str, Any]) -> dict[str, Any]:
     return clean
 
 
+_OFFSETS: dict[str, tuple[int, int]] = {}  # run_id -> (last seq returned, byte offset after it)
+_OFFSETS_LOCK = threading.Lock()
+
+
+def _audit_path(run_id: str) -> str:
+    return os.path.join(RUNS_DIR, run_id, "audit.jsonl")
+
+
 def read_events(run_id: str, after: int = 0, limit: int = 500) -> list[dict[str, Any]]:
-    """Read audit entries with seq > after."""
+    """Read audit entries with seq > after.
+
+    The log is append-only with one entry per line, so a repeat poll resumes from the byte offset
+    where the previous poll stopped instead of re-reading the whole file.
+    """
     if not RUN_ID_RE.match(run_id):
         return []
-    path = os.path.join(RUNS_DIR, run_id, "audit.jsonl")
+    path = _audit_path(run_id)
     out: list[dict[str, Any]] = []
+    with _OFFSETS_LOCK:
+        known_seq, offset = _OFFSETS.get(run_id, (0, 0))
+    if not (after > 0 and after == known_seq):
+        offset = 0  # the cache only helps a client that is up to date
     try:
-        with open(path, "r", encoding="utf-8") as f:
-            for line in f:
+        if offset > os.path.getsize(path):
+            offset = 0
+        with open(path, "rb") as f:
+            f.seek(offset)
+            pos = offset
+            for raw in f:
+                if not raw.endswith(b"\n"):
+                    break  # half-written last line: picked up on the next poll
+                pos += len(raw)
                 try:
-                    entry = json.loads(line)
+                    entry = json.loads(raw)
                 except ValueError:
                     continue
                 if isinstance(entry, dict) and entry.get("seq", 0) > after:
                     out.append(entry)
                     if len(out) >= limit:
                         break
+        if out:
+            with _OFFSETS_LOCK:
+                _OFFSETS[run_id] = (out[-1]["seq"], pos)
     except OSError:
         pass
     return out
+
+
+def read_tail_events(run_id: str, window: int = 131072) -> list[dict[str, Any]]:
+    """Return the newest complete audit entries (last ``window`` bytes), oldest first."""
+    if not RUN_ID_RE.match(run_id):
+        return []
+    try:
+        path = _audit_path(run_id)
+        size = os.path.getsize(path)
+        with open(path, "rb") as f:
+            f.seek(max(0, size - window))
+            chunk = f.read()
+    except OSError:
+        return []
+    entries: list[dict[str, Any]] = []
+    for raw in chunk.splitlines():
+        try:
+            entry = json.loads(raw)
+        except ValueError:
+            continue
+        if isinstance(entry, dict):
+            entries.append(entry)
+    return entries
+
+
+def _count_lines(path: str) -> int:
+    try:
+        with open(path, "rb") as f:
+            return sum(chunk.count(b"\n") for chunk in iter(lambda: f.read(1 << 20), b""))
+    except OSError:
+        return 0
 
 
 def list_runs() -> list[dict[str, Any]]:
@@ -159,9 +210,15 @@ def list_runs() -> list[dict[str, Any]]:
         if not RUN_ID_RE.match(name) or not os.path.isdir(run_dir):
             continue
         state = load_checkpoint(run_dir)
-        events = read_events(name, 0, 100000)
-        last = events[-1]["event"] if events else None
-        mode = events[0].get("mode") if events else None
+        path = _audit_path(name)
+        tail = read_tail_events(name, window=65536)
+        last = tail[-1].get("event") if tail else None
+        try:
+            with open(path, "rb") as fh:
+                head = json.loads(fh.readline() or b"{}")
+        except (OSError, ValueError):
+            head = {}
+        mode = head.get("mode") if isinstance(head, dict) else None
         outcome = "finished" if last == "finish" else last
         runs.append(
             {
@@ -170,7 +227,7 @@ def list_runs() -> list[dict[str, Any]]:
                 "step": state.step if state else 0,
                 "phase": state.phase if state else "",
                 "mode": mode,
-                "events": len(events),
+                "events": _count_lines(path),
                 "last_event": last,
                 "outcome": outcome,
             }
@@ -184,22 +241,22 @@ class RunManager:
 
     def __init__(
         self,
-        tracker_factory: Optional[Callable[[], ProcessTracker]] = None,
+        tracker_factory: Callable[[], ProcessTracker] | None = None,
         entry_script: str = "orchestrator.py",
     ) -> None:
         self._lock = threading.Lock()
         self._console_lock = threading.Lock()
-        self._proc: Optional[subprocess.Popen[str]] = None
-        self._run_id: Optional[str] = None
+        self._proc: subprocess.Popen[str] | None = None
+        self._run_id: str | None = None
         self._before: set[str] = set()
         self._console: collections.deque[str] = collections.deque(maxlen=400)
-        self._exit_code: Optional[int] = None
-        self._started_at: Optional[float] = None
+        self._exit_code: int | None = None
+        self._started_at: float | None = None
         self._answered_seq = 0
         self._stopped_by_user = False
         self.secrets: dict[str, str] = {}
         self._tracker_factory = tracker_factory
-        self._tracker: Optional[ProcessTracker] = None
+        self._tracker: ProcessTracker | None = None
         self._entry_script = entry_script
 
     def _new_tracker(self) -> ProcessTracker:
@@ -216,7 +273,8 @@ class RunManager:
         return set(os.listdir(RUNS_DIR)) if os.path.isdir(RUNS_DIR) else set()
 
     def _reader(self, proc: subprocess.Popen[str]) -> None:
-        assert proc.stdout is not None
+        if proc.stdout is None:
+            return
         try:
             for line in proc.stdout:
                 clean_line = self.redact_text(line.rstrip("\r\n"))
@@ -232,7 +290,7 @@ class RunManager:
     def running(self) -> bool:
         return self._proc is not None and self._proc.poll() is None
 
-    def _resolve_run_id(self) -> Optional[str]:
+    def _resolve_run_id(self) -> str | None:
         if self._run_id:
             return self._run_id
         new = sorted(self._existing_runs() - self._before)
@@ -242,7 +300,7 @@ class RunManager:
         return self._run_id
 
     # -- commands ----------------------------------------------------------
-    def start(self, idea: str, settings: dict[str, Any], resume: Optional[str] = None) -> None:
+    def start(self, idea: str, settings: dict[str, Any], resume: str | None = None) -> None:
         with self._lock:
             if self.running():
                 raise RunnerError("A run is already in progress.")
@@ -291,7 +349,7 @@ class RunManager:
             self._started_at = time.time()
             kwargs: dict[str, Any] = {}
             if os.name == "nt":
-                kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+                kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
             self._tracker = self._new_tracker()
             self._proc = subprocess.Popen(
                 args,
@@ -317,7 +375,8 @@ class RunManager:
         with self._lock:
             if not self.running():
                 raise RunnerError("No run is active.")
-            assert self._proc is not None
+            if self._proc is None:
+                raise RunnerError("No run is active.")
             proc = self._proc
             self._stopped_by_user = True
             tracker = self._tracker if self._tracker is not None else self._new_tracker()
@@ -328,11 +387,7 @@ class RunManager:
             # Snapshot strict descendants BEFORE signaling so OS parent-exit reparenting
             # cannot orphan run-owned Chrome or Antigravity children.
             proc_pairs = tracker._safe_list_processes()
-            subtree_pids = (
-                _collect_tree_bottom_up([root_pid], proc_pairs)
-                if root_pid is not None
-                else []
-            )
+            subtree_pids = _collect_tree_bottom_up([root_pid], proc_pairs) if root_pid is not None else []
             descendant_pids = [pid for pid in subtree_pids if pid != root_pid]
             for child_pid in descendant_pids:
                 tracker.track(child_pid, label="orchestrator_child")
@@ -364,9 +419,7 @@ class RunManager:
                     pass
                 return
 
-            surviving = [
-                pid for pid in descendant_pids if tracker._is_pid_alive(pid)
-            ]
+            surviving = [pid for pid in descendant_pids if tracker._is_pid_alive(pid)]
             tracker.untrack(proc)
             if surviving:
                 for child_pid in descendant_pids:
@@ -391,11 +444,11 @@ class RunManager:
                 raise RunnerError("The run has ended.") from exc
             self._answered_seq = pending["seq"]
 
-    def _pending_question(self) -> Optional[dict[str, Any]]:
+    def _pending_question(self) -> dict[str, Any] | None:
         run_id = self._resolve_run_id()
         if not run_id or not self.running():
             return None
-        events = read_events(run_id, 0, 100000)
+        events = read_tail_events(run_id)
         if not events:
             return None
         for entry in reversed(events):

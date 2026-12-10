@@ -1,4 +1,5 @@
 """Browser automation driver for Claude and Gemini via Chrome CDP and Playwright."""
+
 from __future__ import annotations
 
 import json
@@ -7,7 +8,8 @@ import shutil
 import subprocess
 import sys
 import time
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any, Literal
 from urllib.parse import urlparse
 
 from core.artifacts import save_artifact
@@ -31,14 +33,14 @@ def load_selectors() -> dict[str, Any]:
     """Load selector definitions from config/selectors.json."""
     if os.path.exists(SELECTORS_PATH):
         try:
-            with open(SELECTORS_PATH, "r", encoding="utf-8") as f:
+            with open(SELECTORS_PATH, encoding="utf-8") as f:
                 return json.load(f)
         except Exception:
             pass
     return {}
 
 
-def find_chrome_binary() -> Optional[str]:
+def find_chrome_binary() -> str | None:
     """Locate Google Chrome executable on Windows."""
     candidates = [
         shutil.which("chrome"),
@@ -60,13 +62,13 @@ class BrowserDriver:
         self,
         profile_dir: str = DEFAULT_PROFILE_DIR,
         port: int = DEFAULT_PORT,
-        ask_human: Optional[Callable[[str], str]] = None,
-        audit: Optional[Any] = None,
-        kill: Optional[Any] = None,
-        sleep: Optional[Callable[[float], None]] = None,
-        clock: Optional[Callable[[], float]] = None,
-        process_tracker: Optional[ProcessTracker] = None,
-        pyautogui: Optional[Any] = None,
+        ask_human: Callable[[str], str] | None = None,
+        audit: Any | None = None,
+        kill: Any | None = None,
+        sleep: Callable[[float], None] | None = None,
+        clock: Callable[[], float] | None = None,
+        process_tracker: ProcessTracker | None = None,
+        pyautogui: Any | None = None,
         enforce_escalation: bool = True,
     ) -> None:
         self.profile_dir = profile_dir
@@ -80,16 +82,16 @@ class BrowserDriver:
         self._pyautogui_disabled = pyautogui is False
         self._pyautogui_injected = pyautogui is not None and pyautogui is not False
         self._pyautogui_mod = None if pyautogui is False else pyautogui
-        self._proc: Optional[subprocess.Popen[Any]] = None
-        self._playwright: Optional[Any] = None
-        self._browser: Optional[Any] = None
+        self._proc: subprocess.Popen[Any] | None = None
+        self._playwright: Any | None = None
+        self._browser: Any | None = None
         self.selectors = load_selectors()
         self._baseline: dict[str, str] = {}
-        self._baseline_count: dict[str, Optional[int]] = {}
+        self._baseline_count: dict[str, int | None] = {}
         self._active_mode: dict[str, str] = {}
         self._awaiting_reply: dict[str, bool] = {}
         self._completed_wait: dict[str, bool] = {}
-        self._last_matched_selector: Optional[str] = None
+        self._last_matched_selector: str | None = None
         if process_tracker is not None:
             self._tracker = process_tracker
             if kill is not None:
@@ -108,7 +110,7 @@ class BrowserDriver:
     def _clock_fn(self) -> Callable[[], float]:
         return self._clock if self._clock is not None else time.time
 
-    def _pyautogui(self) -> Optional[Any]:
+    def _pyautogui(self) -> Any | None:
         return resolve_live_pyautogui(
             self._pyautogui_mod,
             injected=self._pyautogui_injected,
@@ -119,7 +121,7 @@ class BrowserDriver:
         self,
         seconds: float,
         *,
-        kill: Optional[Any] = None,
+        kill: Any | None = None,
         chunk_seconds: float = 0.5,
     ) -> tuple[float, bool]:
         active_kill = kill if kill is not None else self.kill
@@ -138,10 +140,10 @@ class BrowserDriver:
 
     def __exit__(
         self,
-        exc_type: Optional[type[BaseException]],
-        exc_val: Optional[BaseException],
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
         exc_tb: Any,
-    ) -> bool:
+    ) -> Literal[False]:
         if exc_val is not None:
             reason = "failsafe" if is_failsafe(exc_val) else "exception"
         elif is_killed(self.kill):
@@ -155,15 +157,8 @@ class BrowserDriver:
         """Launch dedicated Chrome instance bound to 127.0.0.1 and connect over CDP."""
         if self._browser is not None or self._proc is not None:
             proc_exited = self._proc is not None and self._proc.poll() is not None
-            is_conn_fn = (
-                getattr(self._browser, "is_connected", None)
-                if self._browser is not None
-                else None
-            )
-            browser_disconnected = (
-                self._browser is None
-                or (callable(is_conn_fn) and not is_conn_fn())
-            )
+            is_conn_fn = getattr(self._browser, "is_connected", None) if self._browser is not None else None
+            browser_disconnected = self._browser is None or (callable(is_conn_fn) and not is_conn_fn())
             if proc_exited or browser_disconnected:
                 self.close(reason="stale_reconnect")
             else:
@@ -213,22 +208,16 @@ class BrowserDriver:
             from playwright.sync_api import sync_playwright
 
             self._playwright = sync_playwright().start()
-            self._browser = self._playwright.chromium.connect_over_cdp(
-                f"http://127.0.0.1:{self.port}"
-            )
+            self._browser = self._playwright.chromium.connect_over_cdp(f"http://127.0.0.1:{self.port}")
             return self._browser
         except BaseException as exc:
-            reason = (
-                "failsafe"
-                if is_failsafe(exc)
-                else ("kill_switch" if is_killed(self.kill) else "startup_error")
-            )
+            reason = "failsafe" if is_failsafe(exc) else ("kill_switch" if is_killed(self.kill) else "startup_error")
             self.close(reason=reason)
             raise
 
     def close(self, reason: str = "close") -> None:
         """Close browser CDP connection and terminate ONLY tracked dedicated process tree."""
-        failsafe_exc: Optional[BaseException] = None
+        failsafe_exc: BaseException | None = None
 
         if self._browser is not None:
             try:
@@ -253,11 +242,7 @@ class BrowserDriver:
         try:
             tracked_pids = self._tracker.tracked_pids
             proc_pid = getattr(proc, "pid", None) if proc is not None else None
-            proc_was_tracked = (
-                isinstance(proc_pid, int)
-                and not isinstance(proc_pid, bool)
-                and proc_pid in tracked_pids
-            )
+            proc_was_tracked = isinstance(proc_pid, int) and not isinstance(proc_pid, bool) and proc_pid in tracked_pids
             self._tracker.close(reason=reason)
             if proc is not None and not proc_was_tracked:
                 try:
@@ -329,7 +314,7 @@ class BrowserDriver:
         app: str,
         *,
         login_timeout_seconds: float = 300.0,
-        kill: Optional[Any] = None,
+        kill: Any | None = None,
     ) -> Any:
         """Open app tab (claude or gemini) and ensure logged-in state."""
         app_key = app.lower()
@@ -364,8 +349,7 @@ class BrowserDriver:
 
             if self.ask_human and not prompted:
                 prompt = (
-                    f"Please log in to {app.title()} in the Hush Chrome browser window, "
-                    "then press Enter to continue..."
+                    f"Please log in to {app.title()} in the Hush Chrome browser window, then press Enter to continue..."
                 )
                 raise_if_denied_or_aborted(self.ask_human(prompt))
                 prompted = True
@@ -398,9 +382,9 @@ class BrowserDriver:
 
         return page
 
-    def _latest_reply_state(self, page: Any, app_cfg: dict[str, Any]) -> tuple[str, Optional[int]]:
+    def _latest_reply_state(self, page: Any, app_cfg: dict[str, Any]) -> tuple[str, int | None]:
         """Return (text, count) for the newest visible reply block."""
-        best_count: Optional[int] = None
+        best_count: int | None = None
         for sel in app_cfg.get("reply_text", []):
             try:
                 loc = page.locator(sel)
@@ -429,12 +413,12 @@ class BrowserDriver:
         selectors: list[str],
         *,
         require_enabled: bool = False,
-        kill: Optional[Any] = None,
-    ) -> Optional[Any]:
+        kill: Any | None = None,
+    ) -> Any | None:
         """Resolve a selector list in priority order, preferring a unique visible match."""
         active_kill = kill if kill is not None else self.kill
-        ambiguous_fallback: Optional[Any] = None
-        ambiguous_sel: Optional[str] = None
+        ambiguous_fallback: Any | None = None
+        ambiguous_sel: str | None = None
         self._last_matched_selector = None
 
         for sel in selectors:
@@ -450,9 +434,7 @@ class BrowserDriver:
                         continue
                     if count == 1:
                         cand = loc.first
-                        if cand.is_visible(timeout=1000) and (
-                            not require_enabled or cand.is_enabled(timeout=1000)
-                        ):
+                        if cand.is_visible(timeout=1000) and (not require_enabled or cand.is_enabled(timeout=1000)):
                             self._last_matched_selector = sel
                             return cand
                         continue
@@ -462,9 +444,7 @@ class BrowserDriver:
                     indices = range(count) if has_nth else range(1)
                     for idx in indices:
                         cand = loc.nth(idx) if has_nth else loc.first
-                        if cand.is_visible(timeout=1000) and (
-                            not require_enabled or cand.is_enabled(timeout=1000)
-                        ):
+                        if cand.is_visible(timeout=1000) and (not require_enabled or cand.is_enabled(timeout=1000)):
                             visible_matches.append(cand)
                     if len(visible_matches) == 1:
                         self._last_matched_selector = sel
@@ -474,9 +454,7 @@ class BrowserDriver:
                         ambiguous_sel = sel
                 else:
                     cand = loc.first
-                    if cand.is_visible(timeout=1000) and (
-                        not require_enabled or cand.is_enabled(timeout=1000)
-                    ):
+                    if cand.is_visible(timeout=1000) and (not require_enabled or cand.is_enabled(timeout=1000)):
                         self._last_matched_selector = sel
                         return cand
             except Exception as exc:
@@ -495,7 +473,7 @@ class BrowserDriver:
         target_name: str,
         app: str,
         require_enabled: bool = False,
-        kill: Optional[Any] = None,
+        kill: Any | None = None,
     ) -> Any:
         """Locate a UI target; if missing, take a fresh screenshot and retry ONCE, then fail closed."""
         active_kill = kill if kill is not None else self.kill
@@ -533,7 +511,7 @@ class BrowserDriver:
             raise_if_denied_or_aborted(self.ask_human(msg))
         raise RuntimeError(msg)
 
-    def send_prompt(self, app: str, prompt: str, kill: Optional[Any] = None) -> str:
+    def send_prompt(self, app: str, prompt: str, kill: Any | None = None) -> str:
         """Send a prompt to the specified app using role/label selector fallbacks."""
         active_kill = kill if kill is not None else self.kill
         if self.enforce_escalation:
@@ -595,9 +573,9 @@ class BrowserDriver:
     def wait_done(
         self,
         app: str,
-        timeout_seconds: Optional[int] = None,
+        timeout_seconds: int | None = None,
         stable_seconds: int = 8,
-        kill: Optional[Any] = None,
+        kill: Any | None = None,
     ) -> bool:
         """Wait until generation completes (stop button gone and text stable for N seconds).
 
@@ -640,7 +618,7 @@ class BrowserDriver:
         deadline = start_time + timeout
         last_text = ""
         stable_count = 0
-        stable_since: Optional[float] = None
+        stable_since: float | None = None
         saw_stop = False
 
         while True:
@@ -697,9 +675,7 @@ class BrowserDriver:
                 baseline = self._baseline.get(app_key, "")
                 baseline_count = self._baseline_count.get(app_key)
                 count_increased = (
-                    baseline_count is not None
-                    and current_count is not None
-                    and current_count > baseline_count
+                    baseline_count is not None and current_count is not None and current_count > baseline_count
                 )
                 started = not baseline or current_text != baseline or count_increased or saw_stop
                 now = clock_fn()
@@ -743,8 +719,7 @@ class BrowserDriver:
         if self.ask_human:
             reply = raise_if_denied_or_aborted(
                 self.ask_human(
-                    f"{app.title()} has been generating for {int(timeout / 60)} minutes. "
-                    "Has it completed? [y/N]: "
+                    f"{app.title()} has been generating for {int(timeout / 60)} minutes. Has it completed? [y/N]: "
                 )
             )
             return reply.strip().lower() in ("y", "yes")
@@ -783,7 +758,7 @@ class BrowserDriver:
         summary = f"Retrieved {len(reply_text)} characters from {app} and saved to artifact '{artifact_name}'."
         return summary, art_path
 
-    def select_mode(self, app: str, mode: str, kill: Optional[Any] = None) -> str:
+    def select_mode(self, app: str, mode: str, kill: Any | None = None) -> str:
         """Select specialized mode (e.g., Deep Research or Start research confirm in Gemini)."""
         if not mode or not mode.strip():
             raise ValueError("Mode must be a non-empty string.")
@@ -952,4 +927,3 @@ def run_doctor_ui() -> int:
         return 0
     finally:
         driver.close()
-

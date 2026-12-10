@@ -1,12 +1,13 @@
 """Run state checkpointing and persistence utilities."""
+
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
 import datetime
 import json
 import os
 import tempfile
-from typing import Any, Optional
+from dataclasses import asdict, dataclass
+from typing import Any
 
 
 @dataclass
@@ -16,7 +17,7 @@ class RunState:
     run_id: str
     idea: str
     step: int = 0
-    graph_last_hash: Optional[str] = None
+    graph_last_hash: str | None = None
     graph_stalls: int = 0
     switches_used: int = 0
     profile_index: int = 0
@@ -43,7 +44,7 @@ class RunState:
         )
 
 
-def new_run_id(now: Optional[datetime.datetime] = None) -> str:
+def new_run_id(now: datetime.datetime | None = None) -> str:
     """Generate a run ID formatted as YYYYMMDD-HHMMSS."""
     dt = now or datetime.datetime.now(datetime.timezone.utc)
     return dt.strftime("%Y%m%d-%H%M%S")
@@ -58,9 +59,7 @@ def save_checkpoint(run_dir: str, state: RunState) -> str:
     os.makedirs(run_dir, exist_ok=True)
     target_path = os.path.join(run_dir, "checkpoint.json")
 
-    fd, tmp_path = tempfile.mkstemp(
-        dir=run_dir, prefix="checkpoint_", suffix=".tmp", text=True
-    )
+    fd, tmp_path = tempfile.mkstemp(dir=run_dir, prefix="checkpoint_", suffix=".tmp", text=True)
     try:
         with open(fd, "w", encoding="utf-8") as f:
             json.dump(state.to_dict(), f, indent=2)
@@ -76,7 +75,7 @@ def save_checkpoint(run_dir: str, state: RunState) -> str:
     return target_path
 
 
-def load_checkpoint(run_dir: str) -> Optional[RunState]:
+def load_checkpoint(run_dir: str) -> RunState | None:
     """Read checkpoint.json from run_dir.
 
     Returns None if missing, corrupt, or invalid.
@@ -86,7 +85,7 @@ def load_checkpoint(run_dir: str) -> Optional[RunState]:
         return None
 
     try:
-        with open(checkpoint_path, "r", encoding="utf-8") as f:
+        with open(checkpoint_path, encoding="utf-8") as f:
             data = json.load(f)
         if not isinstance(data, dict):
             return None
@@ -95,7 +94,7 @@ def load_checkpoint(run_dir: str) -> Optional[RunState]:
         return None
 
 
-def latest_run(runs_dir: str) -> Optional[str]:
+def latest_run(runs_dir: str) -> str | None:
     """Scan subdirectories of runs_dir to find the most recently updated run.
 
     Uses checkpoint.json modification time if present, falling back to directory

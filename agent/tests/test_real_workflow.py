@@ -1,11 +1,10 @@
 """Tests for the browser-driven real workflow wiring."""
-import os
 
-import pytest
+import os
 
 from core import artifacts, pipeline
 from core.dpi import make_dpi_aware
-from core.selftest import PASS, FAIL, Result, check_api_key, run_selftest
+from core.selftest import FAIL, PASS, Result, check_api_key, run_selftest
 from core.tool_registry import build_registry
 from core.tool_schema import BROWSER_TOOL_NAMES, TOOL_NAMES
 
@@ -70,8 +69,19 @@ def make_ctx(tmp_path, browser=None, ag=None):
     proj = tmp_path / "proj"
     run_dir.mkdir()
     proj.mkdir()
-    ctx = RunContext(run_id="r", run_dir=str(run_dir), project_dir=str(proj), mode="real", audit=None,
-                     kill=None, breaker=None, notifier=FakeNotifier(), switcher=None, state=None, max_steps=5)
+    ctx = RunContext(
+        run_id="r",
+        run_dir=str(run_dir),
+        project_dir=str(proj),
+        mode="real",
+        audit=None,
+        kill=None,
+        breaker=None,
+        notifier=FakeNotifier(),
+        switcher=None,
+        state=None,
+        max_steps=5,
+    )
     ctx.browser, ctx.antigravity = browser, ag
     return ctx
 
@@ -93,8 +103,14 @@ def test_workflow_tools_in_schema_only_when_enabled():
 def test_registry_has_workflow_tools(tmp_path):
     ctx = make_ctx(tmp_path, FakeBrowser(None), FakeAG())
     reg = build_registry(ctx, FakeDesktop())
-    for name in ["browser_send_artifact", "browser_get_reply", "antigravity_open_workspace",
-                 "antigravity_send_artifact", "antigravity_wait_done", "snapshot_project"]:
+    for name in [
+        "browser_send_artifact",
+        "browser_get_reply",
+        "antigravity_open_workspace",
+        "antigravity_send_artifact",
+        "antigravity_wait_done",
+        "snapshot_project",
+    ]:
         assert name in reg
 
 
@@ -289,7 +305,10 @@ def test_full_real_workflow_through_the_loop(tmp_path):
         ("browser_send_artifact", {"app": "gemini", "artifact_name": "research_prompt"}),
         ("browser_wait_done", {"app": "gemini", "timeout_seconds": 1800}),
         ("browser_get_reply", {"app": "gemini", "artifact_name": "research_report"}),
-        ("browser_send_artifact", {"app": "claude", "artifact_name": "research_report", "preface": "Write build prompt 1."}),
+        (
+            "browser_send_artifact",
+            {"app": "claude", "artifact_name": "research_report", "preface": "Write build prompt 1."},
+        ),
         ("browser_get_reply", {"app": "claude", "artifact_name": "build_prompt_1"}),
         ("antigravity_open_workspace", {}),
         ("antigravity_send_artifact", {"artifact_name": "build_prompt_1"}),

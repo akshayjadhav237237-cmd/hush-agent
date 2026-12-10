@@ -1,4 +1,5 @@
 """Vision utilities for converting screenshots and managing conversation image history."""
+
 from __future__ import annotations
 
 from typing import Any

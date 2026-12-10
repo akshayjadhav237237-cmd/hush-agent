@@ -1,7 +1,9 @@
 """Unit tests for bounded shell tool execution."""
+
 import subprocess
 from pathlib import Path
 from unittest.mock import MagicMock
+
 import pytest
 
 from core.shell_tool import DEFAULT_TIMEOUT, MAX_OUTPUT_CHARS, make_run_cmd
@@ -35,7 +37,7 @@ def test_blocked_command_with_mocked_check(monkeypatch: pytest.MonkeyPatch) -> N
 
 
 def test_allowed_command_executes_in_project_dir() -> None:
-    """Verify allowed command executes in project_dir with shell=True and returns combined output."""
+    """Verify allowed command executes in project_dir without a shell and returns combined output."""
     project_dir = "/valid/project/dir"
     mock_run = MagicMock()
     mock_run.return_value = subprocess.CompletedProcess(
@@ -50,8 +52,8 @@ def test_allowed_command_executes_in_project_dir() -> None:
 
     assert result == "On branch main\nnothing to commit\n"
     mock_run.assert_called_once_with(
-        "git status",
-        shell=True,
+        ["git", "status"],
+        shell=False,
         cwd=project_dir,
         capture_output=True,
         text=True,
@@ -116,9 +118,7 @@ def test_none_output_returns_no_output_placeholder() -> None:
 def test_timeout_returns_clean_message() -> None:
     """Verify TimeoutExpired exception returns clean timeout string."""
     project_dir = "/valid/project/dir"
-    mock_run = MagicMock(
-        side_effect=subprocess.TimeoutExpired(cmd="git status", timeout=DEFAULT_TIMEOUT)
-    )
+    mock_run = MagicMock(side_effect=subprocess.TimeoutExpired(cmd="git status", timeout=DEFAULT_TIMEOUT))
     run_cmd = make_run_cmd(project_dir, run=mock_run)
 
     result = run_cmd("git status")
@@ -163,3 +163,35 @@ def test_shell_tool_tracks_active_processes_and_cleans_up(monkeypatch: pytest.Mo
     mock_proc.terminate.assert_called_once()
     assert tool.active_processes == []
 
+
+def test_no_shell_is_ever_used(tmp_path: Path) -> None:
+    """The tool must never pass shell=True, whichever branch runs."""
+    import inspect
+
+    import core.shell_tool as st
+
+    assert "shell=True" not in inspect.getsource(st)
+
+
+def test_builtins_run_natively_and_stay_inside_project(tmp_path: Path) -> None:
+    from core.shell_tool import ShellTool
+
+    tool = ShellTool(str(tmp_path))
+    assert tool.run_cmd("mkdir app") == "Created app"
+    (tmp_path / "app" / "a.txt").write_text("hello")
+    assert "a.txt" in tool.run_cmd("dir app")
+    assert tool.run_cmd("type app/a.txt") == "hello"
+    assert tool.run_cmd("echo hi there") == "hi there"
+    assert tool.run_cmd("cd app").startswith("cd has no effect")
+    assert tool.run_cmd("type ../outside.txt").startswith("BLOCKED")
+    assert tool.run_cmd("dir ..").startswith("BLOCKED")
+    assert tool.run_cmd("type app/missing.txt").startswith("File not found")
+
+
+def test_real_command_runs_without_shell(tmp_path: Path) -> None:
+
+    from core.shell_tool import ShellTool
+
+    (tmp_path / "hello.py").write_text("print('hello from python')")
+    out = ShellTool(str(tmp_path)).run_cmd("python hello.py")
+    assert "hello from python" in out or "not found" in out.lower()

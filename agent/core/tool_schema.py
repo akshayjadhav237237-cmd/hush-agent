@@ -1,4 +1,5 @@
 """Tool schema definitions and function declarations for Google GenAI."""
+
 from __future__ import annotations
 
 from typing import Any
@@ -42,10 +43,12 @@ BROWSER_TOOL_NAMES: list[str] = [
 
 SWITCH_TOOL_NAME: str = "switch_account"
 
-LOOP_HANDLED_TOOL_NAMES: frozenset[str] = frozenset({
-    "screenshot",
-    "finish",
-})
+LOOP_HANDLED_TOOL_NAMES: frozenset[str] = frozenset(
+    {
+        "screenshot",
+        "finish",
+    }
+)
 
 ACTIVE_TOOL_SETS: dict[str, tuple[str, ...]] = {
     "base": tuple(BASE_TOOL_NAMES),
@@ -266,9 +269,7 @@ ALL_TOOL_METADATA: dict[str, dict[str, Any]] = {
     **BROWSER_TOOL_METADATA,
 }
 
-ALL_TOOL_NAMES: tuple[str, ...] = (
-    tuple(BASE_TOOL_NAMES) + (SWITCH_TOOL_NAME,) + tuple(BROWSER_TOOL_NAMES)
-)
+ALL_TOOL_NAMES: tuple[str, ...] = tuple(BASE_TOOL_NAMES) + (SWITCH_TOOL_NAME,) + tuple(BROWSER_TOOL_NAMES)
 
 
 def _get_tool_names(switch_enabled: bool = False, browser_enabled: bool = False) -> list[str]:
@@ -345,10 +346,7 @@ TOOL_NAMES: Any = _ToolNamesCaller()
 
 def _uppercase_types(val: Any) -> Any:
     if isinstance(val, dict):
-        return {
-            k: (v.upper() if k == "type" and isinstance(v, str) else _uppercase_types(v))
-            for k, v in val.items()
-        }
+        return {k: (v.upper() if k == "type" and isinstance(v, str) else _uppercase_types(v)) for k, v in val.items()}
     if isinstance(val, list):
         return [_uppercase_types(i) for i in val]
     return val
@@ -365,11 +363,13 @@ def build_tools(switch_enabled: bool = False, browser_enabled: bool = False) -> 
         types.FunctionDeclaration(
             name=name,
             description=meta[name]["description"],
-            parameters=_uppercase_types({
-                "type": "object",
-                "properties": meta[name]["properties"],
-                "required": meta[name]["required"],
-            }),
+            parameters=_uppercase_types(
+                {
+                    "type": "object",
+                    "properties": meta[name]["properties"],
+                    "required": meta[name]["required"],
+                }
+            ),
         )
         for name in names
     ]

@@ -1,4 +1,5 @@
 """Tests for strict physical verification provenance in scripts/generate_verification_data.py."""
+
 from __future__ import annotations
 
 import hashlib
@@ -10,7 +11,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 GENERATOR_PATH = REPO_ROOT / "scripts" / "generate_verification_data.py"
@@ -108,9 +108,7 @@ def test_non_physical_evidence_kind_not_verified(tmp_path: Path, evidence_kind: 
 
 
 @pytest.mark.parametrize("human_present", [False, None, 1, "true", 0])
-def test_missing_or_non_true_human_present_not_verified(
-    tmp_path: Path, human_present: Any
-) -> None:
+def test_missing_or_non_true_human_present_not_verified(tmp_path: Path, human_present: Any) -> None:
     artifact = tmp_path / "proof.png"
     data = b"proof payload"
     artifact.write_bytes(data)
@@ -262,10 +260,7 @@ def test_repo_verification_files_are_honest_and_zero_verified(tmp_path: Path) ->
     generated_text = out_ts.read_text(encoding="utf-8")
 
     assert all(not r["verified"] for r in records.values())
-    assert all(
-        r["statusText"] == "Tests pass; not verified on a real desktop"
-        for r in records.values()
-    )
+    assert all(r["statusText"] == "Tests pass; not verified on a real desktop" for r in records.values())
     assert _extract_ts_number(generated_text, "TOTAL_VERIFIED_COUNT") == 0
     assert _extract_ts_bool(generated_text, "IS_REAL_DESKTOP_VERIFIED") is False
     assert "Verified on a real desktop" not in generated_text

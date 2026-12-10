@@ -1,7 +1,8 @@
 """Tool registry constructing function dispatcher for Hush orchestrator."""
+
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Callable, Optional
+from typing import TYPE_CHECKING, Any
 
 from core.artifacts import load_artifact, save_artifact
 from core.audit import redact
@@ -59,22 +60,14 @@ def build_registry(ctx: RunContext, desktop: Desktop) -> dict[str, ToolFunc]:
         if getattr(desktop, "enforce_escalation", False):
             from core.desktop_tools import request_escalation_approval
 
-            ask_human = (
-                ctx.notifier.ask_human
-                if getattr(ctx, "notifier", None) is not None
-                else None
-            )
+            ask_human = ctx.notifier.ask_human if getattr(ctx, "notifier", None) is not None else None
             allowed, gate_msg = request_escalation_approval(
                 text,
                 target=f"paste_artifact:{name}",
                 ask_human=ask_human,
                 kill=ctx.kill,
                 audit=ctx.audit,
-                pyautogui_mod=(
-                    desktop._active_pyautogui()
-                    if hasattr(desktop, "_active_pyautogui")
-                    else None
-                ),
+                pyautogui_mod=(desktop._active_pyautogui() if hasattr(desktop, "_active_pyautogui") else None),
             )
             if not allowed:
                 return gate_msg or "BLOCKED: Action requires human escalation."
@@ -84,7 +77,7 @@ def build_registry(ctx: RunContext, desktop: Desktop) -> dict[str, ToolFunc]:
     registry["paste_artifact"] = _paste_artifact
 
     # 6. Service limit handling
-    def _report_limit(app: str, minutes_until_reset: Optional[int] = None) -> str:
+    def _report_limit(app: str, minutes_until_reset: int | None = None) -> str:
         mins = int(minutes_until_reset) if minutes_until_reset is not None else 0
         if ctx.audit:
             ctx.audit.log("limit", app=app, minutes=mins)
@@ -96,9 +89,7 @@ def build_registry(ctx: RunContext, desktop: Desktop) -> dict[str, ToolFunc]:
 
         if mins <= 0:
             return raise_if_denied_or_aborted(
-                ctx.notifier.ask_human(
-                    f"Usage limit reached for {app}. How long should I wait?"
-                )
+                ctx.notifier.ask_human(f"Usage limit reached for {app}. How long should I wait?")
             )
 
         from core.limits import wait_for_reset
@@ -113,11 +104,12 @@ def build_registry(ctx: RunContext, desktop: Desktop) -> dict[str, ToolFunc]:
 
     # 7. Account switching (only registered if switcher exists)
     if ctx.switcher is not None:
+        switcher = ctx.switcher
 
         def _switch_account(app: str) -> str:
             if ctx.audit:
                 ctx.audit.log("switch", app=app)
-            res = ctx.switcher.switch(app)
+            res = switcher.switch(app)
             if ctx.state:
                 ctx.state.switches_used += 1
             return res
@@ -126,12 +118,12 @@ def build_registry(ctx: RunContext, desktop: Desktop) -> dict[str, ToolFunc]:
 
     # 8. Browser automation tools (only registered if browser is provided)
     if getattr(ctx, "browser", None) is not None:
-        browser_inst = ctx.browser
+        browser_inst: Any = ctx.browser
 
         def _browser_send_prompt(app: str, prompt: str) -> str:
             return browser_inst.send_prompt(app, prompt)
 
-        def _browser_wait_done(app: str, timeout_seconds: Optional[int] = None) -> str:
+        def _browser_wait_done(app: str, timeout_seconds: int | None = None) -> str:
             done = browser_inst.wait_done(app, timeout_seconds=timeout_seconds)
             return "Generation completed." if done else "Timed out waiting for completion."
 
@@ -141,9 +133,7 @@ def build_registry(ctx: RunContext, desktop: Desktop) -> dict[str, ToolFunc]:
             # Code-enforced escalation: Claude asked for a human decision.
             if text.lstrip().upper().startswith("NEEDS_HUMAN"):
                 question = redact(text.strip(), limit=500)
-                reply = raise_if_denied_or_aborted(
-                    ctx.notifier.ask_human(f"Claude needs a human decision: {question}")
-                )
+                reply = raise_if_denied_or_aborted(ctx.notifier.ask_human(f"Claude needs a human decision: {question}"))
                 return f"{summary} Claude flagged NEEDS_HUMAN. {reply}"
             preview = redact(text.strip().replace("\n", " "), limit=300)
             return f"{summary} Starts with: {preview}"
@@ -177,7 +167,7 @@ def build_registry(ctx: RunContext, desktop: Desktop) -> dict[str, ToolFunc]:
                 return NO_ARTIFACT_MSG
             return ag.submit_prompt(text)
 
-        def _ag_wait(timeout_seconds: Optional[int] = None) -> str:
+        def _ag_wait(timeout_seconds: int | None = None) -> str:
             done = ag.wait_completion(
                 ctx.project_dir,
                 stable_seconds=25,

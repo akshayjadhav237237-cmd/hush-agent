@@ -1,8 +1,10 @@
 """Unit tests for DPI awareness, canonical coordinate conversion, and selftest safety."""
+
 from __future__ import annotations
 
 import json
 import os
+from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
@@ -40,6 +42,7 @@ def test_make_dpi_aware_per_monitor_success() -> None:
 @pytest.mark.parametrize("ret_val,expected", [(1, "system DPI aware"), (True, "system DPI aware")])
 def test_make_dpi_aware_fallback_set_process_dpi_aware_true(ret_val: int | bool, expected: str) -> None:
     """Fallback SetProcessDPIAware() returning truthy reports system DPI aware."""
+
     class Shcore:
         def SetProcessDpiAwareness(self, value: int) -> None:
             raise OSError("unavailable")
@@ -61,6 +64,7 @@ def test_make_dpi_aware_fallback_set_process_dpi_aware_true(ret_val: int | bool,
 @pytest.mark.parametrize("ret_val", [0, False])
 def test_make_dpi_aware_fallback_set_process_dpi_aware_false(ret_val: int | bool) -> None:
     """Fallback SetProcessDPIAware() returning 0/False must not claim system DPI aware."""
+
     class Shcore:
         def SetProcessDpiAwareness(self, value: int) -> None:
             raise AttributeError("no shcore")
@@ -135,13 +139,16 @@ def test_screenshot_to_screen_multimonitor_offsets(
     expected: tuple[int, int],
 ) -> None:
     """screenshot_to_screen() supports positive and negative multi-monitor offsets."""
-    assert screenshot_to_screen(
-        100,
-        200,
-        scale=2.0,
-        offset_x=offset_x,
-        offset_y=offset_y,
-    ) == expected
+    assert (
+        screenshot_to_screen(
+            100,
+            200,
+            scale=2.0,
+            offset_x=offset_x,
+            offset_y=offset_y,
+        )
+        == expected
+    )
 
 
 def test_screenshot_to_screen_rejects_invalid_scales() -> None:
@@ -157,6 +164,7 @@ def test_screenshot_to_screen_rejects_invalid_scales() -> None:
 def test_desktop_tools_click_delegates_to_canonical_converter(monkeypatch: pytest.MonkeyPatch) -> None:
     """DesktopTools.click() routes through core.dpi.screenshot_to_screen with downscale, DPI, and offsets."""
     from PIL import Image
+
     import core.desktop_tools as dt_mod
 
     mock_pyautogui = MagicMock()
@@ -299,6 +307,7 @@ def test_selftest_check_display_pass_and_mismatch(monkeypatch: pytest.MonkeyPatc
     """check_display() passes when pyautogui matches Windows metrics and fails on mismatch."""
     import sys
     import types
+
     import core.dpi as dpi_mod
     import core.selftest as st
 
@@ -332,6 +341,7 @@ def test_selftest_check_clipboard_pass_and_fail(monkeypatch: pytest.MonkeyPatch)
     """check_clipboard() verifies round-trip copy/paste using fake pyperclip."""
     import sys
     import types
+
     import core.selftest as st
 
     store = {"val": ""}
@@ -350,7 +360,9 @@ def test_selftest_check_clipboard_pass_and_fail(monkeypatch: pytest.MonkeyPatch)
 def test_selftest_check_screenshot_pass_and_flat(monkeypatch: pytest.MonkeyPatch) -> None:
     """check_screenshot() calls make_dpi_aware() and detects non-flat vs flat images."""
     import io
+
     from PIL import Image, ImageDraw
+
     import core.desktop_tools as dt_mod
     import core.dpi as dpi_mod
     import core.selftest as st
@@ -397,6 +409,7 @@ def test_selftest_check_screenshot_surfaces_redacted_exception_and_targeted_hint
 ) -> None:
     """check_screenshot() surfaces exception class/message, redacts secrets, saves JSON, and varies hint by type."""
     import json
+
     import core.desktop_tools as dt_mod
     import core.dpi as dpi_mod
     import core.selftest as st
@@ -477,6 +490,7 @@ def test_selftest_check_model_skip_and_pass(monkeypatch: pytest.MonkeyPatch) -> 
     """check_model() skips without GEMINI_API_KEY and passes text/tool/vision with fake genai."""
     import sys
     import types
+
     import core.selftest as st
 
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
@@ -546,8 +560,8 @@ def test_selftest_check_chrome_and_kill_propagation(monkeypatch: pytest.MonkeyPa
 
 def test_selftest_aborts_cleanly_on_kill_switch_and_failsafe(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
     """run_selftest() stops remaining stages and returns EXIT_KILL / EXIT_FAILSAFE on abort."""
-    from core.constants import EXIT_FAILSAFE, EXIT_KILL
     import core.selftest as st
+    from core.constants import EXIT_FAILSAFE, EXIT_KILL
 
     class FakeKill:
         def __init__(self, initial: bool = False) -> None:
@@ -592,10 +606,16 @@ def test_selftest_aborts_cleanly_on_kill_switch_and_failsafe(tmp_path, monkeypat
         st.check_chrome()
 
     visited_fs: list[str] = []
-    monkeypatch.setitem(st.RUNNERS, "basic", lambda kill=None: visited_fs.append("basic") or [st.Result("basic", st.PASS, "ok")])
-    monkeypatch.setitem(st.RUNNERS, "model", lambda kill=None: visited_fs.append("model") or [st.Result("model", st.PASS, "ok")])
+    monkeypatch.setitem(
+        st.RUNNERS, "basic", lambda kill=None: visited_fs.append("basic") or [st.Result("basic", st.PASS, "ok")]
+    )
+    monkeypatch.setitem(
+        st.RUNNERS, "model", lambda kill=None: visited_fs.append("model") or [st.Result("model", st.PASS, "ok")]
+    )
     monkeypatch.setitem(st.RUNNERS, "chrome", st.check_chrome)
-    monkeypatch.setitem(st.RUNNERS, "claude", lambda kill=None: visited_fs.append("claude") or [st.Result("claude", st.PASS, "ok")])
+    monkeypatch.setitem(
+        st.RUNNERS, "claude", lambda kill=None: visited_fs.append("claude") or [st.Result("claude", st.PASS, "ok")]
+    )
 
     code_fs = st.run_selftest("all", out_dir=str(tmp_path))
     assert code_fs == EXIT_FAILSAFE
@@ -652,12 +672,10 @@ def test_selftest_check_antigravity_passes_kill_to_drivers(tmp_path, monkeypatch
     assert not os.path.exists(ag_dir)
 
 
-def test_selftest_basic_interactive_desktop_check_and_json_evidence(
-    tmp_path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_selftest_basic_interactive_desktop_check_and_json_evidence(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
     """selftest basic checks Interactive Desktop, keeps full hint, and writes desktop_session JSON."""
-    from core.desktop_session import DesktopSessionInfo
     import core.selftest as st
+    from core.desktop_session import DesktopSessionInfo
 
     default_info = DesktopSessionInfo(
         platform="win32",

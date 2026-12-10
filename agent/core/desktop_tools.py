@@ -1,9 +1,11 @@
 """Desktop automation tools and screen interaction management."""
+
 from __future__ import annotations
 
 import io
 import time
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any
 
 from core.constants import SHOT_WIDTH
 from core.dpi import screenshot_to_screen
@@ -21,7 +23,7 @@ MAX_PASTE_TEXT_CHARS: int = 2000
 MAX_WAIT_SECONDS: int = 120
 
 
-def check_safety_policy(text: str) -> Optional[str]:
+def check_safety_policy(text: str) -> str | None:
     """Check text against human escalation guardrail; return rejection if escalation required (I-007)."""
     from core.prompts import requires_human_escalation
 
@@ -37,11 +39,11 @@ def request_escalation_approval(
     text: str,
     *,
     target: str,
-    ask_human: Optional[Callable[[str], str]] = None,
-    kill: Optional[Any] = None,
-    audit: Optional[Any] = None,
-    pyautogui_mod: Optional[Any] = None,
-) -> tuple[bool, Optional[str]]:
+    ask_human: Callable[[str], str] | None = None,
+    kill: Any | None = None,
+    audit: Any | None = None,
+    pyautogui_mod: Any | None = None,
+) -> tuple[bool, str | None]:
     """Enforce human escalation policy before sending text to an interactive target.
 
     Returns ``(True, None)`` when no trigger matches or when the operator explicitly
@@ -74,8 +76,7 @@ def request_escalation_approval(
     if audit:
         audit.log("escalation_prompted", target=target, preview=preview)
     reply = ask_human(
-        f"Escalation policy triggered before sending to {target} ({preview}). "
-        "Approve proceeding? (yes/no)"
+        f"Escalation policy triggered before sending to {target} ({preview}). Approve proceeding? (yes/no)"
     )
 
     from core.notify import is_aborted_reply
@@ -89,7 +90,7 @@ def request_escalation_approval(
     raw = str(reply or "").strip()
     prefix = "Human replied:"
     if raw.lower().startswith(prefix.lower()):
-        raw = raw[len(prefix):].strip()
+        raw = raw[len(prefix) :].strip()
     if raw.lower() in {"y", "yes", "approve", "approved", "allow", "proceed"}:
         if audit:
             audit.log("escalation_approved", target=target)
@@ -105,17 +106,17 @@ class DesktopTools:
 
     def __init__(
         self,
-        pyautogui: Optional[Any] = None,
-        pyperclip: Optional[Any] = None,
-        gw: Optional[Any] = None,
-        webbrowser: Optional[Any] = None,
+        pyautogui: Any | None = None,
+        pyperclip: Any | None = None,
+        gw: Any | None = None,
+        webbrowser: Any | None = None,
         sleep: Callable[[float], None] = time.sleep,
-        kill: Optional[Any] = None,
+        kill: Any | None = None,
         enforce_escalation: bool = False,
         dpi_scale: float = 1.0,
         offset_x: int = 0,
         offset_y: int = 0,
-        clock: Optional[Callable[[], float]] = None,
+        clock: Callable[[], float] | None = None,
     ) -> None:
         """Initialize desktop tools with optional injected dependencies."""
         self._pyautogui_disabled = pyautogui is False
@@ -168,8 +169,8 @@ class DesktopTools:
         self._dpi_scale: float = dpi_scale
         self._offset_x: int = offset_x
         self._offset_y: int = offset_y
-        self._screen_size: Optional[tuple[int, int]] = None
-        self._shot_size: Optional[tuple[int, int]] = None
+        self._screen_size: tuple[int, int] | None = None
+        self._shot_size: tuple[int, int] | None = None
 
     def clipboard_full(self) -> str:
         """Return complete unfiltered clipboard content."""
@@ -207,7 +208,7 @@ class DesktopTools:
         resized.save(buf, format="PNG")
         return buf.getvalue()
 
-    def _active_pyautogui(self) -> Optional[Any]:
+    def _active_pyautogui(self) -> Any | None:
         """Return active pyautogui for wait-loop corner-slam checks."""
         return resolve_live_pyautogui(
             self.pyautogui,
@@ -219,7 +220,7 @@ class DesktopTools:
         self,
         seconds: float,
         *,
-        kill: Optional[Any] = None,
+        kill: Any | None = None,
         chunk_seconds: float = 0.5,
     ) -> tuple[float, bool]:
         """Sleep in <= 1.0s chunks via injected sleep/clock with kill and failsafe checks."""
@@ -350,7 +351,7 @@ class DesktopTools:
         """Return clipboard content truncated to MAX_READ_CLIPBOARD_CHARS."""
         return self.clipboard_full()[:MAX_READ_CLIPBOARD_CHARS]
 
-    def wait(self, seconds: int, kill: Optional[Any] = None) -> str:
+    def wait(self, seconds: int, kill: Any | None = None) -> str:
         """Sleep for specified seconds capped at MAX_WAIT_SECONDS in responsive chunks (A-008)."""
         duration = max(0, min(int(seconds), MAX_WAIT_SECONDS))
         elapsed, _ = self._sleep_chunked(duration, kill=kill, chunk_seconds=0.5)

@@ -1,9 +1,10 @@
 """Main execution loop orchestrating model interactions, tools, and safety gates."""
+
 from __future__ import annotations
 
 import inspect
 import time
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any
 
 from core.audit import redact
 from core.checkpoint import save_checkpoint
@@ -93,11 +94,9 @@ def validate_finish(ctx: RunContext, tool_args: dict[str, Any]) -> tuple[bool, s
     return True, ""
 
 
-def _infer_phase(tool_name: str, tool_args: dict[str, Any]) -> Optional[str]:
+def _infer_phase(tool_name: str, tool_args: dict[str, Any]) -> str | None:
     """Infer high-level workflow phase ('research', 'plan', 'build') from a tool call."""
-    artifact_name = str(
-        tool_args.get("artifact_name") or tool_args.get("name") or ""
-    ).lower()
+    artifact_name = str(tool_args.get("artifact_name") or tool_args.get("name") or "").lower()
 
     if tool_name in (
         "antigravity_open_workspace",
@@ -175,9 +174,7 @@ def run_loop(
     """Execute the orchestrator loop, managing steps, safety, and dispatching."""
     from google.genai import types
 
-    contents: list[Any] = [
-        types.Content(role="user", parts=[types.Part.from_text(text=first_message)])
-    ]
+    contents: list[Any] = [types.Content(role="user", parts=[types.Part.from_text(text=first_message)])]
     previous_tool: str = ""
     tool_history: list[tuple[str, str]] = []
 
@@ -196,7 +193,7 @@ def run_loop(
             save_checkpoint(ctx.run_dir, ctx.state)
             if is_non_retryable_error(exc):
                 notify_fn = registry.get("notify_human", ctx.notifier.ask_human)
-                notify_reply: Optional[str] = None
+                notify_reply: str | None = None
                 try:
                     notify_reply = notify_fn(f"Non-retryable model error: {exc}")
                 except HumanGateHalt as gate_exc:
@@ -217,9 +214,7 @@ def run_loop(
 
             recovered = False
             for _ in range(3):
-                reply = ctx.notifier.ask_human(
-                    f"Model generation failed: {exc}. Press Enter to retry or advise."
-                )
+                reply = ctx.notifier.ask_human(f"Model generation failed: {exc}. Press Enter to retry or advise.")
                 if is_denied_or_aborted(reply):
                     aborted = is_aborted_reply(reply)
                     if ctx.audit:
@@ -246,9 +241,7 @@ def run_loop(
 
         # 3. Audit text parts emitted by model with usage fields
         usage = getattr(model, "last_usage", None)
-        text_parts = [
-            p.text for p in getattr(content, "parts", []) if getattr(p, "text", None)
-        ]
+        text_parts = [p.text for p in getattr(content, "parts", []) if getattr(p, "text", None)]
         if text_parts:
             for idx, text in enumerate(text_parts):
                 log_kwargs: dict[str, Any] = {"text": text}
@@ -269,9 +262,7 @@ def run_loop(
 
         # 4. Extract function calls
         calls = [
-            p.function_call
-            for p in getattr(content, "parts", [])
-            if getattr(p, "function_call", None) is not None
+            p.function_call for p in getattr(content, "parts", []) if getattr(p, "function_call", None) is not None
         ]
 
         if not calls:
@@ -358,9 +349,7 @@ def run_loop(
                     if is_failsafe(exc):
                         if ctx.audit:
                             ctx.audit.log("failsafe_abort")
-                        print(
-                            "FailSafe aborted by user moving mouse to corner."
-                        )
+                        print("FailSafe aborted by user moving mouse to corner.")
                         return EXIT_FAILSAFE
                     res_str = format_tool_error(tool_name, exc)
                     if ctx.audit:
@@ -385,12 +374,8 @@ def run_loop(
                 reason = ctx.breaker.observe(h, action_kind(previous_tool))
                 if reason:
                     if ctx.audit:
-                        ctx.audit.log(
-                            "gate", trigger="loop_breaker", reason=reason
-                        )
-                    reply = ctx.notifier.ask_human(
-                        f"Loop breaker alert: {reason} How should I proceed?"
-                    )
+                        ctx.audit.log("gate", trigger="loop_breaker", reason=reason)
+                    reply = ctx.notifier.ask_human(f"Loop breaker alert: {reason} How should I proceed?")
                     if is_denied_or_aborted(reply):
                         aborted = is_aborted_reply(reply)
                         if ctx.audit:
@@ -404,11 +389,7 @@ def run_loop(
                         return EXIT_KILL if aborted else EXIT_HUMAN_TIMEOUT
                     ctx.breaker.reset()
                     tool_history.clear()
-                    response_parts.append(
-                        types.Part.from_text(
-                            text=f"Human note on screen: {reply}"
-                        )
-                    )
+                    response_parts.append(types.Part.from_text(text=f"Human note on screen: {reply}"))
 
                 response_parts.append(png_part(png))
                 if ctx.audit:
@@ -420,11 +401,7 @@ def run_loop(
                     hash(
                         (
                             tool_name,
-                            tuple(
-                                sorted(
-                                    (str(k), str(v)) for k, v in tool_args.items()
-                                )
-                            ),
+                            tuple(sorted((str(k), str(v)) for k, v in tool_args.items())),
                         )
                     )
                     & 0xFFFFFFFFFFFFFFFF
@@ -450,12 +427,8 @@ def run_loop(
                 effective_reason = breaker_reason or seq_reason
                 if effective_reason:
                     if ctx.audit:
-                        ctx.audit.log(
-                            "gate", trigger="loop_breaker", reason=effective_reason
-                        )
-                    reply = ctx.notifier.ask_human(
-                        f"Loop breaker alert: {effective_reason} How should I proceed?"
-                    )
+                        ctx.audit.log("gate", trigger="loop_breaker", reason=effective_reason)
+                    reply = ctx.notifier.ask_human(f"Loop breaker alert: {effective_reason} How should I proceed?")
                     if is_denied_or_aborted(reply):
                         aborted = is_aborted_reply(reply)
                         if ctx.audit:
@@ -469,11 +442,7 @@ def run_loop(
                         return EXIT_KILL if aborted else EXIT_HUMAN_TIMEOUT
                     ctx.breaker.reset()
                     tool_history.clear()
-                    response_parts.append(
-                        types.Part.from_text(
-                            text=f"Human note on screen: {reply}"
-                        )
-                    )
+                    response_parts.append(types.Part.from_text(text=f"Human note on screen: {reply}"))
 
                 # General tool registry dispatch with bounded retries & backoff
                 fn = registry.get(tool_name)
@@ -511,9 +480,7 @@ def run_loop(
                             if is_failsafe(exc):
                                 if ctx.audit:
                                     ctx.audit.log("failsafe_abort")
-                                print(
-                                    "FailSafe aborted by user moving mouse to corner."
-                                )
+                                print("FailSafe aborted by user moving mouse to corner.")
                                 return EXIT_FAILSAFE
                             if isinstance(exc, HumanGateHalt):
                                 failure_msg = f"FAILED: {exc.reply}"
@@ -531,11 +498,7 @@ def run_loop(
                                         aborted=exc.aborted,
                                     )
                                 return EXIT_KILL if exc.aborted else EXIT_HUMAN_TIMEOUT
-                            if (
-                                attempt < retries
-                                and not is_deterministic_tool_error(exc)
-                                and is_retryable_error(exc)
-                            ):
+                            if attempt < retries and not is_deterministic_tool_error(exc) and is_retryable_error(exc):
                                 time.sleep(delay)
                                 delay *= 2
                                 continue
@@ -549,9 +512,7 @@ def run_loop(
                     return EXIT_KILL
 
                 if ctx.audit:
-                    ctx.audit.log(
-                        "tool_result", tool=tool_name, result=res_str
-                    )
+                    ctx.audit.log("tool_result", tool=tool_name, result=res_str)
                 response_parts.append(
                     types.Part.from_function_response(
                         name=tool_name,

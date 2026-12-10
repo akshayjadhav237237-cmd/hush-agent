@@ -1,4 +1,5 @@
 """Unit tests for vision utilities and image retention management."""
+
 from __future__ import annotations
 
 from typing import Any

@@ -1,4 +1,5 @@
 """Unit tests for ModelClient with exponential backoff and error handling."""
+
 from __future__ import annotations
 
 from typing import Any
@@ -33,7 +34,10 @@ def test_init_raises_without_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_make_config_disables_automatic_function_calling() -> None:
     """Verify make_config disables automatic function calling and preserves tool list."""
     fake_client = MagicMock()
-    tool_fn = lambda x: x
+
+    def tool_fn(x):
+        return x
+
     mc = ModelClient(model_name="gemini-2.5-flash", tools=[tool_fn], client=fake_client)
 
     cfg = mc.make_config()
@@ -204,4 +208,3 @@ def test_init_raises_on_invalid_model_name() -> None:
         ModelClient(model_name="", tools=[], client=fake_client)
     with pytest.raises(ValueError, match="model_name must be a non-empty string"):
         ModelClient(model_name="   ", tools=[], client=fake_client)
-

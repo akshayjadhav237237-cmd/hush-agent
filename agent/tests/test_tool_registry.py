@@ -1,8 +1,9 @@
 """Unit tests for tool registry construction and dispatching."""
+
 from __future__ import annotations
 
 import os
-from typing import Any, Optional
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -213,7 +214,8 @@ def test_registry_counts_match_tool_counts_all_four_modes(run_context: RunContex
 def test_browser_suppressed_tools_mask_sensitive_text_when_log_text_false(tmp_path: Any) -> None:
     """Verify browser_send_prompt and browser_get_reply mask previews when log_text=False (F7)."""
     import hashlib
-    from core.audit import AuditLog, SUPPRESSED_TOOLS, verify_chain
+
+    from core.audit import SUPPRESSED_TOOLS, AuditLog, verify_chain
 
     assert "browser_send_prompt" in SUPPRESSED_TOOLS
     assert "browser_get_reply" in SUPPRESSED_TOOLS
@@ -225,7 +227,9 @@ def test_browser_suppressed_tools_mask_sensitive_text_when_log_text_false(tmp_pa
     secret_preview = "Private reply preview content from Claude"
 
     e_call = audit.log("tool_call", tool="browser_send_prompt", args={"app": "claude", "prompt": secret_prompt})
-    e_res = audit.log("tool_result", tool="browser_get_reply", result=f"Retrieved 42 chars. Starts with: {secret_preview}")
+    e_res = audit.log(
+        "tool_result", tool="browser_get_reply", result=f"Retrieved 42 chars. Starts with: {secret_preview}"
+    )
 
     assert e_call["fields"]["args"]["prompt"] == {
         "len": len(secret_prompt),
@@ -233,9 +237,7 @@ def test_browser_suppressed_tools_mask_sensitive_text_when_log_text_false(tmp_pa
     }
     assert e_res["fields"]["result"] == {
         "len": len(f"Retrieved 42 chars. Starts with: {secret_preview}"),
-        "sha256": hashlib.sha256(
-            f"Retrieved 42 chars. Starts with: {secret_preview}".encode("utf-8")
-        ).hexdigest()[:12],
+        "sha256": hashlib.sha256(f"Retrieved 42 chars. Starts with: {secret_preview}".encode("utf-8")).hexdigest()[:12],
     }
 
     with open(audit.path, "r", encoding="utf-8") as f:
@@ -279,7 +281,8 @@ def test_browser_get_reply_redacts_secrets_in_preview_and_escalation(run_context
 def test_verify_chain_supports_seeded_and_legacy_unseeded_logs(tmp_path: Any) -> None:
     """Verify verify_chain validates both new seeded runs and legacy unseeded runs."""
     import json
-    from core.audit import AuditLog, GENESIS_HASH, INITIAL_PREV_HASH, verify_chain
+
+    from core.audit import GENESIS_HASH, INITIAL_PREV_HASH, AuditLog, verify_chain
 
     # 1. Seeded log verified without passing genesis_seed (via audit.seed sidecar)
     seeded_dir = str(tmp_path / "seeded")
@@ -348,6 +351,7 @@ def test_build_resume_message_supports_bootstrap_and_build_reports() -> None:
 def test_loop_phase_tracking_across_browser_antigravity_snapshot_tools(tmp_path: Any) -> None:
     """Verify loop.py updates RunState.phase accurately across real-workflow tools (F6)."""
     from google.genai import types
+
     from core.constants import EXIT_OK
     from core.loop import run_loop
     from core.loopbreaker import LoopBreaker
@@ -357,27 +361,37 @@ def test_loop_phase_tracking_across_browser_antigravity_snapshot_tools(tmp_path:
     def _record_and_return(label: str):
         def _fn(**kwargs: Any) -> str:
             return label
+
         return _fn
 
     turns = [
-        types.Content(role="model", parts=[types.Part.from_function_call(
-            name="browser_send_artifact", args={"app": "claude", "artifact_name": "claude_bootstrap"}
-        )]),
-        types.Content(role="model", parts=[types.Part.from_function_call(
-            name="browser_select_mode", args={"app": "gemini", "mode": "Deep Research"}
-        )]),
-        types.Content(role="model", parts=[types.Part.from_function_call(
-            name="browser_send_artifact", args={"app": "claude", "artifact_name": "research_report"}
-        )]),
-        types.Content(role="model", parts=[types.Part.from_function_call(
-            name="antigravity_open_workspace", args={}
-        )]),
-        types.Content(role="model", parts=[types.Part.from_function_call(
-            name="snapshot_project", args={"round": 1}
-        )]),
-        types.Content(role="model", parts=[types.Part.from_function_call(
-            name="finish", args={"summary": "All done"}
-        )]),
+        types.Content(
+            role="model",
+            parts=[
+                types.Part.from_function_call(
+                    name="browser_send_artifact", args={"app": "claude", "artifact_name": "claude_bootstrap"}
+                )
+            ],
+        ),
+        types.Content(
+            role="model",
+            parts=[
+                types.Part.from_function_call(
+                    name="browser_select_mode", args={"app": "gemini", "mode": "Deep Research"}
+                )
+            ],
+        ),
+        types.Content(
+            role="model",
+            parts=[
+                types.Part.from_function_call(
+                    name="browser_send_artifact", args={"app": "claude", "artifact_name": "research_report"}
+                )
+            ],
+        ),
+        types.Content(role="model", parts=[types.Part.from_function_call(name="antigravity_open_workspace", args={})]),
+        types.Content(role="model", parts=[types.Part.from_function_call(name="snapshot_project", args={"round": 1})]),
+        types.Content(role="model", parts=[types.Part.from_function_call(name="finish", args={"summary": "All done"})]),
     ]
 
     state = RunState(run_id="phase-r", idea="test phases")

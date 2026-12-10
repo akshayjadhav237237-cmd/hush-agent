@@ -1,4 +1,5 @@
 """Tests for export_replay module."""
+
 from __future__ import annotations
 
 import json
@@ -7,6 +8,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+
 import pytest
 
 from core.audit import AuditLog
@@ -192,9 +194,7 @@ def test_export_replay_cli(tmp_path: Path) -> None:
     log = AuditLog(str(run_dir), run_id="cli_run_1", mode="real")
     log.log("run_start", idea="CLI test")
 
-    script_path = os.path.abspath(
-        os.path.join(os.path.dirname(__file__), "..", "export_replay.py")
-    )
+    script_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "export_replay.py"))
 
     # Success case pointing to custom directory requires test harness or default runs
     # Test error exit on nonexistent target

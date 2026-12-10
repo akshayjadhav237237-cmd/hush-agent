@@ -1,0 +1,21 @@
+target-version = "py310"
+line-length = 120
+extend-exclude = ["runs", "workspace"]
+
+[lint]
+select = ["E", "F", "W", "B", "UP", "S", "I"]
+ignore = [
+  "S404",  # subprocess is the product: Hush launches validated, allowlisted commands and app processes
+  "S603",  # subprocess calls use argument lists (never a shell) built from validated input
+  "S607",  # partial executable names (git, npm, python) are intentional and allowlisted
+  "S110",  # best-effort cleanup (closing browsers, removing temp files) must not raise
+  "S112",  # same: skip a candidate selector or window and try the next one
+  "E501",  # long lines are prompt text, URLs and docstrings; code is kept readable by review
+]
+
+[lint.per-file-ignores]
+"compare_runs.py" = ["E402"]  # command-line scripts adjust sys.path before importing the package
+"export_replay.py" = ["E402"]
+"scripts/*" = ["E402", "W291", "S101"]
+"tests_real/*" = ["S101", "S311", "S603"]
+"tests/*" = ["S101", "S105", "S106", "S108", "E501", "B017", "B009", "B010", "UP"]

@@ -1,4 +1,5 @@
 """Integration test flow for failsafe mouse-corner abort and loop breaker trips."""
+
 from __future__ import annotations
 
 import io
@@ -6,8 +7,8 @@ import os
 from typing import Any
 from unittest.mock import MagicMock
 
-from PIL import Image
 from google.genai import types
+from PIL import Image
 
 from core.checkpoint import RunState
 from core.constants import EXIT_FAILSAFE, EXIT_OK
@@ -18,6 +19,7 @@ from core.types import RunContext
 
 class FailSafeException(Exception):
     """Simulated PyAutoGUI FailSafeException."""
+
     pass
 
 
@@ -147,24 +149,39 @@ def test_loop_breaker_trips_after_3_act_tools_and_notifies_once(tmp_path: Any) -
 
     # Baseline screenshot establishes initial hash, followed by 3 act actions
     turns = [
-        types.Content(role="model", parts=[
-            types.Part.from_function_call(name="screenshot", args={}),
-        ]),
-        types.Content(role="model", parts=[
-            types.Part.from_function_call(name="click", args={"x": 10, "y": 10}),
-            types.Part.from_function_call(name="screenshot", args={}),
-        ]),
-        types.Content(role="model", parts=[
-            types.Part.from_function_call(name="click", args={"x": 10, "y": 10}),
-            types.Part.from_function_call(name="screenshot", args={}),
-        ]),
-        types.Content(role="model", parts=[
-            types.Part.from_function_call(name="click", args={"x": 10, "y": 10}),
-            types.Part.from_function_call(name="screenshot", args={}),
-        ]),
-        types.Content(role="model", parts=[
-            types.Part.from_function_call(name="finish", args={"summary": "done"}),
-        ]),
+        types.Content(
+            role="model",
+            parts=[
+                types.Part.from_function_call(name="screenshot", args={}),
+            ],
+        ),
+        types.Content(
+            role="model",
+            parts=[
+                types.Part.from_function_call(name="click", args={"x": 10, "y": 10}),
+                types.Part.from_function_call(name="screenshot", args={}),
+            ],
+        ),
+        types.Content(
+            role="model",
+            parts=[
+                types.Part.from_function_call(name="click", args={"x": 10, "y": 10}),
+                types.Part.from_function_call(name="screenshot", args={}),
+            ],
+        ),
+        types.Content(
+            role="model",
+            parts=[
+                types.Part.from_function_call(name="click", args={"x": 10, "y": 10}),
+                types.Part.from_function_call(name="screenshot", args={}),
+            ],
+        ),
+        types.Content(
+            role="model",
+            parts=[
+                types.Part.from_function_call(name="finish", args={"summary": "done"}),
+            ],
+        ),
     ]
     model = ScriptedModel(turns)
 
@@ -203,4 +220,5 @@ def test_loop_breaker_wait_actions_do_not_trip_until_15(tmp_path: Any) -> None:
 
 def unittest_mock_any():
     from unittest.mock import ANY
+
     return ANY

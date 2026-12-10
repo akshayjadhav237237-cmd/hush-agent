@@ -1,4 +1,5 @@
 """Harmless subprocess fixture for testing RunManager real pipe/gate/tree-cleanup paths."""
+
 from __future__ import annotations
 
 import os

@@ -1,8 +1,9 @@
 """Unit tests for artifact management and run resumption."""
+
 import hashlib
 import os
 from pathlib import Path
-from typing import Any
+
 import pytest
 
 from core.artifacts import (
@@ -18,9 +19,7 @@ from core.artifacts import (
 
 def test_valid_artifact_names_accepted() -> None:
     """Verify all valid artifact names match the pattern and are accepted."""
-    valid_names = ["research_prompt", "research_report"] + [
-        f"build_prompt_{i}" for i in range(1, 10)
-    ]
+    valid_names = ["research_prompt", "research_report"] + [f"build_prompt_{i}" for i in range(1, 10)]
     for name in valid_names:
         assert is_valid_artifact_name(name) is True
         assert ARTIFACT_NAME_PATTERN.match(name) is not None
@@ -175,9 +174,7 @@ def test_build_resume_message_stage_progression_and_state() -> None:
     assert "Next expected stage: build prompt 1 for Antigravity" in msg2
 
     # Stage 3: build_prompt_1 -> build prompt 2 for Antigravity
-    msg3 = build_resume_message(
-        idea, ["research_prompt", "research_report", "build_prompt_1"], state=None
-    )
+    msg3 = build_resume_message(idea, ["research_prompt", "research_report", "build_prompt_1"], state=None)
     assert "Next expected stage: build prompt 2 for Antigravity" in msg3
     assert "Current build round: 1" in msg3
 
@@ -185,16 +182,12 @@ def test_build_resume_message_stage_progression_and_state() -> None:
     class MockState:
         step: int = 5
 
-    msg_step = build_resume_message(
-        idea, ["build_prompt_1", "build_prompt_2"], state=MockState()
-    )
+    msg_step = build_resume_message(idea, ["build_prompt_1", "build_prompt_2"], state=MockState())
     assert "Current build round: 5" in msg_step
     assert "Next expected stage: build prompt 3 for Antigravity" in msg_step
 
     # Stage with dict state
-    msg_dict = build_resume_message(
-        idea, ["build_prompt_1"], state={"step": 4}
-    )
+    msg_dict = build_resume_message(idea, ["build_prompt_1"], state={"step": 4})
     assert "Current build round: 4" in msg_dict
 
 
@@ -219,4 +212,3 @@ def test_save_artifact_uses_atomic_replace(tmp_path: Path, monkeypatch: pytest.M
     assert dst.endswith("research_prompt.txt")
     assert os.path.exists(dst)
     assert not os.path.exists(src)
-

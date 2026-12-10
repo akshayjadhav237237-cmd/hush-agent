@@ -1,16 +1,18 @@
 """Tests for Chrome profile account switcher."""
+
 from typing import Any
 from unittest.mock import MagicMock
+
 import pytest
 
 from core.accounts import (
-    AccountSwitcher,
-    parse_profiles,
-    find_chrome,
     CAUTION_NOTICE,
     CONFIRM_PHRASE,
-    MAX_SWITCHES,
     COOLDOWN_SECONDS,
+    MAX_SWITCHES,
+    AccountSwitcher,
+    find_chrome,
+    parse_profiles,
 )
 
 
@@ -301,4 +303,3 @@ def test_switch_clears_clipboard_on_profile_switch(fake_chrome: str) -> None:
     switcher.confirmed = True
     switcher.switch("claude")
     assert cleared == [True]
-

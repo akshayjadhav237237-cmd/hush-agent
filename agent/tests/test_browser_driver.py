@@ -1,8 +1,10 @@
 """Unit tests for BrowserDriver lifecycle, wait_done polling, and get_reply."""
+
+import subprocess
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
-import subprocess
+
 import pytest
 
 from core.artifacts import load_artifact
@@ -43,9 +45,11 @@ def test_ensure_browser_terminates_proc_on_playwright_failure(monkeypatch: pytes
 
 def test_wait_done_respects_killswitch(monkeypatch: pytest.MonkeyPatch) -> None:
     """Verify wait_done polling checks kill event and aborts promptly (A-011)."""
+
     class MockKill:
         def __init__(self) -> None:
             self.checks = 0
+
         def is_set(self) -> bool:
             self.checks += 1
             return self.checks >= 2
@@ -134,4 +138,3 @@ def test_get_reply_redacts_secret_only_in_audit_log(tmp_path: Path) -> None:
     assert len(audit_preview) <= 200
     assert fake_secret not in audit_preview
     assert "[REDACTED]" in audit_preview
-

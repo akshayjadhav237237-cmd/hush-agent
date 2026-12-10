@@ -1,4 +1,5 @@
 """Command line interface and entrypoint orchestration for Hush."""
+
 from __future__ import annotations
 
 import argparse
@@ -6,14 +7,13 @@ import inspect
 import os
 import signal
 import threading
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any
 
 import core.constants as _constants
 from core.constants import (
-    DEFAULT_MODEL,
     EXIT_ERROR,
     MAX_STEPS_DEFAULT,
-    OPENAI_MODEL,
     PROVIDERS,
     RUNS_DIR,
     get_configured_model,
@@ -42,16 +42,16 @@ _VALID_SELFTEST_STAGES: frozenset[str] = frozenset(SELFTEST_STAGES) | {"killtest
 
 # Ensure standard exit code aliases exist on core.constants as required by A-018
 if not hasattr(_constants, "EXIT_SUCCESS"):
-    _constants.EXIT_SUCCESS = EXIT_SUCCESS
+    setattr(_constants, "EXIT_SUCCESS", EXIT_SUCCESS)  # noqa: B010
 if not hasattr(_constants, "EXIT_HUMAN_TIMEOUT"):
-    _constants.EXIT_HUMAN_TIMEOUT = EXIT_HUMAN_TIMEOUT
+    setattr(_constants, "EXIT_HUMAN_TIMEOUT", EXIT_HUMAN_TIMEOUT)  # noqa: B010
 if not hasattr(_constants, "EXIT_NO_INTERACTIVE_DESKTOP"):
     _constants.EXIT_NO_INTERACTIVE_DESKTOP = EXIT_NO_INTERACTIVE_DESKTOP
 if not hasattr(_constants, "EXIT_KILLTEST_TIMEOUT"):
     _constants.EXIT_KILLTEST_TIMEOUT = EXIT_KILLTEST_TIMEOUT
 
 
-def _require_interactive_desktop(test_mode: bool = False) -> Optional[int]:
+def _require_interactive_desktop(test_mode: bool = False) -> int | None:
     """Refuse to start real-desktop actions unless running on an interactive Default desktop."""
     from core.desktop_session import (
         allow_non_interactive_for_tests,
@@ -88,7 +88,7 @@ def _run_diagnostic_with_kill(action_name: str, fn: Callable[[Any], int]) -> int
     return code
 
 
-def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse command line arguments."""
     parser = argparse.ArgumentParser(
         prog="orchestrator.py",
@@ -209,10 +209,10 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
 
 
 def main(
-    argv: Optional[list[str]] = None,
+    argv: list[str] | None = None,
     *,
-    model_factory: Optional[Callable[..., Any]] = None,
-    desktop_factory: Optional[Callable[..., Any]] = None,
+    model_factory: Callable[..., Any] | None = None,
+    desktop_factory: Callable[..., Any] | None = None,
     test_mode: bool = False,
 ) -> int:
     """Execute Hush orchestrator with parsed CLI arguments and dependency factories."""
@@ -239,10 +239,7 @@ def main(
             )
             return EXIT_ERROR
     if selftest_stage is not None and selftest_stage not in _VALID_SELFTEST_STAGES:
-        print(
-            f"Error: Unknown --selftest stage '{selftest_stage}'. "
-            f"Choose from: {', '.join(SELFTEST_STAGES)}"
-        )
+        print(f"Error: Unknown --selftest stage '{selftest_stage}'. Choose from: {', '.join(SELFTEST_STAGES)}")
         return EXIT_ERROR
 
     diag_flags = [
@@ -347,9 +344,7 @@ def main(
                 st_kwargs["model_name"] = model_name
         except (TypeError, ValueError):
             pass
-        return _run_diagnostic_with_kill(
-            "self-test", lambda k: run_selftest(selftest_stage, kill=k, **st_kwargs)
-        )
+        return _run_diagnostic_with_kill("self-test", lambda k: run_selftest(selftest_stage, kill=k, **st_kwargs))
 
     if real_workflow:
         blocked = _require_interactive_desktop(test_mode=test_mode)
@@ -358,6 +353,7 @@ def main(
 
     if mode == "real":
         from core.dpi import make_dpi_aware
+
         print(f"DISPLAY: {make_dpi_aware()}")
 
     playbook = None
@@ -394,12 +390,9 @@ def main(
 
         arts = list_artifacts(run_dir)
         first_message = (
-            f"{playbook or SYSTEM_PLAYBOOK}\n\n"
-            f"{build_resume_message(state.idea, arts, state, browser=real_workflow)}"
+            f"{playbook or SYSTEM_PLAYBOOK}\n\n{build_resume_message(state.idea, arts, state, browser=real_workflow)}"
         )
-        audit = AuditLog(
-            run_dir, run_id, mode=mode, log_text=args.log_text
-        )
+        audit = AuditLog(run_dir, run_id, mode=mode, log_text=args.log_text)
         audit.log("resumed", run_id=run_id, step=state.step)
     else:
         idea_text = " ".join(args.idea).strip()
@@ -426,9 +419,7 @@ def main(
 
             save_artifact(run_dir, "claude_bootstrap", CLAUDE_BOOTSTRAP.format(idea=idea_text))
 
-        first_message = build_first_message(
-            idea_text, demo=args.demo, playbook=playbook, browser=real_workflow
-        )
+        first_message = build_first_message(idea_text, demo=args.demo, playbook=playbook, browser=real_workflow)
         genesis_seed = generate_genesis_seed()
         audit = AuditLog(
             run_dir,
@@ -469,6 +460,7 @@ def main(
 
     prev_sig_handlers: list[tuple[int, Any]] = []
     if threading.current_thread() is threading.main_thread():
+
         def _on_stop_signal(_signum: int, _frame: Any) -> None:
             kill.trigger()
 
@@ -507,9 +499,7 @@ def main(
 
             profiles = parse_profiles(os.getenv("HUSH_CHROME_PROFILES"))
             switcher = AccountSwitcher(profiles, audit=audit)
-            confirmed = switcher.confirm(
-                accepted_flag=args.i_accept_account_switch_terms
-            )
+            confirmed = switcher.confirm(accepted_flag=args.i_accept_account_switch_terms)
             if not confirmed:
                 print("Account switching terms declined.")
                 return EXIT_ERROR
@@ -550,7 +540,7 @@ def main(
 
             try:
                 model = OpenAIModelClient(model_name, tools, audit=audit)
-            except ValueError as exc:
+            except ValueError:
                 print(
                     "Error: OPENAI_API_KEY environment variable is required "
                     "(even in --demo mode, which simulates the desktop environment "
@@ -562,7 +552,7 @@ def main(
 
             try:
                 model = ModelClient(model_name, tools, audit=audit)
-            except ValueError as exc:
+            except ValueError:
                 print(
                     "Error: GEMINI_API_KEY environment variable is required "
                     "(even in --demo mode, which simulates the desktop environment "
@@ -594,6 +584,7 @@ def main(
         )
         if real_workflow:
             import inspect as _inspect
+
             from core.antigravity_driver import AntigravityDriver
             from core.browser_driver import BrowserDriver
 
@@ -605,8 +596,7 @@ def main(
             try:
                 sig = _inspect.signature(AntigravityDriver)
                 if "kill" in sig.parameters or any(
-                    p.kind == _inspect.Parameter.VAR_KEYWORD
-                    for p in sig.parameters.values()
+                    p.kind == _inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()
                 ):
                     ag_kwargs["kill"] = kill
             except (ValueError, TypeError):
@@ -633,13 +623,15 @@ def main(
             except (ValueError, OSError):
                 pass
         kill.stop()
-        if ctx is not None and getattr(ctx, "browser", None):
+        browser = getattr(ctx, "browser", None) if ctx is not None else None
+        if browser:
             try:
-                ctx.browser.close()
+                browser.close()
             except Exception:
                 pass
-        if ctx is not None and getattr(ctx, "antigravity", None) and hasattr(ctx.antigravity, "close"):
+        ag_driver = getattr(ctx, "antigravity", None) if ctx is not None else None
+        if ag_driver is not None and hasattr(ag_driver, "close"):
             try:
-                ctx.antigravity.close()
+                ag_driver.close()
             except Exception:
                 pass

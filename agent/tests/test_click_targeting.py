@@ -1,8 +1,8 @@
 """Tests for R5 click targeting, role/label selectors, focus verification, and fail-closed retries."""
+
 from __future__ import annotations
 
 import json
-import os
 import subprocess
 from typing import Any
 from unittest.mock import MagicMock
@@ -128,9 +128,7 @@ def test_calibration_has_no_blind_1050_800_default(monkeypatch: pytest.MonkeyPat
     assert fallback["agent_input"].get("calibrated") is False
 
 
-def test_antigravity_never_clicks_1050_800_when_uncalibrated(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Any
-) -> None:
+def test_antigravity_never_clicks_1050_800_when_uncalibrated(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
     """Even if legacy coordinates exist without calibrated=True, AntigravityDriver never clicks blindly."""
     cal_file = tmp_path / "legacy_cal.json"
     cal_file.write_text(

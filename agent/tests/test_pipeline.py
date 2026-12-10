@@ -1,4 +1,5 @@
 """Tests for the editable pipeline and the control-server API."""
+
 import json
 
 import pytest
@@ -6,7 +7,6 @@ import pytest
 import core.pipeline as pipeline_mod
 from core.pipeline import (
     PIPELINE_DEFAULT_PATH,
-    PIPELINE_PATH,
     PipelineError,
     PipelineValidationError,
     build_playbook,

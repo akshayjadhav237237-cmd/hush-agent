@@ -1,10 +1,10 @@
 """Mocked unit tests for Gemini API diagnostic probing, retries, classification, and JSON evidence."""
+
 from __future__ import annotations
 
 import json
 import os
 import ssl
-import sys
 import types
 from typing import Any
 
@@ -24,6 +24,7 @@ def test_gemini_probe_classifies_all_error_types_and_never_leaks_key(
 ) -> None:
     """ClientError, ServerError, network/TLS, and generic errors map to exact status/detail/hints with redaction."""
     from google.genai import errors as genai_errors
+
     from core.gemini_probe import OVERLOADED_5XX_HINT, probe_gemini_model
 
     fake_key = _runtime_fake_key()
@@ -118,6 +119,7 @@ def test_gemini_probe_classifies_all_error_types_and_never_leaks_key(
     ]
 
     for exc, exp_status, exp_code, exp_cls, hint_needle, exc_name, status_str in cases:
+
         class _FailModels:
             def __init__(self, err: BaseException) -> None:
                 self._err = err
@@ -185,6 +187,7 @@ def test_gemini_probe_classifies_all_error_types_and_never_leaks_key(
 def test_gemini_probe_503_recovers_on_second_attempt_with_pass() -> None:
     """503 on first attempt followed by success on second attempt returns PASS."""
     from google.genai import errors as genai_errors
+
     from core.gemini_probe import probe_gemini_model
 
     sleeps: list[float] = []
@@ -219,6 +222,7 @@ def test_doctor_and_selftest_record_api_probe_metadata_without_key_leak(
 ) -> None:
     """doctor_{stamp}.json and selftest_{stamp}.json store status_code and classification safely."""
     from google.genai import errors as genai_errors
+
     import core.doctor as doc_mod
     import core.selftest as st
 
@@ -255,18 +259,58 @@ def test_doctor_and_selftest_record_api_probe_metadata_without_key_leak(
             detail="session=1, SESSIONNAME=Console, desktop=Default",
         ),
     )
-    monkeypatch.setattr(doc_mod, "_check_ntfy", lambda: {"name": "Push Notifications (ntfy.sh)", "status": "WARN", "detail": "unset", "fix_hint": None})
-    monkeypatch.setattr(doc_mod, "_check_display_and_dpi", lambda: (
-        {"name": "Display Scaling & DPI", "status": "PASS", "detail": "ok", "fix_hint": None},
-        {"name": "Monitor Count", "status": "PASS", "detail": "1", "fix_hint": None},
-    ))
-    monkeypatch.setattr(doc_mod, "_check_screenshot_capture", lambda: {"name": "Screenshot Capture", "status": "PASS", "detail": "ok", "fix_hint": None})
-    monkeypatch.setattr(doc_mod, "_check_keyboard_hook", lambda desktop_info=None: {"name": "Emergency Kill Hotkey (Ctrl+Alt+K)", "status": "PASS", "detail": "ok", "fix_hint": None})
-    monkeypatch.setattr(doc_mod, "_check_pyautogui_failsafe", lambda desktop_info=None: {"name": "Mouse-Corner Hardware Failsafe", "status": "PASS", "detail": "ok", "fix_hint": None})
-    monkeypatch.setattr(doc_mod, "_check_chrome", lambda: {"name": "Google Chrome", "status": "PASS", "detail": "ok", "fix_hint": None})
-    monkeypatch.setattr(doc_mod, "_check_clipboard", lambda: {"name": "Clipboard", "status": "PASS", "detail": "ok", "fix_hint": None})
-    monkeypatch.setattr(doc_mod, "_check_antigravity", lambda: {"name": "Antigravity CLI", "status": "PASS", "detail": "ok", "fix_hint": None})
-    monkeypatch.setattr(doc_mod, "_check_graphify", lambda: {"name": "Graphify", "status": "PASS", "detail": "ok", "fix_hint": None})
+    monkeypatch.setattr(
+        doc_mod,
+        "_check_ntfy",
+        lambda: {"name": "Push Notifications (ntfy.sh)", "status": "WARN", "detail": "unset", "fix_hint": None},
+    )
+    monkeypatch.setattr(
+        doc_mod,
+        "_check_display_and_dpi",
+        lambda: (
+            {"name": "Display Scaling & DPI", "status": "PASS", "detail": "ok", "fix_hint": None},
+            {"name": "Monitor Count", "status": "PASS", "detail": "1", "fix_hint": None},
+        ),
+    )
+    monkeypatch.setattr(
+        doc_mod,
+        "_check_screenshot_capture",
+        lambda: {"name": "Screenshot Capture", "status": "PASS", "detail": "ok", "fix_hint": None},
+    )
+    monkeypatch.setattr(
+        doc_mod,
+        "_check_keyboard_hook",
+        lambda desktop_info=None: {
+            "name": "Emergency Kill Hotkey (Ctrl+Alt+K)",
+            "status": "PASS",
+            "detail": "ok",
+            "fix_hint": None,
+        },
+    )
+    monkeypatch.setattr(
+        doc_mod,
+        "_check_pyautogui_failsafe",
+        lambda desktop_info=None: {
+            "name": "Mouse-Corner Hardware Failsafe",
+            "status": "PASS",
+            "detail": "ok",
+            "fix_hint": None,
+        },
+    )
+    monkeypatch.setattr(
+        doc_mod, "_check_chrome", lambda: {"name": "Google Chrome", "status": "PASS", "detail": "ok", "fix_hint": None}
+    )
+    monkeypatch.setattr(
+        doc_mod, "_check_clipboard", lambda: {"name": "Clipboard", "status": "PASS", "detail": "ok", "fix_hint": None}
+    )
+    monkeypatch.setattr(
+        doc_mod,
+        "_check_antigravity",
+        lambda: {"name": "Antigravity CLI", "status": "PASS", "detail": "ok", "fix_hint": None},
+    )
+    monkeypatch.setattr(
+        doc_mod, "_check_graphify", lambda: {"name": "Graphify", "status": "PASS", "detail": "ok", "fix_hint": None}
+    )
 
     ver_dir = tmp_path / "ver_doc"
     doc_code, doc_payload = doc_mod.run_doctor(str(tmp_path), verification_dir=str(ver_dir))
@@ -303,10 +347,10 @@ def test_model_and_provider_env_overrides_and_doctor_probe_line(
     tmp_path: Any, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Env vars and CLI flags override probed provider/model without altering defaults, and doctor prints the probe line."""
+    import core.doctor as doc_mod
     from core import cli as cli_mod
     from core import constants
     from core.desktop_session import DesktopSessionInfo
-    import core.doctor as doc_mod
 
     for var in ("HUSH_PROVIDER", "HUSH_MODEL", "GEMMA_MODEL", "GEMMA_FALLBACK_MODEL", "OPENAI_MODEL"):
         monkeypatch.delenv(var, raising=False)
@@ -345,18 +389,58 @@ def test_model_and_provider_env_overrides_and_doctor_probe_line(
             detail="session=1, SESSIONNAME=Console, desktop=Default",
         ),
     )
-    monkeypatch.setattr(doc_mod, "_check_ntfy", lambda: {"name": "Push Notifications (ntfy.sh)", "status": "WARN", "detail": "unset", "fix_hint": None})
-    monkeypatch.setattr(doc_mod, "_check_display_and_dpi", lambda: (
-        {"name": "Display Scaling & DPI", "status": "PASS", "detail": "ok", "fix_hint": None},
-        {"name": "Monitor Count", "status": "PASS", "detail": "1", "fix_hint": None},
-    ))
-    monkeypatch.setattr(doc_mod, "_check_screenshot_capture", lambda: {"name": "Screenshot Capture", "status": "PASS", "detail": "ok", "fix_hint": None})
-    monkeypatch.setattr(doc_mod, "_check_keyboard_hook", lambda desktop_info=None: {"name": "Emergency Kill Hotkey (Ctrl+Alt+K)", "status": "PASS", "detail": "ok", "fix_hint": None})
-    monkeypatch.setattr(doc_mod, "_check_pyautogui_failsafe", lambda desktop_info=None: {"name": "Mouse-Corner Hardware Failsafe", "status": "PASS", "detail": "ok", "fix_hint": None})
-    monkeypatch.setattr(doc_mod, "_check_chrome", lambda: {"name": "Google Chrome", "status": "PASS", "detail": "ok", "fix_hint": None})
-    monkeypatch.setattr(doc_mod, "_check_clipboard", lambda: {"name": "Clipboard", "status": "PASS", "detail": "ok", "fix_hint": None})
-    monkeypatch.setattr(doc_mod, "_check_antigravity", lambda: {"name": "Antigravity CLI", "status": "PASS", "detail": "ok", "fix_hint": None})
-    monkeypatch.setattr(doc_mod, "_check_graphify", lambda: {"name": "Graphify", "status": "PASS", "detail": "ok", "fix_hint": None})
+    monkeypatch.setattr(
+        doc_mod,
+        "_check_ntfy",
+        lambda: {"name": "Push Notifications (ntfy.sh)", "status": "WARN", "detail": "unset", "fix_hint": None},
+    )
+    monkeypatch.setattr(
+        doc_mod,
+        "_check_display_and_dpi",
+        lambda: (
+            {"name": "Display Scaling & DPI", "status": "PASS", "detail": "ok", "fix_hint": None},
+            {"name": "Monitor Count", "status": "PASS", "detail": "1", "fix_hint": None},
+        ),
+    )
+    monkeypatch.setattr(
+        doc_mod,
+        "_check_screenshot_capture",
+        lambda: {"name": "Screenshot Capture", "status": "PASS", "detail": "ok", "fix_hint": None},
+    )
+    monkeypatch.setattr(
+        doc_mod,
+        "_check_keyboard_hook",
+        lambda desktop_info=None: {
+            "name": "Emergency Kill Hotkey (Ctrl+Alt+K)",
+            "status": "PASS",
+            "detail": "ok",
+            "fix_hint": None,
+        },
+    )
+    monkeypatch.setattr(
+        doc_mod,
+        "_check_pyautogui_failsafe",
+        lambda desktop_info=None: {
+            "name": "Mouse-Corner Hardware Failsafe",
+            "status": "PASS",
+            "detail": "ok",
+            "fix_hint": None,
+        },
+    )
+    monkeypatch.setattr(
+        doc_mod, "_check_chrome", lambda: {"name": "Google Chrome", "status": "PASS", "detail": "ok", "fix_hint": None}
+    )
+    monkeypatch.setattr(
+        doc_mod, "_check_clipboard", lambda: {"name": "Clipboard", "status": "PASS", "detail": "ok", "fix_hint": None}
+    )
+    monkeypatch.setattr(
+        doc_mod,
+        "_check_antigravity",
+        lambda: {"name": "Antigravity CLI", "status": "PASS", "detail": "ok", "fix_hint": None},
+    )
+    monkeypatch.setattr(
+        doc_mod, "_check_graphify", lambda: {"name": "Graphify", "status": "PASS", "detail": "ok", "fix_hint": None}
+    )
 
     doc_code, doc_payload = doc_mod.run_doctor(str(tmp_path), verification_dir=str(tmp_path / "ver"))
     assert doc_code == 0

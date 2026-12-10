@@ -1,11 +1,11 @@
 """Tests for the loopbreaker module."""
+
 from __future__ import annotations
 
 import io
+
 from core.loopbreaker import (
     DEFAULT_MAX_DISTANCE,
-    DEFAULT_SAME_THRESHOLD,
-    DEFAULT_WAIT_THRESHOLD,
     LoopBreaker,
     action_kind,
     dhash,
@@ -206,4 +206,3 @@ def test_loopbreaker_alternating_cycle_detected() -> None:
     assert reason is not None
     assert "Alternating screen cycle detected" in reason
     assert breaker.cycle_count == 3
-

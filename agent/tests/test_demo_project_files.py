@@ -1,4 +1,5 @@
 """Tests for core.demo.project_files module."""
+
 from __future__ import annotations
 
 import importlib
@@ -9,6 +10,7 @@ import sys
 from pathlib import Path
 
 import pytest
+
 from core.demo.project_files import safe_path, write_round
 
 
