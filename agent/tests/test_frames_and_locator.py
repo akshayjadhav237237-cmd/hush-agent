@@ -91,3 +91,51 @@ def test_chrome_sandbox_is_only_disabled_on_explicit_request(monkeypatch, tmp_pa
             pass
         assert ("--no-sandbox" in seen["cmd"]) is expected
         assert "--headless=new" in seen["cmd"]
+
+
+def test_selftest_model_call_retries_temporary_overload_then_succeeds():
+    from core.selftest import _generate_retrying
+
+    class Overloaded(Exception):
+        code = 503
+
+        def __str__(self):
+            return "503 UNAVAILABLE: This model is currently experiencing high demand."
+
+    calls, pauses = [], []
+
+    class Models:
+        def generate_content(self, **kw):
+            calls.append(kw)
+            if len(calls) < 3:
+                raise Overloaded()
+            return "ok"
+
+    class Client:
+        models = Models()
+
+    assert _generate_retrying(Client(), model="m", contents="hi", sleep=pauses.append) == "ok"
+    assert len(calls) == 3 and pauses == [2.0, 4.0]  # waited, with growing pauses
+
+
+def test_selftest_model_call_gives_up_on_permanent_errors_without_waiting():
+    import pytest
+
+    from core.selftest import _generate_retrying
+
+    class Bad(Exception):
+        code = 400
+
+        def __str__(self):
+            return "400 INVALID_ARGUMENT: bad request"
+
+    class Client:
+        class models:  # noqa: N801
+            @staticmethod
+            def generate_content(**kw):
+                raise Bad()
+
+    pauses = []
+    with pytest.raises(Bad):
+        _generate_retrying(Client(), model="m", contents="x", sleep=pauses.append)
+    assert pauses == []

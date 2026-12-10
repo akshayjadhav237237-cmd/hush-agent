@@ -162,6 +162,8 @@ export function installMock(): void {
     }
     m = path.match(/^\/runs\/([\w-]+)\/verify$/);
     if (m) return json({ ok: true, events: past.find((p) => p[0].run_id === m![1])?.[1].length ?? sim?.events.length ?? 0, error: null });
+    m = path.match(/^\/runs\/([\w-]+)\/report$/);
+    if (m) return new Response('# Run ' + m[1] + '\n\n**Outcome:** Finished (sample report in demo mode)\n\n- Workflow stages reached: Chat with Claude / Gemini, Build in Antigravity\n', { status: 200, headers: { 'Content-Type': 'text/markdown' } });
     if (path === '/doctor') return json({ exit_code: 0, output: 'PREVIEW ONLY: the real check inspects your Windows setup.\n\n[PASS] Python 3.12\n[PASS] Required packages\n[WARN] GEMINI_API_KEY not set\n[WARN] Display scaling is 125% (calibrate coordinates)\n[PASS] Kill hotkey hook\n' });
     return err('not found', 404);
   };
