@@ -193,6 +193,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         ),
     )
     parser.add_argument(
+        "--background",
+        action="store_true",
+        help="Run Claude and Gemini in a hidden (headless) browser and minimize Antigravity so you can keep working.",
+    )
+    parser.add_argument(
+        "--login",
+        action="store_true",
+        help="Open a visible Chrome window to log in to Claude and Gemini once (needed before --background).",
+    )
+    parser.add_argument(
         "--max-steps",
         type=int,
         default=MAX_STEPS_DEFAULT,
@@ -248,6 +258,7 @@ def main(
             ("--doctor", bool(getattr(args, "doctor", False))),
             ("--doctor-ui", bool(getattr(args, "doctor_ui", False))),
             ("--calibrate", bool(getattr(args, "calibrate", False))),
+            ("--login", bool(getattr(args, "login", False))),
             ("--selftest", selftest_stage is not None),
         )
         if active
@@ -314,6 +325,11 @@ def main(
 
         print(f"DISPLAY: {make_dpi_aware()}")
         return int(run_doctor_ui())
+
+    if getattr(args, "login", False):
+        from core.browser_driver import run_login
+
+        return int(run_login())
 
     if getattr(args, "calibrate", False):
         blocked = _require_interactive_desktop(test_mode=test_mode)
@@ -588,17 +604,24 @@ def main(
             from core.antigravity_driver import AntigravityDriver
             from core.browser_driver import BrowserDriver
 
-            ctx.browser = BrowserDriver(ask_human=notifier.ask_human, audit=audit, kill=kill)
+            ctx.browser = BrowserDriver(
+                ask_human=notifier.ask_human,
+                audit=audit,
+                kill=kill,
+                background=bool(getattr(args, "background", False)),
+                frame_dir=run_dir,
+            )
             ag_kwargs: dict[str, Any] = {
                 "ask_human": notifier.ask_human,
                 "audit": audit,
             }
             try:
                 sig = _inspect.signature(AntigravityDriver)
-                if "kill" in sig.parameters or any(
-                    p.kind == _inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()
-                ):
+                takes_any = any(p.kind == _inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values())
+                if "kill" in sig.parameters or takes_any:
                     ag_kwargs["kill"] = kill
+                if "background" in sig.parameters or takes_any:
+                    ag_kwargs["background"] = bool(getattr(args, "background", False))
             except (ValueError, TypeError):
                 ag_kwargs["kill"] = kill
             ctx.antigravity = AntigravityDriver(desktop, **ag_kwargs)
