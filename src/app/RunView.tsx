@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { api, type Status } from './api';
+import React, { useEffect, useState } from 'react';
+import { api, type Settings, type Status } from './api';
 import { Button, Card, Notice, inputCls } from './ui';
 import { useEvents } from './hooks';
 import { EventFeed } from './EventFeed';
@@ -19,10 +19,23 @@ const STATE_TEXT: Record<Status['state'], string> = {
 
 const PHASES = ['research', 'plan', 'build', 'done'];
 
+type Mode = 'demo' | 'visible' | 'background';
+
+const MODES: { id: Mode; label: string; help: string }[] = [
+  { id: 'demo', label: 'Demo', help: 'Simulated desktop. Safe to try. Nothing real is opened or built.' },
+  { id: 'visible', label: 'Real, visible', help: 'Real browser and Antigravity windows on screen. Keep your hands off the mouse and keyboard.' },
+  { id: 'background', label: 'Real, background', help: 'Claude and Gemini work in a hidden browser and Antigravity is minimized, so you can keep working.' },
+];
+
+const EXAMPLES = ['A to-do app that saves tasks in the browser', 'A personal portfolio page with a contact form', 'A markdown notes app with live preview'];
+
+const modeOf = (s: Settings): Mode => (s.demo ? 'demo' : s.background ? 'background' : 'visible');
+
 export const RunView: React.FC<{ status: Status | null; refresh: () => void }> = ({ status, refresh }) => {
   const [idea, setIdea] = useState('');
   const [reply, setReply] = useState('');
   const [err, setErr] = useState<string | null>(null);
+  const [settings, setSettings] = useState<Settings | null>(null);
   const running = status?.state === 'running';
   const events = useEvents(status?.run_id ?? null, running);
 
@@ -35,6 +48,24 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
       setErr((e as Error).message);
     }
   };
+
+  useEffect(() => {
+    api.settings().then((r) => setSettings(r.settings)).catch(() => undefined);
+  }, []);
+
+  const chooseMode = async (m: Mode) => {
+    if (!settings) return;
+    const next = { ...settings, demo: m === 'demo', background: m === 'background' };
+    setSettings(next);
+    try {
+      await api.saveSettings(next);
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+
+  const mode = settings ? modeOf(settings) : null;
+  const needsIdea = mode !== 'demo' && idea.trim() === '';
 
   const phaseIdx = PHASES.indexOf(status?.pipeline_phase ?? '');
 
@@ -50,8 +81,48 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
             disabled={running}
             aria-label="Project idea"
           />
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button tone="primary" disabled={running} onClick={() => act(() => api.start(idea))}>
+          <div className="mt-2 flex flex-wrap gap-2" aria-label="Example ideas">
+            {EXAMPLES.map((ex) => (
+              <button
+                key={ex}
+                type="button"
+                disabled={running}
+                onClick={() => setIdea(ex)}
+                className="rounded-full border border-white/10 px-3 py-1 text-xs text-text-muted transition hover:border-white/25 hover:text-text disabled:opacity-40"
+              >
+                {ex}
+              </button>
+            ))}
+          </div>
+          {mode && (
+            <fieldset className="mt-4" disabled={running}>
+              <legend className="section-label mb-2">[ How to run ]</legend>
+              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="How to run">
+                {MODES.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={mode === m.id}
+                    onClick={() => chooseMode(m.id)}
+                    className={`rounded-full border px-4 py-1.5 text-sm transition disabled:opacity-40 ${
+                      mode === m.id ? 'border-accent bg-accent font-medium text-accent-contrast' : 'border-white/15 text-text-muted hover:text-text'
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-2 text-xs text-text-muted">{MODES.find((m) => m.id === mode)?.help}</p>
+            </fieldset>
+          )}
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button
+              tone="primary"
+              disabled={running || needsIdea}
+              title={needsIdea ? 'Describe what to build first' : undefined}
+              onClick={() => act(() => api.start(idea))}
+            >
               Start run
             </Button>
             <Button
