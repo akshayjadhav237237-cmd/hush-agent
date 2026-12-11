@@ -15,6 +15,7 @@ qa/secret_scan_results.json
 .env.*
 .env.local
 .env*
+!.env.example
 
 # Virtual environments
 .venv/

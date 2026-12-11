@@ -1,0 +1,30 @@
+name: Early access request
+description: Tell us what you would use Hush Pro or Team for
+labels: ["early-access"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Hush Pro and Team are **plans, not products you can buy yet**. This issue helps us decide what to build first.
+        It is public: please do not include private information. You do not need to give an email address; we will reply here.
+  - type: textarea
+    id: use
+    attributes:
+      label: What would you build with Hush?
+    validations:
+      required: true
+  - type: dropdown
+    id: team
+    attributes:
+      label: Would you use it alone or with a team?
+      options:
+        - On my own
+        - With a small team (2 to 10 people)
+        - With a larger team
+    validations:
+      required: true
+  - type: textarea
+    id: needs
+    attributes:
+      label: What would make you pay for it?
+      description: For example shared pipelines, sign-in for a team, longer history, support.

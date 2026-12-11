@@ -1,0 +1,84 @@
+# Changelog
+
+All notable changes to Hush are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and the project follows [Semantic Versioning](https://semver.org/) once it reaches 1.0. Until then, minor versions may change behaviour.
+
+## [Unreleased]
+
+## [0.9.0] - Launch preparation
+
+This is the first version that is organised as a product rather than a demo. Several parts below have been written but have
+not yet been verified end to end against the live sites; see [Known limitations](README.md#-known-limitations--truth-in-engineering)
+and [docs/LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md) for the honest status.
+
+### Added
+
+- **Insights** at the top of the History tab: runs, success rate, time, tokens and an optional cost estimate you control.
+- **Help tab**, first-visit welcome tour, keyboard shortcuts, and **Report a problem** with a copyable diagnostics bundle
+  that contains no secrets.
+- **Run queue**: line up several ideas and let Hush work through them one after another.
+- **Version and update check** in the dashboard footer (`/api/version`). The check only reads the public GitHub releases page,
+  and only when you press the button.
+- **Optional access token** for the control server (`HUSH_ACCESS_TOKEN`), a login gate in the dashboard, and rate limits on
+  actions that change state. Required whenever the server listens on anything other than your own computer.
+- **Docker image and compose file** for running the API engine on a server or a spare machine.
+- **Static docs and legal pages**: getting started, tutorials, security, privacy, terms (drafts), pricing, roadmap, changelog,
+  support, press kit and brand assets, generated at build time with no extra dependencies.
+- **Waitlist form** on the landing page (stores nothing in the browser; sends to a webhook you configure; falls back to a GitHub issue).
+- Structured data (JSON-LD), sitemap, robots, web manifest, `security.txt` and an RSS feed of the changelog.
+- Lighthouse CI configuration and performance budgets, CodeQL, secret scanning and a release workflow with SBOM and build provenance.
+- Community files: security policy, code of conduct, contributing guide, support guide, issue and pull request templates,
+  code owners, Dependabot and pre-commit configuration, editor config, dev container.
+- Packaging scaffolding: `agent/pyproject.toml` with `hush` and `hush-ui` commands, a PyInstaller spec and an Inno Setup script
+  (experimental).
+- Business documents: go-to-market, roadmap, metrics, pitch outline, launch checklist and launch copy, demo script, brand guide,
+  hosted-architecture design, threat model and a security questionnaire.
+
+### Changed
+
+- The landing page and metadata now describe both engines (desktop and API) and link to docs, pricing, security and legal pages.
+- Dashboard tabs load on demand, so the first screen is smaller.
+- Static dashboard responses are compressed, and hashed assets are cached for a year.
+- Stronger response headers for the hosted site (content security policy, HSTS, cross-origin isolation headers).
+
+### Security
+
+- The server refuses to start on a non-local address unless an access token is set.
+- Rate limiting on starting runs, saving keys, refining ideas and model tests.
+
+## [0.8.0] - Control panel and API engine
+
+### Added
+
+- **API engine** (`--engine api`): builds with the official Gemini API and confined file tools. No browser, no screen control.
+- **Background mode**: runs the browser in a separate window you do not have to watch.
+- **Live view**: the newest screenshot of what the agent is looking at, with the element it is about to click.
+- **Pause, resume and "Tell Hush something"** while a run is going.
+- **Stuck detection**: the run stops with a clear reason when the agent repeats itself or keeps failing.
+- **Run reports**: a plain-language `REPORT.md` for every run, including token use.
+- **Results cards**: prompts and reports the run saved, the project it built, download as a zip, open folder.
+- **Template gallery**, **My templates**, **Improve my idea**, **pipeline export and import**.
+- **Setup tab** with one-click checks, model test and a guided sign-in window.
+- **Finish check**: refuses an empty or broken "finished" report, up to twice.
+- Browser and tab alerts when Hush needs you.
+- `Start-Hush.bat` for one-click start on Windows.
+
+### Fixed
+
+- A test that could hang the suite and CI.
+- Chrome start-up on CI runners, and Linux-only test assumptions.
+- Graphify is now found even when it is not on `PATH`.
+
+## [0.1.0] - Prototype
+
+### Added
+
+- The Hush orchestrator: Gemma 4 drives Claude (plan), Gemini Deep Research (research) and Antigravity (build), with Graphify as
+  code memory.
+- Safety gates: escalation to a human for logins, CAPTCHAs, missing secrets and unclear requirements; allowlisted shell-free
+  commands; loop breaking by perceptual hash; kill switch; mouse failsafe.
+- Hash-chained, secret-redacted audit log and checkpoints with resume.
+- Local control server and dashboard with pipeline editor.
+- Landing page and interactive simulator.
+
+[Unreleased]: https://github.com/akshayjadhav237237-cmd/hush-agent/compare/main...HEAD

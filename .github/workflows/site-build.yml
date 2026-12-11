@@ -5,11 +5,16 @@ on:
     branches: [main]
     paths:
       - 'src/**'
+      - 'site/**'
+      - 'tools/**'
+      - 'api/**'
       - 'public/**'
+      - 'CHANGELOG.md'
       - 'index.html'
       - 'app.html'
       - 'v1.html'
       - 'vite.config.ts'
+      - 'vercel.json'
       - 'tsconfig.json'
       - 'package.json'
       - 'package-lock.json'
@@ -17,11 +22,16 @@ on:
   pull_request:
     paths:
       - 'src/**'
+      - 'site/**'
+      - 'tools/**'
+      - 'api/**'
       - 'public/**'
+      - 'CHANGELOG.md'
       - 'index.html'
       - 'app.html'
       - 'v1.html'
       - 'vite.config.ts'
+      - 'vercel.json'
       - 'tsconfig.json'
       - 'package.json'
       - 'package-lock.json'
@@ -50,5 +60,7 @@ jobs:
       - name: Typecheck
         run: npx tsc --noEmit
 
-      - name: Build site
+      - name: Build site (a broken internal link in the docs fails the build)
         run: npm run build
+        env:
+          SITE_STRICT: '1'
