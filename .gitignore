@@ -42,3 +42,10 @@ htmlcov/
 .ruff_cache/
 .mypy_cache/
 agent/.deps-installed
+
+# Lighthouse reports, packaging output, local Docker data
+lhci_reports/
+.lighthouseci/
+build/
+release/
+.hush-data/
