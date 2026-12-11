@@ -13,7 +13,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -316,20 +316,54 @@ def doctor() -> dict[str, Any]:
     return {"exit_code": proc.returncode, "output": output}
 
 
-if os.path.isdir(DIST_DIR):
+NOT_BUILT_PAGE = """<!doctype html><meta charset="utf-8"><title>Hush: dashboard not built yet</title>
+<body style="font-family:system-ui;background:#000;color:#f5f0e8;max-width:40rem;margin:4rem auto;padding:0 1rem;line-height:1.6">
+<h1>The dashboard has not been built yet</h1>
+<p>The Hush server is running, but the web dashboard files are missing. In the project folder run:</p>
+<pre style="background:#141414;padding:1rem;border-radius:12px">npm install
+npm run build</pre>
+<p>Then reload this page. (This needs <a style="color:#dedbc8" href="https://nodejs.org">Node.js</a>.
+Double-clicking <code>Start-Hush.bat</code> does this for you.)</p></body>"""
 
-    @app.get("/")
-    def root() -> FileResponse:
-        return FileResponse(os.path.join(DIST_DIR, "app.html"))
 
-    app.mount("/", StaticFiles(directory=DIST_DIR), name="static")
+def mount_dashboard(target: FastAPI, dist_dir: str) -> bool:
+    """Serve the built dashboard, or a page explaining how to build it. Returns True if it is built."""
+    index = os.path.join(dist_dir, "app.html")
+    if os.path.isfile(index):
+
+        @target.get("/")
+        def root() -> FileResponse:
+            return FileResponse(index)
+
+        target.mount("/", StaticFiles(directory=dist_dir), name="static")
+        return True
+
+    @target.get("/", response_class=HTMLResponse)
+    def not_built() -> str:
+        return NOT_BUILT_PAGE
+
+    return False
 
 
-def main() -> None:
+mount_dashboard(app, DIST_DIR)
+
+
+def main(argv: list[str] | None = None) -> None:
+    import argparse
+    import threading
+    import webbrowser
+
     import uvicorn
 
+    parser = argparse.ArgumentParser(prog="server.app", description="Hush control panel server (127.0.0.1 only).")
+    parser.add_argument("--open", action="store_true", help="open the dashboard in your browser once it is up")
+    args = parser.parse_args(argv)
+
     port = int(os.getenv("HUSH_PORT", "8765"))
-    print(f"Hush control server on http://127.0.0.1:{port}")
+    url = f"http://127.0.0.1:{port}/"
+    print(f"Hush control server on {url}  (press Ctrl+C to stop)")
+    if args.open:
+        threading.Timer(1.5, lambda: webbrowser.open(url)).start()
     uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
 
 
