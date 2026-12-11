@@ -120,6 +120,25 @@ export const ProjectCard: React.FC<{ runId: string | null; ready: boolean }> = (
     }
   };
 
+  const download = async () => {
+    try {
+      const r = await fetch(`/api/runs/${runId}/download`);
+      if (!r.ok) {
+        const j = (await r.json().catch(() => ({}))) as { detail?: string };
+        setMsg({ tone: 'error', text: j.detail ?? 'Could not prepare the download.' });
+        return;
+      }
+      const url = URL.createObjectURL(await r.blob());
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `hush-project-${runId}.zip`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      setMsg({ tone: 'error', text: (e as Error).message });
+    }
+  };
+
   if (!info || !info.exists || info.total_files === 0) return null;
   return (
     <Card title="What it built">
@@ -127,6 +146,7 @@ export const ProjectCard: React.FC<{ runId: string | null; ready: boolean }> = (
       <div className="mt-3 flex flex-wrap gap-2">
         <Button onClick={() => open('folder')}>Open folder</Button>
         {info.has_index && <Button onClick={() => open('index')}>Open in browser</Button>}
+        <Button onClick={download}>Download .zip</Button>
       </div>
       {msg && (
         <div className="mt-3">

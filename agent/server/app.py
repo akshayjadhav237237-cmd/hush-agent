@@ -341,6 +341,23 @@ class OpenBody(BaseModel):
     target: str = Field(default="folder", pattern="^(folder|index)$")
 
 
+@app.get("/api/runs/{run_id}/download")
+def download_project(run_id: str) -> Response:
+    """The built project as a .zip file."""
+    folder = project_view.project_dir_for(_run_dir(run_id), _run_mode(run_id))
+    try:
+        data = project_view.zip_project(folder)
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return Response(
+        content=data,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="hush-project-{run_id}.zip"'},
+    )
+
+
 @app.post("/api/actions/open-project")
 def open_project(body: OpenBody) -> dict[str, str]:
     """Open a run's project folder (or its index.html) on this computer."""

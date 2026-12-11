@@ -92,3 +92,35 @@ def open_in_system(folder: str, target: str = "folder") -> str:
     else:
         subprocess.Popen(["xdg-open", str(root)])  # noqa: S603, S607
     return "Opened the project folder."
+
+
+MAX_ZIP_BYTES = 50 * 1024 * 1024
+
+
+def zip_project(folder: str, max_bytes: int = MAX_ZIP_BYTES) -> bytes:
+    """The project as a .zip in memory (junk folders skipped). Raises ValueError if it is too big or empty."""
+    import io
+    import zipfile
+
+    root = Path(folder)
+    if not root.is_dir():
+        raise FileNotFoundError("The project folder does not exist yet.")
+    buf = io.BytesIO()
+    total = 0
+    count = 0
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for current, dirs, names in os.walk(root):
+            dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS)
+            for name in sorted(names):
+                full = Path(current) / name
+                if full.is_symlink():
+                    continue
+                size = full.stat().st_size
+                total += size
+                if total > max_bytes:
+                    raise ValueError("The project is too large to download as one file.")
+                zf.write(full, full.relative_to(root).as_posix())
+                count += 1
+    if count == 0:
+        raise ValueError("The project has no files yet.")
+    return buf.getvalue()

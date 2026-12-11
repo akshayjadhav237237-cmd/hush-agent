@@ -214,6 +214,7 @@ export function installMock(): void {
     }
     m = path.match(/^\/runs\/([\w-]+)\/project$/);
     if (m) return json({ path: 'C:\\Users\\you\\hush\\workspace\\project', exists: true, total_files: 2, has_index: true, files: [{ path: 'index.html', size: 1480 }, { path: 'app.js', size: 920 }] });
+    if (/^\/runs\/[\w-]+\/download$/.test(path)) return new Response('demo zip', { status: 200, headers: { 'Content-Type': 'application/zip' } });
     if (path === '/actions/open-project') return json({ detail: 'Demo: pretending to open it.' });
     if (path === '/doctor') return json({ exit_code: 0, output: 'PREVIEW ONLY: the real check inspects your Windows setup.\n\n[PASS] Python 3.12\n[PASS] Required packages\n[WARN] GEMINI_API_KEY not set\n[WARN] Display scaling is 125% (calibrate coordinates)\n[PASS] Kill hotkey hook\n' });
     return err('not found', 404);
