@@ -5,7 +5,8 @@ import { useEvents } from './hooks';
 import { EventFeed } from './EventFeed';
 import { LiveView } from './LiveView';
 import { ReportCard } from './ReportCard';
-import { TEMPLATES } from './templates';
+import { deleteMyTemplate, loadMyTemplates, saveMyTemplate } from './myTemplates';
+import { TEMPLATES, type Template } from './templates';
 import { ArtifactsCard, ProjectCard } from './ResultsCards';
 
 const STATE_TEXT: Record<Status['state'], string> = {
@@ -37,6 +38,9 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
   const [reply, setReply] = useState('');
   const [note, setNote] = useState('');
   const [brief, setBrief] = useState<string | null>(null);
+  const [mine, setMine] = useState<Template[]>(() => loadMyTemplates());
+  const [saving, setSaving] = useState(false);
+  const [tplName, setTplName] = useState('');
   const [refining, setRefining] = useState(false);
   const [noteMsg, setNoteMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -121,9 +125,43 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
             </div>
           )}
           <div className="mt-4">
-            <div className="section-label mb-2">[ Start from a template ]</div>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="section-label">[ Start from a template ]</div>
+              {!saving ? (
+                <button
+                  type="button"
+                  disabled={running || idea.trim() === ''}
+                  onClick={() => setSaving(true)}
+                  className="text-xs text-text-muted underline underline-offset-2 hover:text-accent disabled:opacity-40"
+                >
+                  Save my idea as a template
+                </button>
+              ) : (
+                <form
+                  className="flex items-center gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    setMine(saveMyTemplate(tplName, idea));
+                    setTplName('');
+                    setSaving(false);
+                  }}
+                >
+                  <input
+                    className={`${inputCls} !w-48 !py-1 text-xs`}
+                    value={tplName}
+                    onChange={(e) => setTplName(e.target.value)}
+                    placeholder="Template name"
+                    aria-label="Template name"
+                    maxLength={60}
+                    autoFocus
+                  />
+                  <Button type="submit" disabled={tplName.trim() === ''}>Save</Button>
+                  <Button type="button" onClick={() => setSaving(false)}>Cancel</Button>
+                </form>
+              )}
+            </div>
             <div className="grid gap-2 sm:grid-cols-2" aria-label="Templates">
-              {TEMPLATES.map((t) => (
+              {[...mine, ...TEMPLATES].map((t) => (
                 <button
                   key={t.id}
                   type="button"
@@ -135,6 +173,26 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
                 >
                   <span className="block text-sm font-medium">{t.title}</span>
                   <span className="block text-xs text-text-muted">{t.blurb}</span>
+                  {t.id.startsWith('mine-') && (
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Delete template ${t.title}`}
+                      className="mt-1 inline-block text-[11px] text-text-muted underline underline-offset-2 hover:text-danger"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setMine(deleteMyTemplate(t.id));
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.stopPropagation();
+                          setMine(deleteMyTemplate(t.id));
+                        }
+                      }}
+                    >
+                      Delete
+                    </span>
+                  )}
                 </button>
               ))}
             </div>
