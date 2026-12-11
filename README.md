@@ -311,7 +311,9 @@ python -m pytest tests/ -q
 ---
 
 ### 0. Control Panel (web UI)
-Run, watch, and edit Hush from a local dashboard instead of the CLI:
+**Windows, easiest way:** double-click **`Start-Hush.bat`**. It installs what is missing (once), builds the dashboard, starts the server and opens your browser on the **Setup** tab, which checks your Gemini key, Chrome, Antigravity and sign-in and fixes what it can.
+
+Or run it yourself, to run, watch, and edit Hush from a local dashboard instead of the CLI:
 
 ```bash
 cd agent

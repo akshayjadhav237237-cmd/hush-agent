@@ -40,3 +40,4 @@ verification/selftest_*.json
 htmlcov/
 .ruff_cache/
 .mypy_cache/
+agent/.deps-installed

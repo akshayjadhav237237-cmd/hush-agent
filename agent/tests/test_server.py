@@ -618,3 +618,44 @@ def test_login_action_launches_fixed_command_once(client, monkeypatch):
     args, kw = launched[0]
     assert args[-1] == "--login" and kw.get("shell") is not True
     assert client.post("/api/actions/login").status_code == 409  # window already open
+
+
+def test_friendly_page_when_dashboard_is_not_built(tmp_path):
+    """Without dist/, the root URL explains what to do instead of a bare 404."""
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from server.app import mount_dashboard
+
+    fresh = FastAPI()
+    assert mount_dashboard(fresh, str(tmp_path / "missing")) is False
+    page = TestClient(fresh).get("/")
+    assert page.status_code == 200 and "npm run build" in page.text and "Start-Hush.bat" in page.text
+
+    built = tmp_path / "dist"
+    built.mkdir()
+    (built / "app.html").write_text("<h1>dashboard</h1>")
+    served = FastAPI()
+    assert mount_dashboard(served, str(built)) is True
+    assert "dashboard" in TestClient(served).get("/").text
+
+
+def test_server_main_accepts_open_flag(monkeypatch):
+    import server.app as app_mod
+
+    started = {}
+    monkeypatch.setattr("uvicorn.run", lambda app, **kw: started.update(kw))
+
+    class T:
+        def __init__(self, delay, fn):
+            started["opens_browser"] = True
+
+        def start(self):
+            pass
+
+    monkeypatch.setattr("threading.Timer", T)
+    app_mod.main(["--open"])
+    assert started["host"] == "127.0.0.1" and started.get("opens_browser") is True
+    started.clear()
+    app_mod.main([])
+    assert "opens_browser" not in started
