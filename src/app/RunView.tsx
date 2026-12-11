@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { api, type Settings, type Status } from './api';
 import { Button, Card, Notice, inputCls } from './ui';
 import { useEvents } from './hooks';
@@ -8,6 +8,8 @@ import { ReportCard } from './ReportCard';
 import { deleteMyTemplate, loadMyTemplates, saveMyTemplate } from './myTemplates';
 import { TEMPLATES, type Template } from './templates';
 import { ArtifactsCard, ProjectCard } from './ResultsCards';
+import { QueueCard } from './QueueCard';
+import { enqueue, loadQueue, saveQueue } from './queue';
 
 const STATE_TEXT: Record<Status['state'], string> = {
   idle: 'Idle',
@@ -45,8 +47,54 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
   const [noteMsg, setNoteMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
+  const [queue, setQueue] = useState<string[]>(() => loadQueue());
+  const [queueOn, setQueueOn] = useState(false);
+  const [queueMsg, setQueueMsg] = useState<string | null>(null);
+  const starting = useRef<{ before: string | null } | null>(null);
+  const lastState = useRef<Status['state'] | null>(null);
   const running = status?.state === 'running';
   const events = useEvents(status?.run_id ?? null, running);
+
+  useEffect(() => {
+    saveQueue(queue);
+  }, [queue]);
+
+  // The queue: when a run ends well, start the next idea. Anything else pauses it so you can look first.
+  useEffect(() => {
+    const state = status?.state ?? null;
+    const prev = lastState.current;
+    lastState.current = state;
+    if (starting.current) {
+      // Wait until the run we just asked for shows up, so the same idea is never started twice.
+      if (state === 'running' || (status?.run_id ?? null) !== starting.current.before) starting.current = null;
+      return;
+    }
+    if (!queueOn || !state || state === 'running') return;
+    if (prev === 'running' && state !== 'finished') {
+      setQueueOn(false);
+      setQueueMsg(`Queue paused: the last run ended with "${STATE_TEXT[state]}". Look at its report, then press Run queue.`);
+      return;
+    }
+    if (queue.length === 0) {
+      setQueueOn(false);
+      setQueueMsg('Queue finished.');
+      return;
+    }
+    const [next, ...rest] = queue;
+    starting.current = { before: status?.run_id ?? null };
+    setQueueMsg(null);
+    api
+      .start(next)
+      .then(() => {
+        setQueue(rest);
+        refresh();
+      })
+      .catch((e: Error) => {
+        starting.current = null;
+        setQueueOn(false);
+        setQueueMsg(`Queue paused: ${e.message}`);
+      });
+  }, [status, queueOn, queue, refresh]);
 
   const act = async (fn: () => Promise<unknown>) => {
     setErr(null);
@@ -87,6 +135,12 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
             placeholder="What should Hush build? e.g. An offline kanban board with SQLite"
             value={idea}
             onChange={(e) => setIdea(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !running && !needsIdea) {
+                e.preventDefault();
+                void act(() => api.start(idea));
+              }
+            }}
             disabled={running}
             aria-label="Project idea"
           />
@@ -229,6 +283,16 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
               Start run
             </Button>
             <Button
+              disabled={idea.trim() === ''}
+              onClick={() => {
+                setQueue(enqueue(queue, idea));
+                setIdea('');
+              }}
+              title="Keep this idea for later and start another"
+            >
+              Add to queue
+            </Button>
+            <Button
               disabled={running || !status?.run_id}
               onClick={() => act(() => api.start('', status!.run_id!))}
               title="Continue the last run from its checkpoint"
@@ -247,6 +311,19 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
           </p>
           {err && <div className="mt-3"><Notice tone="error">{err}</Notice></div>}
         </Card>
+
+        <QueueCard
+          queue={queue}
+          on={queueOn}
+          running={running}
+          message={queueMsg}
+          onToggle={() => {
+            setQueueMsg(null);
+            setQueueOn(!queueOn);
+          }}
+          onRemove={(i) => setQueue(queue.filter((_, j) => j !== i))}
+          onClear={() => setQueue([])}
+        />
 
         {status?.question && (
           <section className="rounded-[28px] border border-warning/60 bg-surface p-5 sm:p-6" role="alertdialog" aria-label="Hush needs you">

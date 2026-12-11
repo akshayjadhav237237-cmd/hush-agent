@@ -62,6 +62,55 @@ export interface RunSummary {
 
 const REQUEST_TIMEOUT_MS = 20000;
 
+/** Sent on `window` when the server answers 401, so the app can show the sign-in screen. */
+export const UNAUTHORIZED_EVENT = 'hush:unauthorized';
+
+export interface AuthStatus {
+  required: boolean;
+  authenticated: boolean;
+}
+
+export interface VersionInfo {
+  version: string;
+  python: string;
+  repo: string;
+  releases: string;
+}
+
+export interface UpdateCheck {
+  ok: boolean;
+  current: string;
+  latest: string | null;
+  update_available: boolean;
+  url: string;
+  detail: string;
+}
+
+export interface ActivityDay {
+  day: string;
+  runs: number;
+  succeeded: number;
+}
+
+export interface Insights {
+  runs: number;
+  demo_runs: number;
+  finished_runs: number;
+  succeeded_runs: number;
+  success_rate: number | null;
+  total_seconds: number;
+  avg_seconds_succeeded: number | null;
+  tokens_in: number;
+  tokens_out: number;
+  human_asks: number;
+  by_outcome: Record<string, number>;
+  by_mode: Record<string, number>;
+  activity: ActivityDay[];
+  truncated: boolean;
+}
+
+export type Diagnostics = Record<string, unknown>;
+
 export interface ReadinessCheck {
   id: string;
   title: string;
@@ -87,6 +136,9 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
     headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+  if (res.status === 401 && !url.startsWith('/api/auth/')) {
+    window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+  }
   if (!res.ok) {
     let detail = res.statusText;
     try {
@@ -122,4 +174,11 @@ export const api = {
   testModel: () => call<{ ok: boolean; detail: string; hint: string; model?: string }>('POST', '/api/readiness/model'),
   startLogin: () => call<{ detail: string }>('POST', '/api/actions/login'),
   doctor: () => call<{ exit_code: number; output: string }>('POST', '/api/doctor'),
+  authStatus: () => call<AuthStatus>('GET', '/api/auth/status'),
+  login: (token: string) => call<AuthStatus>('POST', '/api/auth/login', { token }),
+  logout: () => call<AuthStatus>('POST', '/api/auth/logout'),
+  version: () => call<VersionInfo>('GET', '/api/version'),
+  checkForUpdate: () => call<UpdateCheck>('POST', '/api/version/check'),
+  insights: () => call<Insights>('GET', '/api/insights'),
+  diagnostics: () => call<Diagnostics>('GET', '/api/diagnostics'),
 };
