@@ -7,9 +7,10 @@ from core import idea_refiner as ir
 
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
     import core.pipeline as pipeline
     import server.runner as runner
-    from fastapi.testclient import TestClient
     from server.app import app
 
     monkeypatch.setattr(pipeline, "PIPELINE_PATH", str(tmp_path / "pipeline.json"))
