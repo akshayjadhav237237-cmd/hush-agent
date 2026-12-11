@@ -9,6 +9,7 @@ export interface Status {
   step: number;
   pipeline_phase: string | null;
   question: { seq: number; message: string } | null;
+  paused?: boolean;
   console: string[];
 }
 
@@ -101,6 +102,8 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
 export const api = {
   status: () => call<Status>('GET', '/api/status'),
   start: (idea: string, resume?: string) => call<Status>('POST', '/api/runs', { idea, resume }),
+  pause: (paused: boolean) => call<Status>('POST', '/api/runs/pause', { paused }),
+  note: (text: string) => call<{ detail: string }>('POST', '/api/runs/note', { text }),
   stop: () => call<Status>('POST', '/api/runs/stop'),
   answer: (text: string) => call<Status>('POST', '/api/runs/answer', { text }),
   events: (id: string, after: number) => call<AuditEvent[]>('GET', `/api/runs/${id}/events?after=${after}`),

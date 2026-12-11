@@ -79,6 +79,10 @@ const LABELS: Record<string, string> = {
   finish_rejected: 'Finish rejected',
   model_failure: 'Model failure',
   plan_only_complete: 'Plan ready',
+  human_note: 'You said',
+  paused: 'Paused',
+  resumed_from_pause: 'Resumed',
+  stuck: 'Stuck',
 };
 
 export const eventLabel = (e: string): string => LABELS[e] ?? e;
@@ -99,6 +103,8 @@ export function eventDetail(e: AuditEvent): string {
       return `${s(f.trigger)}: ${s(f.reason)}`;
     case 'finish':
       return s(f.summary);
+    case 'human_note':
+      return s(f.text);
     case 'checkpoint':
       return `step ${s(f.step)}`;
     default:
