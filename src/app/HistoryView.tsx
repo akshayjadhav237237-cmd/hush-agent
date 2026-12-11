@@ -4,6 +4,7 @@ import { Button, Card, Notice } from './ui';
 import { useEvents } from './hooks';
 import { EventFeed } from './EventFeed';
 import { ReportCard } from './ReportCard';
+import { ArtifactsCard, ProjectCard } from './ResultsCards';
 
 export const HistoryView: React.FC<{ running: boolean; onResumed: () => void }> = ({ running, onResumed }) => {
   const [runs, setRuns] = useState<RunSummary[]>([]);
@@ -57,6 +58,8 @@ export const HistoryView: React.FC<{ running: boolean; onResumed: () => void }> 
         {err && <Notice tone="error">{err}</Notice>}
         {verify && <p className="mb-3 text-sm">{verify}</p>}
         {sel && <ReportCard runId={sel} ready />}
+        {sel && <ProjectCard runId={sel} ready />}
+        {sel && <ArtifactsCard runId={sel} ready />}
         {sel && <EventFeed events={events} follow={false} />}
       </Card>
     </div>

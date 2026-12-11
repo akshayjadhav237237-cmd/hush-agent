@@ -17,6 +17,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from core import project_view
 from core import readiness as readiness_mod
 from core.constants import AGENT_DIR
 from core.frames import latest_frame
@@ -256,6 +257,54 @@ def start_login() -> dict[str, str]:
     return {
         "detail": "A sign-in window is opening. Log in to Claude and Gemini there, then press Enter in its console."
     }
+
+
+def _run_dir(run_id: str) -> str:
+    _check_run(run_id)
+    return os.path.join(runner_mod.RUNS_DIR, run_id)
+
+
+def _run_mode(run_id: str) -> str | None:
+    head = runner_mod.read_events(run_id, 0, 1)
+    return head[0].get("mode") if head else None
+
+
+@app.get("/api/runs/{run_id}/artifacts")
+def run_artifacts(run_id: str) -> list[dict[str, Any]]:
+    """The prompts and reports a run saved (research prompt, research report, build prompts, ...)."""
+    return project_view.artifact_list(_run_dir(run_id))
+
+
+@app.get("/api/runs/{run_id}/artifacts/{name}")
+def run_artifact(run_id: str, name: str) -> Response:
+    text = project_view.artifact_text(_run_dir(run_id), name)
+    if text is None:
+        raise HTTPException(404, "no such artifact")
+    return Response(content=manager.redact_text(text), media_type="text/plain; charset=utf-8")
+
+
+@app.get("/api/runs/{run_id}/project")
+def run_project(run_id: str) -> dict[str, Any]:
+    """Files of the project this run built."""
+    folder = project_view.project_dir_for(_run_dir(run_id), _run_mode(run_id))
+    return project_view.project_summary(folder)
+
+
+class OpenBody(BaseModel):
+    run_id: str = Field(max_length=32)
+    target: str = Field(default="folder", pattern="^(folder|index)$")
+
+
+@app.post("/api/actions/open-project")
+def open_project(body: OpenBody) -> dict[str, str]:
+    """Open a run's project folder (or its index.html) on this computer."""
+    folder = project_view.project_dir_for(_run_dir(body.run_id), _run_mode(body.run_id))
+    try:
+        return {"detail": project_view.open_in_system(folder, body.target)}
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except OSError as exc:
+        raise HTTPException(500, f"Could not open it: {exc}") from exc
 
 
 @app.get("/api/runs/{run_id}/report")

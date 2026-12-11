@@ -182,6 +182,19 @@ export function installMock(): void {
     }
     if (path === '/readiness/model') return json({ ok: true, detail: 'ok', hint: '', model: 'gemma-4-26b-a4b-it (demo)' });
     if (path === '/actions/login') { loginDone = true; return json({ detail: 'Demo: pretending the sign-in window opened.' }); }
+    m = path.match(/^\/runs\/([\w-]+)\/artifacts(?:\/(\w+))?$/);
+    if (m) {
+      const samples: Record<string, string> = {
+        research_prompt: 'Investigate the features, layout and data needs of simple to-do apps.',
+        research_report: 'Research report: users expect add, complete, delete, and persistence in the browser.',
+        build_prompt_1: 'Create index.html with a to-do list that saves tasks in localStorage.',
+      };
+      if (!m[2]) return json(Object.entries(samples).map(([name, t]) => ({ name, chars: t.length })));
+      return samples[m[2]] ? new Response(samples[m[2]], { status: 200 }) : err('no such artifact', 404);
+    }
+    m = path.match(/^\/runs\/([\w-]+)\/project$/);
+    if (m) return json({ path: 'C:\\Users\\you\\hush\\workspace\\project', exists: true, total_files: 2, has_index: true, files: [{ path: 'index.html', size: 1480 }, { path: 'app.js', size: 920 }] });
+    if (path === '/actions/open-project') return json({ detail: 'Demo: pretending to open it.' });
     if (path === '/doctor') return json({ exit_code: 0, output: 'PREVIEW ONLY: the real check inspects your Windows setup.\n\n[PASS] Python 3.12\n[PASS] Required packages\n[WARN] GEMINI_API_KEY not set\n[WARN] Display scaling is 125% (calibrate coordinates)\n[PASS] Kill hotkey hook\n' });
     return err('not found', 404);
   };
