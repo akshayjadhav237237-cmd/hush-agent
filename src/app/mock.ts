@@ -26,6 +26,7 @@ const TAIL = `Attention rules:
 
 let pipeline: Pipeline = JSON.parse(JSON.stringify(DEFAULT));
 let settings: Settings = { provider: 'gemma', model: '', max_steps: 80, demo: true, demo_answer: '', demo_limit: false, background: false, plan_only: false, log_text: false, use_pipeline: true };
+let loginDone = false;
 let secrets: Record<string, boolean> = { GEMINI_API_KEY: false, OPENAI_API_KEY: false, NTFY_TOPIC: false };
 
 const preview = (p: Pipeline) => {
@@ -164,6 +165,23 @@ export function installMock(): void {
     if (m) return json({ ok: true, events: past.find((p) => p[0].run_id === m![1])?.[1].length ?? sim?.events.length ?? 0, error: null });
     m = path.match(/^\/runs\/([\w-]+)\/report$/);
     if (m) return new Response('# Run ' + m[1] + '\n\n**Outcome:** Finished (sample report in demo mode)\n\n- Workflow stages reached: Chat with Claude / Gemini, Build in Antigravity\n', { status: 200, headers: { 'Content-Type': 'text/markdown' } });
+    if (path === '/readiness') {
+      const mk = (id: string, title: string, status: string, detail: string, fix = '', action = '', required = true) => ({ id, title, status, detail, fix, action, required });
+      const checks = [
+        mk('api_key', 'Gemini API key', secrets.GEMINI_API_KEY ? 'pass' : 'fail', secrets.GEMINI_API_KEY ? 'Set.' : 'Missing.', 'Paste your key in Settings (free at aistudio.google.com).', secrets.GEMINI_API_KEY ? 'test_model' : ''),
+        mk('playwright', 'Browser automation library (Playwright)', 'pass', 'Installed.'),
+        mk('chrome', 'Google Chrome', 'pass', 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'),
+        mk('login', 'Signed in to Claude and Gemini', loginDone ? 'pass' : 'fail', loginDone ? 'Signed in today.' : 'Not done yet.', 'Press the button, then sign in to both sites in the window that opens.', 'login'),
+        mk('antigravity', 'Antigravity (the coding agent)', 'pass', 'C:\\Users\\you\\AppData\\Local\\Programs\\antigravity\\Antigravity.exe'),
+        mk('graphify', 'Graphify (code map)', 'pass', 'C:\\Users\\you\\.local\\bin\\graphify.EXE', '', '', false),
+        mk('desktop', 'Running on your normal desktop', 'pass', 'session=1, desktop=Default', '', '', false),
+      ];
+      const required = checks.filter((c) => c.required);
+      const missing = required.filter((c) => c.status === 'fail').map((c) => c.title);
+      return json({ ready: missing.length === 0, passed: required.length - missing.length, total: required.length, missing, checks });
+    }
+    if (path === '/readiness/model') return json({ ok: true, detail: 'ok', hint: '', model: 'gemma-4-26b-a4b-it (demo)' });
+    if (path === '/actions/login') { loginDone = true; return json({ detail: 'Demo: pretending the sign-in window opened.' }); }
     if (path === '/doctor') return json({ exit_code: 0, output: 'PREVIEW ONLY: the real check inspects your Windows setup.\n\n[PASS] Python 3.12\n[PASS] Required packages\n[WARN] GEMINI_API_KEY not set\n[WARN] Display scaling is 125% (calibrate coordinates)\n[PASS] Kill hotkey hook\n' });
     return err('not found', 404);
   };

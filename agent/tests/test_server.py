@@ -572,3 +572,49 @@ def test_report_endpoint(client, tmp_path):
     r = client.get(f"/api/runs/{rid}/report")
     assert r.status_code == 200 and "Hit the step limit" in r.text
     assert client.get("/api/runs/abc/report").status_code == 400
+
+
+def test_readiness_lists_checks_and_reflects_the_key(client, monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    import server.app as app_mod
+
+    app_mod.manager.secrets.pop("GEMINI_API_KEY", None)
+    data = client.get("/api/readiness").json()
+    ids = {c["id"]: c for c in data["checks"]}
+    assert {"api_key", "chrome", "login", "antigravity", "graphify", "playwright", "desktop"} <= set(ids)
+    assert ids["api_key"]["status"] == "fail" and "Settings" in ids["api_key"]["fix"]
+    assert data["ready"] is False and "Gemini API key" in data["missing"]
+    client.put("/api/secrets", json={"GEMINI_API_KEY": "k-test"})
+    assert {c["id"]: c for c in client.get("/api/readiness").json()["checks"]}["api_key"]["status"] == "pass"
+    app_mod.manager.secrets.pop("GEMINI_API_KEY", None)
+
+
+def test_model_test_needs_a_key_and_never_leaks_it(client, monkeypatch):
+    import server.app as app_mod
+
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    app_mod.manager.secrets.pop("GEMINI_API_KEY", None)
+    assert client.post("/api/readiness/model").status_code == 409
+    app_mod.manager.secrets["GEMINI_API_KEY"] = "AIza" + "B" * 35
+    try:
+        body = client.post("/api/readiness/model").json()  # no network in tests: must fail politely
+        assert body["ok"] is False and "AIza" + "B" * 35 not in str(body)
+    finally:
+        app_mod.manager.secrets.pop("GEMINI_API_KEY", None)
+
+
+def test_login_action_launches_fixed_command_once(client, monkeypatch):
+    import server.app as app_mod
+
+    launched = []
+
+    class P:
+        def poll(self):
+            return None
+
+    monkeypatch.setattr(app_mod.subprocess, "Popen", lambda args, **kw: launched.append((args, kw)) or P())
+    monkeypatch.setattr(app_mod, "_login_proc", None)
+    assert client.post("/api/actions/login").status_code == 200
+    args, kw = launched[0]
+    assert args[-1] == "--login" and kw.get("shell") is not True
+    assert client.post("/api/actions/login").status_code == 409  # window already open

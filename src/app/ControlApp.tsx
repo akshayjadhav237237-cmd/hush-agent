@@ -1,9 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useStatus } from './hooks';
 import { RunView } from './RunView';
 import { PipelineView } from './PipelineView';
 import { SettingsView } from './SettingsView';
 import { HistoryView } from './HistoryView';
+import { SetupView } from './SetupView';
+import { useAttention } from './attention';
+import { api, type Readiness } from './api';
 import { PageHead } from './ui';
 import { mockActive } from './mock';
 import { ArrowUpRight } from 'lucide-react';
@@ -11,6 +14,7 @@ import { ArrowUpRight } from 'lucide-react';
 const CANONICAL_URL = 'https://akshayjadhav237237-cmd.github.io/hush-agent/';
 
 const TABS = [
+  { id: 'setup', label: 'Setup', eyebrow: 'SETUP', plain: 'Get ', italic: 'ready.', sub: 'Check that everything Hush needs is in place, and fix what is missing without touching a terminal.' },
   { id: 'run', label: 'Run', eyebrow: 'RUN', plain: 'Build it ', italic: 'quietly.', sub: 'Describe what to build, then watch Hush work. It only interrupts you when a human decision is needed.' },
   { id: 'pipeline', label: 'Pipeline', eyebrow: 'PIPELINE', plain: 'Set the ', italic: 'order.', sub: 'Reorder, switch off or rewrite the stages Hush follows. Safety and escalation rules are always added and cannot be removed.' },
   { id: 'history', label: 'History', eyebrow: 'HISTORY', plain: 'Every run, ', italic: 'on record.', sub: 'Review what happened, verify the tamper-evident audit chain, or pick a run back up where it stopped.' },
@@ -20,8 +24,21 @@ type Tab = (typeof TABS)[number]['id'];
 
 export const ControlApp: React.FC = () => {
   const [tab, setTab] = useState<Tab>('run');
+  const [setup, setSetup] = useState<Readiness | null>(null);
   const { status, error, refresh } = useStatus();
+
+  // On first load, find out whether setup is finished and send a new user to the Setup tab.
+  useEffect(() => {
+    api
+      .readiness()
+      .then((r) => {
+        setSetup(r);
+        if (!r.ready && !mockActive) setTab('setup');
+      })
+      .catch(() => undefined);
+  }, []);
   const running = status?.state === 'running';
+  const alerts = useAttention(status);
   const needsYou = Boolean(status?.question);
   const current = TABS.find((t) => t.id === tab)!;
 
@@ -54,6 +71,7 @@ export const ControlApp: React.FC = () => {
             >
               {t.label}
               {tab === t.id && <span className="absolute -bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-accent" aria-hidden="true" />}
+              {t.id === 'setup' && setup && !setup.ready && <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-danger" aria-label="setup incomplete" />}
               {t.id === 'run' && needsYou && <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-warning" aria-label="needs attention" />}
             </button>
           ))}
@@ -80,6 +98,11 @@ export const ControlApp: React.FC = () => {
               <span className={`h-2 w-2 rounded-full ${error && !mockActive ? 'bg-danger' : running ? 'animate-pulse bg-accent' : 'bg-grey'}`} />
               {error && !mockActive ? 'Offline' : running ? 'Running' : 'Idle'}
             </span>
+            {alerts.permission === 'default' && (
+              <button onClick={alerts.enable} className="text-sm text-text/75 underline underline-offset-2 transition-colors hover:text-accent">
+                Alert me when Hush needs me
+              </button>
+            )}
             <a
               href={CANONICAL_URL}
               target="_blank"
@@ -91,6 +114,15 @@ export const ControlApp: React.FC = () => {
           </div>
         </div>
 
+        {tab === 'run' && setup && !setup.ready && !mockActive && (
+          <p className="mb-6 rounded-2xl border border-warning/40 px-4 py-3 text-sm">
+            Setup is not finished ({setup.missing.join(', ')}).{' '}
+            <button className="underline underline-offset-2 hover:text-accent" onClick={() => setTab('setup')}>
+              Open Setup
+            </button>
+          </p>
+        )}
+        {tab === 'setup' && <SetupView onChange={setSetup} />}
         {tab === 'run' && <RunView status={status} refresh={refresh} />}
         {tab === 'pipeline' && <PipelineView locked={running} />}
         {tab === 'history' && <HistoryView running={running} onResumed={() => { refresh(); setTab('run'); }} />}
