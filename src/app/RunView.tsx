@@ -36,6 +36,8 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
   const [idea, setIdea] = useState('');
   const [reply, setReply] = useState('');
   const [note, setNote] = useState('');
+  const [brief, setBrief] = useState<string | null>(null);
+  const [refining, setRefining] = useState(false);
   const [noteMsg, setNoteMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -84,6 +86,40 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
             disabled={running}
             aria-label="Project idea"
           />
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            <Button
+              disabled={running || refining || idea.trim() === ''}
+              onClick={async () => {
+                setRefining(true);
+                setErr(null);
+                try {
+                  setBrief((await api.refineIdea(idea)).brief);
+                } catch (e) {
+                  setErr((e as Error).message);
+                }
+                setRefining(false);
+              }}
+            >
+              {refining ? 'Thinking…' : 'Improve my idea'}
+            </Button>
+            <span className="text-xs text-text-muted">Turns a rough idea into a clear brief you can edit.</span>
+          </div>
+          {brief && (
+            <div className="mt-3 rounded-2xl border border-accent/40 p-4">
+              <p className="whitespace-pre-wrap text-sm">{brief}</p>
+              <div className="mt-3 flex gap-2">
+                <Button
+                  onClick={() => {
+                    setIdea(brief);
+                    setBrief(null);
+                  }}
+                >
+                  Use this
+                </Button>
+                <Button onClick={() => setBrief(null)}>Dismiss</Button>
+              </div>
+            </div>
+          )}
           <div className="mt-4">
             <div className="section-label mb-2">[ Start from a template ]</div>
             <div className="grid gap-2 sm:grid-cols-2" aria-label="Templates">
