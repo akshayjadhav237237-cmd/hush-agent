@@ -1013,6 +1013,9 @@ def run_login() -> int:
             driver.navigate_app(app)
             print(f"  {app.title()}: logged in.")
         print("\nDone. Background runs can now use these logins.")
+        from core.readiness import record_login
+
+        record_login(driver.profile_dir)
         return 0
     except Exception as exc:
         print(f"Login check failed: {exc}")

@@ -60,6 +60,24 @@ export interface RunSummary {
 
 const REQUEST_TIMEOUT_MS = 20000;
 
+export interface ReadinessCheck {
+  id: string;
+  title: string;
+  status: 'pass' | 'warn' | 'fail';
+  detail: string;
+  fix: string;
+  action: '' | 'login' | 'test_model';
+  required: boolean;
+}
+
+export interface Readiness {
+  ready: boolean;
+  passed: number;
+  total: number;
+  missing: string[];
+  checks: ReadinessCheck[];
+}
+
 async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
   const res = await fetch(url, {
     method,
@@ -94,5 +112,8 @@ export const api = {
   settings: () => call<{ settings: Settings; secrets: Record<string, boolean> }>('GET', '/api/settings'),
   saveSettings: (s: Settings) => call<{ settings: Settings }>('PUT', '/api/settings', s),
   saveSecrets: (s: Record<string, string>) => call<Record<string, boolean>>('PUT', '/api/secrets', s),
+  readiness: () => call<Readiness>('GET', '/api/readiness'),
+  testModel: () => call<{ ok: boolean; detail: string; hint: string; model?: string }>('POST', '/api/readiness/model'),
+  startLogin: () => call<{ detail: string }>('POST', '/api/actions/login'),
   doctor: () => call<{ exit_code: number; output: string }>('POST', '/api/doctor'),
 };

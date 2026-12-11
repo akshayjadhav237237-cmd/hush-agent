@@ -17,6 +17,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from core import readiness as readiness_mod
 from core.constants import AGENT_DIR
 from core.frames import latest_frame
 from core.pipeline import (
@@ -200,6 +201,61 @@ def _check_run(run_id: str) -> None:
 def events(run_id: str, after: int = 0) -> list[dict[str, Any]]:
     _check_run(run_id)
     return read_events(run_id, max(after, 0))
+
+
+_login_proc: subprocess.Popen[Any] | None = None
+
+
+@app.get("/api/readiness")
+def readiness() -> dict[str, Any]:
+    """Quick, non-interactive setup checks for the Setup tab."""
+    return readiness_mod.summarize(readiness_mod.collect(manager.secrets))
+
+
+@app.post("/api/readiness/model")
+def readiness_model() -> dict[str, Any]:
+    """Make one small request to the configured model to prove the key and model work."""
+    key = manager.secrets.get("GEMINI_API_KEY") or os.getenv("GEMINI_API_KEY") or ""
+    if not key:
+        raise HTTPException(409, "Add your Gemini API key in Settings first.")
+    try:
+        from google import genai
+
+        from core.constants import get_configured_model
+        from core.gemini_probe import probe_gemini_model
+
+        model = get_configured_model("gemma", load_settings().get("model") or None)
+        result = probe_gemini_model(genai.Client(api_key=key), model=model, provider="gemma", api_key=key)
+    except Exception as exc:
+        return {"ok": False, "detail": manager.redact_text(f"Could not test the model: {exc}"), "hint": ""}
+    return {
+        "ok": result.status == "PASS",
+        "detail": manager.redact_text(result.detail),
+        "hint": manager.redact_text(result.hint or ""),
+        "model": model,
+    }
+
+
+@app.post("/api/actions/login")
+def start_login() -> dict[str, str]:
+    """Open the one-time sign-in window (a visible Chrome plus a small console) for Claude and Gemini."""
+    global _login_proc
+    if manager.running():
+        raise HTTPException(409, "A run is in progress. Stop it before signing in.")
+    if _login_proc is not None and _login_proc.poll() is None:
+        raise HTTPException(409, "The sign-in window is already open.")
+    kwargs: dict[str, Any] = {}
+    if os.name == "nt":
+        kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_CONSOLE", 0)
+    try:
+        _login_proc = subprocess.Popen(  # noqa: S603 - fixed argv, no user input
+            [sys.executable, "-u", "orchestrator.py", "--login"], cwd=AGENT_DIR, **kwargs
+        )
+    except OSError as exc:
+        raise HTTPException(500, f"Could not open the sign-in window: {exc}") from exc
+    return {
+        "detail": "A sign-in window is opening. Log in to Claude and Gemini there, then press Enter in its console."
+    }
 
 
 @app.get("/api/runs/{run_id}/report")

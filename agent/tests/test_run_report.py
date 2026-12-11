@@ -63,3 +63,25 @@ def test_write_report_is_atomic_and_api_serves_it(tmp_path, monkeypatch):
     assert path and (run / "REPORT.md").read_text().startswith("# Run 20261211-040404")
     assert not (run / "REPORT.md.tmp").exists()
     assert write_report("/proc/not/writable", 0) is None
+
+
+def test_login_marker_roundtrip_and_stale_warning(tmp_path):
+    import json
+    import time
+
+    from core.readiness import _login_check, login_marker_path, record_login
+
+    assert _login_check(str(tmp_path)).status == "fail"
+    record_login(str(tmp_path))
+    fresh = _login_check(str(tmp_path))
+    assert fresh.status == "pass" and "today" in fresh.detail
+    with open(login_marker_path(str(tmp_path)), "w") as f:
+        json.dump({"time": time.time() - 45 * 86400}, f)
+    assert _login_check(str(tmp_path)).status == "warn"
+
+
+def test_summary_counts_only_required_checks():
+    from core.readiness import PASS, WARN, Check, summarize
+
+    out = summarize([Check("a", "A", PASS), Check("b", "B", "fail"), Check("c", "C", WARN, required=False)])
+    assert out["ready"] is False and out["missing"] == ["B"] and out["total"] == 2 and out["passed"] == 1
