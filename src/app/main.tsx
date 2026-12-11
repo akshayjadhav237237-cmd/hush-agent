@@ -17,7 +17,8 @@ async function boot(): Promise<void> {
   } else if (!local) {
     try {
       const r = await fetch('/api/status');
-      if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) installMock();
+      const isServer = (r.ok || r.status === 401) && (r.headers.get('content-type') ?? '').includes('json');
+      if (!isServer) installMock();
     } catch {
       installMock();
     }

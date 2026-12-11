@@ -15,6 +15,7 @@ qa/secret_scan_results.json
 .env.*
 .env.local
 .env*
+!.env.example
 
 # Virtual environments
 .venv/
@@ -41,3 +42,10 @@ htmlcov/
 .ruff_cache/
 .mypy_cache/
 agent/.deps-installed
+
+# Lighthouse reports, packaging output, local Docker data
+lhci_reports/
+.lighthouseci/
+build/
+release/
+.hush-data/

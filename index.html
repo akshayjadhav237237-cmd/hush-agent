@@ -4,26 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#000000" />
     <title>Hush — Builds quietly. Speaks only when it must.</title>
     <meta
       name="description"
-      content="Hush is an autonomous desktop orchestrator driven by Gemma 4. It builds software quietly across Claude, Gemini, and Antigravity, speaking only when human judgment is strictly necessary."
+      content="Open-source agent that builds a project from a plain description and speaks only when it needs you. Use the Gemini API alone, or drive Claude, Gemini and Antigravity."
     />
+    <!-- The site address below is rewritten at build time (tools/build-pages.mjs) when SITE_URL is set. No script is needed. -->
     <link rel="canonical" href="https://akshayjadhav237237-cmd.github.io/hush-agent/" />
-    <script>
-      (function () {
-        try {
-          if (window.location.hostname && !window.location.hostname.includes('github.io')) {
-            var c = document.querySelector('link[rel="canonical"]');
-            if (c) c.setAttribute('href', window.location.origin + window.location.pathname);
-            var og = document.querySelector('meta[property="og:url"]');
-            if (og) og.setAttribute('content', window.location.origin + window.location.pathname);
-            var tw = document.querySelector('meta[name="twitter:url"]');
-            if (tw) tw.setAttribute('content', window.location.origin + window.location.pathname);
-          }
-        } catch (_) {}
-      })();
-    </script>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="alternate" type="application/rss+xml" title="Hush changelog" href="./changelog/feed.xml" />
 
     <!-- Inline SVG Favicon -->
     <link
@@ -34,23 +24,54 @@
 
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Hush" />
     <meta property="og:title" content="Hush — Builds quietly. Speaks only when it must." />
     <meta
       property="og:description"
-      content="Hush is an autonomous desktop orchestrator driven by Gemma 4. It builds software quietly across Claude, Gemini, and Antigravity, speaking only when human judgment is strictly necessary."
+      content="Open-source agent that builds a project from a plain description and speaks only when it needs you. Use the Gemini API alone, or drive Claude, Gemini and Antigravity."
     />
     <meta property="og:url" content="https://akshayjadhav237237-cmd.github.io/hush-agent/" />
     <meta property="og:image" content="https://akshayjadhav237237-cmd.github.io/hush-agent/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Hush: builds quietly, speaks only when it must." />
 
     <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Hush — Builds quietly. Speaks only when it must." />
     <meta
       name="twitter:description"
-      content="Hush is an autonomous desktop orchestrator driven by Gemma 4. It builds software quietly across Claude, Gemini, and Antigravity, speaking only when human judgment is strictly necessary."
+      content="Open-source agent that builds a project from a plain description and speaks only when it needs you. Use the Gemini API alone, or drive Claude, Gemini and Antigravity."
     />
     <meta name="twitter:url" content="https://akshayjadhav237237-cmd.github.io/hush-agent/" />
     <meta name="twitter:image" content="https://akshayjadhav237237-cmd.github.io/hush-agent/og.png" />
+    <meta name="twitter:image:alt" content="Hush: builds quietly, speaks only when it must." />
+
+    <!-- Structured data. It is data, not code, so a strict Content-Security-Policy does not block it. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "Hush",
+            "url": "https://akshayjadhav237237-cmd.github.io/hush-agent/",
+            "description": "Open-source agent that builds a project from a plain description and speaks only when it needs you."
+          },
+          {
+            "@type": "SoftwareApplication",
+            "name": "Hush",
+            "applicationCategory": "DeveloperApplication",
+            "operatingSystem": "Windows 10 and 11 for the desktop engine; any system with Python 3.10 or newer, or Docker, for API only mode",
+            "description": "Builds a software project from a plain-language description. It stays quiet while it works, stops itself when it is stuck, and keeps a plain-language report and a tamper-evident log.",
+            "isAccessibleForFree": true,
+            "license": "https://www.apache.org/licenses/LICENSE-2.0",
+            "codeRepository": "https://github.com/akshayjadhav237237-cmd/hush-agent",
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
   </head>
   <body class="bg-black text-[#F5F0E8] antialiased selection:bg-[#2EF27A]/20 selection:text-[#EFFFE6]">
     <a
@@ -60,6 +81,21 @@
       Skip to content
     </a>
     <div id="root"></div>
+    <noscript>
+      <div style="max-width: 40rem; margin: 4rem auto; padding: 0 1rem; line-height: 1.6">
+        <h1>Hush</h1>
+        <p>Builds quietly. Speaks only when it must.</p>
+        <p>
+          Hush is open-source software that builds a project from a plain-language description and speaks up only when a
+          person is needed. This page needs JavaScript. The documentation does not.
+        </p>
+        <p>
+          <a style="color: #dedbc8" href="./docs/">Read the docs</a> ·
+          <a style="color: #dedbc8" href="./security/">Security</a> ·
+          <a style="color: #dedbc8" href="https://github.com/akshayjadhav237237-cmd/hush-agent">Source code</a>
+        </p>
+      </div>
+    </noscript>
     <script type="module" src="/src/v2/main.tsx"></script>
   </body>
 </html>

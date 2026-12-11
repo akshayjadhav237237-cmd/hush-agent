@@ -1,0 +1,41 @@
+name: Docker
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'docker-compose.yml'
+      - 'agent/requirements-api.txt'
+      - 'agent/server/**'
+      - '.github/workflows/docker.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: docker/setup-buildx-action@v3
+      - name: Build (no push)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          load: true
+          tags: hush:ci
+      - name: Smoke test the image
+        run: |
+          docker run -d --name hush -p 8765:8765 -e HUSH_HOST=0.0.0.0 -e HUSH_ACCESS_TOKEN=ci-only-token-0123456789 hush:ci
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8765/api/auth/status || true)
+            [ "$code" = "200" ] && break
+            sleep 1
+          done
+          echo "auth status: $code"
+          [ "$code" = "200" ] || (docker logs hush; exit 1)
+          docker rm -f hush

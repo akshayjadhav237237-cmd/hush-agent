@@ -1,0 +1,154 @@
+# Performance plan
+
+**Written:** 2026-12-11. **No Lighthouse or load measurement has been run on this branch**, so there are no scores in this document. The results table in section 7 is empty on purpose and gets filled in the first time someone runs the checks in section 5. What this page does contain is the targets, the design choices that were made to meet them, the known risks, and the exact way to measure.
+
+## 1. What "fast" means for Hush
+
+Hush has three surfaces with different jobs:
+
+| Surface | What matters | Why |
+| ------- | ------------ | --- |
+| **Landing page** (`index.html`) | First paint and LCP on a slow phone, total weight | It is the first impression for every visitor from a post or a search |
+| **Docs and trust pages** (`/docs/`, `/security/`, `/pricing/` and the rest) | Near-instant load, readable without JavaScript | People arrive from search to answer one question |
+| **Dashboard** (`app.html`) | Responsiveness while a run streams, small first load | Someone watches it for a long time |
+
+The agent's own speed (time per run, tokens, steps) is covered in section 6.
+
+## 2. Targets
+
+These are goals, not results.
+
+### Lighthouse (mobile emulation, the default)
+
+| Category | Target | Config |
+| -------- | ------ | ------ |
+| Performance | 90 or more | `lighthouserc.json`, currently `warn` |
+| Accessibility | 95 or more | currently `warn` |
+| Best practices | 90 or more | currently `warn` |
+| SEO | 95 or more | currently `warn` |
+| Largest Contentful Paint | 2.5 s or less | `warn` |
+| Cumulative Layout Shift | 0.1 or less | `warn` |
+| Total Blocking Time | 300 ms or less | `warn` |
+| JavaScript transferred | 400 KB or less | `warn` |
+| CSS transferred | 100 KB or less | `warn` |
+
+The assertions are warnings until the first green run exists. After that, change `warn` to `error` in `lighthouserc.json` so a regression fails the pull request. That step is on [LAUNCH_CHECKLIST.md](LAUNCH_CHECKLIST.md).
+
+### Budgets (`budget.json`)
+
+| Resource | Budget |
+| -------- | ------ |
+| Scripts | 400 KB |
+| Stylesheets | 100 KB |
+| Fonts | 250 KB |
+| Images | 500 KB |
+| HTML document | 60 KB |
+| Everything | 2500 KB |
+| Third-party requests | 3 |
+| First Contentful Paint | 1800 ms |
+| Largest Contentful Paint | 2500 ms |
+| Time to Interactive | 3800 ms |
+
+`budget.json` is **not** read by Lighthouse CI. Use it by hand (section 5). Video is not a separate line, so it counts against the "everything" total.
+
+## 3. Design choices that protect performance
+
+Found by reading the code. They are intentions that still need a measurement to confirm.
+
+**Landing page**
+
+- Sections below the first screens load as separate JavaScript chunks (`React.lazy` in `src/v2/App.tsx`), each with reserved height so nothing jumps.
+- The hero's LCP element is a 20 KB WebP poster loaded eagerly with high priority. The video starts on top of it.
+- The hero video is offered as **WebM first** (about 0.9 MB), with an MP4 only as a fallback for browsers that cannot play WebM. The MP4 was re-encoded on 2026-12-11 from 16 MB to about 2.4 MB with no visible loss in a side-by-side frame check ([MEDIA_CREDITS.md](MEDIA_CREDITS.md)). Before this change, browsers fetched the 16 MB MP4 first.
+- The video in the feature grid is not mounted until the grid scrolls into view.
+- Video is skipped entirely for people who ask for reduced motion or who have Data Saver on. They see the poster.
+- Fonts are self-hosted (`@fontsource`, woff2) with `font-display: swap`. No request goes to Google Fonts.
+- Built files are content-hashed and cached for a year as immutable (`vercel.json`). Pages are re-checked on each visit, which is the hosts' default, and the local control server does the same in `cache_policy`.
+- No third-party scripts. Optional cookieless analytics adds one script and needs a CSP change ([LAUNCH_CHECKLIST.md](LAUNCH_CHECKLIST.md)).
+
+**Docs pages**
+
+- Plain HTML, one small stylesheet (about 11 KB before compression) and one small deferred script (about 4 KB: copy buttons on code blocks, and the search). Readable with JavaScript off.
+- Fonts self-hosted and copied at build time. Images, if any, are local.
+- The site search is a static JSON index searched in the browser. There is no search service.
+
+**Dashboard**
+
+- Tabs load on demand, so the first screen does not include the Pipeline, History or Help code.
+- The server compresses text responses (JSON, HTML, JS, CSS) and skips things already compressed (images, video, fonts, zip files).
+
+## 4. Known risks to check first
+
+| Risk | Why it matters | What to look at |
+| ---- | -------------- | --------------- |
+| **Hero video weight** | Even at 0.9 MB it is the largest asset on the first screen. The MP4 fallback is 2.4 MB | Network panel on a throttled mobile profile: does the video delay anything the user sees? If so, start it after the `load` event |
+| **Film-grain overlay** | The hero draws a noise texture from an SVG filter. Filters can be costly to paint on low-end phones | Performance panel: paint time and long tasks while scrolling the hero. Replace the SVG filter with a pre-rendered tiny PNG if it shows up |
+| **Total weight** | The budget total is 2500 KB. Poster, fonts, scripts, feature images and a video together can pass it | Run Lighthouse with `--budget-path` and read the breakdown |
+| **Layout shift** from late-loading sections and fonts | CLS budget is 0.1 | The Lighthouse "layout shift culprits" list |
+| **Dashboard long polling** | A run streams updates. Too frequent updates can cost CPU on a laptop | Profile the Run tab during a run |
+| **Compression on the host** | Lighthouse CI against a local preview does not compress, which is why `uses-text-compression` is turned off in the config. Real hosts compress | Check the live URL once with PageSpeed Insights |
+| **Waitlist function cold start** | The first request after idle can be slow | Measure `POST /api/waitlist` timing on the live site. It only matters to a person waiting for the button to answer |
+
+## 5. How to measure
+
+### In CI (no setup)
+
+The **Lighthouse** workflow (`.github/workflows/lighthouse.yml`) runs on pull requests that touch the site, builds it, serves it with `vite preview`, and audits these pages three times each: the landing page, the docs home, Getting started, Pricing, Security, and the dashboard in its simulated mode (`app.html?demo=1`). Reports are uploaded as a build artifact. Read the median, not the best run.
+
+### On your computer
+
+```bash
+npm ci
+npm run build
+npx vite preview --port 4173 --strictPort
+```
+
+In a second terminal:
+
+```bash
+npx lighthouse http://localhost:4173/index.html --budget-path=budget.json --output=html --output-path=./lhci_reports/landing.html --chrome-flags="--headless=new"
+```
+
+Repeat for the other pages. Open the HTML reports. Run each three times and keep the median.
+
+### On the live site
+
+Paste the public address into PageSpeed Insights for lab data and, once the site has enough visitors, field data. Run WebPageTest from a slow mobile profile for a filmstrip and a waterfall.
+
+### What to write down
+
+Put the **median of three runs** in the table in section 7 with the date, the commit, the device profile and any throttling. If a number is a single run, say so.
+
+## 6. Agent and server performance
+
+Run speed is mostly the model's speed, but Hush decides how many steps and tokens a task needs.
+
+- **Insights** on the History tab shows, from the run's own audit logs and on your own computer: runs, success rate, average time of finished runs, tokens in and out, and how often Hush asked a human.
+- **Step limit** (5 to 200, default 80) bounds a run.
+- **Stuck detection and the usage-limit wait** stop it from burning time or tokens in a loop.
+- Watch for these patterns in the first real runs: many steps with little progress, a high number of tokens for a small project, and long waits on usage limits. They show where a better prompt, template or pipeline would help.
+- The control server compresses text responses and does not cache anything under `/api/`.
+
+Nothing here has been profiled yet. Do it during the first real runs ([LAUNCH_CHECKLIST.md](LAUNCH_CHECKLIST.md), section 2.2).
+
+## 7. Results log
+
+Empty until a run happens. Add a row per run. Keep old rows.
+
+| Date | Commit | Page | Device profile | Perf | A11y | Best practices | SEO | LCP | CLS | TBT | Weight | Notes |
+| ---- | ------ | ---- | -------------- | ---- | ---- | -------------- | --- | --- | --- | --- | ------ | ----- |
+| | | | | | | | | | | | | |
+
+## 8. When a number is bad
+
+| Problem | First thing to try |
+| ------- | ------------------ |
+| Slow LCP | Is the poster the LCP element? Is it preloaded and small? Is anything blocking render? |
+| High TBT | Look for long tasks in the profile. Split or defer the script. Check the grain effect |
+| Large total weight | Find the biggest files in the network panel. Video first, then images, then fonts |
+| CLS above 0.1 | Reserve space for the late element: image sizes, the lazy sections, font fallbacks |
+| Low accessibility score | Read the specific failing audits. Fix the cause, never the check |
+| Low SEO score | Titles, descriptions, canonical links and `robots.txt`. Remember the dashboard page is a tool, not content |
+| Fails only on CI | Compare the CI machine's reports to a local run. Shared runners are noisy. Raise the run count before loosening a threshold |
+
+Never loosen a budget to make a check pass without writing why in the commit message.

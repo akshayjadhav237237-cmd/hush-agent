@@ -54,4 +54,14 @@ Customers bring their own model key at first, so Hush has no model cost to resel
 - Weeks 9-12: talk to team buyers, test price points, decide whether to keep going.
 
 ## What is built today
-Open-source engine and dashboard; API and desktop engines; live view, pause, notes, stuck protection, run reports, audit log, templates, project download; first-run setup checks. The desktop engine has not yet been run end to end against the real sites, and nothing has been tested with outside users.
+**Product:** open-source engine and dashboard; API and desktop engines; live view, pause, notes, stuck protection, run reports, a hash-chained audit log, templates, run queue, History insights, project download; first-run setup checks; a control server with an optional access token (required off your own computer), rate limits, update check and a redacted diagnostics bundle.
+
+**Packaging:** Docker image and compose file for the API engine, a portable Windows bundle script and an installer script (neither code-signed).
+
+**Website and trust:** landing page with an early-access form, documentation and tutorials, security, privacy and terms pages (the last two are drafts), pricing and roadmap pages, a press kit, and a security policy.
+
+**Engineering:** CI for tests, lint, types, static analysis, dependency and secret scanning, CodeQL, Lighthouse and a release workflow that produces an SBOM and a build provenance record.
+
+**Business documents:** this brief and [GO_TO_MARKET.md](GO_TO_MARKET.md), [METRICS.md](METRICS.md), [ROADMAP.md](ROADMAP.md), [PITCH_DECK.md](PITCH_DECK.md), [LAUNCH_CHECKLIST.md](LAUNCH_CHECKLIST.md), [LAUNCH_COPY.md](LAUNCH_COPY.md), [DEMO_SCRIPT.md](DEMO_SCRIPT.md), [HOSTED_ARCHITECTURE.md](HOSTED_ARCHITECTURE.md), [PERFORMANCE.md](PERFORMANCE.md), [THREAT_MODEL.md](THREAT_MODEL.md) and [SECURITY_QUESTIONNAIRE.md](SECURITY_QUESTIONNAIRE.md).
+
+**Not yet true:** the desktop engine has not been run end to end against the real sites; the newest code has not had its verification pass ([LAUNCH_CHECKLIST.md](LAUNCH_CHECKLIST.md)); nothing has been tested with outside users; there are no customers, no revenue and no prices; there is no legal entity; and no outside security review has been done.

@@ -5,21 +5,33 @@ on:
     branches: [main]
     paths:
       - 'src/**'
+      - 'site/**'
+      - 'tools/**'
+      - 'api/**'
+      - 'public/**'
+      - 'CHANGELOG.md'
       - 'app.html'
       - 'index.html'
       - 'package.json'
       - 'package-lock.json'
       - 'vite.config.ts'
+      - 'vercel.json'
       - '.github/workflows/web-checks.yml'
   pull_request:
     branches: [main]
     paths:
       - 'src/**'
+      - 'site/**'
+      - 'tools/**'
+      - 'api/**'
+      - 'public/**'
+      - 'CHANGELOG.md'
       - 'app.html'
       - 'index.html'
       - 'package.json'
       - 'package-lock.json'
       - 'vite.config.ts'
+      - 'vercel.json'
       - '.github/workflows/web-checks.yml'
 
 permissions:
@@ -38,7 +50,11 @@ jobs:
       - run: npm ci
       - name: Type check
         run: npx tsc --noEmit
-      - name: Build
+      - name: Site generator tests
+        run: npm run test:site
+      - name: Build (a broken internal link in the docs fails the build)
         run: npm run build
+        env:
+          SITE_STRICT: '1'
       - name: Dependency audit (production)
         run: npm audit --omit=dev

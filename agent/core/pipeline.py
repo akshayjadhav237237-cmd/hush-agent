@@ -14,9 +14,9 @@ import os
 import re
 from typing import Any
 
-from core.constants import AGENT_DIR
+from core.constants import AGENT_DIR, DATA_DIR
 
-PIPELINE_PATH: str = os.path.join(AGENT_DIR, "config", "pipeline.json")
+PIPELINE_PATH: str = os.path.join(DATA_DIR, "config", "pipeline.json")
 PIPELINE_DEFAULT_PATH: str = os.path.join(AGENT_DIR, "config", "pipeline.default.json")
 
 MAX_STAGES: int = 20

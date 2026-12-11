@@ -1,0 +1,8 @@
+# What the control server and the API engine need (no browser, no desktop automation).
+# Used by the Docker image and the dev container. Keep these pins in step with requirements.txt.
+google-genai==2.33.0
+requests==2.34.2
+pillow==13.0.0
+fastapi==0.165.2
+starlette==1.10.0
+uvicorn==0.55.0

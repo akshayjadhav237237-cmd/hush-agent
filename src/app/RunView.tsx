@@ -1,12 +1,15 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { api, type Settings, type Status } from './api';
 import { Button, Card, Notice, inputCls } from './ui';
 import { useEvents } from './hooks';
 import { EventFeed } from './EventFeed';
 import { LiveView } from './LiveView';
 import { ReportCard } from './ReportCard';
-import { TEMPLATES } from './templates';
+import { deleteMyTemplate, loadMyTemplates, saveMyTemplate } from './myTemplates';
+import { TEMPLATES, type Template } from './templates';
 import { ArtifactsCard, ProjectCard } from './ResultsCards';
+import { QueueCard } from './QueueCard';
+import { enqueue, loadQueue, saveQueue } from './queue';
 
 const STATE_TEXT: Record<Status['state'], string> = {
   idle: 'Idle',
@@ -36,11 +39,62 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
   const [idea, setIdea] = useState('');
   const [reply, setReply] = useState('');
   const [note, setNote] = useState('');
+  const [brief, setBrief] = useState<string | null>(null);
+  const [mine, setMine] = useState<Template[]>(() => loadMyTemplates());
+  const [saving, setSaving] = useState(false);
+  const [tplName, setTplName] = useState('');
+  const [refining, setRefining] = useState(false);
   const [noteMsg, setNoteMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
+  const [queue, setQueue] = useState<string[]>(() => loadQueue());
+  const [queueOn, setQueueOn] = useState(false);
+  const [queueMsg, setQueueMsg] = useState<string | null>(null);
+  const starting = useRef<{ before: string | null } | null>(null);
+  const lastState = useRef<Status['state'] | null>(null);
   const running = status?.state === 'running';
   const events = useEvents(status?.run_id ?? null, running);
+
+  useEffect(() => {
+    saveQueue(queue);
+  }, [queue]);
+
+  // The queue: when a run ends well, start the next idea. Anything else pauses it so you can look first.
+  useEffect(() => {
+    const state = status?.state ?? null;
+    const prev = lastState.current;
+    lastState.current = state;
+    if (starting.current) {
+      // Wait until the run we just asked for shows up, so the same idea is never started twice.
+      if (state === 'running' || (status?.run_id ?? null) !== starting.current.before) starting.current = null;
+      return;
+    }
+    if (!queueOn || !state || state === 'running') return;
+    if (prev === 'running' && state !== 'finished') {
+      setQueueOn(false);
+      setQueueMsg(`Queue paused: the last run ended with "${STATE_TEXT[state]}". Look at its report, then press Run queue.`);
+      return;
+    }
+    if (queue.length === 0) {
+      setQueueOn(false);
+      setQueueMsg('Queue finished.');
+      return;
+    }
+    const [next, ...rest] = queue;
+    starting.current = { before: status?.run_id ?? null };
+    setQueueMsg(null);
+    api
+      .start(next)
+      .then(() => {
+        setQueue(rest);
+        refresh();
+      })
+      .catch((e: Error) => {
+        starting.current = null;
+        setQueueOn(false);
+        setQueueMsg(`Queue paused: ${e.message}`);
+      });
+  }, [status, queueOn, queue, refresh]);
 
   const act = async (fn: () => Promise<unknown>) => {
     setErr(null);
@@ -81,13 +135,87 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
             placeholder="What should Hush build? e.g. An offline kanban board with SQLite"
             value={idea}
             onChange={(e) => setIdea(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !running && !needsIdea) {
+                e.preventDefault();
+                void act(() => api.start(idea));
+              }
+            }}
             disabled={running}
             aria-label="Project idea"
           />
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            <Button
+              disabled={running || refining || idea.trim() === ''}
+              onClick={async () => {
+                setRefining(true);
+                setErr(null);
+                try {
+                  setBrief((await api.refineIdea(idea)).brief);
+                } catch (e) {
+                  setErr((e as Error).message);
+                }
+                setRefining(false);
+              }}
+            >
+              {refining ? 'Thinking…' : 'Improve my idea'}
+            </Button>
+            <span className="text-xs text-text-muted">Turns a rough idea into a clear brief you can edit.</span>
+          </div>
+          {brief && (
+            <div className="mt-3 rounded-2xl border border-accent/40 p-4">
+              <p className="whitespace-pre-wrap text-sm">{brief}</p>
+              <div className="mt-3 flex gap-2">
+                <Button
+                  onClick={() => {
+                    setIdea(brief);
+                    setBrief(null);
+                  }}
+                >
+                  Use this
+                </Button>
+                <Button onClick={() => setBrief(null)}>Dismiss</Button>
+              </div>
+            </div>
+          )}
           <div className="mt-4">
-            <div className="section-label mb-2">[ Start from a template ]</div>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="section-label">[ Start from a template ]</div>
+              {!saving ? (
+                <button
+                  type="button"
+                  disabled={running || idea.trim() === ''}
+                  onClick={() => setSaving(true)}
+                  className="text-xs text-text-muted underline underline-offset-2 hover:text-accent disabled:opacity-40"
+                >
+                  Save my idea as a template
+                </button>
+              ) : (
+                <form
+                  className="flex items-center gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    setMine(saveMyTemplate(tplName, idea));
+                    setTplName('');
+                    setSaving(false);
+                  }}
+                >
+                  <input
+                    className={`${inputCls} !w-48 !py-1 text-xs`}
+                    value={tplName}
+                    onChange={(e) => setTplName(e.target.value)}
+                    placeholder="Template name"
+                    aria-label="Template name"
+                    maxLength={60}
+                    autoFocus
+                  />
+                  <Button type="submit" disabled={tplName.trim() === ''}>Save</Button>
+                  <Button type="button" onClick={() => setSaving(false)}>Cancel</Button>
+                </form>
+              )}
+            </div>
             <div className="grid gap-2 sm:grid-cols-2" aria-label="Templates">
-              {TEMPLATES.map((t) => (
+              {[...mine, ...TEMPLATES].map((t) => (
                 <button
                   key={t.id}
                   type="button"
@@ -99,6 +227,26 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
                 >
                   <span className="block text-sm font-medium">{t.title}</span>
                   <span className="block text-xs text-text-muted">{t.blurb}</span>
+                  {t.id.startsWith('mine-') && (
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Delete template ${t.title}`}
+                      className="mt-1 inline-block text-[11px] text-text-muted underline underline-offset-2 hover:text-danger"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setMine(deleteMyTemplate(t.id));
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.stopPropagation();
+                          setMine(deleteMyTemplate(t.id));
+                        }
+                      }}
+                    >
+                      Delete
+                    </span>
+                  )}
                 </button>
               ))}
             </div>
@@ -135,6 +283,16 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
               Start run
             </Button>
             <Button
+              disabled={idea.trim() === ''}
+              onClick={() => {
+                setQueue(enqueue(queue, idea));
+                setIdea('');
+              }}
+              title="Keep this idea for later and start another"
+            >
+              Add to queue
+            </Button>
+            <Button
               disabled={running || !status?.run_id}
               onClick={() => act(() => api.start('', status!.run_id!))}
               title="Continue the last run from its checkpoint"
@@ -153,6 +311,19 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
           </p>
           {err && <div className="mt-3"><Notice tone="error">{err}</Notice></div>}
         </Card>
+
+        <QueueCard
+          queue={queue}
+          on={queueOn}
+          running={running}
+          message={queueMsg}
+          onToggle={() => {
+            setQueueMsg(null);
+            setQueueOn(!queueOn);
+          }}
+          onRemove={(i) => setQueue(queue.filter((_, j) => j !== i))}
+          onClear={() => setQueue([])}
+        />
 
         {status?.question && (
           <section className="rounded-[28px] border border-warning/60 bg-surface p-5 sm:p-6" role="alertdialog" aria-label="Hush needs you">

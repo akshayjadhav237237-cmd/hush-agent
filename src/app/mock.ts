@@ -115,6 +115,22 @@ export function installMock(): void {
     await new Promise((r) => setTimeout(r, 60));
 
     if (path === '/status') return json(status());
+    if (path === '/auth/status') return json({ required: false, authenticated: true });
+    if (path === '/auth/login' || path === '/auth/logout') return json({ required: false, authenticated: true });
+    if (path === '/version') return json({ version: '0.9.0', python: 'demo', repo: 'https://github.com/akshayjadhav237237-cmd/hush-agent', releases: 'https://github.com/akshayjadhav237237-cmd/hush-agent/releases' });
+    if (path === '/version/check') return json({ ok: true, current: '0.9.0', latest: null, update_available: false, url: 'https://github.com/akshayjadhav237237-cmd/hush-agent/releases', detail: 'Demo: no real check was made.' });
+    if (path === '/insights') {
+      const day = (back: number) => { const d = new Date(Date.now() - back * 86_400_000); return d.toISOString().slice(0, 10); };
+      const runs = [0, 0, 1, 0, 2, 0, 0, 1, 3, 0, 1, 0, 2, 1];
+      return json({
+        runs: 11 + past.length, demo_runs: 11 + past.length, finished_runs: 0, succeeded_runs: 0, success_rate: null,
+        total_seconds: 1840, avg_seconds_succeeded: null, tokens_in: 182340, tokens_out: 41020, human_asks: 6,
+        by_outcome: { finished: 8, max_steps: 1, incomplete: 2 }, by_mode: { demo: 11 + past.length },
+        activity: runs.map((n, i) => ({ day: day(runs.length - 1 - i), runs: n, succeeded: Math.max(0, n - (i % 4 === 0 ? 1 : 0)) })),
+        truncated: false,
+      });
+    }
+    if (path === '/diagnostics') return json({ generated_at: new Date().toISOString(), hush_version: '0.9.0', python: 'demo', platform: 'browser demo', settings, keys_present: secrets, note: 'Demo bundle. The real one lists your setup checks and last events. It never contains API keys.' });
     if (path === '/settings' && method === 'GET') return json({ settings, secrets, max_steps_limit: 200 });
     if (path === '/settings') {
       const next = { ...settings, ...body };
@@ -215,6 +231,7 @@ export function installMock(): void {
     m = path.match(/^\/runs\/([\w-]+)\/project$/);
     if (m) return json({ path: 'C:\\Users\\you\\hush\\workspace\\project', exists: true, total_files: 2, has_index: true, files: [{ path: 'index.html', size: 1480 }, { path: 'app.js', size: 920 }] });
     if (/^\/runs\/[\w-]+\/download$/.test(path)) return new Response('demo zip', { status: 200, headers: { 'Content-Type': 'application/zip' } });
+    if (path === '/ideas/refine') return json({ brief: 'A simple, clean app that does what you described: a main screen, the 4 to 6 core features, and a calm modern look. Works by opening index.html. (Demo text.)' });
     if (path === '/actions/open-project') return json({ detail: 'Demo: pretending to open it.' });
     if (path === '/doctor') return json({ exit_code: 0, output: 'PREVIEW ONLY: the real check inspects your Windows setup.\n\n[PASS] Python 3.12\n[PASS] Required packages\n[WARN] GEMINI_API_KEY not set\n[WARN] Display scaling is 125% (calibrate coordinates)\n[PASS] Kill hotkey hook\n' });
     return err('not found', 404);

@@ -130,6 +130,56 @@ def _count_files(root: str) -> int:
     return sum(len(files) for _, _, files in os.walk(root))
 
 
+_LOCAL_REF = __import__("re").compile(r"""(?:src|href)\s*=\s*["']([^"'#?]+)["']""", __import__("re").I)
+
+
+def missing_local_references(project_dir: str, max_files: int = 60) -> list[str]:
+    """Local files that HTML pages point to (scripts, styles, images, pages) but that do not exist."""
+    missing: list[str] = []
+    seen = 0
+    for current, dirs, names in os.walk(project_dir):
+        dirs[:] = [d for d in dirs if d not in {"node_modules", ".git"}]
+        for name in names:
+            if not name.lower().endswith((".html", ".htm")):
+                continue
+            seen += 1
+            if seen > max_files:
+                return missing
+            page = os.path.join(current, name)
+            try:
+                with open(page, encoding="utf-8", errors="replace") as f:
+                    html = f.read(MAX_READ_CHARS * 4)
+            except OSError:
+                continue
+            for ref in _LOCAL_REF.findall(html):
+                ref = ref.strip()
+                if ref.startswith(("http:", "https:", "//", "data:", "mailto:", "tel:", "javascript:")) or not ref:
+                    continue
+                base = project_dir if ref.startswith("/") else current
+                if not os.path.exists(os.path.normpath(os.path.join(base, ref.lstrip("/")))):
+                    rel_page = os.path.relpath(page, project_dir).replace("\\", "/")
+                    missing.append(f"{rel_page} refers to {ref}")
+    return missing
+
+
+def make_finish_validator(project_dir: str, max_rejections: int = 2) -> Callable[..., tuple[bool, str]]:
+    """Refuse ``finish`` for an empty project or broken file links, but only a couple of times (never a loop)."""
+    rejections = {"n": 0}
+
+    def validator(_ctx: Any, _args: dict[str, Any]) -> tuple[bool, str]:
+        problems: list[str] = []
+        if _count_files(project_dir) == 0:
+            problems.append("the project folder is empty; write the files first")
+        else:
+            problems += [f"{m} but that file does not exist" for m in missing_local_references(project_dir)[:8]]
+        if not problems or rejections["n"] >= max_rejections:
+            return True, ""
+        rejections["n"] += 1
+        return False, "; ".join(problems) + ". Fix this, then call finish again."
+
+    return validator
+
+
 def build_api_registry(ctx: RunContext) -> dict[str, Callable[..., str]]:
     """Tool functions for the API engine, all confined to ``ctx.project_dir``."""
     project = ctx.project_dir
@@ -270,6 +320,7 @@ def run_api_engine(args: Any, provider: str, model_name: str, model_factory: Any
             max_steps=args.max_steps,
             log_text=args.log_text,
         )
+        ctx.finish_validator = make_finish_validator(project_dir)  # type: ignore[attr-defined]
         exit_code = int(
             run_loop(ctx, NullDesktop(), build_api_registry(ctx), model, first_message, start_step=state.step)
         )

@@ -1,0 +1,96 @@
+name: Release
+
+# Push a tag such as v0.9.0 to build the release files, scan them and publish a GitHub release.
+# The tag must match __version__ in agent/core/version.py.
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build release files
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a # v4.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@42375524e23c412d93fb67b49958b491fce71c38 # v5.4.0
+        with:
+          python-version: "3.12"
+
+      - name: Read the version
+        id: version
+        run: |
+          v=$(grep -oP '__version__ = "\K[^"]+' agent/core/version.py)
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "v$v" != "${GITHUB_REF_NAME}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match version v$v in agent/core/version.py" >&2
+            exit 1
+          fi
+
+      - name: Build the dashboard and website
+        run: |
+          npm ci
+          npm run build
+
+      - name: Package the website and the Windows bundle
+        run: |
+          mkdir -p release
+          (cd dist && zip -qr "../release/hush-site-${{ steps.version.outputs.version }}.zip" .)
+          python tools/make_portable.py --out "release/hush-${{ steps.version.outputs.version }}-windows-portable.zip"
+
+      - name: Software bill of materials
+        uses: anchore/sbom-action@v0
+        with:
+          path: .
+          format: cyclonedx-json
+          output-file: release/hush-${{ steps.version.outputs.version }}.sbom.cdx.json
+          upload-artifact: false
+
+      - name: Checksums
+        working-directory: release
+        run: sha256sum * > SHA256SUMS.txt
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: release/*
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-files
+          path: release/*
+          if-no-files-found: error
+
+  publish:
+    name: publish GitHub release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-files
+          path: release
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          flags=""
+          case "$TAG" in *-*) flags="--prerelease" ;; esac
+          gh release create "$TAG" release/* --repo "$GITHUB_REPOSITORY" --title "Hush $TAG" --generate-notes $flags
