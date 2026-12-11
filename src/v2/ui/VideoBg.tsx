@@ -145,9 +145,12 @@ export const VideoBg: React.FC<VideoBgProps> = ({
           className="absolute inset-0 w-full h-full object-cover object-center"
           aria-hidden="true"
         >
-          {/* MP4 first for universal compatibility, WebM second */}
-          <source src={mp4Src} type='video/mp4; codecs="avc1.42E01E"' />
+          {/*
+            WebM first. The browser takes the first source it can play, and for the hero the WebM is about 17 times smaller than
+            the MP4 (under 1 MB against 16 MB). Browsers that cannot play WebM skip it and use the MP4.
+          */}
           {webmSrc && <source src={webmSrc} type="video/webm" />}
+          <source src={mp4Src} type="video/mp4" />
         </video>
       )}
 
