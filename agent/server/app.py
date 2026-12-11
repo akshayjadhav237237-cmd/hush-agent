@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from core import control_files, project_view
+from core import control_files, idea_refiner, project_view
 from core import readiness as readiness_mod
 from core.constants import AGENT_DIR
 from core.frames import latest_frame
@@ -313,6 +313,28 @@ def delete_run(run_id: str) -> dict[str, str]:
     shutil.rmtree(folder, ignore_errors=True)
     runner_mod._OFFSETS.pop(run_id, None)
     return {"detail": "Deleted."}
+
+
+class RefineBody(BaseModel):
+    idea: str = Field(min_length=1, max_length=MAX_IDEA)
+
+
+@app.post("/api/ideas/refine")
+def refine(body: RefineBody) -> dict[str, str]:
+    """Rewrite a rough idea as a clear build brief (one model call with your key)."""
+    key = manager.secrets.get("GEMINI_API_KEY") or os.getenv("GEMINI_API_KEY") or ""
+    if not key:
+        raise HTTPException(409, "Add your Gemini API key in Settings first.")
+    try:
+        from core.constants import get_configured_model
+
+        model = get_configured_model("gemma", load_settings().get("model") or None)
+        brief = idea_refiner.refine_idea(body.idea, key, model)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(502, manager.redact_text(f"The model could not help right now: {exc}")[:300]) from exc
+    return {"brief": manager.redact_text(brief)}
 
 
 @app.get("/api/runs/{run_id}/artifacts")

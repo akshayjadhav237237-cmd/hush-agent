@@ -104,6 +104,7 @@ export const api = {
   status: () => call<Status>('GET', '/api/status'),
   start: (idea: string, resume?: string) => call<Status>('POST', '/api/runs', { idea, resume }),
   pause: (paused: boolean) => call<Status>('POST', '/api/runs/pause', { paused }),
+  refineIdea: (idea: string) => call<{ brief: string }>('POST', '/api/ideas/refine', { idea }),
   note: (text: string) => call<{ detail: string }>('POST', '/api/runs/note', { text }),
   stop: () => call<Status>('POST', '/api/runs/stop'),
   answer: (text: string) => call<Status>('POST', '/api/runs/answer', { text }),
