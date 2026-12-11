@@ -6,6 +6,7 @@ Run:  python -m server.app   (from the agent/ directory)
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 from contextlib import asynccontextmanager
@@ -297,6 +298,19 @@ def note_run(body: NoteBody) -> dict[str, str]:
     if not control_files.push_note(_active_run_dir(), manager.redact_text(body.text)):
         raise HTTPException(409, "Too many unread notes. Wait for the agent to read them.")
     return {"detail": "Sent. Hush will read it before its next step."}
+
+
+@app.delete("/api/runs/{run_id}")
+def delete_run(run_id: str) -> dict[str, str]:
+    """Remove a finished run's folder (log, artifacts, frames). The active run cannot be deleted."""
+    folder = _run_dir(run_id)
+    if manager.status().get("run_id") == run_id and manager.running():
+        raise HTTPException(409, "That run is still going. Stop it first.")
+    if not os.path.isdir(folder):
+        raise HTTPException(404, "no such run")
+    shutil.rmtree(folder, ignore_errors=True)
+    runner_mod._OFFSETS.pop(run_id, None)
+    return {"detail": "Deleted."}
 
 
 @app.get("/api/runs/{run_id}/artifacts")

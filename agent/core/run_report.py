@@ -66,6 +66,7 @@ def build_report(run_dir: str, exit_code: int, idea: str = "") -> str:
     stages: list[str] = []
     problems: list[str] = []
     gates = 0
+    tokens_in = tokens_out = 0
     summary = ""
     for e in events:
         fields = e.get("fields", {}) if isinstance(e.get("fields"), dict) else {}
@@ -80,6 +81,14 @@ def build_report(run_dir: str, exit_code: int, idea: str = "") -> str:
             result = str(fields.get("result", ""))
             if is_failure(result):
                 problems.append(f"`{fields.get('tool', '?')}`: {result[:200]}")
+        elif name == "model_text":
+            for key in ("prompt_tokens", "completion_tokens"):
+                value = fields.get(key)
+                if isinstance(value, int) and not isinstance(value, bool):
+                    if key == "prompt_tokens":
+                        tokens_in += value
+                    else:
+                        tokens_out += value
         elif name == "gate":
             gates += 1
         elif name == "finish":
@@ -103,6 +112,9 @@ def build_report(run_dir: str, exit_code: int, idea: str = "") -> str:
         f"- Idea: {idea or '(not recorded)'}",
         f"- Duration: {seconds or 'unknown'}; steps logged: {len(events)}; tool calls: {sum(tools_used.values())}",
         f"- Times Hush asked a human: {gates}",
+        f"- Model tokens used: {tokens_in:,} in, {tokens_out:,} out"
+        if (tokens_in or tokens_out)
+        else "- Model tokens used: not recorded",
         f"- Workflow stages reached: {', '.join(stages) if stages else 'none yet'}",
         f"- Artifacts saved: {', '.join(artifacts) if artifacts else 'none'}",
     ]

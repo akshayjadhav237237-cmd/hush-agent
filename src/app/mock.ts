@@ -168,6 +168,12 @@ export function installMock(): void {
       sim.events.push(ev(sim.events.length + 1, Math.round((Date.now() - sim.startedAt) / 100) / 10, 'tool_result', { tool: 'notify_human', result: 'Human replied: ' + String(body.text) }));
       return json(status());
     }
+    const del = path.match(/^\/runs\/([\w-]+)$/);
+    if (del && method === 'DELETE') {
+      const i = past.findIndex((p) => p[0].run_id === del[1]);
+      if (i >= 0) past.splice(i, 1);
+      return json({ detail: 'Deleted.' });
+    }
     if (path === '/runs') return json([...(sim ? [{ run_id: sim.id, idea: sim.idea, step: sim.events.length, phase: sim.phase, mode: 'demo', events: sim.events.length, last_event: sim.events.at(-1)?.event ?? null, outcome: sim.done ? 'finished' : sim.stopped ? 'stopped' : 'running' } as RunSummary] : []), ...past.map((p) => p[0])]);
     let m = path.match(/^\/runs\/([\w-]+)\/events$/);
     if (m) {
