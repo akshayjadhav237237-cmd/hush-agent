@@ -44,9 +44,18 @@ If you [self-host](/docs/self-hosting/) Hush, **you** are responsible for that s
 
 ### Early-access requests
 
-If you ask for early access, we use what you give us only to answer you and to understand what people want. **An early-access note
-opened as a GitHub issue is public**, so do not put private details in it. If we add a form on this site, this page will say where
-it stores the address and how to have it removed.
+The landing page has an early-access form. It asks for **an email address and nothing else**. Here is what happens to it:
+
+- The address goes to a small function on the site (`/api/waitlist`), which passes it on to **a webhook the site owner sets up**.
+  The function does not keep a copy and does not write the address to its own logs.
+- If no webhook is set up (for example on a copy of the site hosted somewhere else), the form says it cannot take requests and
+  points you to the GitHub option below. Nothing is stored.
+- **Where the addresses end up** depends on that webhook, such as a chat channel, a spreadsheet or a mailing tool. Before the form
+  is switched on for real, this page will name the service. *Placeholder: to be filled in at launch.*
+- We use the address only to reply to you about early access and to understand what people want.
+- To have your address removed, ask through the [Support page](/support/). A dedicated privacy address will be added before launch.
+
+**An early-access note opened as a GitHub issue is public**, so do not put private details in it.
 
 ## Your choices
 
