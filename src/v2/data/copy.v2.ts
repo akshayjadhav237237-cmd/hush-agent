@@ -11,6 +11,7 @@ export const COPY_V2 = {
     { label: 'How it works', href: '#how' },
     { label: 'Gates', href: '#gates' },
     { label: 'FAQ', href: '#faq' },
+    { label: 'Docs', href: './docs/' },
     { label: 'Control panel', href: './app.html' },
     { label: 'GitHub', href: GITHUB_URL, external: true },
   ] as NavItem[],
@@ -18,7 +19,7 @@ export const COPY_V2 = {
     wordmark: 'HUSH',
     tagline: 'Builds quietly. Speaks only when it must.',
     paragraph:
-      'Describe what you want made. Hush runs the hand-offs between Claude, Gemini and Antigravity, orchestrated by Gemma 4.',
+      'Describe what you want made. Hush builds it with the Gemini API on any computer, or hands the work between Claude, Gemini and Antigravity on your Windows desktop. It speaks up only when it needs you.',
     ctaPill: 'See how it works',
     ctaPillHref: '#how',
     textLink: 'View on GitHub',
@@ -147,13 +148,23 @@ export const COPY_V2 = {
       { label: 'FAQ', href: '#faq' },
       { label: 'Control panel', href: './app.html' },
     ],
+    resourceLinks: [
+      { label: 'Documentation', href: './docs/' },
+      { label: 'Pricing', href: './pricing/' },
+      { label: 'Security', href: './security/' },
+      { label: 'Privacy', href: './privacy/' },
+      { label: 'Terms', href: './terms/' },
+      { label: 'Changelog', href: './changelog/' },
+      { label: 'Roadmap', href: './roadmap/' },
+      { label: 'Support', href: './support/' },
+    ],
     projectLinks: [
       { label: 'GitHub repository', href: GITHUB_URL, external: true },
       { label: 'Graphify', href: 'https://graphify.com', external: true },
       { label: 'Gemma 4 documentation', href: 'https://ai.google.dev', external: true },
     ],
     attribution:
-      'Graphify is a separate open-source project by Graphify Labs, used under its Apache 2.0 license.',
+      'Graphify is a separate open-source project by Graphify Labs, used under its Apache 2.0 license. Claude, Gemini, Antigravity and other names belong to their owners; Hush is not affiliated with or endorsed by them.',
     license: 'Hush is Apache 2.0 licensed. Gemma 4 is released by Google under the Apache 2.0 license.',
   },
 } as const;

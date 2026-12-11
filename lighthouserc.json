@@ -1,0 +1,39 @@
+{
+  "ci": {
+    "collect": {
+      "startServerCommand": "npx vite preview --port 4173 --strictPort",
+      "startServerReadyPattern": "Local",
+      "url": [
+        "http://localhost:4173/index.html",
+        "http://localhost:4173/docs/index.html",
+        "http://localhost:4173/docs/getting-started/index.html",
+        "http://localhost:4173/pricing/index.html",
+        "http://localhost:4173/security/index.html",
+        "http://localhost:4173/app.html?demo=1"
+      ],
+      "numberOfRuns": 3,
+      "settings": {
+        "chromeFlags": "--no-sandbox --headless=new"
+      }
+    },
+    "assert": {
+      "assertions": {
+        "categories:performance": ["warn", { "minScore": 0.9 }],
+        "categories:accessibility": ["warn", { "minScore": 0.95 }],
+        "categories:best-practices": ["warn", { "minScore": 0.9 }],
+        "categories:seo": ["warn", { "minScore": 0.95 }],
+        "largest-contentful-paint": ["warn", { "maxNumericValue": 2500 }],
+        "cumulative-layout-shift": ["warn", { "maxNumericValue": 0.1 }],
+        "total-blocking-time": ["warn", { "maxNumericValue": 300 }],
+        "resource-summary:script:size": ["warn", { "maxNumericValue": 400000 }],
+        "resource-summary:stylesheet:size": ["warn", { "maxNumericValue": 100000 }],
+        "uses-text-compression": "off",
+        "unused-javascript": "off"
+      }
+    },
+    "upload": {
+      "target": "filesystem",
+      "outputDir": "./lhci_reports"
+    }
+  }
+}

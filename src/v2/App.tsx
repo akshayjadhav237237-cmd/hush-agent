@@ -1,16 +1,25 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { Hero } from '@/v2/features/hero/Hero';
 import { Manifesto } from '@/v2/features/manifesto/Manifesto';
-import { Bento } from '@/v2/features/bento/Bento';
-import { How } from '@/v2/features/how/How';
-import { Gates } from '@/v2/features/gates/Gates';
-import { Compare } from '@/v2/features/compare/Compare';
-import { Stats } from '@/v2/features/stats/Stats';
-import { Faq } from '@/v2/features/faq/Faq';
-import { Pricing } from '@/v2/features/pricing/Pricing';
-import { ControlPanelCta } from '@/v2/features/controlpanel/ControlPanelCta';
-import { Footer } from '@/v2/features/footer/Footer';
 import { Section } from '@/v2/ui/Section';
+
+// Everything below the first screens loads as separate chunks, so the first paint does not wait for it.
+const Bento = lazy(() => import('@/v2/features/bento/Bento').then((m) => ({ default: m.Bento })));
+const How = lazy(() => import('@/v2/features/how/How').then((m) => ({ default: m.How })));
+const Gates = lazy(() => import('@/v2/features/gates/Gates').then((m) => ({ default: m.Gates })));
+const Compare = lazy(() => import('@/v2/features/compare/Compare').then((m) => ({ default: m.Compare })));
+const Stats = lazy(() => import('@/v2/features/stats/Stats').then((m) => ({ default: m.Stats })));
+const Faq = lazy(() => import('@/v2/features/faq/Faq').then((m) => ({ default: m.Faq })));
+const Pricing = lazy(() => import('@/v2/features/pricing/Pricing').then((m) => ({ default: m.Pricing })));
+const ControlPanelCta = lazy(() =>
+  import('@/v2/features/controlpanel/ControlPanelCta').then((m) => ({ default: m.ControlPanelCta })),
+);
+const Footer = lazy(() => import('@/v2/features/footer/Footer').then((m) => ({ default: m.Footer })));
+
+/** Reserves some height while a chunk loads, so the page does not jump around. */
+const Reserve: React.FC<{ children: React.ReactNode; min?: string }> = ({ children, min = 'min-h-[40vh]' }) => (
+  <Suspense fallback={<div aria-hidden="true" className={min} />}>{children}</Suspense>
+);
 
 export const App: React.FC = () => {
   return (
@@ -21,7 +30,7 @@ export const App: React.FC = () => {
       >
         Skip to content
       </a>
-      
+
       <main id="main-content" tabIndex={-1} className="outline-none">
         {/* 1. Hero */}
         <Hero />
@@ -33,46 +42,65 @@ export const App: React.FC = () => {
 
         {/* 3. Bento */}
         <Section id="bento">
-          <Bento />
+          <Reserve>
+            <Bento />
+          </Reserve>
         </Section>
 
         {/* 4. How */}
         <Section id="how">
-          <How />
+          <Reserve>
+            <How />
+          </Reserve>
         </Section>
 
         {/* 5. Gates */}
         <Section id="gates">
-          <Gates />
+          <Reserve>
+            <Gates />
+          </Reserve>
         </Section>
 
         {/* 6. Compare */}
         <Section id="compare">
-          <Compare />
+          <Reserve>
+            <Compare />
+          </Reserve>
         </Section>
 
-        {/* 8. Stats */}
+        {/* 7. Stats */}
         <Section id="stats">
-          <Stats />
+          <Reserve>
+            <Stats />
+          </Reserve>
         </Section>
 
-        {/* 9. FAQ */}
+        {/* 8. FAQ */}
         <Section id="faq">
-          <Faq />
+          <Reserve>
+            <Faq />
+          </Reserve>
         </Section>
 
+        {/* 9. Plans and early access */}
         <Section id="plans">
-          <Pricing />
+          <Reserve>
+            <Pricing />
+          </Reserve>
         </Section>
 
         {/* 10. Control panel */}
         <Section id="control-panel">
-          <ControlPanelCta />
+          <Reserve min="min-h-[20vh]">
+            <ControlPanelCta />
+          </Reserve>
         </Section>
       </main>
 
-      {/* 10. Footer */}
-      <Footer />
+      {/* 11. Footer */}
+      <Reserve min="min-h-[30vh]">
+        <Footer />
+      </Reserve>
     </div>
   );
 };

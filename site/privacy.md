@@ -1,0 +1,66 @@
+---
+title: Privacy
+description: What data Hush and this website handle, where it goes, and what you control. A draft in plain language.
+eyebrow: Privacy
+draft: true
+---
+
+This is a plain-language description of how Hush handles data. It is a draft: no lawyer has reviewed it, and it will be replaced
+by a formal policy before any paid service launches. **Last reviewed:** December 2026.
+
+## The short version
+
+- **Hush runs on your computer.** The people who make it do not receive your ideas, files, keys or runs.
+- Hush has **no accounts, no telemetry and no analytics** inside the app.
+- Your ideas and the files the model needs **are sent to the model provider you choose**, because that is how a model works.
+- Your **API keys are kept in memory**, not written to disk by Hush.
+
+## What the software handles
+
+| Data | Where it goes | How long it stays |
+| ---- | ------------- | ----------------- |
+| Your idea, plan, prompts and the files a run reads or writes | To the model provider you configured: Google (Gemini or Gemma) by default, OpenAI if you pick it. They process it under their own terms and privacy policy | Whatever the provider keeps. Check their policy |
+| Screenshots and page text (desktop engine) | To the model provider so it can see the screen. In Real mode the websites you drive (Claude, Gemini) also receive what Hush types | Under those services' terms |
+| API keys | Held in the memory of the running server, or in your environment. Sent only to the provider they belong to | Until you stop the server |
+| Run history: audit log, reports, built project, a few recent screenshots | **Stored on your computer** in the Hush data folder | Until you delete the run (History → Delete) or the folder |
+| Phone alerts (optional) | If you set `NTFY_TOPIC`, short messages go to ntfy.sh when Hush needs you. Anyone who knows your topic name can read them, so choose a hard-to-guess one | Under ntfy's policy |
+| Update check (optional) | Only when you press **Check for updates**. It asks GitHub's public API for the newest release, so GitHub sees your IP address | Under GitHub's policy |
+| Diagnostics | **Copy diagnostics** puts a redacted bundle on your clipboard. Nothing is sent anywhere unless you paste it | On your clipboard |
+
+The audit log keeps what the model said, which commands ran and the paths of files. It does not keep your keys, and it keeps the
+length and a hash of pasted text instead of the text unless you turn **log_text** on.
+
+If you [self-host](/docs/self-hosting/) Hush, **you** are responsible for that server and the data on it. We have no access to it.
+
+## This website
+
+- The site is static pages served by our hosting providers. Like any web host, they keep standard server logs, which include IP
+  addresses and the pages requested.
+- The site sets **no cookies**. Search runs in your browser against a static file.
+- The pages may use cookieless, privacy-friendly page-view counting. If that is turned on, it does not follow you between sites,
+  and this page will name the tool.
+- The control panel (`app.html`) never loads analytics.
+- Fonts and images are served from the same site, not from third-party networks.
+
+### Early-access requests
+
+If you ask for early access, we use what you give us only to answer you and to understand what people want. **An early-access note
+opened as a GitHub issue is public**, so do not put private details in it. If we add a form on this site, this page will say where
+it stores the address and how to have it removed.
+
+## Your choices
+
+- Delete any run from **History**, or delete the data folder, to remove it from your computer.
+- Choose which provider and model sees your work. Demo mode touches no website, though the model still sees your idea.
+- Leave the optional features off: phone alerts and the update check are off until you use them.
+- Ask us what we hold. Because the software keeps your data on your own computer, we hold almost none. For anything that
+  comes from the website or a request you made, contact us as described on the [Support page](/support/). A dedicated privacy
+  address will be added before launch.
+
+## Children
+
+Hush is a developer tool. It is not aimed at children, and we do not knowingly collect data from them.
+
+## Changes
+
+We will change this page when what Hush does changes, and the [changelog](/changelog/) will say so. Questions go through [Support](/support/).

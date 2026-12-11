@@ -6,8 +6,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
-    "preview": "vite preview"
+    "build": "tsc && vite build && node tools/build-pages.mjs",
+    "build:app": "tsc && vite build",
+    "build:pages": "node tools/build-pages.mjs",
+    "preview": "vite preview",
+    "test:site": "node --test \"tools/**/*.test.mjs\""
   },
   "dependencies": {
     "@fontsource-variable/geist": "5.3.0",
