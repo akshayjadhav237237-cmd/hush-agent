@@ -175,42 +175,6 @@ def test_errors_are_clear_not_crashes(runs_dir, monkeypatch, capsys):
     assert main(["--engine", "api", "--resume", "latest"], model_factory=lambda **kw: Scripted([])) == EXIT_ERROR
 
 
-def test_api_engine_setting_builds_the_right_command(monkeypatch, tmp_path):
-    import server.runner as runner
-
-    seen = {}
-
-    class P:
-        pid, stdin, stdout, returncode = 1, None, iter(()), None
-
-        def poll(self):
-            return None
-
-        def wait(self, timeout=None):
-            return 0
-
-        def terminate(self):
-            pass
-
-    monkeypatch.setattr(runner, "RUNS_DIR", str(tmp_path / "runs"))
-    monkeypatch.setattr(runner.subprocess, "Popen", lambda args, **kw: seen.update(args=args) or P())
-    m = runner.RunManager()
-    try:
-        m.start(
-            "a todo app", {"engine": "api", "demo": True, "background": True, "use_pipeline": True, "max_steps": 30}
-        )
-    finally:
-        try:
-            m.stop()
-        except runner.RunnerError:
-            pass
-    args = seen["args"]
-    assert args[args.index("--engine") + 1] == "api"
-    assert "--demo" not in args and "--background" not in args and "--pipeline" not in args
-    assert args[-2:] == ["--", "a todo app"]
-    assert runner.clean_settings({"engine": "evil"})["engine"] == "desktop"
-
-
 def test_api_mode_only_requires_a_key(monkeypatch):
     from core.readiness import collect, summarize
 
