@@ -39,6 +39,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "log_text": False,
     "use_pipeline": True,
     "background": False,
+    "engine": "desktop",
 }
 
 
@@ -87,6 +88,8 @@ def clean_settings(data: dict[str, Any]) -> dict[str, Any]:
     steps = data.get("max_steps", DEFAULT_SETTINGS["max_steps"])
     if _is_valid_steps(steps):
         out["max_steps"] = steps
+    if data.get("engine") in ("desktop", "api"):
+        out["engine"] = data["engine"]
     for key in ("demo", "demo_limit", "plan_only", "log_text", "use_pipeline", "background"):
         if key in data:
             out[key] = bool(data[key])
@@ -311,26 +314,29 @@ class RunManager:
             except SettingsError as exc:
                 raise RunnerError(str(exc)) from exc
             idea = idea.strip()
-            if not idea and not resume and not s["demo"]:
+            if not idea and not resume and not (s["demo"] and s["engine"] != "api"):
                 raise RunnerError("Describe what to build, or enable demo mode.")
             if resume and not RUN_ID_RE.match(resume) and resume != "latest":
                 raise RunnerError("Invalid run id.")
             args = [sys.executable, "-u", self._entry_script]
             if resume:
                 args += ["--resume", resume]
-            if s["demo"]:
+            api_engine = s["engine"] == "api"
+            if api_engine:
+                args += ["--engine", "api"]
+            if s["demo"] and not api_engine:
                 args.append("--demo")
                 if s["demo_limit"]:
                     args.append("--demo-limit")
                 if s["demo_answer"]:
                     args.append(f"--demo-answer={s['demo_answer']}")
-            if s["plan_only"]:
+            if s["plan_only"] and not api_engine:
                 args.append("--plan-only")
             if s["log_text"]:
                 args.append("--log-text")
-            if s["background"] and not s["demo"]:
+            if s["background"] and not s["demo"] and not api_engine:
                 args.append("--background")
-            if s["use_pipeline"]:
+            if s["use_pipeline"] and not api_engine:
                 args.append("--pipeline")
             args += ["--provider", s["provider"], "--max-steps", str(s["max_steps"])]
             if s["model"]:

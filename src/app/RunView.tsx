@@ -20,17 +20,18 @@ const STATE_TEXT: Record<Status['state'], string> = {
 
 const PHASES = ['research', 'plan', 'build', 'done'];
 
-type Mode = 'demo' | 'visible' | 'background';
+type Mode = 'demo' | 'visible' | 'background' | 'api';
 
 const MODES: { id: Mode; label: string; help: string }[] = [
   { id: 'demo', label: 'Demo', help: 'Simulated desktop. Safe to try. Nothing real is opened or built.' },
+  { id: 'api', label: 'API only', help: 'No desktop, browser or other websites. Hush builds the project with the official Gemini API alone, in its own folder, and works on any computer. Needs only your Gemini key.' },
   { id: 'visible', label: 'Real, visible', help: 'Real browser and Antigravity windows on screen. Keep your hands off the mouse and keyboard.' },
   { id: 'background', label: 'Real, background', help: 'Claude and Gemini work in a hidden browser and Antigravity is minimized, so you can keep working.' },
 ];
 
 const EXAMPLES = ['A to-do app that saves tasks in the browser', 'A personal portfolio page with a contact form', 'A markdown notes app with live preview'];
 
-const modeOf = (s: Settings): Mode => (s.demo ? 'demo' : s.background ? 'background' : 'visible');
+const modeOf = (s: Settings): Mode => (s.engine === 'api' ? 'api' : s.demo ? 'demo' : s.background ? 'background' : 'visible');
 
 export const RunView: React.FC<{ status: Status | null; refresh: () => void }> = ({ status, refresh }) => {
   const [idea, setIdea] = useState('');
@@ -58,7 +59,7 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
 
   const chooseMode = async (m: Mode) => {
     if (!settings) return;
-    const next = { ...settings, demo: m === 'demo', background: m === 'background' };
+    const next: Settings = { ...settings, engine: m === 'api' ? 'api' : 'desktop', demo: m === 'demo', background: m === 'background' };
     setSettings(next);
     try {
       await api.saveSettings(next);

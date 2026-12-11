@@ -211,7 +211,9 @@ _login_proc: subprocess.Popen[Any] | None = None
 @app.get("/api/readiness")
 def readiness() -> dict[str, Any]:
     """Quick, non-interactive setup checks for the Setup tab."""
-    return readiness_mod.summarize(readiness_mod.collect(manager.secrets))
+    return readiness_mod.summarize(
+        readiness_mod.collect(manager.secrets, engine=str(load_settings().get("engine", "desktop")))
+    )
 
 
 @app.post("/api/readiness/model")

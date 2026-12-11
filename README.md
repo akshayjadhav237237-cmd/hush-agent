@@ -333,6 +333,9 @@ npm install && npm run build   # the server then also serves the UI at http://12
 > [!NOTE]
 > **Simulated Hosted/In-Browser Demo:** When `app.html` is hosted statically (e.g., on GitHub Pages) or opened with `?demo=1` without a running local `python -m server.app` process, the UI installs [`src/app/mock.ts`](src/app/mock.ts) — an entirely simulated in-browser backend (scripted run events, simulated doctor output, no real agent execution).
 
+### API engine (no desktop, no browser)
+`python orchestrator.py --engine api "a to-do app"` builds the project using **only the official Gemini API**: the model reads and writes files in its own folder (`agent/runs/<id>/project`), runs allowlisted commands, and asks you when it needs a decision. It needs just `GEMINI_API_KEY`, works on any operating system, does not touch Claude's or Gemini's websites, and keeps the kill switch, pause/notes, stuck guard, audit log and run report. In the dashboard choose **API only** on the Run tab.
+
 ### Background mode and stuck-run protection
 - `python orchestrator.py --login` opens a visible Chrome once so you can sign in to Claude and Gemini.
 - `python orchestrator.py --background "your idea"` then runs Claude and Gemini in a hidden browser and minimizes Antigravity, so you can keep using your computer.

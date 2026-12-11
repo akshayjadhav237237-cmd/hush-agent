@@ -73,7 +73,9 @@ def _login_check(profile_dir: str | None) -> Check:
         )
 
 
-def collect(secrets: dict[str, str] | None = None, profile_dir: str | None = None) -> list[Check]:
+def collect(
+    secrets: dict[str, str] | None = None, profile_dir: str | None = None, engine: str = "desktop"
+) -> list[Check]:
     """Run every quick readiness check."""
     from core.antigravity_driver import find_antigravity_exe
     from core.browser_driver import find_chrome_binary
@@ -152,6 +154,17 @@ def collect(secrets: dict[str, str] | None = None, profile_dir: str | None = Non
             required=False,
         )
     )
+    if engine == "api":
+        # The API engine needs only a model key. The desktop tools are not used, so they cannot block a run.
+        for c in checks:
+            if c.id not in ("api_key", "playwright"):
+                c.required = False
+                if c.status == FAIL:
+                    c.status = WARN
+                    c.detail = (c.detail + " Not needed in API mode.").strip()
+        for c in checks:
+            if c.id == "playwright":
+                c.required = False
     return checks
 
 

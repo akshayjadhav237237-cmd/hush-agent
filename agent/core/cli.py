@@ -203,6 +203,13 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Open a visible Chrome window to log in to Claude and Gemini once (needed before --background).",
     )
     parser.add_argument(
+        "--engine",
+        choices=("desktop", "api"),
+        default="desktop",
+        help="desktop = drive Claude, Gemini and Antigravity; api = build with the official model API only "
+        "(no desktop or browser).",
+    )
+    parser.add_argument(
         "--max-steps",
         type=int,
         default=MAX_STEPS_DEFAULT,
@@ -361,6 +368,13 @@ def main(
         except (TypeError, ValueError):
             pass
         return _run_diagnostic_with_kill("self-test", lambda k: run_selftest(selftest_stage, kill=k, **st_kwargs))
+
+    if getattr(args, "engine", "desktop") == "api":
+        if args.demo or getattr(args, "background", False) or getattr(args, "pipeline", None):
+            print("Note: --demo, --background and --pipeline do not apply to --engine api and are ignored.")
+        from core.api_engine import run_api_engine
+
+        return run_api_engine(args, provider, model_name, model_factory)
 
     if real_workflow:
         blocked = _require_interactive_desktop(test_mode=test_mode)

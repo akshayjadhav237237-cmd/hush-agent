@@ -18,11 +18,11 @@ MAX_ARTIFACT_CHARS = 60_000
 
 
 def project_dir_for(run_dir: str, mode: str | None) -> str:
-    """Where a run's project lives, without creating anything (demo: inside the run; real: the workspace)."""
+    """Where a run's project lives, without creating anything (demo and api: inside the run folder; real: the shared workspace)."""
     env_dir = os.getenv("PROJECT_DIR")
     if env_dir:
         return os.path.abspath(env_dir)
-    if mode == "demo":
+    if mode in ("demo", "api"):
         return os.path.abspath(os.path.join(run_dir, "project"))
     return os.path.abspath(os.path.join(WORKSPACE_DIR, "project"))
 
