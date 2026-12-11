@@ -14,6 +14,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+from core import control_files
 from core.audit import redact, verify_chain
 from core.checkpoint import load_checkpoint
 from core.constants import AGENT_DIR, MAX_STEPS_DEFAULT, RUNS_DIR
@@ -507,6 +508,7 @@ class RunManager:
                 "step": state.step if state else 0,
                 "pipeline_phase": state.phase if state else None,
                 "question": self._pending_question(),
+                "paused": bool(run_id and control_files.is_paused(os.path.join(RUNS_DIR, run_id))),
                 "console": console_tail,
             }
 

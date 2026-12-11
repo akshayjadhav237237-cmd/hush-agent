@@ -6,6 +6,7 @@ import inspect
 import time
 from typing import TYPE_CHECKING, Any
 
+from core import control_files
 from core.audit import redact
 from core.checkpoint import save_checkpoint
 from core.constants import (
@@ -190,6 +191,31 @@ def _handle_guard(ctx: RunContext, verdict: Verdict, step: int, contents: list[A
     return None
 
 
+def _honour_controls(ctx: RunContext, step: int, contents: list[Any], types: Any) -> int | None:
+    """Pause while the human asked for it, then deliver queued notes. Returns an exit code only on kill."""
+    if control_files.is_paused(ctx.run_dir):
+        if ctx.audit:
+            ctx.audit.log("paused", step=step)
+        while control_files.is_paused(ctx.run_dir):
+            if ctx.kill.is_set():
+                if ctx.audit:
+                    ctx.audit.log("kill", step=step)
+                return EXIT_KILL
+            time.sleep(0.5)
+        if ctx.audit:
+            ctx.audit.log("resumed_from_pause", step=step)
+    for note in control_files.pop_notes(ctx.run_dir):
+        if ctx.audit:
+            ctx.audit.log("human_note", step=step, text=note)
+        contents.append(
+            types.Content(
+                role="user",
+                parts=[types.Part.from_text(text=f"Human note (follow it unless it is unsafe): {note}")],
+            )
+        )
+    return None
+
+
 def run_loop(
     ctx: RunContext,
     desktop: Desktop,
@@ -212,6 +238,11 @@ def run_loop(
             if ctx.audit:
                 ctx.audit.log("kill", step=step)
             return EXIT_KILL
+
+        # 1b. Dashboard controls: wait while paused, then pass on anything the human typed
+        stop = _honour_controls(ctx, step, contents, types)
+        if stop is not None:
+            return stop
 
         # 2. Model generation with ModelUnavailable escalation
         content = None

@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from core import project_view
+from core import control_files, project_view
 from core import readiness as readiness_mod
 from core.constants import AGENT_DIR
 from core.frames import latest_frame
@@ -267,6 +267,36 @@ def _run_dir(run_id: str) -> str:
 def _run_mode(run_id: str) -> str | None:
     head = runner_mod.read_events(run_id, 0, 1)
     return head[0].get("mode") if head else None
+
+
+class PauseBody(BaseModel):
+    paused: bool
+
+
+class NoteBody(BaseModel):
+    text: str = Field(min_length=1, max_length=control_files.MAX_NOTE_CHARS)
+
+
+def _active_run_dir() -> str:
+    st = manager.status()
+    if st["state"] != "running" or not st["run_id"]:
+        raise HTTPException(409, "No run is in progress.")
+    return os.path.join(runner_mod.RUNS_DIR, st["run_id"])
+
+
+@app.post("/api/runs/pause")
+def pause_run(body: PauseBody) -> dict[str, Any]:
+    """Pause or resume the agent at its next step (it finishes the step it is on)."""
+    control_files.set_paused(_active_run_dir(), body.paused)
+    return manager.status()
+
+
+@app.post("/api/runs/note")
+def note_run(body: NoteBody) -> dict[str, str]:
+    """Send the agent a message; it reads it before its next step."""
+    if not control_files.push_note(_active_run_dir(), manager.redact_text(body.text)):
+        raise HTTPException(409, "Too many unread notes. Wait for the agent to read them.")
+    return {"detail": "Sent. Hush will read it before its next step."}
 
 
 @app.get("/api/runs/{run_id}/artifacts")

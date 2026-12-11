@@ -35,6 +35,8 @@ const modeOf = (s: Settings): Mode => (s.demo ? 'demo' : s.background ? 'backgro
 export const RunView: React.FC<{ status: Status | null; refresh: () => void }> = ({ status, refresh }) => {
   const [idea, setIdea] = useState('');
   const [reply, setReply] = useState('');
+  const [note, setNote] = useState('');
+  const [noteMsg, setNoteMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
   const running = status?.state === 'running';
@@ -133,6 +135,9 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
             >
               Resume last
             </Button>
+            <Button disabled={!running} onClick={() => act(() => api.pause(!status?.paused))}>
+              {status?.paused ? 'Resume' : 'Pause'}
+            </Button>
             <Button tone="danger" disabled={!running} onClick={() => act(api.stop)}>
               Stop
             </Button>
@@ -160,6 +165,37 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
           </section>
         )}
 
+        {running && (
+          <Card title="Tell Hush something">
+            <form
+              className="flex gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const text = note.trim();
+                if (!text) return;
+                api
+                  .note(text)
+                  .then((r) => {
+                    setNote('');
+                    setNoteMsg(r.detail);
+                  })
+                  .catch((er: Error) => setNoteMsg(er.message));
+              }}
+            >
+              <input
+                className={inputCls}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="e.g. Use a dark theme, or: skip the login page"
+                aria-label="Message to the agent"
+                maxLength={1000}
+              />
+              <Button type="submit">Send</Button>
+            </form>
+            {noteMsg && <p className="mt-2 text-xs text-text-muted">{noteMsg}</p>}
+          </Card>
+        )}
+
         <LiveView runId={status?.run_id ?? null} events={events} running={running} />
 
         <ReportCard runId={status?.run_id ?? null} ready={!!status && status.state !== 'running' && status.state !== 'idle'} />
@@ -174,7 +210,7 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
       <aside className="min-w-0 space-y-5">
         <Card title="Status">
           <p className={`text-lg font-medium ${status?.state === 'running' ? 'text-accent' : status?.state === 'error' ? 'text-danger' : ''}`}>
-            {status ? STATE_TEXT[status.state] : 'Connecting…'}
+            {status ? (status.paused && status.state === 'running' ? 'Paused' : STATE_TEXT[status.state]) : 'Connecting…'}
           </p>
           {status?.idea && <p className="mt-1 text-sm text-text-muted">{status.idea}</p>}
           <dl className="mt-4 grid grid-cols-2 gap-y-2 text-sm">

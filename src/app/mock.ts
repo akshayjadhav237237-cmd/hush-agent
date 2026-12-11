@@ -51,13 +51,13 @@ const SCRIPT: Array<[number, string, Record<string, unknown>, string]> = [
   [19, 'finish', { summary: 'Built the task board; 14 files written, graph shows no stalls.' }, 'done'],
 ];
 
-interface Sim { id: string; idea: string; startedAt: number; events: AuditEvent[]; phase: string; answeredAt: number | null; stopped: boolean; done: boolean; }
+interface Sim { paused: boolean; pausedAt: number; id: string; idea: string; startedAt: number; events: AuditEvent[]; phase: string; answeredAt: number | null; stopped: boolean; done: boolean; }
 let sim: Sim | null = null;
 
 const gateSeq = () => sim?.events.find((e) => e.event === 'gate')?.seq ?? -1;
 
 function tick(): void {
-  if (!sim || sim.stopped || sim.done) return;
+  if (!sim || sim.stopped || sim.done || sim.paused) return;
   const now = (Date.now() - sim.startedAt) / 1000;
   const pausedAtGate = sim.events.some((e) => e.event === 'gate') && sim.answeredAt === null;
   const shift = sim.answeredAt !== null ? (sim.answeredAt - sim.startedAt) / 1000 - 10 : 0;
@@ -92,6 +92,7 @@ function status(): Status {
     idea: s?.idea ?? null,
     step: s?.events.length ?? 0,
     pipeline_phase: s?.phase ?? null,
+    paused: !!s?.paused,
     question: running && gate ? { seq: gate.seq, message: String(gate.fields.reason) + ' Please sign in in the Chrome window, then reply "done".' } : null,
     console: s ? ['PROVIDER: gemma / gemma-4-26b-a4b-it', 'DEMO MODE: simulated desktop, real gemma calls', ...s.events.map((e) => `[${e.event}] ${JSON.stringify(e.fields).slice(0, 80)}`)] : [],
   };
@@ -140,8 +141,21 @@ export function installMock(): void {
       const idea = String(body.idea || '').trim();
       if (!idea && !body.resume && !settings.demo) return err('Describe what to build, or enable demo mode.', 409);
       const id = '20261129-' + new Date().toTimeString().slice(0, 8).replace(/:/g, '');
-      sim = { id, idea: idea || 'a modern task board application', startedAt: Date.now(), events: [ev(1, 0, 'run_start', { idea: idea || 'a modern task board application', mode: 'demo' })], phase: 'research', answeredAt: null, stopped: false, done: false };
+      sim = { paused: false, pausedAt: 0, id, idea: idea || 'a modern task board application', startedAt: Date.now(), events: [ev(1, 0, 'run_start', { idea: idea || 'a modern task board application', mode: 'demo' })], phase: 'research', answeredAt: null, stopped: false, done: false };
       return json(status());
+    }
+    if (path === '/runs/pause') {
+      if (!sim || sim.stopped || sim.done) return err('No run is in progress.', 409);
+      const want = !!body.paused;
+      if (want && !sim.paused) sim.pausedAt = Date.now();
+      if (!want && sim.paused) sim.startedAt += Date.now() - sim.pausedAt;
+      sim.paused = want;
+      return json(status());
+    }
+    if (path === '/runs/note') {
+      if (!sim || sim.stopped || sim.done) return err('No run is in progress.', 409);
+      sim.events.push(ev(sim.events.length + 1, Math.round((Date.now() - sim.startedAt) / 100) / 10, 'human_note', { text: String(body.text) }));
+      return json({ detail: 'Sent. Hush will read it before its next step.' });
     }
     if (path === '/runs/stop') {
       if (!sim || sim.stopped || sim.done) return err('No run is active.', 409);
