@@ -11,6 +11,7 @@ export const HistoryView: React.FC<{ running: boolean; onResumed: () => void }> 
   const [sel, setSel] = useState<string | null>(null);
   const [verify, setVerify] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const events = useEvents(sel, false);
 
   useEffect(() => {
@@ -51,6 +52,26 @@ export const HistoryView: React.FC<{ running: boolean; onResumed: () => void }> 
               <Button disabled={running} onClick={async () => {
                 try { await api.start('', sel); onResumed(); } catch (e) { setErr((e as Error).message); }
               }}>Resume</Button>
+              <Button
+                tone="danger"
+                disabled={running && sel === runs[0]?.run_id}
+                onClick={async () => {
+                  if (confirmDelete !== sel) {
+                    setConfirmDelete(sel);
+                    return;
+                  }
+                  try {
+                    await api.deleteRun(sel);
+                    setRuns((r) => r.filter((x) => x.run_id !== sel));
+                    setSel(null);
+                    setConfirmDelete(null);
+                  } catch (e) {
+                    setErr((e as Error).message);
+                  }
+                }}
+              >
+                {confirmDelete === sel ? 'Really delete?' : 'Delete'}
+              </Button>
             </div>
           )
         }

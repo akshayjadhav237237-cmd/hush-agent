@@ -108,6 +108,7 @@ export const api = {
   answer: (text: string) => call<Status>('POST', '/api/runs/answer', { text }),
   events: (id: string, after: number) => call<AuditEvent[]>('GET', `/api/runs/${id}/events?after=${after}`),
   runs: () => call<RunSummary[]>('GET', '/api/runs'),
+  deleteRun: (id: string) => call<{ detail: string }>('DELETE', `/api/runs/${id}`),
   verify: (id: string) => call<{ ok: boolean; events: number; error: string | null }>('GET', `/api/runs/${id}/verify`),
   pipeline: () => call<{ pipeline: Pipeline; default: Pipeline; preview: string }>('GET', '/api/pipeline'),
   savePipeline: (p: Pipeline) => call<{ pipeline: Pipeline; preview: string }>('PUT', '/api/pipeline', p),

@@ -85,3 +85,18 @@ def test_summary_counts_only_required_checks():
 
     out = summarize([Check("a", "A", PASS), Check("b", "B", "fail"), Check("c", "C", WARN, required=False)])
     assert out["ready"] is False and out["missing"] == ["B"] and out["total"] == 2 and out["passed"] == 1
+
+
+def test_report_counts_tokens(tmp_path):
+    run = tmp_path / "20261212-070707"
+    log(
+        run,
+        [
+            ("model_text", {"text": "a", "prompt_tokens": 1200, "completion_tokens": 300}),
+            ("model_text", {"text": "b", "prompt_tokens": 800}),
+            ("finish", {"summary": "ok"}),
+        ],
+    )
+    assert "Model tokens used: 2,000 in, 300 out" in build_report(str(run), 0)
+    log(run, [("finish", {"summary": "ok"})])
+    assert "tokens used: not recorded" in build_report(str(run), 0)

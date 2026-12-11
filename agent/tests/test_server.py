@@ -659,3 +659,20 @@ def test_server_main_accepts_open_flag(monkeypatch):
     started.clear()
     app_mod.main([])
     assert "opens_browser" not in started
+
+
+def test_delete_run_removes_only_that_finished_run(client, tmp_path, monkeypatch):
+    import server.app as app_mod
+
+    keep, drop = "20261212-000001", "20261212-000002"
+    for rid in (keep, drop):
+        (tmp_path / "runs" / rid).mkdir(parents=True)
+        (tmp_path / "runs" / rid / "audit.jsonl").write_text("{}\n")
+    assert client.delete("/api/runs/abc").status_code == 400
+    assert client.delete("/api/runs/20261212-999999").status_code == 404
+    monkeypatch.setattr(app_mod.manager, "status", lambda: {"run_id": drop, "state": "running"})
+    monkeypatch.setattr(app_mod.manager, "running", lambda: True)
+    assert client.delete(f"/api/runs/{drop}").status_code == 409  # still going
+    monkeypatch.setattr(app_mod.manager, "running", lambda: False)
+    assert client.delete(f"/api/runs/{drop}").status_code == 200
+    assert not (tmp_path / "runs" / drop).exists() and (tmp_path / "runs" / keep).exists()
