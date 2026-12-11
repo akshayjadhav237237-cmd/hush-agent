@@ -8,7 +8,7 @@ and the project follows [Semantic Versioning](https://semver.org/) once it reach
 ## [0.9.0] - Launch preparation
 
 This is the first version that is organised as a product rather than a demo. Several parts below have been written but have
-not yet been verified end to end against the live sites; see [Known limitations](README.md#-known-limitations--truth-in-engineering)
+not yet been verified end to end against the live sites; see [Known limitations](/docs/limitations/)
 and [docs/LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md) for the honest status.
 
 ### Added
@@ -29,10 +29,10 @@ and [docs/LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md) for the honest status.
 - Lighthouse CI configuration and performance budgets, CodeQL, secret scanning and a release workflow with SBOM and build provenance.
 - Community files: security policy, code of conduct, contributing guide, support guide, issue and pull request templates,
   code owners, Dependabot and pre-commit configuration, editor config, dev container.
-- Packaging scaffolding: `agent/pyproject.toml` with `hush` and `hush-ui` commands, a PyInstaller spec and an Inno Setup script
-  (experimental).
-- Business documents: go-to-market, roadmap, metrics, pitch outline, launch checklist and launch copy, demo script, brand guide,
-  hosted-architecture design, threat model and a security questionnaire.
+- Packaging: a reproducible portable Windows bundle (`tools/make_portable.py`) and an Inno Setup installer script (experimental,
+  not code-signed).
+- Business and operations documents in `docs/`: go-to-market, roadmap, metrics, pitch outline, launch checklist and launch copy,
+  demo script, brand guide, hosted-architecture design, performance plan, threat model and a security questionnaire.
 
 ### Changed
 

@@ -11,17 +11,33 @@
 [![Platform: Windows](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-0078D6?logo=windows&logoColor=white)](https://microsoft.com)
 [![Model: Gemma 4](https://img.shields.io/badge/Orchestrator-Gemma%204%20(26B)-4285F4?logo=google&logoColor=white)](https://deepmind.google/technologies/gemma/)
 
-**An autonomous Windows desktop agent orchestrator powered by Google Gemma 4.**  
-Hush coordinates Claude for system architecture, Gemini Deep Research for investigation, and Antigravity for code generation. Safe operations run completely in the background; Hush pauses to alert you only when human judgment is strictly required.
+**An open-source agent that builds a project from a plain-language description, and speaks up only when it needs you.**  
+There are two ways to run it. **API only** mode builds with the Gemini API alone, on any computer or in Docker. **Real** mode lets a Google Gemma 4 orchestrator drive Claude for architecture, Gemini Deep Research for investigation, and Antigravity for code generation on a Windows desktop. Safe operations run in the background; Hush pauses to alert you only when human judgment is strictly required.
 
-[**Explore Live Showcase**](https://akshayjadhav237237-cmd.github.io/hush-agent/) • [**Preview Mirror (Vercel)**](https://hush-agent-alpha.vercel.app) • [**Control Panel**](https://akshayjadhav237237-cmd.github.io/hush-agent/app.html) • [**Interactive Simulator**](https://akshayjadhav237237-cmd.github.io/hush-agent/v1.html#simulator) • [**Agent Runner Guide**](agent/README.md) • [**Real Run Guide**](docs/REAL_RUN.md) • [**Troubleshooting Guide**](docs/TROUBLESHOOTING.md) • [**Architecture Diagram**](https://akshayjadhav237237-cmd.github.io/hush-agent/v1.html#architecture-diagram)
+[**Docs & Tutorials**](https://akshayjadhav237237-cmd.github.io/hush-agent/docs/) • [**Pricing**](https://akshayjadhav237237-cmd.github.io/hush-agent/pricing/) • [**Security**](https://akshayjadhav237237-cmd.github.io/hush-agent/security/) • [**Roadmap**](https://akshayjadhav237237-cmd.github.io/hush-agent/roadmap/) • [**Changelog**](CHANGELOG.md) • [**Explore Live Showcase**](https://akshayjadhav237237-cmd.github.io/hush-agent/) • [**Preview Mirror (Vercel)**](https://hush-agent-alpha.vercel.app) • [**Control Panel**](https://akshayjadhav237237-cmd.github.io/hush-agent/app.html) • [**Interactive Simulator**](https://akshayjadhav237237-cmd.github.io/hush-agent/v1.html#simulator) • [**Agent Runner Guide**](agent/README.md) • [**Real Run Guide**](docs/REAL_RUN.md) • [**Troubleshooting Guide**](docs/TROUBLESHOOTING.md) • [**Architecture Diagram**](https://akshayjadhav237237-cmd.github.io/hush-agent/v1.html#architecture-diagram)
 
 ---
 
 </div>
 
+> [!NOTE]
+> **Status: early, pre-1.0 (version 0.9).** The safety logic, control server and dashboard have automated tests. A complete real build with a live key, and a full real desktop run against Claude, Gemini and Antigravity, have **not** been independently verified yet. Read [Known limitations](#-known-limitations--truth-in-engineering) before relying on it. There are no paid plans yet; see [pricing](https://akshayjadhav237237-cmd.github.io/hush-agent/pricing/).
+
 > [!WARNING]
-> **Terms of Service Notice:** Scripting consumer chat UIs (Claude, Gemini) may conflict with their platform terms of service. Use only your own accounts and ensure compliance with all applicable policies.
+> **Terms of Service Notice:** Scripting consumer chat UIs (Claude, Gemini) may conflict with their platform terms of service. Use only your own accounts and ensure compliance with all applicable policies. API only mode uses the official Gemini API instead.
+
+### Where to go next
+
+| I want to... | Go to |
+|:---|:---|
+| Try it with no desktop tools | [Getting started](https://akshayjadhav237237-cmd.github.io/hush-agent/docs/getting-started/) (API only mode) |
+| Follow a tutorial | [Build a to-do app](https://akshayjadhav237237-cmd.github.io/hush-agent/docs/tutorial-todo-app/) |
+| Run it on a server | [Self-hosting with Docker](https://akshayjadhav237237-cmd.github.io/hush-agent/docs/self-hosting/) and [Protect your server](https://akshayjadhav237237-cmd.github.io/hush-agent/docs/protect-your-server/) |
+| Look something up | [Configuration](https://akshayjadhav237237-cmd.github.io/hush-agent/docs/configuration/), [CLI](https://akshayjadhav237237-cmd.github.io/hush-agent/docs/cli/), [Control server API](https://akshayjadhav237237-cmd.github.io/hush-agent/docs/api-reference/) |
+| Fix a problem | [Troubleshooting](https://akshayjadhav237237-cmd.github.io/hush-agent/docs/troubleshooting/) and [Support](SUPPORT.md) |
+| Report a vulnerability | [SECURITY.md](SECURITY.md) |
+| Contribute | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| Understand the business and plans | [docs/BUSINESS.md](docs/BUSINESS.md), [docs/ROADMAP.md](docs/ROADMAP.md), [docs/LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md) |
 
 ---
 
@@ -304,7 +320,7 @@ pip install -r requirements.txt
 # Install development & test dependencies (required for pytest)
 pip install -r requirements-dev.txt
 
-# Run unit test suite (575 tests across 52 test files)
+# Run the unit test suite
 python -m pytest tests/ -q
 ```
 
@@ -498,7 +514,9 @@ npm run build
 - **Complete CLI Flags ([`agent/core/cli.py`](agent/core/cli.py#L33-L144))**: `idea`, `--provider`, `--model`, `--pipeline`, `--plan-only`, `--selftest`, `--doctor`, `--doctor-ui`, `--calibrate`, `--demo`, `--demo-limit`, `--demo-answer`, `--resume`, `--max-steps`, `--account-switch`, `--i-accept-account-switch-terms`, `--log-text`, `-h`/`--help`.
 
 ### Local Control Panel Server ([`agent/server/`](agent/server/app.py))
-- [`agent/server/app.py`](agent/server/app.py) serves a FastAPI API bound strictly to `127.0.0.1` (port `8765`, configurable via `HUSH_PORT`) with `local_only` middleware blocking non-loopback `Host`/`Origin` headers (`403`).
+- [`agent/server/app.py`](agent/server/app.py) serves a FastAPI API bound to `127.0.0.1` by default (port `8765`, configurable via `HUSH_PORT`) with `local_only` middleware blocking foreign `Host`/`Origin` headers (`403`; extra names go in `HUSH_ALLOWED_HOSTS`). Setting `HUSH_HOST` to any other address **requires** `HUSH_ACCESS_TOKEN` (16+ characters) or the server refuses to start. With a token set, the API needs a session cookie or `Authorization: Bearer`, sign-in and state-changing endpoints are rate limited, and bodies over 512 KB are refused. See [`agent/server/security.py`](agent/server/security.py), the [docs](https://akshayjadhav237237-cmd.github.io/hush-agent/docs/protect-your-server/) and `.env.example`.
+- **Docker:** [`Dockerfile`](Dockerfile) and [`docker-compose.yml`](docker-compose.yml) run the control panel and the API engine as an unprivileged user with a read-only root filesystem and a data volume. The desktop engine is not part of the image. Written, not yet verified outside the development team.
+- **Portable Windows bundle and installer script:** [`tools/make_portable.py`](tools/make_portable.py) and [`packaging/hush.iss`](packaging/hush.iss). Experimental and not code-signed.
 - [`agent/server/runner.py`](agent/server/runner.py) manages a single supervised `orchestrator.py` subprocess (`RunManager`), enforces a single server step ceiling `MAX_STEPS_LIMIT = 200` (`MIN_STEPS_LIMIT = 5`, exposed in `GET /api/settings`, validated in `PUT /api/settings`, and read dynamically by the Settings slider in [`src/app/SettingsView.tsx`](src/app/SettingsView.tsx)), whitelists settings (`agent/config/settings.json`), validates run IDs (`^[0-9]{8}-[0-9]{6}$`), stores secrets only in server memory, scrubs active secrets and token patterns from console, status/`idea`, pending question, and `/api/doctor` HTTP outputs via `runner.redact_text()` (while direct `print()` in [`agent/core/notify.py:95`](agent/core/notify.py#L95) emits raw text when run outside `runner.py`), and relays operator replies from the UI prompt card to subprocess `stdin`.
 - **Simulated Hosted/In-Browser Backend:** Static deployments (such as GitHub Pages) and `?demo=1` views use [`src/app/mock.ts`](src/app/mock.ts), which simulates `/api/*` endpoints entirely in the browser.
 
@@ -511,7 +529,10 @@ npm run build
 ## ⚖️ Known Limitations & Truth in Engineering
 
 - **Real Workflow Has No Human-Run Evidence Yet**: End-to-end physical execution of the browser-driven real workflow on Windows has not yet been verified by a human operator; all current verification comes from offline unit tests, mocked e2e runs, and synthetic/injected checks. Run your first real workflow supervised using test accounts (see [**docs/REAL_RUN.md**](docs/REAL_RUN.md)).
-- **Windows Platform Target**: Physical automation drivers require Windows 10/11 APIs (simulated demo mode and unit test suites run cross-platform on Linux/macOS).
+- **API Engine Has No Independent Real-Build Evidence Yet**: It is tested with a stand-in model. A complete real build with a live key has not been independently verified.
+- **Docker Image, Portable Bundle and Installer Are Unverified**: They are written but have not been built and tested on clean machines. The installer is not code-signed.
+- **Legal Pages Are Drafts**: The privacy policy and terms on the website have not been reviewed by a lawyer.
+- **Windows Platform Target**: Physical automation drivers require Windows 10/11 APIs (simulated demo mode, the API engine and unit test suites run cross-platform on Linux/macOS).
 - **Physical Coordinate Calibration**: Display scaling and non-standard taskbar layouts may still benefit from `100%` display scaling or raw coordinate calibration via `python orchestrator.py --calibrate`.
 - **Cloud Vision Transmission**: Desktop screenshots are transmitted to the configured model API endpoint (Google Gemini or OpenAI).
 - **Interactive Platform Terms**: Scripting consumer chat UIs (Claude, Gemini) can conflict with platform terms of service and risk account restrictions. Use dedicated test accounts you own and ensure compliance with all applicable policies.
