@@ -5,6 +5,7 @@ import { useEvents } from './hooks';
 import { EventFeed } from './EventFeed';
 import { LiveView } from './LiveView';
 import { ReportCard } from './ReportCard';
+import { TEMPLATES } from './templates';
 import { ArtifactsCard, ProjectCard } from './ResultsCards';
 
 const STATE_TEXT: Record<Status['state'], string> = {
@@ -20,17 +21,16 @@ const STATE_TEXT: Record<Status['state'], string> = {
 
 const PHASES = ['research', 'plan', 'build', 'done'];
 
-type Mode = 'demo' | 'visible' | 'background';
+type Mode = 'demo' | 'visible' | 'background' | 'api';
 
 const MODES: { id: Mode; label: string; help: string }[] = [
   { id: 'demo', label: 'Demo', help: 'Simulated desktop. Safe to try. Nothing real is opened or built.' },
+  { id: 'api', label: 'API only', help: 'No desktop, browser or other websites. Hush builds the project with the official Gemini API alone, in its own folder, and works on any computer. Needs only your Gemini key.' },
   { id: 'visible', label: 'Real, visible', help: 'Real browser and Antigravity windows on screen. Keep your hands off the mouse and keyboard.' },
   { id: 'background', label: 'Real, background', help: 'Claude and Gemini work in a hidden browser and Antigravity is minimized, so you can keep working.' },
 ];
 
-const EXAMPLES = ['A to-do app that saves tasks in the browser', 'A personal portfolio page with a contact form', 'A markdown notes app with live preview'];
-
-const modeOf = (s: Settings): Mode => (s.demo ? 'demo' : s.background ? 'background' : 'visible');
+const modeOf = (s: Settings): Mode => (s.engine === 'api' ? 'api' : s.demo ? 'demo' : s.background ? 'background' : 'visible');
 
 export const RunView: React.FC<{ status: Status | null; refresh: () => void }> = ({ status, refresh }) => {
   const [idea, setIdea] = useState('');
@@ -58,7 +58,7 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
 
   const chooseMode = async (m: Mode) => {
     if (!settings) return;
-    const next = { ...settings, demo: m === 'demo', background: m === 'background' };
+    const next: Settings = { ...settings, engine: m === 'api' ? 'api' : 'desktop', demo: m === 'demo', background: m === 'background' };
     setSettings(next);
     try {
       await api.saveSettings(next);
@@ -84,18 +84,24 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
             disabled={running}
             aria-label="Project idea"
           />
-          <div className="mt-2 flex flex-wrap gap-2" aria-label="Example ideas">
-            {EXAMPLES.map((ex) => (
-              <button
-                key={ex}
-                type="button"
-                disabled={running}
-                onClick={() => setIdea(ex)}
-                className="rounded-full border border-white/10 px-3 py-1 text-xs text-text-muted transition hover:border-white/25 hover:text-text disabled:opacity-40"
-              >
-                {ex}
-              </button>
-            ))}
+          <div className="mt-4">
+            <div className="section-label mb-2">[ Start from a template ]</div>
+            <div className="grid gap-2 sm:grid-cols-2" aria-label="Templates">
+              {TEMPLATES.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  disabled={running}
+                  onClick={() => setIdea(t.prompt)}
+                  className={`rounded-2xl border px-4 py-3 text-left transition disabled:opacity-40 ${
+                    idea === t.prompt ? 'border-accent' : 'border-white/10 hover:border-white/25'
+                  }`}
+                >
+                  <span className="block text-sm font-medium">{t.title}</span>
+                  <span className="block text-xs text-text-muted">{t.blurb}</span>
+                </button>
+              ))}
+            </div>
           </div>
           {mode && (
             <fieldset className="mt-4" disabled={running}>

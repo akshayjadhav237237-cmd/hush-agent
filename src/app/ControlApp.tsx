@@ -37,6 +37,11 @@ export const ControlApp: React.FC = () => {
       })
       .catch(() => undefined);
   }, []);
+
+  // Re-check when you come back to a tab, so the setup warning reflects the run mode you just picked.
+  useEffect(() => {
+    api.readiness().then(setSetup).catch(() => undefined);
+  }, [tab]);
   const running = status?.state === 'running';
   const alerts = useAttention(status);
   const needsYou = Boolean(status?.question);

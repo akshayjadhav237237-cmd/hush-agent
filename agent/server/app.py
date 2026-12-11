@@ -211,7 +211,9 @@ _login_proc: subprocess.Popen[Any] | None = None
 @app.get("/api/readiness")
 def readiness() -> dict[str, Any]:
     """Quick, non-interactive setup checks for the Setup tab."""
-    return readiness_mod.summarize(readiness_mod.collect(manager.secrets))
+    return readiness_mod.summarize(
+        readiness_mod.collect(manager.secrets, engine=str(load_settings().get("engine", "desktop")))
+    )
 
 
 @app.post("/api/readiness/model")
@@ -337,6 +339,23 @@ def run_project(run_id: str) -> dict[str, Any]:
 class OpenBody(BaseModel):
     run_id: str = Field(max_length=32)
     target: str = Field(default="folder", pattern="^(folder|index)$")
+
+
+@app.get("/api/runs/{run_id}/download")
+def download_project(run_id: str) -> Response:
+    """The built project as a .zip file."""
+    folder = project_view.project_dir_for(_run_dir(run_id), _run_mode(run_id))
+    try:
+        data = project_view.zip_project(folder)
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return Response(
+        content=data,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="hush-project-{run_id}.zip"'},
+    )
 
 
 @app.post("/api/actions/open-project")

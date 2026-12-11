@@ -676,3 +676,69 @@ def test_delete_run_removes_only_that_finished_run(client, tmp_path, monkeypatch
     monkeypatch.setattr(app_mod.manager, "running", lambda: False)
     assert client.delete(f"/api/runs/{drop}").status_code == 200
     assert not (tmp_path / "runs" / drop).exists() and (tmp_path / "runs" / keep).exists()
+
+
+def _argv_of_started_run(tmp_path, monkeypatch, settings, idea="an app"):
+    """Start a run against a stub entry script that records the command line it was given."""
+    import json as _json
+
+    script = tmp_path / "stub_entry.py"
+    out = tmp_path / "argv.json"
+    script.write_text(f"import json, sys\njson.dump(sys.argv[1:], open({str(out)!r}, 'w'))\n")
+    monkeypatch.setattr(runner, "RUNS_DIR", str(tmp_path / "runs"))
+    mgr = runner.RunManager(entry_script=str(script))
+    mgr.start(idea, settings)
+    assert mgr._proc is not None
+    mgr._proc.wait(timeout=20)
+    return _json.loads(out.read_text())
+
+
+def test_api_engine_run_passes_engine_and_drops_desktop_only_flags(tmp_path, monkeypatch):
+    argv = _argv_of_started_run(
+        tmp_path,
+        monkeypatch,
+        {"engine": "api", "demo": True, "background": True, "use_pipeline": True, "plan_only": True},
+    )
+    assert argv[:2] == ["--engine", "api"] and argv[-2:] == ["--", "an app"]
+    for flag in ("--demo", "--background", "--pipeline", "--plan-only"):
+        assert flag not in argv
+
+
+def test_desktop_engine_run_keeps_its_flags(tmp_path, monkeypatch):
+    argv = _argv_of_started_run(
+        tmp_path, monkeypatch, {"engine": "desktop", "demo": False, "background": True, "use_pipeline": True}
+    )
+    assert "--engine" not in argv and "--background" in argv and "--pipeline" in argv
+
+
+def test_api_engine_needs_an_idea_even_though_demo_is_on(tmp_path, monkeypatch):
+    import pytest as _pytest
+
+    monkeypatch.setattr(runner, "RUNS_DIR", str(tmp_path / "runs"))
+    with _pytest.raises(runner.RunnerError):
+        runner.RunManager().start("", {"engine": "api", "demo": True})
+
+
+def test_engine_setting_is_whitelisted_and_changes_readiness(client, monkeypatch):
+    assert client.put("/api/settings", json={"engine": "api"}).json()["settings"]["engine"] == "api"
+    assert client.put("/api/settings", json={"engine": "evil"}).json()["settings"]["engine"] == "desktop"
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    import server.app as app_mod
+
+    app_mod.manager.secrets["GEMINI_API_KEY"] = "k"
+    try:
+        client.put("/api/settings", json={"engine": "api"})
+        api_view = client.get("/api/readiness").json()
+        assert api_view["ready"] is True  # only a model key is required in API mode
+        assert all(not c["required"] for c in api_view["checks"] if c["id"] not in ("api_key",))
+        client.put("/api/settings", json={"engine": "desktop"})
+        desktop_view = client.get("/api/readiness").json()
+        assert {c["id"] for c in desktop_view["checks"] if c["required"]} >= {
+            "api_key",
+            "chrome",
+            "login",
+            "antigravity",
+        }
+    finally:
+        app_mod.manager.secrets.pop("GEMINI_API_KEY", None)
+        client.put("/api/settings", json={"engine": "desktop"})

@@ -18,11 +18,11 @@ MAX_ARTIFACT_CHARS = 60_000
 
 
 def project_dir_for(run_dir: str, mode: str | None) -> str:
-    """Where a run's project lives, without creating anything (demo: inside the run; real: the workspace)."""
+    """Where a run's project lives, without creating anything (demo and api: inside the run folder; real: the shared workspace)."""
     env_dir = os.getenv("PROJECT_DIR")
     if env_dir:
         return os.path.abspath(env_dir)
-    if mode == "demo":
+    if mode in ("demo", "api"):
         return os.path.abspath(os.path.join(run_dir, "project"))
     return os.path.abspath(os.path.join(WORKSPACE_DIR, "project"))
 
@@ -92,3 +92,35 @@ def open_in_system(folder: str, target: str = "folder") -> str:
     else:
         subprocess.Popen(["xdg-open", str(root)])  # noqa: S603, S607
     return "Opened the project folder."
+
+
+MAX_ZIP_BYTES = 50 * 1024 * 1024
+
+
+def zip_project(folder: str, max_bytes: int = MAX_ZIP_BYTES) -> bytes:
+    """The project as a .zip in memory (junk folders skipped). Raises ValueError if it is too big or empty."""
+    import io
+    import zipfile
+
+    root = Path(folder)
+    if not root.is_dir():
+        raise FileNotFoundError("The project folder does not exist yet.")
+    buf = io.BytesIO()
+    total = 0
+    count = 0
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for current, dirs, names in os.walk(root):
+            dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS)
+            for name in sorted(names):
+                full = Path(current) / name
+                if full.is_symlink():
+                    continue
+                size = full.stat().st_size
+                total += size
+                if total > max_bytes:
+                    raise ValueError("The project is too large to download as one file.")
+                zf.write(full, full.relative_to(root).as_posix())
+                count += 1
+    if count == 0:
+        raise ValueError("The project has no files yet.")
+    return buf.getvalue()

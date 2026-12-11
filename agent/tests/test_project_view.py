@@ -92,3 +92,24 @@ def test_api_artifacts_and_project(tmp_path, monkeypatch):
     assert opened[0][1] == "index" and opened[0][0].endswith("project")
     assert client.post("/api/actions/open-project", json={"run_id": rid, "target": "../etc"}).status_code == 422
     assert client.post("/api/actions/open-project", json={"run_id": "nope!"}).status_code in (400, 422)
+
+
+def test_zip_project_skips_junk_and_limits_size(tmp_path):
+    import io
+    import zipfile
+
+    (tmp_path / "index.html").write_text("<h1>x</h1>")
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "a.js").write_text("1")
+    (tmp_path / "node_modules").mkdir()
+    (tmp_path / "node_modules" / "junk.js").write_text("x")
+    names = zipfile.ZipFile(io.BytesIO(pv.zip_project(str(tmp_path)))).namelist()
+    assert sorted(names) == ["index.html", "src/a.js"]
+    with pytest.raises(ValueError, match="too large"):
+        pv.zip_project(str(tmp_path), max_bytes=3)
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    with pytest.raises(ValueError, match="no files"):
+        pv.zip_project(str(empty))
+    with pytest.raises(FileNotFoundError):
+        pv.zip_project(str(tmp_path / "missing"))

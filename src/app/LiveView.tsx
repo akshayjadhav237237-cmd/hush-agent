@@ -17,7 +17,8 @@ const asText = (v: unknown): string => (typeof v === 'string' ? v : '');
 export function stageOf(tool: string, args: Record<string, unknown>): number | null {
   const app = asText(args.app).toLowerCase();
   const artifact = asText(args.artifact_name);
-  if (tool.startsWith('antigravity_')) return 3;
+  if (tool.startsWith('antigravity_') || tool === 'write_file' || tool === 'run_cmd') return 3;
+  if (tool === 'list_files' || tool === 'read_file') return 4;
   if (tool === 'snapshot_project' || tool.startsWith('graph_')) return 4;
   if (tool.startsWith('browser_')) {
     if (app === 'gemini' || artifact === 'research_report') return 1;
@@ -50,6 +51,14 @@ export function describe(tool: string, args: Record<string, unknown>): string {
       return 'Waiting for Antigravity to finish building';
     case 'snapshot_project':
       return 'Summarising the project for Claude';
+    case 'write_file':
+      return `Writing ${asText(args.path) || 'a file'}`;
+    case 'read_file':
+      return `Reading ${asText(args.path) || 'a file'}`;
+    case 'list_files':
+      return 'Looking at the project files';
+    case 'run_cmd':
+      return `Running: ${asText(args.command).slice(0, 60)}`;
     case 'notify_human':
       return 'Asking you a question';
     case 'screenshot':

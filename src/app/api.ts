@@ -43,6 +43,7 @@ export interface Settings {
   demo_answer: string;
   demo_limit: boolean;
   background: boolean;
+  engine: 'desktop' | 'api';
   plan_only: boolean;
   log_text: boolean;
   use_pipeline: boolean;
