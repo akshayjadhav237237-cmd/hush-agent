@@ -17,11 +17,11 @@ from typing import Any
 from core import control_files
 from core.audit import redact, verify_chain
 from core.checkpoint import load_checkpoint
-from core.constants import AGENT_DIR, MAX_STEPS_DEFAULT, RUNS_DIR
+from core.constants import AGENT_DIR, DATA_DIR, MAX_STEPS_DEFAULT, RUNS_DIR
 from core.process_tracker import ProcessTracker, _collect_tree_bottom_up, _extract_pid
 
 RUN_ID_RE = re.compile(r"^[0-9]{8}-[0-9]{6}$")
-SETTINGS_PATH = os.path.join(AGENT_DIR, "config", "settings.json")
+SETTINGS_PATH = os.path.join(DATA_DIR, "config", "settings.json")
 SECRET_KEYS = ("GEMINI_API_KEY", "OPENAI_API_KEY", "NTFY_TOPIC")
 MIN_STEPS_LIMIT = 5
 MAX_STEPS_LIMIT = 200

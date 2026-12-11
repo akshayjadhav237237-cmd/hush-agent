@@ -3,8 +3,11 @@
 import os
 
 AGENT_DIR: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-RUNS_DIR: str = os.path.join(AGENT_DIR, "runs")
-WORKSPACE_DIR: str = os.path.join(AGENT_DIR, "workspace")
+# Where the program's code lives (above) is separate from where its data lives. By default both are the agent/ folder.
+# Set HUSH_HOME to keep runs, settings and the workspace somewhere else, for example a Docker volume mounted at /data.
+DATA_DIR: str = os.path.abspath(os.getenv("HUSH_HOME", "").strip() or AGENT_DIR)
+RUNS_DIR: str = os.path.join(DATA_DIR, "runs")
+WORKSPACE_DIR: str = os.path.join(DATA_DIR, "workspace")
 
 EXIT_OK: int = 0
 EXIT_ERROR: int = 1

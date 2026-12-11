@@ -1,11 +1,15 @@
-"""Local control server for the Hush dashboard. Binds to loopback only.
+"""Local control server for the Hush dashboard.
+
+It listens on 127.0.0.1 only, unless HUSH_HOST says otherwise. Any other address requires HUSH_ACCESS_TOKEN.
 
 Run:  python -m server.app   (from the agent/ directory)
 """
 
 from __future__ import annotations
 
+import math
 import os
+import platform
 import shutil
 import subprocess
 import sys
@@ -18,7 +22,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from core import control_files, idea_refiner, project_view
+from core import control_files, diagnostics, idea_refiner, insights, project_view, updates
 from core import readiness as readiness_mod
 from core.constants import AGENT_DIR
 from core.frames import latest_frame
@@ -29,7 +33,9 @@ from core.pipeline import (
     load_pipeline,
     save_pipeline,
 )
+from core.version import RELEASES_URL, REPO_URL, __version__
 from server import runner as runner_mod
+from server.compress import SelectiveGZip
 from server.runner import (
     MAX_STEPS_LIMIT,
     RUN_ID_RE,
@@ -40,17 +46,21 @@ from server.runner import (
     list_runs,
     load_settings,
     read_events,
+    read_tail_events,
     save_settings,
 )
+from server.security import SESSION_COOKIE, SESSION_TTL_SECONDS, Security, bind_error, is_wildcard_host
 
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
 DIST_DIR = os.path.join(os.path.dirname(AGENT_DIR), "dist")
 
 manager = RunManager()
+security = Security.from_env(os.environ)
 
 MAX_IDEA = 4000
 MAX_ANSWER = 2000
 MAX_SECRET = 512
+MAX_BODY_BYTES = 512 * 1024
 
 
 @asynccontextmanager
@@ -63,19 +73,56 @@ async def lifespan(_app: FastAPI):  # type: ignore[no-untyped-def]
         pass
 
 
-app = FastAPI(title="Hush control server", docs_url=None, redoc_url=None, lifespan=lifespan)
+app = FastAPI(title="Hush control server", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+
+
+@app.middleware("http")
+async def access_control(request: Request, call_next):  # type: ignore[no-untyped-def]
+    """Limit request size and rate, and require sign-in when an access token is configured."""
+    path = request.url.path
+    if path.startswith("/api/"):
+        try:
+            too_big = int(request.headers.get("content-length") or 0) > MAX_BODY_BYTES
+        except ValueError:
+            too_big = True
+        if too_big:
+            return JSONResponse({"detail": "request too large"}, status_code=413)
+        rule = security.rule_for(request.method, path)
+        if rule is not None and security.limiter is not None:
+            who = security.client_key(request.client.host if request.client else None, request.headers.get("x-forwarded-for"))
+            wait = security.limiter.hit(f"{rule.bucket}:{who}", rule.limit, rule.window)
+            if wait > 0:
+                return JSONResponse(
+                    {"detail": "Too many requests. Wait a moment and try again."},
+                    status_code=429,
+                    headers={"Retry-After": str(max(1, math.ceil(wait)))},
+                )
+        if security.requires_login(path) and not security.gate.is_authorized(request.headers, request.cookies):
+            return JSONResponse(
+                {"detail": "Sign in required."}, status_code=401, headers={"WWW-Authenticate": 'Bearer realm="hush"'}
+            )
+    return await call_next(request)
 
 
 @app.middleware("http")
 async def local_only(request: Request, call_next):  # type: ignore[no-untyped-def]
-    """Reject non-local Host/Origin headers (DNS-rebinding and CSRF defence)."""
+    """Reject unknown Host/Origin headers (DNS-rebinding and CSRF defence). Only this machine, plus HUSH_ALLOWED_HOSTS."""
     host = urlparse("//" + (request.headers.get("host") or "")).hostname or ""
-    if host not in LOCAL_HOSTS:
+    if not security.host_allowed(host):
         return JSONResponse({"detail": "forbidden host"}, status_code=403)
     origin = request.headers.get("origin")
-    if origin and (urlparse(origin).hostname or "") not in {"127.0.0.1", "localhost", "::1"}:
+    if origin and not security.host_allowed(urlparse(origin).hostname or ""):
         return JSONResponse({"detail": "forbidden origin"}, status_code=403)
     return await call_next(request)
+
+
+def cache_policy(path: str) -> str:
+    """API answers are never cached; hashed build assets are cached for a year; pages are always re-checked."""
+    if path.startswith("/api/"):
+        return "no-store"
+    if path.startswith("/assets/"):
+        return "public, max-age=31536000, immutable"
+    return "no-cache"
 
 
 @app.middleware("http")
@@ -85,13 +132,19 @@ async def security_headers(request: Request, call_next):  # type: ignore[no-unty
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "no-referrer")
-    response.headers.setdefault("Cache-Control", "no-store" if request.url.path.startswith("/api/") else "no-cache")
+    response.headers.setdefault("Cache-Control", cache_policy(request.url.path))
+    response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+    response.headers.setdefault("Cross-Origin-Resource-Policy", "same-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()")
     response.headers.setdefault(
         "Content-Security-Policy",
         "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
         "script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'",
     )
     return response
+
+
+app.add_middleware(SelectiveGZip, minimum_size=1024)
 
 
 class StartBody(BaseModel):
@@ -101,6 +154,94 @@ class StartBody(BaseModel):
 
 class AnswerBody(BaseModel):
     text: str = Field(max_length=MAX_ANSWER)
+
+
+class LoginBody(BaseModel):
+    token: str = Field(max_length=512)
+
+
+def _is_https(request: Request) -> bool:
+    if request.url.scheme == "https":
+        return True
+    return security.trust_proxy and request.headers.get("x-forwarded-proto", "").lower() == "https"
+
+
+@app.get("/api/auth/status")
+def auth_status(request: Request) -> dict[str, bool]:
+    """Tells the dashboard whether to show the sign-in screen."""
+    gate = security.gate
+    return {"required": gate.enabled, "authenticated": gate.is_authorized(request.headers, request.cookies)}
+
+
+@app.post("/api/auth/login")
+def auth_login(body: LoginBody, request: Request) -> JSONResponse:
+    """Trade the access token for a session cookie (HttpOnly, SameSite=Strict, Secure over HTTPS)."""
+    gate = security.gate
+    if not gate.enabled:
+        return JSONResponse({"required": False, "authenticated": True})
+    if not gate.check_token(body.token.strip()):
+        raise HTTPException(401, "That access token is not right.")
+    response = JSONResponse({"required": True, "authenticated": True})
+    response.set_cookie(
+        SESSION_COOKIE,
+        gate.open_session(),
+        max_age=SESSION_TTL_SECONDS,
+        httponly=True,
+        samesite="strict",
+        secure=_is_https(request),
+        path="/",
+    )
+    return response
+
+
+@app.post("/api/auth/logout")
+def auth_logout(request: Request) -> JSONResponse:
+    security.gate.close_session(request.cookies.get(SESSION_COOKIE))
+    response = JSONResponse({"required": security.gate.enabled, "authenticated": not security.gate.enabled})
+    response.delete_cookie(SESSION_COOKIE, path="/")
+    return response
+
+
+@app.get("/api/version")
+def version() -> dict[str, Any]:
+    return {"version": __version__, "python": platform.python_version(), "repo": REPO_URL, "releases": RELEASES_URL}
+
+
+@app.post("/api/version/check")
+def version_check() -> dict[str, Any]:
+    """Ask GitHub for the newest release. Runs only when the person presses the button."""
+    return updates.check_latest()
+
+
+@app.get("/api/insights")
+def run_insights() -> dict[str, Any]:
+    """Totals across past runs for the History tab."""
+    return insights.summarize(runner_mod.RUNS_DIR)
+
+
+@app.get("/api/diagnostics")
+def diagnostics_bundle() -> dict[str, Any]:
+    """A redacted bundle for bug reports: versions, settings, setup checks and the newest run's last events."""
+    settings = load_settings()
+    summary = readiness_mod.summarize(
+        readiness_mod.collect(manager.secrets, engine=str(settings.get("engine", "desktop")))
+    )
+    past = list_runs()
+    last_run: dict[str, Any] | None = None
+    last_events: list[dict[str, Any]] = []
+    if past:
+        newest = past[0]
+        last_run = {k: newest.get(k) for k in ("run_id", "mode", "outcome", "step", "events")}
+        last_events = read_tail_events(str(newest["run_id"]))
+    return diagnostics.build_bundle(
+        settings=settings,
+        readiness=summary,
+        status=manager.status(),
+        keys_present={k: bool(manager.secrets.get(k) or os.getenv(k)) for k in SECRET_KEYS},
+        last_run=last_run,
+        last_events=last_events,
+        redact=manager.redact_text,
+    )
 
 
 @app.get("/api/status")
@@ -469,7 +610,8 @@ def mount_dashboard(target: FastAPI, dist_dir: str) -> bool:
         def root() -> FileResponse:
             return FileResponse(index)
 
-        target.mount("/", StaticFiles(directory=dist_dir), name="static")
+        # html=True lets /docs/ and the other built pages open as folders, and serves 404.html for unknown paths.
+        target.mount("/", StaticFiles(directory=dist_dir, html=True), name="static")
         return True
 
     @target.get("/", response_class=HTMLResponse)
@@ -482,24 +624,36 @@ def mount_dashboard(target: FastAPI, dist_dir: str) -> bool:
 mount_dashboard(app, DIST_DIR)
 
 
-def main(argv: list[str] | None = None) -> None:
+def main(argv: list[str] | None = None) -> int:
     import argparse
     import threading
     import webbrowser
 
     import uvicorn
 
-    parser = argparse.ArgumentParser(prog="server.app", description="Hush control panel server (127.0.0.1 only).")
+    parser = argparse.ArgumentParser(
+        prog="server.app",
+        description="Hush control panel server. Listens on 127.0.0.1 unless HUSH_HOST is set (which needs HUSH_ACCESS_TOKEN).",
+    )
     parser.add_argument("--open", action="store_true", help="open the dashboard in your browser once it is up")
     args = parser.parse_args(argv)
 
+    host = (os.getenv("HUSH_HOST") or "127.0.0.1").strip()
+    problem = bind_error(host, security.gate.enabled)
+    if problem:
+        print(problem, file=sys.stderr)
+        return 2
     port = int(os.getenv("HUSH_PORT", "8765"))
-    url = f"http://127.0.0.1:{port}/"
+    shown = "127.0.0.1" if is_wildcard_host(host) else host
+    url = f"http://{shown}:{port}/"
     print(f"Hush control server on {url}  (press Ctrl+C to stop)")
+    if security.gate.enabled:
+        print("Sign-in is on: the dashboard will ask for your access token.")
     if args.open:
         threading.Timer(1.5, lambda: webbrowser.open(url)).start()
-    uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
+    uvicorn.run(app, host=host, port=port, log_level="warning")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
