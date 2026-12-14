@@ -1,0 +1,230 @@
+# Verification report — PR #38 (`build/launch`)
+
+**Date:** 2026-12-14  
+**Host:** Windows 11 (PowerShell 5.1), Python 3.13.7, Node v24.13.1, npm 11.8.0  
+**Base commit audited:** `1463b30`  
+**Verified HEAD before this report:** `f1aca9e`  
+**Rules honored:** Verified on `build/launch` only (no push to `main`, no PR merge/close, no force-push, no history rewrite, no tags/releases). No API keys, tokens, or personal emails were printed or committed. No tests, coverage thresholds, lint rules, or security budgets were weakened or deleted. Docker, Inno Setup, and owner-supervised desktop/login runs are reported honestly as `not run`.
+
+> Note on CI status: GitHub Actions and CodeQL results listed in Section 1 for `1463b30` are the baseline pre-push audit. Final CI results on the pushed HEAD are checked after this report is pushed and summarized in the PR comment / chat handoff.
+
+---
+
+## 1. Summary by area
+
+| Area | Command | Result | Evidence | Fix applied (commit) | Open issue |
+| --- | --- | --- | --- | --- | --- |
+| Python lint (`ruff`) | `ruff check .` (in `agent/`) | pass | `All checks passed!` (exit `0`) | — | None |
+| Python types (`mypy`) | `mypy core server` (in `agent/`) | pass | `Success: no issues found in 56 source files` (exit `0`) on Windows & Linux target (WS1) | `ec5e167` | None |
+| Python SAST (`bandit`) | `bandit -q -r core server -ll` (in `agent/`) | pass | exit `0` | — | None |
+| Python deps (`pip-audit`) | `pip-audit -r requirements.txt -r requirements-api.txt` | pass | `No known vulnerabilities found` (exit `0`) | — | None |
+| Python tests + coverage | `python -m pytest -q --cov=core --cov=server --cov-report=term-missing --cov-fail-under=75` | pass | `817 passed, 3 skipped in 88.90s`; total coverage `86.23%` (floor `75%`, exit `0`) | `1188211`, `feb223d`, `7067062`, `5177d29`, `d9f10a6` | 3 skips on Windows/no-Chrome host (listed in §2.1) |
+| Web install | `npm ci --no-audit --no-fund` | pass | `added 89 packages in 18s` (exit `0`) | — | None |
+| Web types (`tsc`) | `npx tsc --noEmit` | pass | exit `0` | — | None |
+| Site & waitlist tests | `npm run test:site` | pass | `26` tests, `26 pass`, `0 fail` (179.9 ms, exit `0`) | `999289a`, `d7e10da` | None |
+| Strict site build | `$env:SITE_STRICT="1"; npm run build` | pass | `30` pages built for `https://akshayjadhav237237-cmd.github.io/hush-agent/` (v`0.9.0`, exit `0`); `dist/` verified (`193` files, `34` HTML, `31` sitemap URLs, `33` canonicals, `0` broken of `1,599` internal refs, `.well-known/security.txt` present) | `999289a` | Default `npm run build` omits `SITE_URL`, breaking CSS/JS on `vite preview` via `<base href="/hush-agent/...">` |
+| Web dependency audit | `npm audit --omit=dev` | pass | `found 0 vulnerabilities` (exit `0`) | — | None |
+| CodeQL alerts (5 HIGH on `1463b30`) | Source fixes + `npm run test:site` | pass (local); pending CI re-scan | Fixed `site/assets/site.js`, `tools/build-pages.mjs` (x2), `tools/lib/markdown.mjs`, `tools/lib/markdown.test.mjs` | `999289a` | Needs GitHub CodeQL re-run on pushed HEAD |
+| Server runtime & auth | Live `python -m server.app` + Playwright Chrome 159 (WS3) | pass | Loopback default; `HUSH_HOST=0.0.0.0` exits `2` without token & with short token; HttpOnly/SameSite=Strict cookie; `Secure` honors `HUSH_TRUST_PROXY`; `429` rate limits; `413` on `> 512 KB` (Content-Length & chunked); `403` bad Host/Origin; `/openapi.json` & `/redoc` `404`; CSP allows `data:` fonts; dashboard demo stub finished (`exit_code: 0`), Insights & Verify audit (`8` events) & Diagnostics (`0` leaked tokens) passed | `bf752d2`, `9aa38e6` | Live unkeyed `app.html` demo spawns `orchestrator.py --demo` which exits `1` without `GEMINI_API_KEY`; `LiveView`/`ReportCard` poll `/frame.json` & `/report` -> `404` console log when absent |
+| Docker Compose | `docker compose up --build` | not run | Docker not installed (`docker` missing; `C:\Program Files\Docker\Docker\resources\bin\docker.exe` absent) | — | Needs machine with Docker |
+| Lighthouse & media (WS4) | `npx lighthouse <url> --budget-path=budget.json` (3 runs, mobile, LH 13.5.0) + Playwright | fail (budget & threshold misses) | Resource budgets passed (`total <= 2500 KB`, `third-party = 0`). Missed FCP/LCP/TTI on `/` (`Perf 82`, `LCP 3587 ms`, `TTI 4215 ms`), FCP/LCP on `/app.html*`, CLS `0.1047` on `/app.html?demo=1`, A11y `90–92` on unstyled docs under `vite preview` | `8c61f00` (`docs/PERFORMANCE.md`) | See §2.3 & §3.2; `lighthouserc.json` stays `warn` |
+| Keyboard accessibility (WS4) | Playwright Tab/ARIA/landmark pass (Chrome 159) | fail (partial) | Focus rings visible, FAQ `Enter` works, mobile drawer traps & restores focus; **no screen reader check run** | — | Duplicate skip link on `/`, `<main id="main">` missing `tabIndex={-1}` on `/app.html` & `/docs/`, `Footer` `h2->h4`, `EventFeed` `<ol><div>` |
+| Security & honesty audit (WS5) | Docs-vs-code matrix, boundary probes, repo/diff secret & TLS scan | pass (docs + NFKC fix); open code gaps | 0 real secrets, 0 TLS bypasses, 0 executable `shell=True`. Fixed pre-NFKC chaining bypass (`npm.CMD` + `\uff06\uff06`) | `6950d78`, `d9f10a6` | Open redaction & `command_safety`/`api_engine` gaps in §3.2 |
+| Portable bundle & `Start-Hush.bat` (WS6) | `python tools/make_portable.py --out release/hush-portable.zip` + clean unzip smoke test | pass | `7,421,282 B` (`268` files, v`0.9.0`, reproducible pre-fix SHA `4FFC96EA...`); smoke tests for `server.app`, `orchestrator.py`, `compare_runs.py` exit `0`; `GET /`, `/app.html`, `/docs/`, `/api/*` returned `200` | `48301d2` (`Start-Hush.bat`) | Not self-contained (requires host Python >= 3.10 & pip install); `export_replay.py --help` exits `1`; writable dir or `HUSH_HOME` needed |
+| Inno Setup installer (WS6) | `ISCC.exe packaging/hush.iss` | not run | Inno Setup (`ISCC.exe`) not installed on this host | — | See static findings in §3.2 |
+| Release workflow audit (WS6) | Static audit of `.github/workflows/release.yml` | pass (trigger fixed) | Fixed invalid regex `+` in tag glob (`v[0-9]*.[0-9]*.[0-9]*`) | `1de59e9` | Third-party actions unpinned (SHA pinning needed); SBOM scans `.` after `npm ci` |
+| CLI `--demo` (key unset) (WS7) | `orchestrator.py --demo "build a todo app"` (`GEMINI_API_KEY` unset) | fail (expected by code, contradicted `METRICS.md`) | Exit `1`: `GEMINI_API_KEY environment variable is required (even in --demo mode...)` | `f1aca9e` (`docs/METRICS.md`) | Orphaned `runs/<id>/` created before key check (`cli.py:444-486`) |
+| CLI `--plan-only` (WS7) | `orchestrator.py --plan-only --model gemma-4-31b-it "build a todo app"` | pass (`31b`); fail (default `26b`) | `31b`: exit `0`, `1,883 / 8` tokens, `REPORT.md` written, chain intact (`5` events). Default `26b`: HTTP 503 x5 -> unhandled `FailSafeException` in `notify.py:234` | — | `FALLBACK_MODEL` not wired; `FailSafeException` uncaught in `loop.py` |
+| CLI `--demo` (keyed) (WS7) | `orchestrator.py --demo --demo-answer "SQLite" --model ...` | fail | `gemma-4-31b-it`: harness timeout (~600s, 13x HTTP 503). `gemini-3.5-flash-lite`: exit `8` (`EXIT_STUCK`), `67,130 / 419` tokens, chain intact (`71` events) | — | Demo `[F2]` hitbox mismatch (`screens.py` vs `world.py`); `--demo-answer` answers loop-breaker gates |
+| CLI `--engine api` live key (WS7) | `orchestrator.py --engine api --model gemini-3.5-flash-lite --max-steps 30 "a small CLI todo app in Python with tests"` | fail (crash after code gen); generated tests pass | Created 9 files (`50,697 / 5,908` tokens, chain intact `54` events); `run_cmd` blocked `pip install`/`python3`/`pytest` -> `ProgressGuard` -> `FailSafeException` in `notify.py:234`. Running `python -m pytest -v` manually in `project/` passed **`12 passed in 0.34s`** | — | `api_engine.py:317` leaves `pyautogui` failsafe enabled; `API_PLAYBOOK` omits `run_cmd` allowlist; `FALLBACK_MODEL` not wired |
+| Selftests `basic`, `model`, `chrome` (WS7) | `orchestrator.py --selftest <stage>` | partial | `basic`: `6` pass, `2` fail (`Interactive Desktop` `exebox-...`, `screenshot` `OSError`). `model`: `26b` `1/3` (503 on tools/vision); `31b` **`3/3`**; `gemini-3.5-flash-lite` **`3/3`**. `chrome`: refused pre-launch with exit `6` (`EXIT_NO_INTERACTIVE_DESKTOP`), `HUSH_CHROME_COUNT=0` | — | Requires owner on local interactive Windows desktop (`desktop=Default`) |
+| Desktop engine & safety nets (`claude`, `gemini`, `antigravity`, `killtest`) | Owner-supervised only | not run | Explicitly withheld: requires signed-in test accounts and local unlocked Windows desktop | — | Needs owner (§5) |
+| PR #37 failure investigation (WS8) | GitHub Actions run `48790012482` | pass (fixed) | Failed on Ubuntu CI at `tests/test_process_tracker.py:625` (`test_ensure_browser_relaunches_when_stale_or_disconnected`: Linux PID collision with `os.getpid()`) | `1188211` | None |
+| Dependency review CI (WS8) | GitHub Actions run `48801850641` | fail (repo setting) | `Dependency review is not supported on this repository. Please ensure that Dependency graph is enabled` | — | Needs owner to enable Dependency graph |
+| Vercel commit status (WS8) | Commit status on `1463b30` | fail | `dpl_3ePp3p2XeWMFXTNvKAvcvvGcUN4k` failed on Vercel (`npx vercel inspect ... --logs` requires Vercel auth) | — | Needs owner to inspect Vercel deploy logs |
+
+---
+
+## 2. Real numbers
+
+### 2.1 Python tests and per-module coverage (`build/launch` @ `f1aca9e`)
+
+- **Result:** `817 passed, 3 skipped in 88.90s` (`pytest -q --cov=core --cov=server --cov-report=term-missing --cov-fail-under=75`)
+- **Overall coverage:** **`86.23%`** (`7968` statements, `1097` missed; CI floor `75%`)
+- **Skipped tests (3):**
+  - `tests/test_api_engine.py:42` — `symlinks need privileges on Windows`
+  - `tests/test_background_browser.py:69` — `no Chromium/Chrome binary available`
+  - `tests/test_e2e_real_browser.py:95` — `no Chromium/Chrome binary available`
+
+| Module | Stmts | Miss | Cover |
+| --- | ---: | ---: | ---: |
+| `core/__init__.py` | 0 | 0 | 100% |
+| `core/accounts.py` | 95 | 3 | 97% |
+| `core/antigravity_driver.py` | 374 | 104 | 72% |
+| `core/api_engine.py` | 188 | 21 | 89% |
+| `core/artifacts.py` | 119 | 16 | 87% |
+| `core/audit.py` | 168 | 19 | 89% |
+| `core/browser_driver.py` | 680 | 156 | 77% |
+| `core/checkpoint.py` | 78 | 11 | 86% |
+| `core/cli.py` | 359 | 41 | 89% |
+| `core/command_safety.py` | 153 | 8 | 95% |
+| `core/constants.py` | 46 | 0 | 100% |
+| `core/control_files.py` | 58 | 2 | 97% |
+| `core/demo/__init__.py` | 2 | 0 | 100% |
+| `core/demo/project_files.py` | 36 | 2 | 94% |
+| `core/demo/screens.py` | 70 | 5 | 93% |
+| `core/demo/world.py` | 186 | 33 | 82% |
+| `core/desktop_session.py` | 112 | 9 | 92% |
+| `core/desktop_tools.py` | 216 | 16 | 93% |
+| `core/diagnostics.py` | 30 | 0 | 100% |
+| `core/doctor.py` | 304 | 62 | 80% |
+| `core/dpi.py` | 43 | 4 | 91% |
+| `core/frames.py` | 52 | 4 | 92% |
+| `core/gemini_probe.py` | 150 | 12 | 92% |
+| `core/graph_tools.py` | 67 | 0 | 100% |
+| `core/graphify_locator.py` | 31 | 2 | 94% |
+| `core/idea_refiner.py` | 18 | 2 | 89% |
+| `core/insights.py` | 117 | 4 | 97% |
+| `core/killswitch.py` | 139 | 11 | 92% |
+| `core/limits.py` | 23 | 0 | 100% |
+| `core/loop.py` | 391 | 45 | 88% |
+| `core/loopbreaker.py` | 79 | 0 | 100% |
+| `core/model_client.py` | 100 | 13 | 87% |
+| `core/notify.py` | 185 | 15 | 92% |
+| `core/openai_client.py` | 215 | 28 | 87% |
+| `core/pipeline.py` | 200 | 16 | 92% |
+| `core/process_tracker.py` | 428 | 117 | 73% |
+| `core/progress_guard.py` | 84 | 5 | 94% |
+| `core/project_view.py` | 94 | 6 | 94% |
+| `core/prompts.py` | 43 | 1 | 98% |
+| `core/readiness.py` | 82 | 4 | 95% |
+| `core/retry.py` | 62 | 6 | 90% |
+| `core/run_report.py` | 89 | 3 | 97% |
+| `core/selftest.py` | 507 | 78 | 85% |
+| `core/shell_tool.py` | 127 | 27 | 79% |
+| `core/tool_registry.py` | 118 | 0 | 100% |
+| `core/tool_schema.py` | 50 | 4 | 92% |
+| `core/types.py` | 27 | 0 | 100% |
+| `core/ui_locator.py` | 109 | 55 | 50% |
+| `core/updates.py` | 46 | 0 | 100% |
+| `core/version.py` | 4 | 0 | 100% |
+| `core/vision.py` | 19 | 1 | 95% |
+| `server/__init__.py` | 0 | 0 | 100% |
+| `server/app.py` | 448 | 79 | 82% |
+| `server/compress.py` | 12 | 0 | 100% |
+| `server/runner.py` | 385 | 47 | 88% |
+| `server/security.py` | 150 | 0 | 100% |
+| **TOTAL** | **7968** | **1097** | **86% (86.23%)** |
+
+### 2.2 Lighthouse 3-run medians (mobile, LH 13.5.0, `vite preview --port 4173`, commit `1463b30`)
+
+See [PERFORMANCE.md](PERFORMANCE.md) Section 7 for full notes and budget comparisons.
+
+| Page | Perf | A11y | BP | SEO | FCP (ms) | LCP (ms) | CLS | TBT (ms) | TTI (ms) | Weight |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `/` | 82 | 95 | 100 | 100 | 3157 | 3587 | 0.0001 | 146 | 4215 | 1570.7 KiB (1,608,354 B) |
+| `/app.html?demo=1` | 90 | 96 | 100 | 100 | 2576 | 2576 | 0.1047 | 0 | 2577 | 241.4 KiB (247,183 B) |
+| `/app.html` | 92 | 96 | 96 | 100 | 2579 | 2770 | 0.0145 | 0 | 2770 | 243.4 KiB (249,218 B) |
+| `/docs/` | 100 | 92 | 96 | 100 | 754 | 904 | 0 | 0 | 904 | 11.1 KiB (11,323 B) |
+| `/docs/getting-started/` | 100 | 92 | 96 | 100 | 757 | 906 | 0 | 0 | 906 | 11.7 KiB (11,944 B) |
+| `/security/` | 100 | 91 | 96 | 92 | 756 | 906 | 0 | 0 | 906 | 11.7 KiB (11,949 B) |
+| `/terms/` | 100 | 91 | 96 | 100 | 756 | 906 | 0 | 0 | 906 | 10.8 KiB (11,043 B) |
+| `/pricing/` | 100 | 90 | 96 | 100 | 756 | 906 | 0 | 0 | 906 | 10.6 KiB (10,871 B) |
+
+Diagnostic single-run check with `SITE_URL=http://localhost:4173`: `/docs/` scored **100/100/100/100** (`LCP 1516 ms`, `94.3 KiB`), `/security/` scored **100/100/100/100** (`LCP 1515 ms`, `94.9 KiB`).
+
+### 2.3 Bundle and media sizes (`dist/` and `public/v2/media/`, built on `1463b30` / WS4)
+
+- **Total `dist/`:** `193` files, `8,523,256 B` (HTML `436,483 B` / `34` files; JS `931,919 B` / `31` files; CSS `329,484 B` / `4` files; `.woff2` `933,940 B` / `61` files; `.woff` `693,860 B` / `39` files; `.mp4` `3,030,279 B` / `2` files; `.webm` `1,547,460 B` / `2` files; `.webp` `325,198 B` / `5` files; `.json` `152,449 B` / `3` files; `.png` `127,894 B` / `1` file).
+- **Entry HTML & key assets (raw / gzip):**
+  - `dist/index.html`: `6.04 kB` / `2.01 kB`; `dist/app.html`: `3.16 kB` / `1.19 kB`; `dist/v1.html`: `3.61 kB` / `1.34 kB`
+  - `dist/assets/main-BtY0bgLv.css`: `98.41 kB` / `18.81 kB`; `dist/assets/app-BBTZxk1s.css`: `114.29 kB` / `20.12 kB`; `dist/assets/v1-4h-RchjD.css`: `104.89 kB` / `16.95 kB`; `dist/site-assets/site.30e5fb4890.css`: `11,883 B`
+  - Largest JS chunks: `v1-igQzi50h.js` `373.48 kB` / `87.74 kB`; `createLucideIcon-PzttxWGW.js` `214.40 kB` / `67.38 kB`; `react-BvodiodS.js` `133.07 kB` / `43.87 kB`; `app-B4UOxqWV.js` `59.71 kB` / `20.22 kB`; `main-DipEnTz2.js` `32.03 kB` / `11.72 kB`; `dist-C33Ze920.js` `25.59 kB` / `8.62 kB`
+- **Media (`public/v2/media/`):**
+  - `hero.webm`: `943,046 B` (VP9 Profile 0, `1920x1080`, `24 fps`, `10.042 s`, `751 kbps`) — loaded first on `/` (`currentSrc` confirmed `hero.webm`)
+  - `hero.mp4`: `2,497,427 B` (H.264 High, `1920x1080`, `24 fps`, `10.042 s`, `1,990 kbps`)
+  - `hero-poster.webp`: `20,000 B` (`1924x1076`)
+  - `bento.webm`: `604,414 B` (VP9 Profile 0, `1280x720`, `24 fps`, `10.042 s`, `482 kbps`) — **~71.6 KB larger than `bento.mp4`**; mounted only after scroll into view (confirmed)
+  - `bento.mp4`: `532,852 B` (H.264 High, `1280x720`, `24 fps`, `10.042 s`, `425 kbps`)
+  - `bento-poster.webp`: `28,072 B` (`1244x1664` portrait vs `1280x720` video)
+  - `bento-01.webp`: `144,592 B`, `bento-02.webp`: `88,508 B`, `bento-03.webp`: `44,026 B` (all `1280x1280`, rendered at ~`38–48 px`)
+- **Hero video sharpness check:** Extracted 2 s frames from both `hero.webm` and `hero.mp4` (`1920x1080`). Both look sharp and clean at normal viewing distance with no severe macroblocking. Close inspection shows `hero.webm` (`751 kbps`) is slightly softer in fine grass/rock detail with minor dark-gradient banding in the upper-left sky versus `hero.mp4` (`1,990 kbps`), mostly masked by the grain overlay and vignette. `hero-poster.webp` (`20 KB`) shows visible compression softening in dark areas before video playback begins. `prefers-reduced-motion: reduce` skips both `<video>` elements and renders posters only.
+- **Portable zip (`release/hush-portable.zip`):** `7,421,282 B` (`7.08 MB`, `268` files).
+
+---
+
+## 3. Bugs found
+
+### 3.1 Fixed on `build/launch`
+
+1. **`mypy` failures blocking Agent Tests CI** (`ec5e167`): fixed `union-attr`/`operator` typing in `agent/core/diagnostics.py`, `agent/core/insights.py`, and `agent/core/browser_driver.py` (0 errors in 56 files on Windows and Linux target).
+2. **PR #37 Ubuntu CI failure** (`1188211`): isolated `os.getpid()` in `agent/tests/test_process_tracker.py` so Linux PID reuse cannot break `test_ensure_browser_relaunches_when_stale_or_disconnected`.
+3. **5 CodeQL HIGH alerts** (`999289a`): safe URL validation in `site/assets/site.js`, `hasPlausibleScript` URL parsing & `try/catch ENOENT` in `tools/build-pages.mjs`, fixed-point tag stripping in `tools/lib/markdown.mjs`, `/gi` script-tag regexes in `tools/lib/markdown.test.mjs`.
+4. **Waitlist API validation + tests** (`d7e10da`): HTTP `413`/`400` + missing `Host` check in `api/waitlist.js`; added 7 `node:test` cases in `api/waitlist.test.mjs` and 2 DOM tests in `tools/lib/site.test.mjs`.
+5. **Cross-platform pytest failures** (`feb223d`, `7067062`, `5177d29`): disabled FastAPI default docs routes in `test_server_access.py`, used regular file path for unwritable `run_dir` in `test_frames_and_locator.py`, made `test_graph_tools.py` & `test_shell_tool.py` deterministic across resolved host binary paths.
+6. **Control server hardening** (`bf752d2`): short `HUSH_ACCESS_TOKEN` now exits `2` cleanly in `__main__` instead of crashing with `ValueError` (exit `1`); Uvicorn `proxy_headers` now honors `HUSH_TRUST_PROXY` (closing `X-Forwarded-For` rate-limit bypass and bogus `Secure` cookies over plain HTTP); added `BodySizeLimit` middleware to enforce 512 KB on chunked `/api/` requests; allowed `font-src 'self' data:;` in server CSP for Vite-inlined woff2.
+7. **Vercel CSP font-src** (`9aa38e6`): added `data:` to `font-src` in `vercel.json` to match server CSP.
+8. **Windows `npm.CMD` + fullwidth Unicode chaining bypass** (`d9f10a6`): `check_command()` now runs `normalize_text()` (`NFKC`) before `BLOCKED_SUBSTRINGS` and scans both raw and normalized strings, blocking `\uff06\uff06`, `\uff5c\uff5c`, `\uff1b`, `\uff5c`, `\uff1e`, `\uff1c`, `\uff05PATH\uff05`; added regression test in `agent/tests/test_command_bypass.py`.
+9. **`Start-Hush.bat` WindowsApps stub & unchecked npm errors** (`48301d2`): checks Python `>= 3.10` directly instead of `where python` (which matched the 0-byte Windows Store stub), and checks `errorlevel 1` after `npm install`, `npm run build`, and `cd agent`.
+10. **`.github/workflows/release.yml` trigger glob** (`1de59e9`): changed invalid regex `'v[0-9]+.[0-9]+.[0-9]+*'` to valid glob `'v[0-9]*.[0-9]*.[0-9]*'`.
+11. **Documentation honesty & accuracy** (`6950d78`, `8c61f00`, `f1aca9e`): aligned line links, exit codes (`8` `EXIT_STUCK`), `17` doctor checks, `killtest`/`--login`/`--background`/`--engine`, 4 verification SHA-256 hashes, `npm audit --omit=dev`, pip `==` pins wording across `SECURITY.md`, `THREAT_MODEL.md`, `SECURITY_QUESTIONNAIRE.md`, and `README.md`; recorded Lighthouse medians in `PERFORMANCE.md`; corrected `METRICS.md:22` (`--demo` requires a key).
+
+### 3.2 Found and NOT fixed (open)
+
+**Security / redaction / confinement (from WS5):**
+- `agent/core/command_safety.py`: single-segment bare names skip `looks_like_path` (`git diff --no-index ok.txt junc_out`); single-letter `/x` flags skip the path loop (`node /a`); `git --exec-path=` / `--upload-pack=` not blocked; `git -C` false-hits lowercase `"git -c"`.
+- `agent/core/api_engine.py:111-126`: `resolve_in_project()` uses exact-segment check (lets `credentials.json`/`secrets.yaml`/`id_rsa.pub` through to FS), lacks ADS `:` check after index 1 (`WinError 87`), lacks Windows reserved device name check (`CON`).
+- Redaction gaps: `run_report.py:112` & `GET /api/runs/{id}/report` (`app.py:536-545`) leak `idea` unredacted; `list_runs()` (`runner.py:231`) omits `manager.secrets`; `/api/runs/{id}/events` (`app.py:343-346`) skips `runner.redact_text()`; `HUSH_ACCESS_TOKEN` missing from `SECRET_KEYS` (`runner.py:25`); `xoxb-` redacted only in `runner.py` not `audit.redact()`; `AKIA`/`npm_`/`vcp_` unredacted.
+
+**Runtime / engine / reporting (from WS7):**
+- `agent/core/api_engine.py:317` leaves `pyautogui` failsafe enabled (should pass `pyautogui=False`), and `loop.py:184,276,441,497` do not catch `FailSafeException` — crashes `--engine api` and `--plan-only` with exit `1` instead of `2` and skips `REPORT.md`.
+- `FALLBACK_MODEL` (`gemma-4-31b-it`) is not passed in `cli.py:588` or `api_engine.py:303`. (Also `gemini-2.5-flash` / `gemini-2.5-flash-lite` returned `404` on this key; `gemma-4-31b-it` and `gemini-3.5-flash-lite` worked.)
+- `API_PLAYBOOK` (`api_engine.py:33-52`) omits the `run_cmd` allowlist (`python -m pytest` works; `pip install`, `python3`, `pytest` are blocked); `shell_tool.py:127-130` resolves `python` via `shutil.which` instead of `sys.executable`.
+- Demo `[F2]` hitbox mismatch (`demo/screens.py:125-144` vs `demo/world.py:240`).
+- `--demo-answer` blindly answers loop-breaker gates (`cli.py:521-527`, `notify.py:230-231`).
+- Orphaned `runs/<id>/` directory created before API key check (`cli.py:444-486`).
+- `--selftest model` marks HTTP 503 on tool-calls/vision as `FAIL` instead of `WARN` and skips fallback.
+- `run_report.py:92-93` double-counts human asks; `run_report.py:35-40` omits API-engine tools; `loop.py:111` labels `paste_text` unconditionally as `"build"`; `loop.py:488` mislabels sequence alerts containing `'screenshot'`; `audit.py` cuts `model_text` and `plan_only_complete.fields.plan` at 200 chars.
+
+**Web / performance / accessibility / packaging (from WS3, WS4, WS6):**
+- Default `npm run build` omits `SITE_URL`, emitting `<base href="/hush-agent/...">` which breaks docs CSS/JS/manifest on `vite preview` (fix by passing `SITE_URL=http://localhost:4173` in Lighthouse workflow or relative assets).
+- Landing `/` LCP/FCP/TTI & Perf `82` (`main.css` render-blocking, `hero-poster.webp` unpreloaded, `bento-01/02/03.webp` oversized `1280x1280` for `38–48 px` thumbnails).
+- `/app.html?demo=1` CLS `0.1047` on font swap; `LiveView`/`ReportCard` poll missing `/frame.json` & `/report` -> `404` console noise.
+- `bento.webm` (`604 KB`) > `bento.mp4` (`533 KB`); `bento-poster.webp` portrait (`1244x1664`) vs landscape `1280x720`; `hero-poster.webp` `1924x1076` vs `1920x1080`.
+- A11y: duplicate `Skip to content` on `/`, missing `tabIndex={-1}` on `<main id="main">` in `ControlApp.tsx` & `tools/lib/layout.mjs`, `LineReveal` initial `opacity: 0.14`, `Footer.tsx` `<h2>-><h4>`, `EventFeed.tsx` `<div>` inside `<ol>`.
+- `packaging/hush.iss`: hardcoded `"0.9.0"`, accepts Python `< 3.10`, missing `shellexec`, incomplete `[UninstallDelete]`.
+- `export_replay.py --help` treats `--help` as a run ID (exit `1`).
+- Unpinned third-party GitHub Actions (`anchore/sbom-action@v0`, `attest-build-provenance@v2`, `upload/download-artifact@v4`, `gitleaks-action@v2`, `lighthouse-ci-action@v12`, `docker/*`, `codeql-action/*`, `dependency-review-action@v4`).
+- `release.yml` SBOM scans `.` after `npm ci` (includes `node_modules/` devDeps & `release/*.zip`).
+
+---
+
+## 4. `docs/LAUNCH_CHECKLIST.md` updates
+
+Only boxes **personally verified end-to-end** were ticked in Section 2.1:
+- `[x]` **Python** (`ruff`, `mypy`, `bandit`, `pip-audit`, `pytest` `817 passed, 3 skipped`, `86.23%` coverage)
+- `[x]` **Web** (`npm ci`, `tsc --noEmit`, `SITE_STRICT=1 npm run build`, `26/26` `test:site`, `npm audit --omit=dev`)
+
+All other items in Sections 2.1 and 2.2 remain `[ ]` unticked (Docker, Inno Setup, screen reader, Lighthouse thresholds/`warn`->`error`, live API end-to-end completion without crash, desktop engine, hardware safety nets, usage-limit wait).
+
+---
+
+## 5. Needs the owner
+
+1. **GitHub Dependency graph setting:** Enable *Settings -> Security -> Advanced Security -> Dependency graph* so `Dependency review` CI can run.
+2. **Vercel preview failure:** Run `npx vercel inspect dpl_3ePp3p2XeWMFXTNvKAvcvvGcUN4k --logs` (requires owner Vercel login) to diagnose the failed Vercel deploy on PR #38.
+3. **Owner placeholders untouched:**
+   - `site/terms.md`: `[Company name]`, `[jurisdiction]`, `[contact email]`
+   - `site/privacy.md`: waitlist webhook service name (`"Placeholder: to be filled in at launch"`)
+   - `SUBMISSION.md`: `[FILL: VIDEO_SRC]`, `[FILL: HACKATHON_NAME]`, `[FILL: TEAM]`
+   - `site/pricing.md`: plan prices (kept empty)
+   - `lighthouserc.json`: category assertions kept at `warn` until scores pass
+4. **Interactive desktop / real-run steps (from Start-menu PowerShell on `desktop=Default`, with test accounts):**
+   - `--selftest basic`, `--selftest model`, `--selftest chrome`, `--login` (manual sign-in/2FA), `--selftest claude`, `--selftest gemini`, `--calibrate`, `--selftest antigravity`
+   - `--selftest killtest` (physical `Ctrl+Alt+K` -> exit `3` & `(0,0)` failsafe -> exit `2`) and `--selftest killtest gate`
+   - Supervised desktop engine end-to-end run + usage-limit wait test
+5. **Host/tooling gaps not available here:** Test `docker compose up --build` on a Docker host and compile/install/uninstall `packaging/hush.iss` with Inno Setup on Windows.
+6. **Decisions & repo settings:**
+   - Pin remaining third-party GitHub Actions to commit SHAs.
+   - Decide whether to fix the unfixed WS5/WS7 bugs above (`api_engine.py` `pyautogui=False` + `FailSafeException`, `FALLBACK_MODEL` wiring, redaction of `REPORT.md`/`events`/`list_runs`, `API_PLAYBOOK` allowlist) before merging PR #38.
+   - Decide `SITE_URL` / hosting (Vercel vs GitHub Pages) and update `docs/LAUNCH_CHECKLIST.md` §8 business decisions.

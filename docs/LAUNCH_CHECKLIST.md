@@ -29,8 +29,8 @@ A box is ticked only when something is **verified**. Almost everything below is 
 
 ### 2.1 Verify what is built
 
-- [ ] **Python:** `ruff`, `mypy`, `bandit`, `pytest` with the 75% coverage floor. Fix what fails.
-- [ ] **Web:** `npm ci`, type-check, `npm run build`, `npm run test:site`.
+- [x] **Python:** `ruff`, `mypy`, `bandit`, `pytest` with the 75% coverage floor. Fix what fails.
+- [x] **Web:** `npm ci`, type-check, `npm run build`, `npm run test:site`.
 - [ ] **Site:** build with `SITE_STRICT=1` so a broken internal link fails the build. Open `dist/` and click through the docs.
 - [ ] **CI on the branch:** every workflow green, including the one that failed on PR 37 (find out why first).
 - [ ] **Docker:** `docker compose up --build`, sign in with the token, run a demo-mode run, check the health check turns "healthy".
