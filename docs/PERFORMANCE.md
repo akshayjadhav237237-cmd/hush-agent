@@ -133,11 +133,29 @@ Nothing here has been profiled yet. Do it during the first real runs ([LAUNCH_CH
 
 ## 7. Results log
 
-Empty until a run happens. Add a row per run. Keep old rows.
+Add a row per run. Keep old rows. All 2026-12-14 rows below are medians of 3 Lighthouse 13.5.0 runs against `npm ci && npm run build` served via `npx vite preview --port 4173 --strictPort`.
 
 | Date | Commit | Page | Device profile | Perf | A11y | Best practices | SEO | LCP | CLS | TBT | Weight | Notes |
 | ---- | ------ | ---- | -------------- | ---- | ---- | -------------- | --- | --- | --- | --- | ------ | ----- |
-| | | | | | | | | | | | | |
+| 2026-12-14 | `1463b30` | `/` | mobile (LH 13.5.0, median of 3) | 82 | 95 | 100 | 100 | 3587 ms | 0.0001 | 146 ms | 1570.7 KiB (1,608,354 B) | FCP 3157 ms (>1800 ms budget), LCP 3587 ms (>2500 ms budget), TTI 4215 ms (>3800 ms budget); Perf 82 (<90 target); A11y: `LineReveal` initial `opacity: 0.14` contrast + Footer `<h4>` heading order |
+| 2026-12-14 | `1463b30` | `/app.html?demo=1` | mobile (LH 13.5.0, median of 3) | 90 | 96 | 100 | 100 | 2576 ms | 0.1047 | 0 ms | 241.4 KiB (247,183 B) | FCP 2576 ms (>1800 ms budget), LCP 2576 ms (>2500 ms budget), CLS 0.1047 (>0.1 target, `LiveView` font swap); A11y: `<ol>` contains `<div>` in `EventFeed` |
+| 2026-12-14 | `1463b30` | `/app.html` | mobile (LH 13.5.0, median of 3) | 92 | 96 | 96 | 100 | 2770 ms | 0.0145 | 0 ms | 243.4 KiB (249,218 B) | FCP 2579 ms (>1800 ms budget), LCP 2770 ms (>2500 ms budget); BP 96: `/api/*` returns 502 without control server; A11y: `<ol>` contains `<div>` in `EventFeed` |
+| 2026-12-14 | `1463b30` | `/docs/` | mobile (LH 13.5.0, median of 3) | 100 | 92 | 96 | 100 | 904 ms | 0 | 0 ms | 11.1 KiB (11,323 B) | `budget.json` pass; `<base href="/hush-agent/docs/">` breaks `site.*.css` (200 HTML fallback), `site.*.js` (404) & manifest on `vite preview` (A11y 92 <95, BP 96). With `SITE_URL=http://localhost:4173` (1 run): 100/100/100/100, LCP 1516 ms, 94.3 KiB |
+| 2026-12-14 | `1463b30` | `/docs/getting-started/` | mobile (LH 13.5.0, median of 3) | 100 | 92 | 96 | 100 | 906 ms | 0 | 0 ms | 11.7 KiB (11,944 B) | `budget.json` pass; same `<base href="/hush-agent/...">` CSS/JS/manifest failure on `vite preview` (A11y 92 <95, BP 96) |
+| 2026-12-14 | `1463b30` | `/security/` | mobile (LH 13.5.0, median of 3) | 100 | 91 | 96 | 92 | 906 ms | 0 | 0 ms | 11.7 KiB (11,949 B) | `budget.json` pass; same `<base href="/hush-agent/...">` CSS/JS/manifest failure on `vite preview` (A11y 91 <95, BP 96) + unhidden mobile TOC `Read more` link (SEO 92 <95). With `SITE_URL=http://localhost:4173` (1 run): 100/100/100/100, LCP 1515 ms, 94.9 KiB |
+| 2026-12-14 | `1463b30` | `/terms/` | mobile (LH 13.5.0, median of 3) | 100 | 91 | 96 | 100 | 906 ms | 0 | 0 ms | 10.8 KiB (11,043 B) | `budget.json` pass; same `<base href="/hush-agent/...">` CSS/JS/manifest failure on `vite preview` (A11y 91 <95, BP 96) |
+| 2026-12-14 | `1463b30` | `/pricing/` | mobile (LH 13.5.0, median of 3) | 100 | 90 | 96 | 100 | 906 ms | 0 | 0 ms | 10.6 KiB (10,871 B) | `budget.json` pass; same `<base href="/hush-agent/...">` CSS/JS/manifest failure on `vite preview` (A11y 90 <95, BP 96) |
+
+### `budget.json` & threshold check (2026-12-14)
+
+Lighthouse 13.5.0 no longer emits `performance-budget` / `timing-budget` audits from `--budget-path`, so each median was checked directly against `budget.json` (`resource-summary` transferred sizes, request counts, and timings) and `lighthouserc.json`:
+
+- **`budget.json` timing budgets missed:**
+  - `first-contentful-paint` (`<= 1800 ms`): missed on `/` (`3157 ms`), `/app.html?demo=1` (`2576 ms`), and `/app.html` (`2579 ms`).
+  - `largest-contentful-paint` (`<= 2500 ms`): missed on `/` (`3587 ms`), `/app.html?demo=1` (`2576 ms`), and `/app.html` (`2770 ms`).
+  - `interactive` (`<= 3800 ms`): missed on `/` (`4215 ms`).
+- **`budget.json` resource budgets:** all transferred sizes (`script <= 400 KB`, max 158.4 KiB on `/`; `stylesheet <= 100 KB`, max 20.0 KiB; `font <= 250 KB`, max 150.6 KiB; `image <= 500 KB`, max 318.9 KiB; `document <= 60 KB`, max 4.7 KiB; `total <= 2500 KB`, max 1570.7 KiB) and third-party requests (`<= 3`, measured `0`) passed across all 8 pages. (Note on uncompressed `dist/` assets: `app-BBTZxk1s.css` is `114.30 kB` raw and `main-BtY0bgLv.css` is `98.41 kB` raw due to bundled `@fontsource` subset rules, though gzipped transfers are `20.12 kB` and `18.81 kB`.)
+- **`lighthouserc.json` threshold misses:** `/` Performance `82 < 90`; `/` and `/app.html*` LCP `> 2500 ms`; `/app.html?demo=1` CLS `0.1047 > 0.1`; docs/legal/pricing Accessibility `90–92 < 95` (and `/security/` SEO `92 < 95`) under default `npm run build` due to `<base href="/hush-agent/...">` failing to load `site.*.css` and `site.*.js` on `vite preview`.
 
 ## 8. When a number is bad
 
