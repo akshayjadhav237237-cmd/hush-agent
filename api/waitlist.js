@@ -20,10 +20,12 @@ function reply(res, status, body) {
 
 /** Browsers send Origin on cross-site POSTs. Refuse any that is not this site. */
 function sameOrigin(req) {
-  const origin = req.headers.origin;
+  const headers = req.headers || {};
+  const origin = headers.origin;
   if (!origin) return true;
+  if (!headers.host) return false;
   try {
-    return new URL(origin).host === req.headers.host;
+    return new URL(origin).host === headers.host;
   } catch {
     return false;
   }
@@ -36,11 +38,27 @@ export default async function handler(req, res) {
   }
   if (!sameOrigin(req)) return reply(res, 403, { ok: false, error: 'forbidden' });
 
-  const contentType = String(req.headers['content-type'] || '').toLowerCase();
+  const headers = req.headers || {};
+  const contentType = String(headers['content-type'] || '').toLowerCase();
   if (!contentType.startsWith('application/json')) return reply(res, 415, { ok: false, error: 'json_required' });
 
-  const body = req.body && typeof req.body === 'object' ? req.body : null;
-  if (!body || JSON.stringify(body).length > MAX_BODY_CHARS) return reply(res, 400, { ok: false, error: 'bad_request' });
+  const rawLength = headers['content-length'];
+  if (rawLength !== undefined) {
+    const contentLength = Number(rawLength);
+    if (!Number.isFinite(contentLength) || contentLength < 0) return reply(res, 400, { ok: false, error: 'bad_request' });
+    if (contentLength > MAX_BODY_CHARS) return reply(res, 413, { ok: false, error: 'payload_too_large' });
+  }
+
+  const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : null;
+  if (!body) return reply(res, 400, { ok: false, error: 'bad_request' });
+
+  let serialized;
+  try {
+    serialized = JSON.stringify(body);
+  } catch {
+    return reply(res, 400, { ok: false, error: 'bad_request' });
+  }
+  if (serialized.length > MAX_BODY_CHARS) return reply(res, 413, { ok: false, error: 'payload_too_large' });
 
   if (typeof body.website === 'string' && body.website.trim() !== '') return reply(res, 200, { ok: true });
 

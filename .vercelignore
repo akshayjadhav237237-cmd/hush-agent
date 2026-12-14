@@ -10,3 +10,4 @@ dist
 .env
 .env.*
 .env.local
+api/*.test.mjs
