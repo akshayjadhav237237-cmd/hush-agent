@@ -241,17 +241,35 @@ def export_replay(runs_dir: str, run_id_or_latest: str) -> str:
     return replay_path
 
 
-if __name__ == "__main__":
-    if len(sys.argv) < 2:
-        print("Usage: python export_replay.py <run_id|latest>", file=sys.stderr)
-        sys.exit(1)
+def main(argv: list[str] | None = None) -> int:
+    """Parse CLI arguments and export a replay JSON file."""
+    import argparse
 
-    target_id = sys.argv[1]
+    parser = argparse.ArgumentParser(
+        prog="export_replay.py",
+        usage="python export_replay.py <run_id|latest>",
+        description="Export a verified, sanitized replay JSON file from a run's audit log.",
+    )
+    parser.add_argument(
+        "run_id",
+        nargs="?",
+        metavar="run_id|latest",
+        help="Run ID inside agent/runs/ or 'latest' for the most recent run.",
+    )
+    args = parser.parse_args(argv)
+    if not args.run_id:
+        print("Usage: python export_replay.py <run_id|latest>", file=sys.stderr)
+        return 1
+
     default_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "runs")
     try:
-        exported = export_replay(default_dir, target_id)
+        exported = export_replay(default_dir, args.run_id)
         print(exported)
-        sys.exit(0)
+        return 0
     except Exception as exc:
         print(f"Error: {exc}", file=sys.stderr)
-        sys.exit(1)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

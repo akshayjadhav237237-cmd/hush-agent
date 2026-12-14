@@ -38,6 +38,10 @@ STAGE_BY_TOOL = (
     ("snapshot_project", "Review and next round"),
     ("graph_", "Review and next round"),
     ("browser_", "Chat with Claude / Gemini"),
+    ("list_files", "Inspect project"),
+    ("read_file", "Inspect project"),
+    ("write_file", "Build project"),
+    ("run_cmd", "Run commands"),
 )
 
 
@@ -67,11 +71,14 @@ def build_report(run_dir: str, exit_code: int, idea: str = "") -> str:
     stages: list[str] = []
     problems: list[str] = []
     gates = 0
+    prev_gate_trigger: str | None = None
     tokens_in = tokens_out = 0
     summary = ""
     for e in events:
         fields = e.get("fields", {}) if isinstance(e.get("fields"), dict) else {}
         name = e.get("event")
+        if name != "gate":
+            prev_gate_trigger = None
         if name == "tool_call":
             tool = str(fields.get("tool", ""))
             tools_used[tool] = tools_used.get(tool, 0) + 1
@@ -91,7 +98,14 @@ def build_report(run_dir: str, exit_code: int, idea: str = "") -> str:
                     else:
                         tokens_out += value
         elif name == "gate":
-            gates += 1
+            trigger = str(fields.get("trigger", ""))
+            if trigger == "human_notification" and prev_gate_trigger in ("loop_breaker", "progress_guard"):
+                prev_gate_trigger = None
+            elif trigger == "progress_guard" and fields.get("action") == "abort":
+                prev_gate_trigger = None
+            else:
+                gates += 1
+                prev_gate_trigger = trigger
         elif name == "finish":
             summary = str(fields.get("summary", ""))
         elif name in ("stuck", "model_failure", "max_steps"):

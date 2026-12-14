@@ -108,7 +108,6 @@ def _infer_phase(tool_name: str, tool_args: dict[str, Any]) -> str | None:
         "antigravity_wait_done",
         "snapshot_project",
         "run_cmd",
-        "paste_text",
         "graph_build",
         "graph_update",
         "graph_report",
@@ -117,6 +116,26 @@ def _infer_phase(tool_name: str, tool_args: dict[str, Any]) -> str | None:
         "graph_path",
     ):
         return "build"
+
+    if tool_name == "paste_text":
+        text_low = str(tool_args.get("text") or "").lower()
+        if (
+            "plan" in artifact_name
+            or "build prompt" in text_low
+            or "research report" in text_low
+            or "plan" in text_low
+        ):
+            return "plan"
+        if (
+            "claude_bootstrap" in artifact_name
+            or "research_prompt" in artifact_name
+            or "bootstrap" in text_low
+            or "research" in text_low
+        ):
+            return "research"
+        if "build" in artifact_name or "build" in text_low:
+            return "build"
+        return None
 
     if tool_name == "browser_select_mode":
         mode = str(tool_args.get("mode", "")).lower()
@@ -507,9 +526,15 @@ def _run_loop(
                         recent = tool_history[-min_steps:]
                         pattern = recent[:period]
                         if recent == pattern * (len(recent) // period):
+                            pattern_names = [p[0] for p in pattern]
+                            seq_label = (
+                                "tool sequence"
+                                if "screenshot" in pattern_names
+                                else "non-screenshot tool sequence"
+                            )
                             seq_reason = (
-                                f"Alternating/repeating non-screenshot tool sequence detected "
-                                f"(period {period}: {[p[0] for p in pattern]})."
+                                f"Alternating/repeating {seq_label} detected "
+                                f"(period {period}: {pattern_names})."
                             )
                             break
 

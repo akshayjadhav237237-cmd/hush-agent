@@ -258,9 +258,11 @@ def test_truncation_to_200_chars(
     entry = log.log(
         "model_text",
         text="C" * 250,
+        note="E" * 250,
         details={"nested": "D" * 250, "token_note": f"got {aq_key}"},
     )
-    assert len(entry["fields"]["text"]) == 200
+    assert len(entry["fields"]["text"]) == 250
+    assert len(entry["fields"]["note"]) == 200
     assert len(entry["fields"]["details"]["nested"]) == 200
     assert entry["fields"]["details"]["token_note"] == "got [REDACTED]"
 
