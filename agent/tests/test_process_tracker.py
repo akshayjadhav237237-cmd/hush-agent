@@ -12,6 +12,12 @@ from core.killswitch import KillSwitch
 from core.process_tracker import ProcessTracker
 
 
+@pytest.fixture(autouse=True)
+def _isolate_self_pid(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep os.getpid() away from hardcoded fake PIDs (100..9600) so Linux CI PIDs never collide."""
+    monkeypatch.setattr(os, "getpid", lambda: 888888)
+
+
 class FailSafeException(Exception):
     """Fake pyautogui FailSafeException matching type(exc).__name__."""
 
