@@ -257,3 +257,58 @@ Test runs for this section: `ruff`, `mypy` (56 files) and `bandit` clean; `pytes
 - `/app.html?demo=1` CLS 0.1047 (font swap) and the `/frame.json` and `/report` 404 console noise.
 - `command_safety.py` and `api_engine.py` path gaps listed in section 3.2 (bare names, single-letter flags, `credentials.json`-style names, ADS and reserved device names), the `[F2]` demo hitbox, `--demo-answer` answering loop-breaker gates, `--selftest model` treating HTTP 503 as FAIL, the report double-count and mislabelling items, `export_replay.py --help`, `packaging/hush.iss` findings and unpinned third-party Actions.
 - Everything that needs you: the Dependency graph setting, placeholders, real runs on the desktop engine, Docker and Inno Setup on a machine that has them (section 5).
+
+---
+
+## 7. Second round (2026-12-14)
+
+**Base commit:** `2cc006e` (head of `build/launch` at round-2 start; baseline CI green except `Dependency review`, CodeQL `0` open alerts, Vercel deployment complete).  
+**Environment:** Windows 11 (PowerShell 5.1), Python 3.13.7, Node v24.13.1, npm 11.8.0, Chrome `159.0.8154.59`. No push to `main`, no PR merge/close, no force-push, no tags/releases. Docker and Inno Setup are not installed on this host.
+
+### 7.1 Summary by area
+
+| Area | Command | Result | Evidence | Fix (commit) | Open issue |
+| --- | --- | --- | --- | --- | --- |
+| A1: Baseline CI & CodeQL | GitHub API check-runs + `code-scanning/alerts` on `2cc006e` | pass | `Agent Tests`, `Web Checks`, `Site Build`, `Secret scan`, `Docker`, `CodeQL` (`0` open alerts), `Lighthouse`, `Vercel` green; `Graphify` neutral | — | `Dependency review` red (GitHub Dependency graph disabled — owner setting) |
+| A1: CodeQL alert `#9` (introduced by A2 test var) | GitHub `code-scanning/alerts` on `30f1740` | pass (fixed; pending CI re-scan) | `py/weak-sensitive-data-hashing` (`high`): `FAKE_API_KEY` at `test_round2_fixes.py:29` traced to `audit.py:120` `hashlib.sha256`. Redacted known secret patterns before hashing in `_mask_value()` and separated `pattern_sample` in redaction test; `test_audit.py` + `test_round2_fixes.py` **`49 passed in 2.43s`** | `3e12dfd` | Verify `0` open alerts after CI completes on pushed HEAD |
+| A2: `command_safety.py` & `api_engine.py` | `pytest tests/test_round2_fixes.py` + full suite | pass | Bare single-segment junctions/symlinks, single-letter `/x` outside `dir`, `git -C` case sensitivity, `resolve_in_project()` sensitive substring match, ADS `:`, and Windows reserved device names (`CON`, `PRN`, `AUX`, `NUL`, `COM1–9`, `LPT1–9`) all covered; failed pre-fix | `ccbc97a` (`30f1740`) | None |
+| A2: Demo `[F2]` hitbox, `--demo-answer` filter, `--selftest model` 503 | `pytest tests/test_round2_fixes.py` + full suite | pass | Shared `_layout_buttons()`/`button_hitboxes()`; `auto_answer_filter` skips system/loop-breaker/error gates; tool-call/vision 503 returns `WARN` and retries fallback model; failed pre-fix | `ab0c557`, `692c3b6` (`30f1740`) | None |
+| A2: Reporting, audit, `export_replay.py --help`, `sys.executable` | `pytest tests/test_round2_fixes.py` + full suite | pass | Deduped `loop_breaker`/`progress_guard` + `human_notification` pairs, added API tools to `STAGE_BY_TOOL`, smarter `_infer_phase()` for `paste_text`, accurate sequence-alert wording, `LONG_TEXT_REDACT_LIMIT = 8000` for `model_text`/`plan` (redacted, other fields still 200), `argparse` `--help` exit `0`, `python` → `sys.executable`; failed pre-fix | `5db3f8b` (`30f1740`) | None |
+| A2: Dashboard 404 polling & `/app.html?demo=1` CLS | `npx tsc --noEmit`, `npm run test:site`, `SITE_STRICT=1 npm run build`, Playwright `4176` | pass | `has_frame`/`has_report` on `/api/status` guard polling (`0` HTTP ≥400 / console errors). Root cause of CLS was `RunView.tsx` mounting `<fieldset>` after `api.settings()` (`0.10539`, font swap only `0.00056`); always rendering slot dropped **mobile CLS `0.10595 → 0.00140`**, **desktop CLS `0.02788 → 0.00000`** | `2e1c655` (`30f1740`) | None |
+| A2: Full Python & web gates (`verify/a2-bugs` @ `692c3b6`) | `ruff`, `mypy core server`, `bandit -q -r core server -ll`, `pip-audit`, `pytest --cov --cov-fail-under=75` | pass | All exit `0`. Pre-fix `test_round2_fixes.py`: `36 failed, 3 passed` → `39/39` passing. Full suite: **`875 passed, 3 skipped in 113.01s`**, coverage **`86.07%`** (`8118` stmts, `1131` miss; floor `75%`). Web: `tsc` `0`, `test:site` **`33/33`**, `SITE_STRICT=1 build` `0` | `30f1740` | 3 skips: Windows symlink privilege (`test_api_engine.py:42`) & no Chrome binary (`test_background_browser.py:69`, `test_e2e_real_browser.py:95`) |
+| A3: Workflow action SHA pinning | Python `urllib` GitHub API check + `yaml.safe_load` + CI on `fcce1a2` | pass | All **11** remaining unpinned `uses:` lines (30/30 total across 10 workflows) pinned to verified 40-char peeled commit SHAs with tag comments; **all workflows on `fcce1a2` passed on GitHub CI** (except `Dependency review`) | `72ac614`, `fc9fcf8` (`fcce1a2`) | None |
+| A3: `release.yml` SBOM scoping | `yaml.safe_load` + static inspection | pass | Scopes `anchore/sbom-action` to `--stage "$RUNNER_TEMP/sbom-stage"` + `package.json`/`package-lock.json` with `SYFT_JAVASCRIPT_INCLUDE_DEV_DEPENDENCIES: "false"` (excludes `node_modules/`, `requirements-dev.txt`, `.git/`, `release/*.zip`) | `68907da` (`fcce1a2`) | Only executed on release tag / `workflow_dispatch` |
+| A3: `packaging/hush.iss` | Static review + `cmd.exe /C` Python version check | pass (edits); **not run** (compile) | Dynamic `__version__` read via ISPP, `PythonInstalled()` enforces `>= (3, 10)`, `[Run]` adds `WorkingDir` + `shellexec`, `[UninstallDelete]` cleans `.deps-installed`/`__pycache__` and prompts before removing user data | `4dd1e59` (`fcce1a2`) | `not run: Inno Setup (ISCC.exe) not installed` |
+| A3: Docker Compose | `Get-Command docker` | not run | Docker is not installed on this host | — | `not run: Docker not installed` |
+| A4: Landing page TBT reduction | Lighthouse 13.5.0 (3 runs, mobile, port `4174`, default & `--throttling-method=devtools`), `tsc`, `test:site`, `SITE_STRICT=1 build`, Playwright | pass (TBT/A11y/LCP devtools); partial (`budget.json` FCP & simulated LCP) | `Reserve` mounts sections via `IntersectionObserver`/hash instead of all 9 on hydration; `WordReveal`/`LineReveal` drop `motion/react` for `IntersectionObserver` + `rAF` scroll; hero `<video>` mounts on `requestIdleCallback`. **0** hydration warnings, **0** console errors, hero unchanged. See §7.2 | `fb7da44`, `83d6c2d` (`6197d3a`) | `budget.json` FCP `2579 ms` sim / `2191 ms` devtools (`>1800 ms`); simulated LCP `2729 ms` (`>2500 ms`) |
+| A5: 15-width cross-device audit + UX fixes | `node qa/cross_device_check.mjs --base-url http://localhost:4177` (5 pages × 15 widths: `320–2560 px`) | pass | Pre-fix caught dashboard nav overflow (`320/360/390`, `scrollW=394`), `EventFeed` `scrollIntoView` window scroll hijack (`390/600/1024/1366`), `.copy` button covering `git clone` (`7` widths), docs `<details>` menu missing Escape/focus trap (`38px` trigger), and `/` mobile trigger `28×28px`. Post-fix: **`0/15` overflow, `0/15` real-box overlap, `0/15` clipped, `0/15` multi-row nav, `0` console/HTTP errors**, all mobile menu triggers **`44×44px`** with Escape + focus trap passing. See §7.3 | `e262edc` (`6197d3a`), `61034cb` | Minor phone `<44px` footer/prose/secondary links remain (§7.3); invisible `h1` font em-box touches CTA rect at `1280/1366/1440` (zero visual overlap) |
+| Phase B: Local interactive desktop & live API re-run | Requires owner at local Start-menu PowerShell (`desktop=Default`) with test accounts | not run | Cannot execute safely/honestly unattended inside isolated desktop session | — | Needs owner (Phase B steps 1–7) |
+
+### 7.2 Lighthouse 3-run medians — Round 2 (`2cc006e` → `fb7da44`, mobile, port `4174`, Lighthouse 13.5.0)
+
+Full rows appended to [PERFORMANCE.md](PERFORMANCE.md) Section 7.
+
+| Mode | Stage | Perf | A11y | BP | SEO | FCP (ms) | LCP (ms) | TBT (ms) | TTI (ms) | CLS | Script (B) | Total (B) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Default simulated | Before (`2cc006e`) | 84 | 97 | 100 | 100 | 3108 | 3565 | 75 | 3739 | 0.0001 | 162,570 | 1,607,056 |
+| Default simulated | After (`fb7da44`) | **92** | **100** | 100 | 100 | **2579** | **2729** | **1** | **2751** | 0.0001 | **82,289** | **1,487,126** |
+| `--throttling-method=devtools` | Before (`2cc006e`) | 79 | 97 | 100 | 100 | 2345 | 2495 | 546 | 5182 | 0 | 162,570 | 1,607,056 |
+| `--throttling-method=devtools` | After (`fb7da44`) | **96** | **100** | 100 | 100 | **2191** | **2241** | **0** | **2195** | 0 | **82,289** | **1,487,126** |
+
+### 7.3 Cross-device QA results — Post-fix (`61034cb`, `qa/cross_device_results.json`)
+
+5 pages × 15 widths (`320, 360, 390, 430, 600, 768, 820, 1024, 1180, 1280, 1366, 1440, 1536, 1920, 2560 px`), `SITE_URL=http://localhost:4177`, Chrome `159.0.8154.59`:
+
+| Page | Overflow | Multi-row nav | Real-box overlap | Clipped | Phone `<44px` controls (inline prose) | Mobile menu @ `390px` | Reduced motion (`390` & `1280`) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `/` | `0/15` | `0/15` | `0/15` *(font em-box only @ 1280/1366/1440)* | `0/15` | `17` (`2`) | PASS (`44×44`, trap, Escape, focus restore) | PASS (`0` `<video>`, `0` video reqs) |
+| `/docs/` | `0/15` | `0/15` | `0/15` | `0/15` | `20` (`3–4`) | PASS (`44×44`, trap, Escape, focus restore) | PASS (`0` `<video>`, `scroll-behavior: auto`) |
+| `/docs/getting-started/` | `0/15` | `0/15` | `0/15` | `0/15` | `21` (`8–9`) | PASS (`44×44`, trap, Escape, focus restore) | *(not in RM set)* |
+| `/security/` | `0/15` | `0/15` | `0/15` | `0/15` | `21–22` (`5–6`) | PASS (`44×44`, trap, Escape, focus restore) | *(not in RM set)* |
+| `/app.html?demo=1` | `0/15` | `0/15` | `0/15` | `0/15` | `19` (`0`) | Inline scrollable nav (fits `320px`) | PASS (`0` `<video>`, `0` errors) |
+
+Console errors: `0` · `pageerror`: `0` · HTTP ≥400: `0` · Failed requests: `0`.
+
+### 7.4 `docs/LAUNCH_CHECKLIST.md` status (unchanged)
+
+Sections 2.1 and 2.2 keep only **Python** and **Web** ticked `[x]`. `Site` (default build needs `SITE_URL` under `vite preview`; owner click-through pending), `CI on the branch` (`Dependency review` still red), `Docker`, `Portable bundle and installer` (Inno Setup not run), `Lighthouse` (simulated FCP/LCP still miss `budget.json`; `lighthouserc.json` stays `warn`), `Accessibility` (no screen-reader pass run), and all §2.2 real-run items remain `[ ]` unticked.
