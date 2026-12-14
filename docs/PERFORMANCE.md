@@ -147,6 +147,10 @@ Add a row per run. Keep old rows. All 2026-12-14 rows below are medians of 3 Lig
 | 2026-12-14 | `1463b30` | `/terms/` | mobile (LH 13.5.0, median of 3) | 100 | 91 | 96 | 100 | 906 ms | 0 | 0 ms | 10.8 KiB (11,043 B) | `budget.json` pass; same `<base href="/hush-agent/...">` CSS/JS/manifest failure on `vite preview` (A11y 91 <95, BP 96) |
 | 2026-12-14 | `1463b30` | `/pricing/` | mobile (LH 13.5.0, median of 3) | 100 | 90 | 96 | 100 | 906 ms | 0 | 0 ms | 10.6 KiB (10,871 B) | `budget.json` pass; same `<base href="/hush-agent/...">` CSS/JS/manifest failure on `vite preview` (A11y 90 <95, BP 96) |
 | 2026-12-14 | follow-up fixes (see commit log) | `/` | mobile (LH 13.5.0, median of 3, Linux container, Playwright Chromium) | 82 | 97 | 100 | 100 | 3593 ms | 0 | 135 ms | 1566.1 KiB | After removing the duplicate skip link and the footer heading skip: A11y 95 to 97. Perf, FCP (3232 ms) and LCP are unchanged, so the landing page still misses the FCP, LCP and 90-point targets. Measured on a different machine from the rows above: compare the A11y change, not the milliseconds |
+| 2026-12-14 | `2cc006e` | `/` | mobile simulated (LH 13.5.0, median of 3, Windows, port 4174) | 84 | 97 | 100 | 100 | 3565 ms | 0.0001 | 75 ms | 1569.4 KiB (1,607,056 B) | BEFORE baseline (default simulated throttling): FCP 3108 ms (>1800 ms budget), LCP 3565 ms (>2500 ms budget), TTI 3739 ms (<=3800 ms), Perf 84 (<90 target), script 158.8 KiB |
+| 2026-12-14 | `2cc006e` | `/` | mobile devtools (LH 13.5.0, median of 3, Windows, port 4174) | 79 | 97 | 100 | 100 | 2495 ms | 0 | 546 ms | 1569.4 KiB (1,607,056 B) | BEFORE baseline (`--throttling-method=devtools`): FCP 2345 ms (>1800 ms budget), LCP 2495 ms (<=2500 ms), TBT 546 ms (>300 ms), TTI 5182 ms (>3800 ms budget), Perf 79 (<90 target) |
+| 2026-12-14 | `fb7da44` | `/` | mobile simulated (LH 13.5.0, median of 3, Windows, port 4174) | 92 | 100 | 100 | 100 | 2729 ms | 0.0001 | 1 ms | 1452.3 KiB (1,487,126 B) | AFTER (default simulated throttling): Perf 92 (>=90), TBT 1 ms, TTI 2751 ms (<=3800 ms), A11y 100, script 80.4 KiB (-49.4%); still misses `budget.json` FCP 2579 ms (>1800 ms) and LCP 2729 ms (>2500 ms) |
+| 2026-12-14 | `fb7da44` | `/` | mobile devtools (LH 13.5.0, median of 3, Windows, port 4174) | 96 | 100 | 100 | 100 | 2241 ms | 0 | 0 ms | 1452.3 KiB (1,487,126 B) | AFTER (`--throttling-method=devtools`): Perf 96 (>=90), LCP 2241 ms (<=2500 ms), TBT 0 ms, TTI 2195 ms (<=3800 ms), A11y 100, script 80.4 KiB (-49.4%); still misses `budget.json` FCP 2191 ms (>1800 ms) |
 
 ### `budget.json` & threshold check (2026-12-14)
 
@@ -180,6 +184,42 @@ What it shows, and what it does not:
 - Tried and dropped: a `<link rel="preload">` for the poster on its own, before pre-rendering. It changed nothing in Lighthouse (LCP 3626 ms against 3593 ms). The preload that is in the page now comes from the pre-rendered markup.
 - Verified in a real browser against the production build: no console errors or warnings on a desktop, a phone-sized and a reduced-motion visit; with JavaScript off the page shows the hero and the headline; with reduced motion on (so no video), the page with JavaScript on is pixel-identical to the page without it at 1280x800 (0 of 1,024,000 pixels differ); the video starts after the take-over (WebM first) and does not start for reduced motion.
 - The three small bento thumbnails were 1280x1280 images shown at 40 to 48 px (about 277 KB in total, loaded lazily). They are now 144x144 (about 10 KB in total) with no visible difference at the size they are shown.
+
+### Landing page TBT reduction (`fb7da44`, 2026-12-14)
+
+Same Windows machine, `npm run build` (`SITE_STRICT=1`), served via `npx vite preview --port 4174 --strictPort`, three runs each, median. Lighthouse 13.5.0, mobile profile, both default simulated throttling and `--throttling-method=devtools`.
+
+| Measure | Before `2cc006e` (devtools) | After `fb7da44` (devtools) | Before `2cc006e` (simulated) | After `fb7da44` (simulated) |
+| ------- | --------------------------- | -------------------------- | ---------------------------- | --------------------------- |
+| Performance score | 79 | 96 | 84 | 92 |
+| Accessibility score | 97 | 100 | 97 | 100 |
+| Best practices / SEO | 100 / 100 | 100 / 100 | 100 / 100 | 100 / 100 |
+| First Contentful Paint | 2345 ms | 2191 ms | 3108 ms | 2579 ms |
+| Largest Contentful Paint | 2495 ms | 2241 ms | 3565 ms | 2729 ms |
+| Total Blocking Time | 546 ms | 0 ms | 75 ms | 1 ms |
+| Time to Interactive | 5182 ms | 2195 ms | 3739 ms | 2751 ms |
+| Cumulative Layout Shift | 0 | 0 | 0.0001 | 0.0001 |
+| Script transferred | 162,570 B (158.8 KiB) | 82,289 B (80.4 KiB) | 162,570 B (158.8 KiB) | 82,289 B (80.4 KiB) |
+| Total transferred | 1,607,056 B (1569.4 KiB) | 1,487,126 B (1452.3 KiB) | 1,607,056 B (1569.4 KiB) | 1,487,126 B (1452.3 KiB) |
+
+Root causes found on `2cc006e` (devtools median-TBT trace):
+
+1. `Reserve` in `src/v2/App.tsx` flipped all 9 lazy sections (`Bento`, `How`, `Gates`, `Compare`, `Stats`, `Faq`, `Pricing`, `ControlPanelCta`, `Footer`) simultaneously on `useIsClient()`, triggering 15+ JS module requests immediately after hydration. `@radix-ui/react-accordion` (inside `Faq`) forced a synchronous `getBoundingClientRect()` reflow of `230–307 ms` (50 ms on the fastest run) inside the post-hydration long tasks.
+2. `Manifesto` imported `WordReveal` and `LineReveal`, which pulled `motion/react` (`~133 KB` raw / `43.7 KB` gzip, 72.5% unused on initial load) into `<head>` `modulepreload`s, bound `useScroll`/`useTransform` immediately, forced layout reads, and ran mount-time `setIsMounted(true)` / `setReady(true)` re-renders.
+3. `LineReveal` also dimmed words to `opacity: 0.14` on load even below the fold on mobile, causing the only remaining `color-contrast` accessibility failure (97 -> 100 once deferred).
+4. `VideoBg` mounted `<video>` and called `play()` right on the `useIsClient()` flip instead of waiting for browser idle.
+
+Fixes in `fb7da44` (hero markup and layout untouched; strict pre-rendering unchanged):
+
+- `Reserve` (`src/v2/App.tsx`) keeps SSR/hydration placeholder-only and mounts each lazy section when it nears the viewport (`IntersectionObserver`, `rootMargin: '400px 0px'`) or matches `window.location.hash` / `hashchange`.
+- `WordReveal` and `LineReveal` (`src/v2/ui/reveal/*`) drop `motion/react` in favor of `IntersectionObserver` (`rootMargin: '200px 0px'`) plus `requestAnimationFrame`-batched scroll listeners and batched `offsetTop` reads; SSR, first client render, and `prefers-reduced-motion` stay at `opacity: 1` / `transform: none`.
+- `VideoBg` (`src/v2/ui/VideoBg.tsx`) defers `<video>` mounting until `requestIdleCallback` (with a `200 ms` `setTimeout` fallback) after hydration while still skipping reduced-motion and Save-Data visitors.
+
+Remaining target misses (reported honestly):
+
+- `budget.json` `first-contentful-paint` (`<= 1800 ms`): still missed (`2579 ms` simulated, `2191 ms` devtools).
+- `budget.json` / `lighthouserc.json` `largest-contentful-paint` (`<= 2500 ms`): met under devtools (`2241 ms`), still missed under default simulated throttling (`2729 ms`).
+- All other targets (`Perf >= 90`, `A11y >= 95`, `BP >= 90`, `SEO >= 95`, `TBT <= 300 ms`, `CLS <= 0.1`, `TTI <= 3800 ms`, and all `budget.json` resource budgets) pass in both modes.
 
 ## 8. When a number is bad
 

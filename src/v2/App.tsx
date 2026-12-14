@@ -1,4 +1,4 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Hero } from '@/v2/features/hero/Hero';
 import { Manifesto } from '@/v2/features/manifesto/Manifesto';
 import { Section } from '@/v2/ui/Section';
@@ -21,12 +21,58 @@ const Footer = lazy(() => import('@/v2/features/footer/Footer').then((m) => ({ d
  * Reserves some height for a section that loads as its own chunk, so the page does not jump around.
  *
  * On the server and during hydration only the placeholder is rendered (no Suspense boundary, which would have to be
- * hydrated and loaded first). Once the browser has taken over, the real section loads in its place.
+ * hydrated and loaded first). Afterwards, each below-the-fold chunk waits until it nears the viewport (or is linked
+ * via URL hash) before fetching and mounting, keeping initial hydration and TBT off the critical path.
  */
-const Reserve: React.FC<{ children: React.ReactNode; min?: string }> = ({ children, min = 'min-h-[40vh]' }) => {
+const Reserve: React.FC<{ children: React.ReactNode; min?: string; sectionId?: string }> = ({
+  children,
+  min = 'min-h-[40vh]',
+  sectionId,
+}) => {
   const isClient = useIsClient();
-  const placeholder = <div aria-hidden="true" className={min} />;
-  return isClient ? <Suspense fallback={placeholder}>{children}</Suspense> : placeholder;
+  const placeholderRef = useRef<HTMLDivElement>(null);
+  const [shouldLoad, setShouldLoad] = useState(false);
+
+  useEffect(() => {
+    if (!isClient || shouldLoad) return;
+
+    const matchesHash = () =>
+      Boolean(sectionId && window.location.hash === `#${sectionId}`);
+
+    if (matchesHash() || typeof IntersectionObserver === 'undefined') {
+      setShouldLoad(true);
+      return;
+    }
+
+    const onHashChange = () => {
+      if (matchesHash()) setShouldLoad(true);
+    };
+    window.addEventListener('hashchange', onHashChange);
+
+    const el = placeholderRef.current;
+    if (!el) {
+      return () => window.removeEventListener('hashchange', onHashChange);
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setShouldLoad(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '400px 0px' },
+    );
+    observer.observe(el);
+
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('hashchange', onHashChange);
+    };
+  }, [isClient, shouldLoad, sectionId]);
+
+  const placeholder = <div ref={placeholderRef} aria-hidden="true" className={min} />;
+  return isClient && shouldLoad ? <Suspense fallback={placeholder}>{children}</Suspense> : placeholder;
 };
 
 export const App: React.FC = () => {
@@ -50,56 +96,56 @@ export const App: React.FC = () => {
 
         {/* 3. Bento */}
         <Section id="bento">
-          <Reserve>
+          <Reserve sectionId="bento">
             <Bento />
           </Reserve>
         </Section>
 
         {/* 4. How */}
         <Section id="how">
-          <Reserve>
+          <Reserve sectionId="how">
             <How />
           </Reserve>
         </Section>
 
         {/* 5. Gates */}
         <Section id="gates">
-          <Reserve>
+          <Reserve sectionId="gates">
             <Gates />
           </Reserve>
         </Section>
 
         {/* 6. Compare */}
         <Section id="compare">
-          <Reserve>
+          <Reserve sectionId="compare">
             <Compare />
           </Reserve>
         </Section>
 
         {/* 7. Stats */}
         <Section id="stats">
-          <Reserve>
+          <Reserve sectionId="stats">
             <Stats />
           </Reserve>
         </Section>
 
         {/* 8. FAQ */}
         <Section id="faq">
-          <Reserve>
+          <Reserve sectionId="faq">
             <Faq />
           </Reserve>
         </Section>
 
         {/* 9. Plans and early access */}
         <Section id="plans">
-          <Reserve>
+          <Reserve sectionId="plans">
             <Pricing />
           </Reserve>
         </Section>
 
         {/* 10. Control panel */}
         <Section id="control-panel">
-          <Reserve min="min-h-[20vh]">
+          <Reserve min="min-h-[20vh]" sectionId="control-panel">
             <ControlPanelCta />
           </Reserve>
         </Section>
