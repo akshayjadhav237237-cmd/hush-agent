@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build && node tools/build-pages.mjs",
+    "build": "tsc && vite build && vite build --ssr src/v2/entry-server.tsx --outDir .prerender && node tools/prerender.mjs && node tools/build-pages.mjs",
     "build:app": "tsc && vite build",
     "build:pages": "node tools/build-pages.mjs",
     "preview": "vite preview",

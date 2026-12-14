@@ -6,7 +6,9 @@ import { bentoCards } from '@/v2/data/adapters';
 import { Check, ArrowUpRight } from 'lucide-react';
 import { useReducedMotion } from '@/v2/ui/useReducedMotion';
 
-const base = import.meta.env.BASE_URL || './';
+// The server copy used for pre-rendering is built with an absolute base, but the page uses relative paths so it works
+// under any address (a sub-path on GitHub Pages, the Vercel root, a local folder).
+const base = import.meta.env.SSR ? './' : import.meta.env.BASE_URL || './';
 const prefix = base.endsWith('/') ? base : `${base}/`;
 
 const BENTO_IMAGES: Record<string, string> = {

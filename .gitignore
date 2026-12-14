@@ -49,3 +49,6 @@ lhci_reports/
 build/
 release/
 .hush-data/
+
+# Server copy of the landing page, made and removed again by `npm run build`
+.prerender/

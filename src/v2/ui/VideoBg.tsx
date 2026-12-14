@@ -1,4 +1,5 @@
 import React, { useRef, useState, useEffect } from 'react';
+import { useIsClient } from './useIsClient';
 import { useReducedMotion } from './useReducedMotion';
 
 export interface VideoBgProps {
@@ -35,7 +36,10 @@ export const VideoBg: React.FC<VideoBgProps> = ({
     }
   }, []);
 
-  const shouldShowVideo = !reducedMotion && !saveData;
+  // The pre-rendered page holds the poster only. The video is added once the browser has taken over, so a visitor who
+  // prefers reduced motion or has Save-Data on never starts downloading it, and the poster is not competing with it.
+  const isClient = useIsClient();
+  const shouldShowVideo = isClient && !reducedMotion && !saveData;
 
   // Autoplay with play() call in useEffect and retry on user interaction if blocked
   useEffect(() => {

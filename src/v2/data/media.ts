@@ -6,7 +6,9 @@ export interface MediaAsset {
   height: number;
 }
 
-const base = import.meta.env.BASE_URL || './';
+// The server copy used for pre-rendering is built with an absolute base, but the page uses relative paths so it works
+// under any address (a sub-path on GitHub Pages, the Vercel root, a local folder).
+const base = import.meta.env.SSR ? './' : import.meta.env.BASE_URL || './';
 const prefix = base.endsWith('/') ? base : `${base}/`;
 
 export const HERO_MEDIA: MediaAsset = {

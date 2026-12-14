@@ -18,7 +18,11 @@ COPY site ./site
 COPY tools ./tools
 COPY CHANGELOG.md ./CHANGELOG.md
 COPY agent/core/version.py ./agent/core/version.py
-RUN npx vite build && node tools/build-pages.mjs
+# The landing page's first screens are rendered into index.html (tools/prerender.mjs), the same steps as `npm run build`.
+RUN npx vite build \
+ && npx vite build --ssr src/v2/entry-server.tsx --outDir .prerender \
+ && node tools/prerender.mjs \
+ && node tools/build-pages.mjs
 
 # ---- Run the server -----------------------------------------------------------------------------------------------
 FROM python:3.12-slim AS runtime

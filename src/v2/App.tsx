@@ -2,6 +2,7 @@ import React, { Suspense, lazy } from 'react';
 import { Hero } from '@/v2/features/hero/Hero';
 import { Manifesto } from '@/v2/features/manifesto/Manifesto';
 import { Section } from '@/v2/ui/Section';
+import { useIsClient } from '@/v2/ui/useIsClient';
 
 // Everything below the first screens loads as separate chunks, so the first paint does not wait for it.
 const Bento = lazy(() => import('@/v2/features/bento/Bento').then((m) => ({ default: m.Bento })));
@@ -16,10 +17,17 @@ const ControlPanelCta = lazy(() =>
 );
 const Footer = lazy(() => import('@/v2/features/footer/Footer').then((m) => ({ default: m.Footer })));
 
-/** Reserves some height while a chunk loads, so the page does not jump around. */
-const Reserve: React.FC<{ children: React.ReactNode; min?: string }> = ({ children, min = 'min-h-[40vh]' }) => (
-  <Suspense fallback={<div aria-hidden="true" className={min} />}>{children}</Suspense>
-);
+/**
+ * Reserves some height for a section that loads as its own chunk, so the page does not jump around.
+ *
+ * On the server and during hydration only the placeholder is rendered (no Suspense boundary, which would have to be
+ * hydrated and loaded first). Once the browser has taken over, the real section loads in its place.
+ */
+const Reserve: React.FC<{ children: React.ReactNode; min?: string }> = ({ children, min = 'min-h-[40vh]' }) => {
+  const isClient = useIsClient();
+  const placeholder = <div aria-hidden="true" className={min} />;
+  return isClient ? <Suspense fallback={placeholder}>{children}</Suspense> : placeholder;
+};
 
 export const App: React.FC = () => {
   return (
