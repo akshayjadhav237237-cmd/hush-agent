@@ -1,5 +1,9 @@
 qa
-agent
+# The site build reads the version from agent/core/version.py, so that one file has to stay.
+agent/*
+!agent/core
+agent/core/*
+!agent/core/version.py
 verification
 docs
 scripts
