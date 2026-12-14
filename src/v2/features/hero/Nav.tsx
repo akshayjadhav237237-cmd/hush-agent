@@ -187,7 +187,7 @@ export const Nav: React.FC = () => {
           aria-controls="mobile-nav-dialog"
           aria-haspopup="dialog"
           aria-label="Open navigation menu"
-          className="sm:hidden p-1 text-[#CFCFC8] hover:text-white rounded-full focus-visible:outline-2 focus-visible:outline-[var(--v2-accent)] transition-colors"
+          className="sm:hidden flex min-h-11 min-w-11 items-center justify-center p-2.5 text-[#CFCFC8] hover:text-white rounded-full focus-visible:outline-2 focus-visible:outline-[var(--v2-accent)] transition-colors"
         >
           <Menu className="w-5 h-5" aria-hidden="true" />
         </button>

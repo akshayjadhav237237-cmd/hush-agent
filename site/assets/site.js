@@ -25,6 +25,38 @@
     block.appendChild(btn);
   });
 
+  // Mobile menu: Escape closes and restores focus; Tab wraps inside the open menu.
+  document.querySelectorAll('details.menu').forEach(function (menu) {
+    var summary = menu.querySelector('summary');
+    if (!summary) return;
+    menu.addEventListener('keydown', function (e) {
+      if (!menu.open) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        menu.open = false;
+        summary.focus();
+        return;
+      }
+      if (e.key === 'Tab') {
+        var links = Array.prototype.slice.call(menu.querySelectorAll('nav a[href], nav button:not([disabled])'));
+        var items = [summary].concat(links);
+        if (items.length < 2) return;
+        var first = items[0];
+        var last = items[items.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    });
+    menu.querySelectorAll('nav a').forEach(function (a) {
+      a.addEventListener('click', function () { menu.open = false; });
+    });
+  });
+
   // Docs search: loads the index the first time you type, then ranks by words in the title and text.
   var input = document.getElementById('docs-search');
   var box = document.getElementById('docs-results');

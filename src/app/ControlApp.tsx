@@ -100,7 +100,7 @@ const Shell: React.FC<{ canSignOut: boolean; onSignedOut: () => void }> = ({ can
       {/* Black tab hanging from the top edge, like the landing page nav */}
       <nav
         aria-label="Sections"
-        className="sticky top-0 z-40 mx-auto flex w-fit max-w-full items-center gap-1 rounded-b-[22px] border-x border-b border-white/10 bg-black px-3 py-2 shadow-2xl sm:gap-3 sm:px-8"
+        className="sticky top-0 z-40 mx-auto flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-b-[22px] border-x border-b border-white/10 bg-black px-2 py-2 shadow-2xl sm:gap-3 sm:px-8"
       >
         <button
           type="button"
@@ -109,18 +109,18 @@ const Shell: React.FC<{ canSignOut: boolean; onSignedOut: () => void }> = ({ can
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           aria-label="Hush panel home"
-          className="mr-1 flex cursor-pointer items-center gap-1.5 font-display text-sm font-extrabold tracking-tight text-text sm:mr-3"
+          className="mr-0.5 flex shrink-0 cursor-pointer items-center gap-1 font-display text-xs font-extrabold tracking-tight text-text sm:mr-3 sm:gap-1.5 sm:text-sm"
         >
           HUSH
           <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
         </button>
-        <div className="flex items-center gap-0.5 sm:gap-2">
+        <div className="flex shrink-0 items-center gap-0 sm:gap-2">
           {TABS.map((t) => (
             <button
               key={t.id}
               onClick={() => setTab(t.id)}
               aria-current={tab === t.id ? 'page' : undefined}
-              className={`relative rounded-full px-2.5 py-1 text-xs transition-colors sm:px-3 sm:text-sm ${tab === t.id ? 'font-medium text-white' : 'text-[#cfcfc8] hover:text-white'}`}
+              className={`relative shrink-0 rounded-full px-1.5 py-1.5 text-[11px] transition-colors sm:px-3 sm:py-1 sm:text-sm ${tab === t.id ? 'font-medium text-white' : 'text-[#cfcfc8] hover:text-white'}`}
             >
               {t.label}
               {tab === t.id && <span className="absolute -bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-accent" aria-hidden="true" />}

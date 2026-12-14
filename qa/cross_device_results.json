@@ -1,6 +1,6 @@
 {
-  "baseUrl": "http://localhost:4175",
-  "timestamp": "2026-12-14T17:40:09.644Z",
+  "baseUrl": "http://localhost:4177",
+  "timestamp": "2026-12-14T17:44:57.928Z",
   "pages": [
     "/",
     "/docs/",
@@ -42,22 +42,22 @@
       "phoneTapControlIssues": [
         {
           "width": 320,
-          "count": 21,
+          "count": 17,
           "inlineProseCount": 2
         },
         {
           "width": 360,
-          "count": 21,
+          "count": 17,
           "inlineProseCount": 2
         },
         {
           "width": 390,
-          "count": 21,
+          "count": 17,
           "inlineProseCount": 2
         },
         {
           "width": 430,
-          "count": 21,
+          "count": 17,
           "inlineProseCount": 2
         }
       ]
@@ -74,22 +74,22 @@
       "phoneTapControlIssues": [
         {
           "width": 320,
-          "count": 21,
+          "count": 20,
           "inlineProseCount": 3
         },
         {
           "width": 360,
-          "count": 21,
+          "count": 20,
           "inlineProseCount": 3
         },
         {
           "width": 390,
-          "count": 21,
+          "count": 20,
           "inlineProseCount": 4
         },
         {
           "width": 430,
-          "count": 21,
+          "count": 20,
           "inlineProseCount": 4
         }
       ]
@@ -99,45 +99,29 @@
       "path": "/docs/getting-started/",
       "widthsChecked": 15,
       "overflowWidths": [],
-      "overlapWidths": [
-        "320(1*)",
-        "360(1*)",
-        "390(1*)",
-        "430(1*)",
-        "600(1*)",
-        "1024(1*)",
-        "1180(1*)"
-      ],
-      "realBoxOverlapWidths": [
-        320,
-        360,
-        390,
-        430,
-        600,
-        1024,
-        1180
-      ],
+      "overlapWidths": [],
+      "realBoxOverlapWidths": [],
       "clippedWidths": [],
       "multiRowNavWidths": [],
       "phoneTapControlIssues": [
         {
           "width": 320,
-          "count": 22,
+          "count": 21,
           "inlineProseCount": 8
         },
         {
           "width": 360,
-          "count": 22,
+          "count": 21,
           "inlineProseCount": 8
         },
         {
           "width": 390,
-          "count": 22,
+          "count": 21,
           "inlineProseCount": 9
         },
         {
           "width": 430,
-          "count": 22,
+          "count": 21,
           "inlineProseCount": 9
         }
       ]
@@ -154,22 +138,22 @@
       "phoneTapControlIssues": [
         {
           "width": 320,
-          "count": 22,
+          "count": 21,
           "inlineProseCount": 5
         },
         {
           "width": 360,
-          "count": 23,
+          "count": 22,
           "inlineProseCount": 6
         },
         {
           "width": 390,
-          "count": 23,
+          "count": 22,
           "inlineProseCount": 6
         },
         {
           "width": 430,
-          "count": 23,
+          "count": 22,
           "inlineProseCount": 6
         }
       ]
@@ -178,28 +162,10 @@
       "page": "dashboard",
       "path": "/app.html?demo=1",
       "widthsChecked": 15,
-      "overflowWidths": [
-        320,
-        360,
-        390
-      ],
-      "overlapWidths": [
-        "390(3*)",
-        "600(3*)",
-        "1024(3*)",
-        "1366(2*)"
-      ],
-      "realBoxOverlapWidths": [
-        390,
-        600,
-        1024,
-        1366
-      ],
-      "clippedWidths": [
-        "320(2)",
-        "360(1)",
-        "390(1)"
-      ],
+      "overflowWidths": [],
+      "overlapWidths": [],
+      "realBoxOverlapWidths": [],
+      "clippedWidths": [],
       "multiRowNavWidths": [],
       "phoneTapControlIssues": [
         {
@@ -231,8 +197,8 @@
       "kind": "dialog",
       "menuFound": true,
       "triggerSize": {
-        "w": 28,
-        "h": 28
+        "w": 44,
+        "h": 44
       },
       "opened": true,
       "expandedAfterOpen": "true",
@@ -307,14 +273,14 @@
       "menuFound": true,
       "triggerSize": {
         "w": 44,
-        "h": 38
+        "h": 44
       },
       "opened": true,
       "navVisible": true,
       "focusableCount": 7,
-      "escapedFocus": true,
-      "closedOnEscape": false,
-      "focusRestored": false,
+      "escapedFocus": false,
+      "closedOnEscape": true,
+      "focusRestored": true,
       "tabTrace": [
         {
           "tag": "a",
@@ -352,14 +318,14 @@
           "inMenu": true
         },
         {
-          "tag": "input",
+          "tag": "summary",
           "text": "",
-          "inMenu": false
+          "inMenu": true
         },
         {
           "tag": "a",
-          "text": "Getting started",
-          "inMenu": false
+          "text": "Docs",
+          "inMenu": true
         }
       ]
     },
@@ -369,14 +335,14 @@
       "menuFound": true,
       "triggerSize": {
         "w": 44,
-        "h": 38
+        "h": 44
       },
       "opened": true,
       "navVisible": true,
       "focusableCount": 7,
-      "escapedFocus": true,
-      "closedOnEscape": false,
-      "focusRestored": false,
+      "escapedFocus": false,
+      "closedOnEscape": true,
+      "focusRestored": true,
       "tabTrace": [
         {
           "tag": "a",
@@ -414,14 +380,14 @@
           "inMenu": true
         },
         {
-          "tag": "input",
+          "tag": "summary",
           "text": "",
-          "inMenu": false
+          "inMenu": true
         },
         {
           "tag": "a",
-          "text": "#",
-          "inMenu": false
+          "text": "Docs",
+          "inMenu": true
         }
       ]
     },
@@ -431,14 +397,14 @@
       "menuFound": true,
       "triggerSize": {
         "w": 44,
-        "h": 38
+        "h": 44
       },
       "opened": true,
       "navVisible": true,
       "focusableCount": 7,
-      "escapedFocus": true,
-      "closedOnEscape": false,
-      "focusRestored": false,
+      "escapedFocus": false,
+      "closedOnEscape": true,
+      "focusRestored": true,
       "tabTrace": [
         {
           "tag": "a",
@@ -476,14 +442,14 @@
           "inMenu": true
         },
         {
-          "tag": "a",
-          "text": "#",
-          "inMenu": false
+          "tag": "summary",
+          "text": "",
+          "inMenu": true
         },
         {
           "tag": "a",
-          "text": "#",
-          "inMenu": false
+          "text": "Docs",
+          "inMenu": true
         }
       ]
     }
@@ -504,38 +470,6 @@
           "complete": true,
           "naturalWidth": 1924,
           "naturalHeight": 1076
-        },
-        {
-          "src": "./v2/media/bento-poster.webp",
-          "alt": "Plan. Build. Verify.",
-          "loading": "lazy",
-          "complete": true,
-          "naturalWidth": 1244,
-          "naturalHeight": 1664
-        },
-        {
-          "src": "./v2/media/bento-01.webp",
-          "alt": "Gemma 4 Orchestration.",
-          "loading": "lazy",
-          "complete": false,
-          "naturalWidth": 0,
-          "naturalHeight": 0
-        },
-        {
-          "src": "./v2/media/bento-02.webp",
-          "alt": "Attention Gates.",
-          "loading": "lazy",
-          "complete": false,
-          "naturalWidth": 0,
-          "naturalHeight": 0
-        },
-        {
-          "src": "./v2/media/bento-03.webp",
-          "alt": "Graphify Code Memory.",
-          "loading": "lazy",
-          "complete": false,
-          "naturalWidth": 0,
-          "naturalHeight": 0
         }
       ],
       "htmlScrollBehavior": "auto",
@@ -556,38 +490,6 @@
           "complete": true,
           "naturalWidth": 1924,
           "naturalHeight": 1076
-        },
-        {
-          "src": "./v2/media/bento-poster.webp",
-          "alt": "Plan. Build. Verify.",
-          "loading": "lazy",
-          "complete": false,
-          "naturalWidth": 0,
-          "naturalHeight": 0
-        },
-        {
-          "src": "./v2/media/bento-01.webp",
-          "alt": "Gemma 4 Orchestration.",
-          "loading": "lazy",
-          "complete": false,
-          "naturalWidth": 0,
-          "naturalHeight": 0
-        },
-        {
-          "src": "./v2/media/bento-02.webp",
-          "alt": "Attention Gates.",
-          "loading": "lazy",
-          "complete": false,
-          "naturalWidth": 0,
-          "naturalHeight": 0
-        },
-        {
-          "src": "./v2/media/bento-03.webp",
-          "alt": "Graphify Code Memory.",
-          "loading": "lazy",
-          "complete": false,
-          "naturalWidth": 0,
-          "naturalHeight": 0
         }
       ],
       "htmlScrollBehavior": "auto",
@@ -644,44 +546,7 @@
     "httpErrors": [],
     "failedRequests": []
   },
-  "shotsTaken": [
-    {
-      "file": "C:\\Users\\aksha\\Documents\\antigravity\\hush-round2\\a5\\qa\\a5-shots\\defect-docs-getting-started-320.jpg",
-      "reason": {
-        "overflow": false,
-        "realBoxOverlap": true,
-        "overlaps": 1,
-        "clipped": 0
-      }
-    },
-    {
-      "file": "C:\\Users\\aksha\\Documents\\antigravity\\hush-round2\\a5\\qa\\a5-shots\\defect-docs-getting-started-360.jpg",
-      "reason": {
-        "overflow": false,
-        "realBoxOverlap": true,
-        "overlaps": 1,
-        "clipped": 0
-      }
-    },
-    {
-      "file": "C:\\Users\\aksha\\Documents\\antigravity\\hush-round2\\a5\\qa\\a5-shots\\defect-dashboard-320.jpg",
-      "reason": {
-        "overflow": true,
-        "realBoxOverlap": false,
-        "overlaps": 0,
-        "clipped": 2
-      }
-    },
-    {
-      "file": "C:\\Users\\aksha\\Documents\\antigravity\\hush-round2\\a5\\qa\\a5-shots\\defect-dashboard-360.jpg",
-      "reason": {
-        "overflow": true,
-        "realBoxOverlap": false,
-        "overlaps": 0,
-        "clipped": 1
-      }
-    }
-  ],
+  "shotsTaken": [],
   "matrix": [
     {
       "page": "landing",
@@ -705,34 +570,6 @@
             "text": "HUSH",
             "width": 45.8,
             "height": 20
-          },
-          {
-            "selector": "button[aria-label=\"Open navigation menu\"]",
-            "tag": "button",
-            "text": "Open navigation menu",
-            "width": 28,
-            "height": 28
-          },
-          {
-            "selector": "div > a.inline-flex.items-center.gap-1.5",
-            "tag": "a",
-            "text": "Learn more",
-            "width": 79.8,
-            "height": 16
-          },
-          {
-            "selector": "div > a.inline-flex.items-center.gap-1.5",
-            "tag": "a",
-            "text": "Learn more",
-            "width": 79.8,
-            "height": 16
-          },
-          {
-            "selector": "div > a.inline-flex.items-center.gap-1.5",
-            "tag": "a",
-            "text": "Learn more",
-            "width": 79.8,
-            "height": 16
           },
           {
             "selector": "div > a.text-sm.underline.underline-offset-4",
@@ -897,34 +734,6 @@
             "height": 20
           },
           {
-            "selector": "button[aria-label=\"Open navigation menu\"]",
-            "tag": "button",
-            "text": "Open navigation menu",
-            "width": 28,
-            "height": 28
-          },
-          {
-            "selector": "div > a.inline-flex.items-center.gap-1.5",
-            "tag": "a",
-            "text": "Learn more",
-            "width": 79.8,
-            "height": 16
-          },
-          {
-            "selector": "div > a.inline-flex.items-center.gap-1.5",
-            "tag": "a",
-            "text": "Learn more",
-            "width": 79.8,
-            "height": 16
-          },
-          {
-            "selector": "div > a.inline-flex.items-center.gap-1.5",
-            "tag": "a",
-            "text": "Learn more",
-            "width": 79.8,
-            "height": 16
-          },
-          {
             "selector": "div > a.text-sm.underline.underline-offset-4",
             "tag": "a",
             "text": "or open a public note on GitHub",
@@ -1087,34 +896,6 @@
             "height": 20
           },
           {
-            "selector": "button[aria-label=\"Open navigation menu\"]",
-            "tag": "button",
-            "text": "Open navigation menu",
-            "width": 28,
-            "height": 28
-          },
-          {
-            "selector": "div > a.inline-flex.items-center.gap-1.5",
-            "tag": "a",
-            "text": "Learn more",
-            "width": 79.8,
-            "height": 16
-          },
-          {
-            "selector": "div > a.inline-flex.items-center.gap-1.5",
-            "tag": "a",
-            "text": "Learn more",
-            "width": 79.8,
-            "height": 16
-          },
-          {
-            "selector": "div > a.inline-flex.items-center.gap-1.5",
-            "tag": "a",
-            "text": "Learn more",
-            "width": 79.8,
-            "height": 16
-          },
-          {
             "selector": "div > a.text-sm.underline.underline-offset-4",
             "tag": "a",
             "text": "or open a public note on GitHub",
@@ -1275,34 +1056,6 @@
             "text": "HUSH",
             "width": 45.8,
             "height": 20
-          },
-          {
-            "selector": "button[aria-label=\"Open navigation menu\"]",
-            "tag": "button",
-            "text": "Open navigation menu",
-            "width": 28,
-            "height": 28
-          },
-          {
-            "selector": "div > a.inline-flex.items-center.gap-1.5",
-            "tag": "a",
-            "text": "Learn more",
-            "width": 79.8,
-            "height": 16
-          },
-          {
-            "selector": "div > a.inline-flex.items-center.gap-1.5",
-            "tag": "a",
-            "text": "Learn more",
-            "width": 79.8,
-            "height": 16
-          },
-          {
-            "selector": "div > a.inline-flex.items-center.gap-1.5",
-            "tag": "a",
-            "text": "Learn more",
-            "width": 79.8,
-            "height": 16
           },
           {
             "selector": "div > a.text-sm.underline.underline-offset-4",
@@ -1854,13 +1607,6 @@
             "height": 27.2
           },
           {
-            "selector": "summary[aria-label=\"Open the menu\"]",
-            "tag": "summary",
-            "text": "Open the menu",
-            "width": 44,
-            "height": 38
-          },
-          {
             "selector": "p > a",
             "tag": "a",
             "text": "Suggest a change to this page",
@@ -2047,13 +1793,6 @@
             "height": 27.2
           },
           {
-            "selector": "summary[aria-label=\"Open the menu\"]",
-            "tag": "summary",
-            "text": "Open the menu",
-            "width": 44,
-            "height": 38
-          },
-          {
             "selector": "p > a",
             "tag": "a",
             "text": "Suggest a change to this page",
@@ -2238,13 +1977,6 @@
             "text": "HUSH",
             "width": 55.7,
             "height": 27.2
-          },
-          {
-            "selector": "summary[aria-label=\"Open the menu\"]",
-            "tag": "summary",
-            "text": "Open the menu",
-            "width": 44,
-            "height": 38
           },
           {
             "selector": "p > a",
@@ -2438,13 +2170,6 @@
             "text": "HUSH",
             "width": 55.7,
             "height": 27.2
-          },
-          {
-            "selector": "summary[aria-label=\"Open the menu\"]",
-            "tag": "summary",
-            "text": "Open the menu",
-            "width": 44,
-            "height": 38
           },
           {
             "selector": "p > a",
@@ -2879,38 +2604,8 @@
       "docScrollW": 320,
       "hasHorizontalOverflow": false,
       "overflowOffenders": [],
-      "overlapCount": 1,
-      "overlaps": [
-        {
-          "a": {
-            "selector": "pre > code.language-bash",
-            "text": "git clone https://github.com/akshayjadha",
-            "rect": {
-              "l": 38,
-              "t": 2494,
-              "r": 304,
-              "b": 2509
-            },
-            "fontSize": 13.6,
-            "lineHeight": "21.76px"
-          },
-          "b": {
-            "selector": "div > button.copy",
-            "text": "Copy",
-            "rect": {
-              "l": 257,
-              "t": 2486,
-              "r": 283,
-              "b": 2498
-            },
-            "fontSize": 12,
-            "lineHeight": "20.4px"
-          },
-          "overlapW": 26.4,
-          "overlapH": 4.1,
-          "elementBoxesOverlap": true
-        }
-      ],
+      "overlapCount": 0,
+      "overlaps": [],
       "clippedCount": 0,
       "clipped": [],
       "tapTargets": {
@@ -2921,13 +2616,6 @@
             "text": "HUSH",
             "width": 55.7,
             "height": 27.2
-          },
-          {
-            "selector": "summary[aria-label=\"Open the menu\"]",
-            "tag": "summary",
-            "text": "Open the menu",
-            "width": 44,
-            "height": 38
           },
           {
             "selector": "div > button.copy",
@@ -3144,38 +2832,8 @@
       "docScrollW": 360,
       "hasHorizontalOverflow": false,
       "overflowOffenders": [],
-      "overlapCount": 1,
-      "overlaps": [
-        {
-          "a": {
-            "selector": "pre > code.language-bash",
-            "text": "git clone https://github.com/akshayjadha",
-            "rect": {
-              "l": 38,
-              "t": 2309,
-              "r": 344,
-              "b": 2324
-            },
-            "fontSize": 13.6,
-            "lineHeight": "21.76px"
-          },
-          "b": {
-            "selector": "div > button.copy",
-            "text": "Copy",
-            "rect": {
-              "l": 297,
-              "t": 2301,
-              "r": 323,
-              "b": 2313
-            },
-            "fontSize": 12,
-            "lineHeight": "20.4px"
-          },
-          "overlapW": 26.4,
-          "overlapH": 4.1,
-          "elementBoxesOverlap": true
-        }
-      ],
+      "overlapCount": 0,
+      "overlaps": [],
       "clippedCount": 0,
       "clipped": [],
       "tapTargets": {
@@ -3186,13 +2844,6 @@
             "text": "HUSH",
             "width": 55.7,
             "height": 27.2
-          },
-          {
-            "selector": "summary[aria-label=\"Open the menu\"]",
-            "tag": "summary",
-            "text": "Open the menu",
-            "width": 44,
-            "height": 38
           },
           {
             "selector": "div > button.copy",
@@ -3409,38 +3060,8 @@
       "docScrollW": 390,
       "hasHorizontalOverflow": false,
       "overflowOffenders": [],
-      "overlapCount": 1,
-      "overlaps": [
-        {
-          "a": {
-            "selector": "pre > code.language-bash",
-            "text": "git clone https://github.com/akshayjadha",
-            "rect": {
-              "l": 38,
-              "t": 2230,
-              "r": 374,
-              "b": 2245
-            },
-            "fontSize": 13.6,
-            "lineHeight": "21.76px"
-          },
-          "b": {
-            "selector": "div > button.copy",
-            "text": "Copy",
-            "rect": {
-              "l": 327,
-              "t": 2222,
-              "r": 353,
-              "b": 2234
-            },
-            "fontSize": 12,
-            "lineHeight": "20.4px"
-          },
-          "overlapW": 26.4,
-          "overlapH": 4.1,
-          "elementBoxesOverlap": true
-        }
-      ],
+      "overlapCount": 0,
+      "overlaps": [],
       "clippedCount": 0,
       "clipped": [],
       "tapTargets": {
@@ -3451,13 +3072,6 @@
             "text": "HUSH",
             "width": 55.7,
             "height": 27.2
-          },
-          {
-            "selector": "summary[aria-label=\"Open the menu\"]",
-            "tag": "summary",
-            "text": "Open the menu",
-            "width": 44,
-            "height": 38
           },
           {
             "selector": "div > button.copy",
@@ -3681,38 +3295,8 @@
       "docScrollW": 430,
       "hasHorizontalOverflow": false,
       "overflowOffenders": [],
-      "overlapCount": 1,
-      "overlaps": [
-        {
-          "a": {
-            "selector": "pre > code.language-bash",
-            "text": "git clone https://github.com/akshayjadha",
-            "rect": {
-              "l": 38,
-              "t": 2091,
-              "r": 414,
-              "b": 2105
-            },
-            "fontSize": 13.6,
-            "lineHeight": "21.76px"
-          },
-          "b": {
-            "selector": "div > button.copy",
-            "text": "Copy",
-            "rect": {
-              "l": 367,
-              "t": 2083,
-              "r": 393,
-              "b": 2095
-            },
-            "fontSize": 12,
-            "lineHeight": "20.4px"
-          },
-          "overlapW": 26.4,
-          "overlapH": 4.1,
-          "elementBoxesOverlap": true
-        }
-      ],
+      "overlapCount": 0,
+      "overlaps": [],
       "clippedCount": 0,
       "clipped": [],
       "tapTargets": {
@@ -3723,13 +3307,6 @@
             "text": "HUSH",
             "width": 55.7,
             "height": 27.2
-          },
-          {
-            "selector": "summary[aria-label=\"Open the menu\"]",
-            "tag": "summary",
-            "text": "Open the menu",
-            "width": 44,
-            "height": 38
           },
           {
             "selector": "div > button.copy",
@@ -3953,38 +3530,8 @@
       "docScrollW": 600,
       "hasHorizontalOverflow": false,
       "overflowOffenders": [],
-      "overlapCount": 1,
-      "overlaps": [
-        {
-          "a": {
-            "selector": "pre > code.language-bash",
-            "text": "git clone https://github.com/akshayjadha",
-            "rect": {
-              "l": 38,
-              "t": 1800,
-              "r": 575,
-              "b": 1815
-            },
-            "fontSize": 13.6,
-            "lineHeight": "21.76px"
-          },
-          "b": {
-            "selector": "div > button.copy",
-            "text": "Copy",
-            "rect": {
-              "l": 537,
-              "t": 1792,
-              "r": 563,
-              "b": 1804
-            },
-            "fontSize": 12,
-            "lineHeight": "20.4px"
-          },
-          "overlapW": 26.4,
-          "overlapH": 4.1,
-          "elementBoxesOverlap": true
-        }
-      ],
+      "overlapCount": 0,
+      "overlaps": [],
       "clippedCount": 0,
       "clipped": [],
       "tapTargets": {
@@ -4052,38 +3599,8 @@
       "docScrollW": 1024,
       "hasHorizontalOverflow": false,
       "overflowOffenders": [],
-      "overlapCount": 1,
-      "overlaps": [
-        {
-          "a": {
-            "selector": "pre > code.language-bash",
-            "text": "git clone https://github.com/akshayjadha",
-            "rect": {
-              "l": 326,
-              "t": 2004,
-              "r": 736,
-              "b": 2018
-            },
-            "fontSize": 13.6,
-            "lineHeight": "21.76px"
-          },
-          "b": {
-            "selector": "div > button.copy",
-            "text": "Copy",
-            "rect": {
-              "l": 689,
-              "t": 1996,
-              "r": 715,
-              "b": 2008
-            },
-            "fontSize": 12,
-            "lineHeight": "20.4px"
-          },
-          "overlapW": 26.4,
-          "overlapH": 4.1,
-          "elementBoxesOverlap": true
-        }
-      ],
+      "overlapCount": 0,
+      "overlaps": [],
       "clippedCount": 0,
       "clipped": [],
       "tapTargets": {
@@ -4105,38 +3622,8 @@
       "docScrollW": 1180,
       "hasHorizontalOverflow": false,
       "overflowOffenders": [],
-      "overlapCount": 1,
-      "overlaps": [
-        {
-          "a": {
-            "selector": "pre > code.language-bash",
-            "text": "git clone https://github.com/akshayjadha",
-            "rect": {
-              "l": 326,
-              "t": 1792,
-              "r": 863,
-              "b": 1806
-            },
-            "fontSize": 13.6,
-            "lineHeight": "21.76px"
-          },
-          "b": {
-            "selector": "div > button.copy",
-            "text": "Copy",
-            "rect": {
-              "l": 845,
-              "t": 1784,
-              "r": 871,
-              "b": 1796
-            },
-            "fontSize": 12,
-            "lineHeight": "20.4px"
-          },
-          "overlapW": 18.1,
-          "overlapH": 4.1,
-          "elementBoxesOverlap": true
-        }
-      ],
+      "overlapCount": 0,
+      "overlaps": [],
       "clippedCount": 0,
       "clipped": [],
       "tapTargets": {
@@ -4308,13 +3795,6 @@
             "text": "HUSH",
             "width": 55.7,
             "height": 27.2
-          },
-          {
-            "selector": "summary[aria-label=\"Open the menu\"]",
-            "tag": "summary",
-            "text": "Open the menu",
-            "width": 44,
-            "height": 38
           },
           {
             "selector": "li > a",
@@ -4522,13 +4002,6 @@
             "text": "HUSH",
             "width": 55.7,
             "height": 27.2
-          },
-          {
-            "selector": "summary[aria-label=\"Open the menu\"]",
-            "tag": "summary",
-            "text": "Open the menu",
-            "width": 44,
-            "height": 38
           },
           {
             "selector": "li > a",
@@ -4752,13 +4225,6 @@
             "height": 27.2
           },
           {
-            "selector": "summary[aria-label=\"Open the menu\"]",
-            "tag": "summary",
-            "text": "Open the menu",
-            "width": 44,
-            "height": 38
-          },
-          {
             "selector": "li > a",
             "tag": "a",
             "text": "Security policy and operational hygiene",
@@ -4978,13 +4444,6 @@
             "text": "HUSH",
             "width": 55.7,
             "height": 27.2
-          },
-          {
-            "selector": "summary[aria-label=\"Open the menu\"]",
-            "tag": "summary",
-            "text": "Open the menu",
-            "width": 44,
-            "height": 38
           },
           {
             "selector": "li > a",
@@ -5444,86 +4903,63 @@
       "width": 320,
       "height": 720,
       "scrollY": 0,
-      "docScrollW": 394,
-      "hasHorizontalOverflow": true,
+      "docScrollW": 320,
+      "hasHorizontalOverflow": false,
       "overflowOffenders": [],
       "overlapCount": 0,
       "overlaps": [],
-      "clippedCount": 2,
-      "clipped": [
-        {
-          "selector": "div > button.relative.rounded-full.px-2.5",
-          "text": "Settings",
-          "reason": "viewport-right(348>320)",
-          "rect": {
-            "left": 286,
-            "right": 348,
-            "top": 8,
-            "width": 62
-          }
-        },
-        {
-          "selector": "div > button.relative.rounded-full.px-2.5",
-          "text": "Help",
-          "reason": "viewport-right(394>320)",
-          "rect": {
-            "left": 350,
-            "right": 394,
-            "top": 8,
-            "width": 44
-          }
-        }
-      ],
+      "clippedCount": 0,
+      "clipped": [],
       "tapTargets": {
         "controls": [
           {
             "selector": "button[aria-label=\"Hush panel home\"]",
             "tag": "button",
             "text": "HUSH",
-            "width": 49,
-            "height": 20
+            "width": 41.8,
+            "height": 16
           },
           {
-            "selector": "div > button.relative.rounded-full.px-2.5",
+            "selector": "div > button.relative.shrink-0.rounded-full",
             "tag": "button",
             "text": "Setup",
-            "width": 50.4,
-            "height": 24
+            "width": 39.9,
+            "height": 28.5
           },
           {
-            "selector": "div > button.relative.rounded-full.px-2.5",
+            "selector": "div > button.relative.shrink-0.rounded-full",
             "tag": "button",
             "text": "Run",
-            "width": 40.6,
-            "height": 24
+            "width": 30.8,
+            "height": 28.5
           },
           {
-            "selector": "div > button.relative.rounded-full.px-2.5",
+            "selector": "div > button.relative.shrink-0.rounded-full",
             "tag": "button",
             "text": "Pipeline",
-            "width": 59.9,
-            "height": 24
+            "width": 48.6,
+            "height": 28.5
           },
           {
-            "selector": "div > button.relative.rounded-full.px-2.5",
+            "selector": "div > button.relative.shrink-0.rounded-full",
             "tag": "button",
             "text": "History",
-            "width": 56.9,
-            "height": 24
+            "width": 45.8,
+            "height": 28.5
           },
           {
-            "selector": "div > button.relative.rounded-full.px-2.5",
+            "selector": "div > button.relative.shrink-0.rounded-full",
             "tag": "button",
             "text": "Settings",
-            "width": 62.3,
-            "height": 24
+            "width": 50.8,
+            "height": 28.5
           },
           {
-            "selector": "div > button.relative.rounded-full.px-2.5",
+            "selector": "div > button.relative.shrink-0.rounded-full",
             "tag": "button",
             "text": "Help",
-            "width": 43.7,
-            "height": 24
+            "width": 33.8,
+            "height": 28.5
           },
           {
             "selector": "div > button.text-sm.underline.underline-offset-2",
@@ -5624,75 +5060,63 @@
       "width": 360,
       "height": 740,
       "scrollY": 0,
-      "docScrollW": 394,
-      "hasHorizontalOverflow": true,
+      "docScrollW": 360,
+      "hasHorizontalOverflow": false,
       "overflowOffenders": [],
       "overlapCount": 0,
       "overlaps": [],
-      "clippedCount": 1,
-      "clipped": [
-        {
-          "selector": "div > button.relative.rounded-full.px-2.5",
-          "text": "Help",
-          "reason": "viewport-right(394>360)",
-          "rect": {
-            "left": 350,
-            "right": 394,
-            "top": 8,
-            "width": 44
-          }
-        }
-      ],
+      "clippedCount": 0,
+      "clipped": [],
       "tapTargets": {
         "controls": [
           {
             "selector": "button[aria-label=\"Hush panel home\"]",
             "tag": "button",
             "text": "HUSH",
-            "width": 49,
-            "height": 20
+            "width": 41.8,
+            "height": 16
           },
           {
-            "selector": "div > button.relative.rounded-full.px-2.5",
+            "selector": "div > button.relative.shrink-0.rounded-full",
             "tag": "button",
             "text": "Setup",
-            "width": 50.4,
-            "height": 24
+            "width": 39.9,
+            "height": 28.5
           },
           {
-            "selector": "div > button.relative.rounded-full.px-2.5",
+            "selector": "div > button.relative.shrink-0.rounded-full",
             "tag": "button",
             "text": "Run",
-            "width": 40.6,
-            "height": 24
+            "width": 30.8,
+            "height": 28.5
           },
           {
-            "selector": "div > button.relative.rounded-full.px-2.5",
+            "selector": "div > button.relative.shrink-0.rounded-full",
             "tag": "button",
             "text": "Pipeline",
-            "width": 59.9,
-            "height": 24
+            "width": 48.6,
+            "height": 28.5
           },
           {
-            "selector": "div > button.relative.rounded-full.px-2.5",
+            "selector": "div > button.relative.shrink-0.rounded-full",
             "tag": "button",
             "text": "History",
-            "width": 56.9,
-            "height": 24
+            "width": 45.8,
+            "height": 28.5
           },
           {
-            "selector": "div > button.relative.rounded-full.px-2.5",
+            "selector": "div > button.relative.shrink-0.rounded-full",
             "tag": "button",
             "text": "Settings",
-            "width": 62.3,
-            "height": 24
+            "width": 50.8,
+            "height": 28.5
           },
           {
-            "selector": "div > button.relative.rounded-full.px-2.5",
+            "selector": "div > button.relative.shrink-0.rounded-full",
             "tag": "button",
             "text": "Help",
-            "width": 43.7,
-            "height": 24
+            "width": 33.8,
+            "height": 28.5
           },
           {
             "selector": "div > button.text-sm.underline.underline-offset-2",
@@ -5793,163 +5217,63 @@
       "width": 390,
       "height": 844,
       "scrollY": 0,
-      "docScrollW": 394,
-      "hasHorizontalOverflow": true,
+      "docScrollW": 390,
+      "hasHorizontalOverflow": false,
       "overflowOffenders": [],
-      "overlapCount": 3,
-      "overlaps": [
-        {
-          "a": {
-            "selector": "div > button.relative.rounded-full.px-2.5",
-            "text": "Setup",
-            "rect": {
-              "l": 81,
-              "t": 13,
-              "r": 110,
-              "b": 26
-            },
-            "fontSize": 12,
-            "lineHeight": "16px"
-          },
-          "b": {
-            "selector": "button > span.block.text-sm.font-medium",
-            "text": "Product landing page",
-            "rect": {
-              "l": 55,
-              "t": 10,
-              "r": 184,
-              "b": 24
-            },
-            "fontSize": 14,
-            "lineHeight": "20px"
-          },
-          "overlapW": 29.4,
-          "overlapH": 10.5,
-          "elementBoxesOverlap": true
-        },
-        {
-          "a": {
-            "selector": "div > button.relative.rounded-full.px-2.5",
-            "text": "Run",
-            "rect": {
-              "l": 133,
-              "t": 13,
-              "r": 153,
-              "b": 26
-            },
-            "fontSize": 12,
-            "lineHeight": "16px"
-          },
-          "b": {
-            "selector": "button > span.block.text-sm.font-medium",
-            "text": "Product landing page",
-            "rect": {
-              "l": 55,
-              "t": 10,
-              "r": 184,
-              "b": 24
-            },
-            "fontSize": 14,
-            "lineHeight": "20px"
-          },
-          "overlapW": 19.6,
-          "overlapH": 10.5,
-          "elementBoxesOverlap": true
-        },
-        {
-          "a": {
-            "selector": "div > button.relative.rounded-full.px-2.5",
-            "text": "Pipeline",
-            "rect": {
-              "l": 176,
-              "t": 13,
-              "r": 214,
-              "b": 26
-            },
-            "fontSize": 12,
-            "lineHeight": "16px"
-          },
-          "b": {
-            "selector": "button > span.block.text-sm.font-medium",
-            "text": "Product landing page",
-            "rect": {
-              "l": 55,
-              "t": 10,
-              "r": 184,
-              "b": 24
-            },
-            "fontSize": 14,
-            "lineHeight": "20px"
-          },
-          "overlapW": 8.6,
-          "overlapH": 10.5,
-          "elementBoxesOverlap": true
-        }
-      ],
-      "clippedCount": 1,
-      "clipped": [
-        {
-          "selector": "div > button.relative.rounded-full.px-2.5",
-          "text": "Help",
-          "reason": "viewport-right(394>390)",
-          "rect": {
-            "left": 350,
-            "right": 394,
-            "top": 8,
-            "width": 44
-          }
-        }
-      ],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
       "tapTargets": {
         "controls": [
           {
             "selector": "button[aria-label=\"Hush panel home\"]",
             "tag": "button",
             "text": "HUSH",
-            "width": 49,
-            "height": 20
+            "width": 41.8,
+            "height": 16
           },
           {
-            "selector": "div > button.relative.rounded-full.px-2.5",
+            "selector": "div > button.relative.shrink-0.rounded-full",
             "tag": "button",
             "text": "Setup",
-            "width": 50.4,
-            "height": 24
+            "width": 39.9,
+            "height": 28.5
           },
           {
-            "selector": "div > button.relative.rounded-full.px-2.5",
+            "selector": "div > button.relative.shrink-0.rounded-full",
             "tag": "button",
             "text": "Run",
-            "width": 40.6,
-            "height": 24
+            "width": 30.8,
+            "height": 28.5
           },
           {
-            "selector": "div > button.relative.rounded-full.px-2.5",
+            "selector": "div > button.relative.shrink-0.rounded-full",
             "tag": "button",
             "text": "Pipeline",
-            "width": 59.9,
-            "height": 24
+            "width": 48.6,
+            "height": 28.5
           },
           {
-            "selector": "div > button.relative.rounded-full.px-2.5",
+            "selector": "div > button.relative.shrink-0.rounded-full",
             "tag": "button",
             "text": "History",
-            "width": 56.9,
-            "height": 24
+            "width": 45.8,
+            "height": 28.5
           },
           {
-            "selector": "div > button.relative.rounded-full.px-2.5",
+            "selector": "div > button.relative.shrink-0.rounded-full",
             "tag": "button",
             "text": "Settings",
-            "width": 62.3,
-            "height": 24
+            "width": 50.8,
+            "height": 28.5
           },
           {
-            "selector": "div > button.relative.rounded-full.px-2.5",
+            "selector": "div > button.relative.shrink-0.rounded-full",
             "tag": "button",
             "text": "Help",
-            "width": 43.7,
-            "height": 24
+            "width": 33.8,
+            "height": 28.5
           },
           {
             "selector": "div > button.text-sm.underline.underline-offset-2",
@@ -6063,50 +5387,50 @@
             "selector": "button[aria-label=\"Hush panel home\"]",
             "tag": "button",
             "text": "HUSH",
-            "width": 49,
-            "height": 20
+            "width": 41.8,
+            "height": 16
           },
           {
-            "selector": "div > button.relative.rounded-full.px-2.5",
+            "selector": "div > button.relative.shrink-0.rounded-full",
             "tag": "button",
             "text": "Setup",
-            "width": 50.4,
-            "height": 24
+            "width": 39.9,
+            "height": 28.5
           },
           {
-            "selector": "div > button.relative.rounded-full.px-2.5",
+            "selector": "div > button.relative.shrink-0.rounded-full",
             "tag": "button",
             "text": "Run",
-            "width": 40.6,
-            "height": 24
+            "width": 30.8,
+            "height": 28.5
           },
           {
-            "selector": "div > button.relative.rounded-full.px-2.5",
+            "selector": "div > button.relative.shrink-0.rounded-full",
             "tag": "button",
             "text": "Pipeline",
-            "width": 59.9,
-            "height": 24
+            "width": 48.6,
+            "height": 28.5
           },
           {
-            "selector": "div > button.relative.rounded-full.px-2.5",
+            "selector": "div > button.relative.shrink-0.rounded-full",
             "tag": "button",
             "text": "History",
-            "width": 56.9,
-            "height": 24
+            "width": 45.8,
+            "height": 28.5
           },
           {
-            "selector": "div > button.relative.rounded-full.px-2.5",
+            "selector": "div > button.relative.shrink-0.rounded-full",
             "tag": "button",
             "text": "Settings",
-            "width": 62.3,
-            "height": 24
+            "width": 50.8,
+            "height": 28.5
           },
           {
-            "selector": "div > button.relative.rounded-full.px-2.5",
+            "selector": "div > button.relative.shrink-0.rounded-full",
             "tag": "button",
             "text": "Help",
-            "width": 43.7,
-            "height": 24
+            "width": 33.8,
+            "height": 28.5
           },
           {
             "selector": "div > button.text-sm.underline.underline-offset-2",
@@ -6210,96 +5534,8 @@
       "docScrollW": 600,
       "hasHorizontalOverflow": false,
       "overflowOffenders": [],
-      "overlapCount": 3,
-      "overlaps": [
-        {
-          "a": {
-            "selector": "button[aria-label=\"Hush panel home\"]",
-            "text": "HUSH",
-            "rect": {
-              "l": 110,
-              "t": 13,
-              "r": 146,
-              "b": 26
-            },
-            "fontSize": 14,
-            "lineHeight": "20px"
-          },
-          "b": {
-            "selector": "button > span.block.text-xs.text-text-muted",
-            "text": "Log spending, see totals by category.",
-            "rect": {
-              "l": 55,
-              "t": 12,
-              "r": 246,
-              "b": 24
-            },
-            "fontSize": 12,
-            "lineHeight": "16px"
-          },
-          "overlapW": 36,
-          "overlapH": 11.5,
-          "elementBoxesOverlap": true
-        },
-        {
-          "a": {
-            "selector": "div > button.relative.rounded-full.px-2.5",
-            "text": "Setup",
-            "rect": {
-              "l": 177,
-              "t": 13,
-              "r": 207,
-              "b": 26
-            },
-            "fontSize": 12,
-            "lineHeight": "16px"
-          },
-          "b": {
-            "selector": "button > span.block.text-xs.text-text-muted",
-            "text": "Log spending, see totals by category.",
-            "rect": {
-              "l": 55,
-              "t": 12,
-              "r": 246,
-              "b": 24
-            },
-            "fontSize": 12,
-            "lineHeight": "16px"
-          },
-          "overlapW": 29.4,
-          "overlapH": 10.8,
-          "elementBoxesOverlap": true
-        },
-        {
-          "a": {
-            "selector": "div > button.relative.rounded-full.px-2.5",
-            "text": "Run",
-            "rect": {
-              "l": 230,
-              "t": 13,
-              "r": 249,
-              "b": 26
-            },
-            "fontSize": 12,
-            "lineHeight": "16px"
-          },
-          "b": {
-            "selector": "button > span.block.text-xs.text-text-muted",
-            "text": "Log spending, see totals by category.",
-            "rect": {
-              "l": 55,
-              "t": 12,
-              "r": 246,
-              "b": 24
-            },
-            "fontSize": 12,
-            "lineHeight": "16px"
-          },
-          "overlapW": 16,
-          "overlapH": 10.8,
-          "elementBoxesOverlap": true
-        }
-      ],
+      "overlapCount": 0,
+      "overlaps": [],
       "clippedCount": 0,
       "clipped": [],
       "tapTargets": {
@@ -6367,96 +5603,8 @@
       "docScrollW": 1024,
       "hasHorizontalOverflow": false,
       "overflowOffenders": [],
-      "overlapCount": 3,
-      "overlaps": [
-        {
-          "a": {
-            "selector": "div > button.relative.rounded-full.px-2.5",
-            "text": "Setup",
-            "rect": {
-              "l": 356,
-              "t": 15,
-              "r": 390,
-              "b": 28
-            },
-            "fontSize": 14,
-            "lineHeight": "20px"
-          },
-          "b": {
-            "selector": "button > span.block.text-xs.text-text-muted",
-            "text": "A personal site with projects and a cont",
-            "rect": {
-              "l": 348,
-              "t": 18,
-              "r": 387,
-              "b": 30
-            },
-            "fontSize": 12,
-            "lineHeight": "16px"
-          },
-          "overlapW": 30.8,
-          "overlapH": 10.7,
-          "elementBoxesOverlap": true
-        },
-        {
-          "a": {
-            "selector": "div > button.relative.rounded-full.px-2.5",
-            "text": "Settings",
-            "rect": {
-              "l": 633,
-              "t": 15,
-              "r": 681,
-              "b": 28
-            },
-            "fontSize": 14,
-            "lineHeight": "20px"
-          },
-          "b": {
-            "selector": "section > pre.max-h-72.overflow-auto.whitespace-pre-wrap",
-            "text": "No output yet.",
-            "rect": {
-              "l": 666,
-              "t": 20,
-              "r": 765,
-              "b": 33
-            },
-            "fontSize": 12,
-            "lineHeight": "16px"
-          },
-          "overlapW": 15.9,
-          "overlapH": 8.7,
-          "elementBoxesOverlap": true
-        },
-        {
-          "a": {
-            "selector": "div > button.relative.rounded-full.px-2.5",
-            "text": "Help",
-            "rect": {
-              "l": 714,
-              "t": 15,
-              "r": 741,
-              "b": 28
-            },
-            "fontSize": 14,
-            "lineHeight": "20px"
-          },
-          "b": {
-            "selector": "section > pre.max-h-72.overflow-auto.whitespace-pre-wrap",
-            "text": "No output yet.",
-            "rect": {
-              "l": 666,
-              "t": 20,
-              "r": 765,
-              "b": 33
-            },
-            "fontSize": 12,
-            "lineHeight": "16px"
-          },
-          "overlapW": 26.7,
-          "overlapH": 8.7,
-          "elementBoxesOverlap": true
-        }
-      ],
+      "overlapCount": 0,
+      "overlaps": [],
       "clippedCount": 0,
       "clipped": [],
       "tapTargets": {
@@ -6524,67 +5672,8 @@
       "docScrollW": 1366,
       "hasHorizontalOverflow": false,
       "overflowOffenders": [],
-      "overlapCount": 2,
-      "overlaps": [
-        {
-          "a": {
-            "selector": "div > button.relative.rounded-full.px-2.5",
-            "text": "Setup",
-            "rect": {
-              "l": 527,
-              "t": 15,
-              "r": 561,
-              "b": 28
-            },
-            "fontSize": 14,
-            "lineHeight": "20px"
-          },
-          "b": {
-            "selector": "button > span.block.text-sm.font-medium",
-            "text": "Portfolio page",
-            "rect": {
-              "l": 519,
-              "t": 15,
-              "r": 603,
-              "b": 28
-            },
-            "fontSize": 14,
-            "lineHeight": "20px"
-          },
-          "overlapW": 34.5,
-          "overlapH": 13.5,
-          "elementBoxesOverlap": true
-        },
-        {
-          "a": {
-            "selector": "div > button.relative.rounded-full.px-2.5",
-            "text": "Run",
-            "rect": {
-              "l": 594,
-              "t": 15,
-              "r": 617,
-              "b": 28
-            },
-            "fontSize": 14,
-            "lineHeight": "20px"
-          },
-          "b": {
-            "selector": "button > span.block.text-sm.font-medium",
-            "text": "Portfolio page",
-            "rect": {
-              "l": 519,
-              "t": 15,
-              "r": 603,
-              "b": 28
-            },
-            "fontSize": 14,
-            "lineHeight": "20px"
-          },
-          "overlapW": 9,
-          "overlapH": 13.5,
-          "elementBoxesOverlap": true
-        }
-      ],
+      "overlapCount": 0,
+      "overlaps": [],
       "clippedCount": 0,
       "clipped": [],
       "tapTargets": {
