@@ -327,7 +327,8 @@ def _run_model_capability_check(
             if info.retryable and idx + 1 < len(order):
                 continue
             break
-    assert primary_info is not None
+    if primary_info is None:
+        return Result(label, FAIL, "model check finished without a result"), working
     return (
         Result(
             label,

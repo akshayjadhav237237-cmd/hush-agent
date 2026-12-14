@@ -14,7 +14,9 @@ from unittest.mock import MagicMock
 import pytest
 
 from core import api_engine as ae
-from core import cli, loop as loop_module, selftest as st
+from core import cli
+from core import loop as loop_module
+from core import selftest as st
 from core.audit import AuditLog, redact
 from core.command_safety import check_command
 from core.constants import EXIT_OK
@@ -329,11 +331,13 @@ def test_loop_infer_phase_paste_text_and_sequence_alert_label() -> None:
     assert loop_module._infer_phase("paste_text", {"text": "SQLite"}) is None
 
     # Alternating sequence that INCLUDES screenshot must not be labeled "non-screenshot".
-    from core.checkpoint import RunState
-    from core.types import RunContext
+    import io
+
     from google.genai import types
     from PIL import Image
-    import io
+
+    from core.checkpoint import RunState
+    from core.types import RunContext
 
     buf = io.BytesIO()
     Image.new("RGB", (8, 8), (1, 2, 3)).save(buf, format="PNG")
