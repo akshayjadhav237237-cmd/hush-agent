@@ -1,0 +1,6692 @@
+{
+  "baseUrl": "http://localhost:4175",
+  "timestamp": "2026-12-14T17:40:09.644Z",
+  "pages": [
+    "/",
+    "/docs/",
+    "/docs/getting-started/",
+    "/security/",
+    "/app.html?demo=1"
+  ],
+  "widths": [
+    320,
+    360,
+    390,
+    430,
+    600,
+    768,
+    820,
+    1024,
+    1180,
+    1280,
+    1366,
+    1440,
+    1536,
+    1920,
+    2560
+  ],
+  "perPageSummary": [
+    {
+      "page": "landing",
+      "path": "/",
+      "widthsChecked": 15,
+      "overflowWidths": [],
+      "overlapWidths": [
+        "1280(1)",
+        "1366(1)",
+        "1440(1)"
+      ],
+      "realBoxOverlapWidths": [],
+      "clippedWidths": [],
+      "multiRowNavWidths": [],
+      "phoneTapControlIssues": [
+        {
+          "width": 320,
+          "count": 21,
+          "inlineProseCount": 2
+        },
+        {
+          "width": 360,
+          "count": 21,
+          "inlineProseCount": 2
+        },
+        {
+          "width": 390,
+          "count": 21,
+          "inlineProseCount": 2
+        },
+        {
+          "width": 430,
+          "count": 21,
+          "inlineProseCount": 2
+        }
+      ]
+    },
+    {
+      "page": "docs-index",
+      "path": "/docs/",
+      "widthsChecked": 15,
+      "overflowWidths": [],
+      "overlapWidths": [],
+      "realBoxOverlapWidths": [],
+      "clippedWidths": [],
+      "multiRowNavWidths": [],
+      "phoneTapControlIssues": [
+        {
+          "width": 320,
+          "count": 21,
+          "inlineProseCount": 3
+        },
+        {
+          "width": 360,
+          "count": 21,
+          "inlineProseCount": 3
+        },
+        {
+          "width": 390,
+          "count": 21,
+          "inlineProseCount": 4
+        },
+        {
+          "width": 430,
+          "count": 21,
+          "inlineProseCount": 4
+        }
+      ]
+    },
+    {
+      "page": "docs-getting-started",
+      "path": "/docs/getting-started/",
+      "widthsChecked": 15,
+      "overflowWidths": [],
+      "overlapWidths": [
+        "320(1*)",
+        "360(1*)",
+        "390(1*)",
+        "430(1*)",
+        "600(1*)",
+        "1024(1*)",
+        "1180(1*)"
+      ],
+      "realBoxOverlapWidths": [
+        320,
+        360,
+        390,
+        430,
+        600,
+        1024,
+        1180
+      ],
+      "clippedWidths": [],
+      "multiRowNavWidths": [],
+      "phoneTapControlIssues": [
+        {
+          "width": 320,
+          "count": 22,
+          "inlineProseCount": 8
+        },
+        {
+          "width": 360,
+          "count": 22,
+          "inlineProseCount": 8
+        },
+        {
+          "width": 390,
+          "count": 22,
+          "inlineProseCount": 9
+        },
+        {
+          "width": 430,
+          "count": 22,
+          "inlineProseCount": 9
+        }
+      ]
+    },
+    {
+      "page": "security",
+      "path": "/security/",
+      "widthsChecked": 15,
+      "overflowWidths": [],
+      "overlapWidths": [],
+      "realBoxOverlapWidths": [],
+      "clippedWidths": [],
+      "multiRowNavWidths": [],
+      "phoneTapControlIssues": [
+        {
+          "width": 320,
+          "count": 22,
+          "inlineProseCount": 5
+        },
+        {
+          "width": 360,
+          "count": 23,
+          "inlineProseCount": 6
+        },
+        {
+          "width": 390,
+          "count": 23,
+          "inlineProseCount": 6
+        },
+        {
+          "width": 430,
+          "count": 23,
+          "inlineProseCount": 6
+        }
+      ]
+    },
+    {
+      "page": "dashboard",
+      "path": "/app.html?demo=1",
+      "widthsChecked": 15,
+      "overflowWidths": [
+        320,
+        360,
+        390
+      ],
+      "overlapWidths": [
+        "390(3*)",
+        "600(3*)",
+        "1024(3*)",
+        "1366(2*)"
+      ],
+      "realBoxOverlapWidths": [
+        390,
+        600,
+        1024,
+        1366
+      ],
+      "clippedWidths": [
+        "320(2)",
+        "360(1)",
+        "390(1)"
+      ],
+      "multiRowNavWidths": [],
+      "phoneTapControlIssues": [
+        {
+          "width": 320,
+          "count": 19,
+          "inlineProseCount": 0
+        },
+        {
+          "width": 360,
+          "count": 19,
+          "inlineProseCount": 0
+        },
+        {
+          "width": 390,
+          "count": 19,
+          "inlineProseCount": 0
+        },
+        {
+          "width": 430,
+          "count": 19,
+          "inlineProseCount": 0
+        }
+      ]
+    }
+  ],
+  "mobileMenus": [
+    {
+      "page": "/",
+      "kind": "dialog",
+      "menuFound": true,
+      "triggerSize": {
+        "w": 28,
+        "h": 28
+      },
+      "opened": true,
+      "expandedAfterOpen": "true",
+      "initialFocus": {
+        "tag": "button",
+        "label": "Close navigation menu",
+        "inDialog": true
+      },
+      "focusableCount": 7,
+      "escapedFocus": false,
+      "wrappedForward": true,
+      "wrappedBackward": true,
+      "afterShiftTab": {
+        "tag": "a",
+        "label": "GitHub",
+        "inDialog": true
+      },
+      "closedOnEscape": true,
+      "expandedAfterClose": "false",
+      "focusRestored": true,
+      "tabTrace": [
+        {
+          "tag": "a",
+          "label": "How it works01",
+          "inDialog": true
+        },
+        {
+          "tag": "a",
+          "label": "Gates02",
+          "inDialog": true
+        },
+        {
+          "tag": "a",
+          "label": "FAQ03",
+          "inDialog": true
+        },
+        {
+          "tag": "a",
+          "label": "Docs04",
+          "inDialog": true
+        },
+        {
+          "tag": "a",
+          "label": "Control panel05",
+          "inDialog": true
+        },
+        {
+          "tag": "a",
+          "label": "GitHub",
+          "inDialog": true
+        },
+        {
+          "tag": "button",
+          "label": "Close navigation menu",
+          "inDialog": true
+        },
+        {
+          "tag": "a",
+          "label": "How it works01",
+          "inDialog": true
+        },
+        {
+          "tag": "a",
+          "label": "Gates02",
+          "inDialog": true
+        }
+      ]
+    },
+    {
+      "page": "/docs/",
+      "kind": "details",
+      "menuFound": true,
+      "triggerSize": {
+        "w": 44,
+        "h": 38
+      },
+      "opened": true,
+      "navVisible": true,
+      "focusableCount": 7,
+      "escapedFocus": true,
+      "closedOnEscape": false,
+      "focusRestored": false,
+      "tabTrace": [
+        {
+          "tag": "a",
+          "text": "Docs",
+          "inMenu": true
+        },
+        {
+          "tag": "a",
+          "text": "Pricing",
+          "inMenu": true
+        },
+        {
+          "tag": "a",
+          "text": "Security",
+          "inMenu": true
+        },
+        {
+          "tag": "a",
+          "text": "Changelog",
+          "inMenu": true
+        },
+        {
+          "tag": "a",
+          "text": "Roadmap",
+          "inMenu": true
+        },
+        {
+          "tag": "a",
+          "text": "Control panel",
+          "inMenu": true
+        },
+        {
+          "tag": "a",
+          "text": "GitHub",
+          "inMenu": true
+        },
+        {
+          "tag": "input",
+          "text": "",
+          "inMenu": false
+        },
+        {
+          "tag": "a",
+          "text": "Getting started",
+          "inMenu": false
+        }
+      ]
+    },
+    {
+      "page": "/docs/getting-started/",
+      "kind": "details",
+      "menuFound": true,
+      "triggerSize": {
+        "w": 44,
+        "h": 38
+      },
+      "opened": true,
+      "navVisible": true,
+      "focusableCount": 7,
+      "escapedFocus": true,
+      "closedOnEscape": false,
+      "focusRestored": false,
+      "tabTrace": [
+        {
+          "tag": "a",
+          "text": "Docs",
+          "inMenu": true
+        },
+        {
+          "tag": "a",
+          "text": "Pricing",
+          "inMenu": true
+        },
+        {
+          "tag": "a",
+          "text": "Security",
+          "inMenu": true
+        },
+        {
+          "tag": "a",
+          "text": "Changelog",
+          "inMenu": true
+        },
+        {
+          "tag": "a",
+          "text": "Roadmap",
+          "inMenu": true
+        },
+        {
+          "tag": "a",
+          "text": "Control panel",
+          "inMenu": true
+        },
+        {
+          "tag": "a",
+          "text": "GitHub",
+          "inMenu": true
+        },
+        {
+          "tag": "input",
+          "text": "",
+          "inMenu": false
+        },
+        {
+          "tag": "a",
+          "text": "#",
+          "inMenu": false
+        }
+      ]
+    },
+    {
+      "page": "/security/",
+      "kind": "details",
+      "menuFound": true,
+      "triggerSize": {
+        "w": 44,
+        "h": 38
+      },
+      "opened": true,
+      "navVisible": true,
+      "focusableCount": 7,
+      "escapedFocus": true,
+      "closedOnEscape": false,
+      "focusRestored": false,
+      "tabTrace": [
+        {
+          "tag": "a",
+          "text": "Docs",
+          "inMenu": true
+        },
+        {
+          "tag": "a",
+          "text": "Pricing",
+          "inMenu": true
+        },
+        {
+          "tag": "a",
+          "text": "Security",
+          "inMenu": true
+        },
+        {
+          "tag": "a",
+          "text": "Changelog",
+          "inMenu": true
+        },
+        {
+          "tag": "a",
+          "text": "Roadmap",
+          "inMenu": true
+        },
+        {
+          "tag": "a",
+          "text": "Control panel",
+          "inMenu": true
+        },
+        {
+          "tag": "a",
+          "text": "GitHub",
+          "inMenu": true
+        },
+        {
+          "tag": "a",
+          "text": "#",
+          "inMenu": false
+        },
+        {
+          "tag": "a",
+          "text": "#",
+          "inMenu": false
+        }
+      ]
+    }
+  ],
+  "reducedMotion": [
+    {
+      "page": "landing",
+      "path": "/",
+      "viewport": "390x844",
+      "prefersReducedMotion": true,
+      "videoCount": 0,
+      "videos": [],
+      "posterImgs": [
+        {
+          "src": "./v2/media/hero-poster.webp",
+          "alt": "Hush autonomous desktop orchestrator hero video",
+          "loading": "eager",
+          "complete": true,
+          "naturalWidth": 1924,
+          "naturalHeight": 1076
+        },
+        {
+          "src": "./v2/media/bento-poster.webp",
+          "alt": "Plan. Build. Verify.",
+          "loading": "lazy",
+          "complete": true,
+          "naturalWidth": 1244,
+          "naturalHeight": 1664
+        },
+        {
+          "src": "./v2/media/bento-01.webp",
+          "alt": "Gemma 4 Orchestration.",
+          "loading": "lazy",
+          "complete": false,
+          "naturalWidth": 0,
+          "naturalHeight": 0
+        },
+        {
+          "src": "./v2/media/bento-02.webp",
+          "alt": "Attention Gates.",
+          "loading": "lazy",
+          "complete": false,
+          "naturalWidth": 0,
+          "naturalHeight": 0
+        },
+        {
+          "src": "./v2/media/bento-03.webp",
+          "alt": "Graphify Code Memory.",
+          "loading": "lazy",
+          "complete": false,
+          "naturalWidth": 0,
+          "naturalHeight": 0
+        }
+      ],
+      "htmlScrollBehavior": "auto",
+      "videoRequests": []
+    },
+    {
+      "page": "landing",
+      "path": "/",
+      "viewport": "1280x720",
+      "prefersReducedMotion": true,
+      "videoCount": 0,
+      "videos": [],
+      "posterImgs": [
+        {
+          "src": "./v2/media/hero-poster.webp",
+          "alt": "Hush autonomous desktop orchestrator hero video",
+          "loading": "eager",
+          "complete": true,
+          "naturalWidth": 1924,
+          "naturalHeight": 1076
+        },
+        {
+          "src": "./v2/media/bento-poster.webp",
+          "alt": "Plan. Build. Verify.",
+          "loading": "lazy",
+          "complete": false,
+          "naturalWidth": 0,
+          "naturalHeight": 0
+        },
+        {
+          "src": "./v2/media/bento-01.webp",
+          "alt": "Gemma 4 Orchestration.",
+          "loading": "lazy",
+          "complete": false,
+          "naturalWidth": 0,
+          "naturalHeight": 0
+        },
+        {
+          "src": "./v2/media/bento-02.webp",
+          "alt": "Attention Gates.",
+          "loading": "lazy",
+          "complete": false,
+          "naturalWidth": 0,
+          "naturalHeight": 0
+        },
+        {
+          "src": "./v2/media/bento-03.webp",
+          "alt": "Graphify Code Memory.",
+          "loading": "lazy",
+          "complete": false,
+          "naturalWidth": 0,
+          "naturalHeight": 0
+        }
+      ],
+      "htmlScrollBehavior": "auto",
+      "videoRequests": []
+    },
+    {
+      "page": "docs-index",
+      "path": "/docs/",
+      "viewport": "390x844",
+      "prefersReducedMotion": true,
+      "videoCount": 0,
+      "videos": [],
+      "posterImgs": [],
+      "htmlScrollBehavior": "auto",
+      "videoRequests": []
+    },
+    {
+      "page": "docs-index",
+      "path": "/docs/",
+      "viewport": "1280x720",
+      "prefersReducedMotion": true,
+      "videoCount": 0,
+      "videos": [],
+      "posterImgs": [],
+      "htmlScrollBehavior": "auto",
+      "videoRequests": []
+    },
+    {
+      "page": "dashboard",
+      "path": "/app.html?demo=1",
+      "viewport": "390x844",
+      "prefersReducedMotion": true,
+      "videoCount": 0,
+      "videos": [],
+      "posterImgs": [],
+      "htmlScrollBehavior": "auto",
+      "videoRequests": []
+    },
+    {
+      "page": "dashboard",
+      "path": "/app.html?demo=1",
+      "viewport": "1280x720",
+      "prefersReducedMotion": true,
+      "videoCount": 0,
+      "videos": [],
+      "posterImgs": [],
+      "htmlScrollBehavior": "auto",
+      "videoRequests": []
+    }
+  ],
+  "errors": {
+    "consoleErrors": [],
+    "pageErrors": [],
+    "httpErrors": [],
+    "failedRequests": []
+  },
+  "shotsTaken": [
+    {
+      "file": "C:\\Users\\aksha\\Documents\\antigravity\\hush-round2\\a5\\qa\\a5-shots\\defect-docs-getting-started-320.jpg",
+      "reason": {
+        "overflow": false,
+        "realBoxOverlap": true,
+        "overlaps": 1,
+        "clipped": 0
+      }
+    },
+    {
+      "file": "C:\\Users\\aksha\\Documents\\antigravity\\hush-round2\\a5\\qa\\a5-shots\\defect-docs-getting-started-360.jpg",
+      "reason": {
+        "overflow": false,
+        "realBoxOverlap": true,
+        "overlaps": 1,
+        "clipped": 0
+      }
+    },
+    {
+      "file": "C:\\Users\\aksha\\Documents\\antigravity\\hush-round2\\a5\\qa\\a5-shots\\defect-dashboard-320.jpg",
+      "reason": {
+        "overflow": true,
+        "realBoxOverlap": false,
+        "overlaps": 0,
+        "clipped": 2
+      }
+    },
+    {
+      "file": "C:\\Users\\aksha\\Documents\\antigravity\\hush-round2\\a5\\qa\\a5-shots\\defect-dashboard-360.jpg",
+      "reason": {
+        "overflow": true,
+        "realBoxOverlap": false,
+        "overlaps": 0,
+        "clipped": 1
+      }
+    }
+  ],
+  "matrix": [
+    {
+      "page": "landing",
+      "path": "/",
+      "status": 200,
+      "width": 320,
+      "height": 720,
+      "scrollY": 0,
+      "docScrollW": 320,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [
+          {
+            "selector": "a[aria-label=\"Hush Home\"]",
+            "tag": "a",
+            "text": "HUSH",
+            "width": 45.8,
+            "height": 20
+          },
+          {
+            "selector": "button[aria-label=\"Open navigation menu\"]",
+            "tag": "button",
+            "text": "Open navigation menu",
+            "width": 28,
+            "height": 28
+          },
+          {
+            "selector": "div > a.inline-flex.items-center.gap-1.5",
+            "tag": "a",
+            "text": "Learn more",
+            "width": 79.8,
+            "height": 16
+          },
+          {
+            "selector": "div > a.inline-flex.items-center.gap-1.5",
+            "tag": "a",
+            "text": "Learn more",
+            "width": 79.8,
+            "height": 16
+          },
+          {
+            "selector": "div > a.inline-flex.items-center.gap-1.5",
+            "tag": "a",
+            "text": "Learn more",
+            "width": 79.8,
+            "height": 16
+          },
+          {
+            "selector": "div > a.text-sm.underline.underline-offset-4",
+            "tag": "a",
+            "text": "or open a public note on GitHub",
+            "width": 190.3,
+            "height": 20
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "How it works",
+            "width": 86.4,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "Gates",
+            "width": 36,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "FAQ",
+            "width": 21.6,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "Control panel",
+            "width": 93.6,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "Documentation",
+            "width": 93.6,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "Pricing",
+            "width": 50.4,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "Security",
+            "width": 57.6,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "Privacy",
+            "width": 50.4,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "Terms",
+            "width": 36,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "Changelog",
+            "width": 64.8,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "Roadmap",
+            "width": 50.4,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "Support",
+            "width": 50.4,
+            "height": 16
+          },
+          {
+            "selector": "li > a.inline-flex.items-center.gap-1",
+            "tag": "a",
+            "text": "GitHub repository",
+            "width": 138.4,
+            "height": 16
+          },
+          {
+            "selector": "li > a.inline-flex.items-center.gap-1",
+            "tag": "a",
+            "text": "Graphify",
+            "width": 73.6,
+            "height": 16
+          },
+          {
+            "selector": "li > a.inline-flex.items-center.gap-1",
+            "tag": "a",
+            "text": "Gemma 4 documentation",
+            "width": 167.2,
+            "height": 16
+          }
+        ],
+        "inlineProse": [
+          {
+            "selector": "p > a.underline.underline-offset-4",
+            "tag": "a",
+            "text": "Read the pricing page",
+            "width": 131.1,
+            "height": 17
+          },
+          {
+            "selector": "p > a.underline.underline-offset-4",
+            "tag": "a",
+            "text": "privacy page",
+            "width": 66,
+            "height": 15
+          }
+        ]
+      },
+      "heroCheck": {
+        "h1OverlapsP": false,
+        "h1OverlapsCta": false,
+        "pOverlapsCta": false
+      },
+      "navItemCount": 1,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "landing",
+      "path": "/",
+      "status": 200,
+      "width": 360,
+      "height": 740,
+      "scrollY": 0,
+      "docScrollW": 360,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [
+          {
+            "selector": "a[aria-label=\"Hush Home\"]",
+            "tag": "a",
+            "text": "HUSH",
+            "width": 45.8,
+            "height": 20
+          },
+          {
+            "selector": "button[aria-label=\"Open navigation menu\"]",
+            "tag": "button",
+            "text": "Open navigation menu",
+            "width": 28,
+            "height": 28
+          },
+          {
+            "selector": "div > a.inline-flex.items-center.gap-1.5",
+            "tag": "a",
+            "text": "Learn more",
+            "width": 79.8,
+            "height": 16
+          },
+          {
+            "selector": "div > a.inline-flex.items-center.gap-1.5",
+            "tag": "a",
+            "text": "Learn more",
+            "width": 79.8,
+            "height": 16
+          },
+          {
+            "selector": "div > a.inline-flex.items-center.gap-1.5",
+            "tag": "a",
+            "text": "Learn more",
+            "width": 79.8,
+            "height": 16
+          },
+          {
+            "selector": "div > a.text-sm.underline.underline-offset-4",
+            "tag": "a",
+            "text": "or open a public note on GitHub",
+            "width": 190.3,
+            "height": 20
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "How it works",
+            "width": 86.4,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "Gates",
+            "width": 36,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "FAQ",
+            "width": 21.6,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "Control panel",
+            "width": 93.6,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "Documentation",
+            "width": 93.6,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "Pricing",
+            "width": 50.4,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "Security",
+            "width": 57.6,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "Privacy",
+            "width": 50.4,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "Terms",
+            "width": 36,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "Changelog",
+            "width": 64.8,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "Roadmap",
+            "width": 50.4,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "Support",
+            "width": 50.4,
+            "height": 16
+          },
+          {
+            "selector": "li > a.inline-flex.items-center.gap-1",
+            "tag": "a",
+            "text": "GitHub repository",
+            "width": 138.4,
+            "height": 16
+          },
+          {
+            "selector": "li > a.inline-flex.items-center.gap-1",
+            "tag": "a",
+            "text": "Graphify",
+            "width": 73.6,
+            "height": 16
+          },
+          {
+            "selector": "li > a.inline-flex.items-center.gap-1",
+            "tag": "a",
+            "text": "Gemma 4 documentation",
+            "width": 167.2,
+            "height": 16
+          }
+        ],
+        "inlineProse": [
+          {
+            "selector": "p > a.underline.underline-offset-4",
+            "tag": "a",
+            "text": "Read the pricing page",
+            "width": 213.9,
+            "height": 39.8
+          },
+          {
+            "selector": "p > a.underline.underline-offset-4",
+            "tag": "a",
+            "text": "privacy page",
+            "width": 66,
+            "height": 15
+          }
+        ]
+      },
+      "heroCheck": {
+        "h1OverlapsP": false,
+        "h1OverlapsCta": false,
+        "pOverlapsCta": false
+      },
+      "navItemCount": 1,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "landing",
+      "path": "/",
+      "status": 200,
+      "width": 390,
+      "height": 844,
+      "scrollY": 0,
+      "docScrollW": 390,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [
+          {
+            "selector": "a[aria-label=\"Hush Home\"]",
+            "tag": "a",
+            "text": "HUSH",
+            "width": 45.8,
+            "height": 20
+          },
+          {
+            "selector": "button[aria-label=\"Open navigation menu\"]",
+            "tag": "button",
+            "text": "Open navigation menu",
+            "width": 28,
+            "height": 28
+          },
+          {
+            "selector": "div > a.inline-flex.items-center.gap-1.5",
+            "tag": "a",
+            "text": "Learn more",
+            "width": 79.8,
+            "height": 16
+          },
+          {
+            "selector": "div > a.inline-flex.items-center.gap-1.5",
+            "tag": "a",
+            "text": "Learn more",
+            "width": 79.8,
+            "height": 16
+          },
+          {
+            "selector": "div > a.inline-flex.items-center.gap-1.5",
+            "tag": "a",
+            "text": "Learn more",
+            "width": 79.8,
+            "height": 16
+          },
+          {
+            "selector": "div > a.text-sm.underline.underline-offset-4",
+            "tag": "a",
+            "text": "or open a public note on GitHub",
+            "width": 190.3,
+            "height": 20
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "How it works",
+            "width": 86.4,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "Gates",
+            "width": 36,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "FAQ",
+            "width": 21.6,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "Control panel",
+            "width": 93.6,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "Documentation",
+            "width": 93.6,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "Pricing",
+            "width": 50.4,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "Security",
+            "width": 57.6,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "Privacy",
+            "width": 50.4,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "Terms",
+            "width": 36,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "Changelog",
+            "width": 64.8,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "Roadmap",
+            "width": 50.4,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "Support",
+            "width": 50.4,
+            "height": 16
+          },
+          {
+            "selector": "li > a.inline-flex.items-center.gap-1",
+            "tag": "a",
+            "text": "GitHub repository",
+            "width": 138.4,
+            "height": 16
+          },
+          {
+            "selector": "li > a.inline-flex.items-center.gap-1",
+            "tag": "a",
+            "text": "Graphify",
+            "width": 73.6,
+            "height": 16
+          },
+          {
+            "selector": "li > a.inline-flex.items-center.gap-1",
+            "tag": "a",
+            "text": "Gemma 4 documentation",
+            "width": 167.2,
+            "height": 16
+          }
+        ],
+        "inlineProse": [
+          {
+            "selector": "p > a.underline.underline-offset-4",
+            "tag": "a",
+            "text": "Read the pricing page",
+            "width": 131.1,
+            "height": 17
+          },
+          {
+            "selector": "p > a.underline.underline-offset-4",
+            "tag": "a",
+            "text": "privacy page",
+            "width": 66,
+            "height": 15
+          }
+        ]
+      },
+      "heroCheck": {
+        "h1OverlapsP": false,
+        "h1OverlapsCta": false,
+        "pOverlapsCta": false
+      },
+      "navItemCount": 1,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "landing",
+      "path": "/",
+      "status": 200,
+      "width": 430,
+      "height": 880,
+      "scrollY": 0,
+      "docScrollW": 430,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [
+          {
+            "selector": "a[aria-label=\"Hush Home\"]",
+            "tag": "a",
+            "text": "HUSH",
+            "width": 45.8,
+            "height": 20
+          },
+          {
+            "selector": "button[aria-label=\"Open navigation menu\"]",
+            "tag": "button",
+            "text": "Open navigation menu",
+            "width": 28,
+            "height": 28
+          },
+          {
+            "selector": "div > a.inline-flex.items-center.gap-1.5",
+            "tag": "a",
+            "text": "Learn more",
+            "width": 79.8,
+            "height": 16
+          },
+          {
+            "selector": "div > a.inline-flex.items-center.gap-1.5",
+            "tag": "a",
+            "text": "Learn more",
+            "width": 79.8,
+            "height": 16
+          },
+          {
+            "selector": "div > a.inline-flex.items-center.gap-1.5",
+            "tag": "a",
+            "text": "Learn more",
+            "width": 79.8,
+            "height": 16
+          },
+          {
+            "selector": "div > a.text-sm.underline.underline-offset-4",
+            "tag": "a",
+            "text": "or open a public note on GitHub",
+            "width": 190.3,
+            "height": 20
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "How it works",
+            "width": 86.4,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "Gates",
+            "width": 36,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "FAQ",
+            "width": 21.6,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "Control panel",
+            "width": 93.6,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "Documentation",
+            "width": 93.6,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "Pricing",
+            "width": 50.4,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "Security",
+            "width": 57.6,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "Privacy",
+            "width": 50.4,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "Terms",
+            "width": 36,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "Changelog",
+            "width": 64.8,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "Roadmap",
+            "width": 50.4,
+            "height": 16
+          },
+          {
+            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "tag": "a",
+            "text": "Support",
+            "width": 50.4,
+            "height": 16
+          },
+          {
+            "selector": "li > a.inline-flex.items-center.gap-1",
+            "tag": "a",
+            "text": "GitHub repository",
+            "width": 138.4,
+            "height": 16
+          },
+          {
+            "selector": "li > a.inline-flex.items-center.gap-1",
+            "tag": "a",
+            "text": "Graphify",
+            "width": 73.6,
+            "height": 16
+          },
+          {
+            "selector": "li > a.inline-flex.items-center.gap-1",
+            "tag": "a",
+            "text": "Gemma 4 documentation",
+            "width": 167.2,
+            "height": 16
+          }
+        ],
+        "inlineProse": [
+          {
+            "selector": "p > a.underline.underline-offset-4",
+            "tag": "a",
+            "text": "Read the pricing page",
+            "width": 131.1,
+            "height": 17
+          },
+          {
+            "selector": "p > a.underline.underline-offset-4",
+            "tag": "a",
+            "text": "privacy page",
+            "width": 66,
+            "height": 15
+          }
+        ]
+      },
+      "heroCheck": {
+        "h1OverlapsP": false,
+        "h1OverlapsCta": false,
+        "pOverlapsCta": false
+      },
+      "navItemCount": 1,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "landing",
+      "path": "/",
+      "status": 200,
+      "width": 600,
+      "height": 800,
+      "scrollY": 0,
+      "docScrollW": 600,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": {
+        "h1OverlapsP": false,
+        "h1OverlapsCta": false,
+        "pOverlapsCta": false
+      },
+      "navItemCount": 1,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "landing",
+      "path": "/",
+      "status": 200,
+      "width": 768,
+      "height": 900,
+      "scrollY": 0,
+      "docScrollW": 768,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": {
+        "h1OverlapsP": false,
+        "h1OverlapsCta": false,
+        "pOverlapsCta": false
+      },
+      "navItemCount": 6,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "landing",
+      "path": "/",
+      "status": 200,
+      "width": 820,
+      "height": 900,
+      "scrollY": 0,
+      "docScrollW": 820,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": {
+        "h1OverlapsP": false,
+        "h1OverlapsCta": false,
+        "pOverlapsCta": false
+      },
+      "navItemCount": 6,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "landing",
+      "path": "/",
+      "status": 200,
+      "width": 1024,
+      "height": 768,
+      "scrollY": 0,
+      "docScrollW": 1024,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": {
+        "h1OverlapsP": false,
+        "h1OverlapsCta": false,
+        "pOverlapsCta": false
+      },
+      "navItemCount": 6,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "landing",
+      "path": "/",
+      "status": 200,
+      "width": 1180,
+      "height": 820,
+      "scrollY": 0,
+      "docScrollW": 1180,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": {
+        "h1OverlapsP": false,
+        "h1OverlapsCta": false,
+        "pOverlapsCta": false
+      },
+      "navItemCount": 6,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "landing",
+      "path": "/",
+      "status": 200,
+      "width": 1280,
+      "height": 720,
+      "scrollY": 0,
+      "docScrollW": 1280,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 1,
+      "overlaps": [
+        {
+          "a": {
+            "selector": "div > h1.font-normal.flex.items-start",
+            "text": "HUSH",
+            "rect": {
+              "l": 95,
+              "t": 332,
+              "r": 872,
+              "b": 690
+            },
+            "fontSize": 310,
+            "lineHeight": "248px"
+          },
+          "b": {
+            "selector": "a > span",
+            "text": "See how it works",
+            "rect": {
+              "l": 691,
+              "t": 323,
+              "r": 824,
+              "b": 340
+            },
+            "fontSize": 18,
+            "lineHeight": "28px"
+          },
+          "overlapW": 133.2,
+          "overlapH": 8,
+          "elementBoxesOverlap": false
+        }
+      ],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": {
+        "h1OverlapsP": false,
+        "h1OverlapsCta": false,
+        "pOverlapsCta": false
+      },
+      "navItemCount": 6,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "landing",
+      "path": "/",
+      "status": 200,
+      "width": 1366,
+      "height": 768,
+      "scrollY": 0,
+      "docScrollW": 1366,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 1,
+      "overlaps": [
+        {
+          "a": {
+            "selector": "div > h1.font-normal.flex.items-start",
+            "text": "HUSH",
+            "rect": {
+              "l": 95,
+              "t": 380,
+              "r": 872,
+              "b": 738
+            },
+            "fontSize": 310,
+            "lineHeight": "248px"
+          },
+          "b": {
+            "selector": "a > span",
+            "text": "See how it works",
+            "rect": {
+              "l": 777,
+              "t": 371,
+              "r": 910,
+              "b": 388
+            },
+            "fontSize": 18,
+            "lineHeight": "28px"
+          },
+          "overlapW": 95.1,
+          "overlapH": 8,
+          "elementBoxesOverlap": false
+        }
+      ],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": {
+        "h1OverlapsP": false,
+        "h1OverlapsCta": false,
+        "pOverlapsCta": false
+      },
+      "navItemCount": 6,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "landing",
+      "path": "/",
+      "status": 200,
+      "width": 1440,
+      "height": 900,
+      "scrollY": 0,
+      "docScrollW": 1440,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 1,
+      "overlaps": [
+        {
+          "a": {
+            "selector": "div > h1.font-normal.flex.items-start",
+            "text": "HUSH",
+            "rect": {
+              "l": 95,
+              "t": 512,
+              "r": 872,
+              "b": 870
+            },
+            "fontSize": 310,
+            "lineHeight": "248px"
+          },
+          "b": {
+            "selector": "a > span",
+            "text": "See how it works",
+            "rect": {
+              "l": 851,
+              "t": 503,
+              "r": 984,
+              "b": 520
+            },
+            "fontSize": 18,
+            "lineHeight": "28px"
+          },
+          "overlapW": 21.1,
+          "overlapH": 8,
+          "elementBoxesOverlap": false
+        }
+      ],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": {
+        "h1OverlapsP": false,
+        "h1OverlapsCta": false,
+        "pOverlapsCta": false
+      },
+      "navItemCount": 6,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "landing",
+      "path": "/",
+      "status": 200,
+      "width": 1536,
+      "height": 864,
+      "scrollY": 0,
+      "docScrollW": 1536,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": {
+        "h1OverlapsP": false,
+        "h1OverlapsCta": false,
+        "pOverlapsCta": false
+      },
+      "navItemCount": 6,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "landing",
+      "path": "/",
+      "status": 200,
+      "width": 1920,
+      "height": 1080,
+      "scrollY": 0,
+      "docScrollW": 1920,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": {
+        "h1OverlapsP": false,
+        "h1OverlapsCta": false,
+        "pOverlapsCta": false
+      },
+      "navItemCount": 6,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "landing",
+      "path": "/",
+      "status": 200,
+      "width": 2560,
+      "height": 1440,
+      "scrollY": 0,
+      "docScrollW": 2560,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": {
+        "h1OverlapsP": false,
+        "h1OverlapsCta": false,
+        "pOverlapsCta": false
+      },
+      "navItemCount": 6,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-index",
+      "path": "/docs/",
+      "status": 200,
+      "width": 320,
+      "height": 720,
+      "scrollY": 0,
+      "docScrollW": 320,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [
+          {
+            "selector": "a[aria-label=\"Hush home\"]",
+            "tag": "a",
+            "text": "HUSH",
+            "width": 55.7,
+            "height": 27.2
+          },
+          {
+            "selector": "summary[aria-label=\"Open the menu\"]",
+            "tag": "summary",
+            "text": "Open the menu",
+            "width": 44,
+            "height": 38
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Suggest a change to this page",
+            "width": 182.7,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Docs",
+            "width": 31.9,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Control panel",
+            "width": 82.3,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Pricing",
+            "width": 41.9,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Changelog",
+            "width": 67.4,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Roadmap",
+            "width": 59.3,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Security",
+            "width": 50.6,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Privacy",
+            "width": 44.9,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Terms",
+            "width": 38.5,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Support",
+            "width": 50,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "GitHub",
+            "width": 43.7,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Releases",
+            "width": 55.4,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Report a bug",
+            "width": 80,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "License (Apache 2.0)",
+            "width": 103,
+            "height": 41.5
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "About Hush",
+            "width": 73,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Press kit",
+            "width": 52.1,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Contributing",
+            "width": 76.4,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "RSS: changelog",
+            "width": 97.4,
+            "height": 17
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "known limitations",
+            "width": 94.8,
+            "height": 15
+          }
+        ],
+        "inlineProse": [
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Getting started",
+            "width": 103.4,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Your first run",
+            "width": 87,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "tell us",
+            "width": 39.5,
+            "height": 20
+          }
+        ]
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-index",
+      "path": "/docs/",
+      "status": 200,
+      "width": 360,
+      "height": 740,
+      "scrollY": 0,
+      "docScrollW": 360,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [
+          {
+            "selector": "a[aria-label=\"Hush home\"]",
+            "tag": "a",
+            "text": "HUSH",
+            "width": 55.7,
+            "height": 27.2
+          },
+          {
+            "selector": "summary[aria-label=\"Open the menu\"]",
+            "tag": "summary",
+            "text": "Open the menu",
+            "width": 44,
+            "height": 38
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Suggest a change to this page",
+            "width": 182.7,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Docs",
+            "width": 31.9,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Control panel",
+            "width": 82.3,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Pricing",
+            "width": 41.9,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Changelog",
+            "width": 67.4,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Roadmap",
+            "width": 59.3,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Security",
+            "width": 50.6,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Privacy",
+            "width": 44.9,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Terms",
+            "width": 38.5,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Support",
+            "width": 50,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "GitHub",
+            "width": 43.7,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Releases",
+            "width": 55.4,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Report a bug",
+            "width": 80,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "License (Apache 2.0)",
+            "width": 130.3,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "About Hush",
+            "width": 73,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Press kit",
+            "width": 52.1,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Contributing",
+            "width": 76.4,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "RSS: changelog",
+            "width": 97.4,
+            "height": 17
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "known limitations",
+            "width": 94.8,
+            "height": 15
+          }
+        ],
+        "inlineProse": [
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Getting started",
+            "width": 103.4,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Known limitations",
+            "width": 120.3,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "tell us",
+            "width": 39.5,
+            "height": 20
+          }
+        ]
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-index",
+      "path": "/docs/",
+      "status": 200,
+      "width": 390,
+      "height": 844,
+      "scrollY": 0,
+      "docScrollW": 390,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [
+          {
+            "selector": "a[aria-label=\"Hush home\"]",
+            "tag": "a",
+            "text": "HUSH",
+            "width": 55.7,
+            "height": 27.2
+          },
+          {
+            "selector": "summary[aria-label=\"Open the menu\"]",
+            "tag": "summary",
+            "text": "Open the menu",
+            "width": 44,
+            "height": 38
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Suggest a change to this page",
+            "width": 182.7,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Docs",
+            "width": 31.9,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Control panel",
+            "width": 82.3,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Pricing",
+            "width": 41.9,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Changelog",
+            "width": 67.4,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Roadmap",
+            "width": 59.3,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Security",
+            "width": 50.6,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Privacy",
+            "width": 44.9,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Terms",
+            "width": 38.5,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Support",
+            "width": 50,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "GitHub",
+            "width": 43.7,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Releases",
+            "width": 55.4,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Report a bug",
+            "width": 80,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "License (Apache 2.0)",
+            "width": 130.3,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "About Hush",
+            "width": 73,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Press kit",
+            "width": 52.1,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Contributing",
+            "width": 76.4,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "RSS: changelog",
+            "width": 97.4,
+            "height": 17
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "known limitations",
+            "width": 94.8,
+            "height": 15
+          }
+        ],
+        "inlineProse": [
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Getting started",
+            "width": 103.4,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Your first run",
+            "width": 87,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Known limitations",
+            "width": 120.3,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "tell us",
+            "width": 39.5,
+            "height": 20
+          }
+        ]
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-index",
+      "path": "/docs/",
+      "status": 200,
+      "width": 430,
+      "height": 880,
+      "scrollY": 0,
+      "docScrollW": 430,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [
+          {
+            "selector": "a[aria-label=\"Hush home\"]",
+            "tag": "a",
+            "text": "HUSH",
+            "width": 55.7,
+            "height": 27.2
+          },
+          {
+            "selector": "summary[aria-label=\"Open the menu\"]",
+            "tag": "summary",
+            "text": "Open the menu",
+            "width": 44,
+            "height": 38
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Suggest a change to this page",
+            "width": 182.7,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Docs",
+            "width": 31.9,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Control panel",
+            "width": 82.3,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Pricing",
+            "width": 41.9,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Changelog",
+            "width": 67.4,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Roadmap",
+            "width": 59.3,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Security",
+            "width": 50.6,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Privacy",
+            "width": 44.9,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Terms",
+            "width": 38.5,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Support",
+            "width": 50,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "GitHub",
+            "width": 43.7,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Releases",
+            "width": 55.4,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Report a bug",
+            "width": 80,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "License (Apache 2.0)",
+            "width": 130.3,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "About Hush",
+            "width": 73,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Press kit",
+            "width": 52.1,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Contributing",
+            "width": 76.4,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "RSS: changelog",
+            "width": 97.4,
+            "height": 17
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "known limitations",
+            "width": 94.8,
+            "height": 15
+          }
+        ],
+        "inlineProse": [
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Getting started",
+            "width": 103.4,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Your first run",
+            "width": 87,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Known limitations",
+            "width": 120.3,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "tell us",
+            "width": 39.5,
+            "height": 20
+          }
+        ]
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-index",
+      "path": "/docs/",
+      "status": 200,
+      "width": 600,
+      "height": 800,
+      "scrollY": 0,
+      "docScrollW": 600,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-index",
+      "path": "/docs/",
+      "status": 200,
+      "width": 768,
+      "height": 900,
+      "scrollY": 0,
+      "docScrollW": 768,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-index",
+      "path": "/docs/",
+      "status": 200,
+      "width": 820,
+      "height": 900,
+      "scrollY": 0,
+      "docScrollW": 820,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-index",
+      "path": "/docs/",
+      "status": 200,
+      "width": 1024,
+      "height": 768,
+      "scrollY": 0,
+      "docScrollW": 1024,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-index",
+      "path": "/docs/",
+      "status": 200,
+      "width": 1180,
+      "height": 820,
+      "scrollY": 0,
+      "docScrollW": 1180,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-index",
+      "path": "/docs/",
+      "status": 200,
+      "width": 1280,
+      "height": 720,
+      "scrollY": 0,
+      "docScrollW": 1280,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-index",
+      "path": "/docs/",
+      "status": 200,
+      "width": 1366,
+      "height": 768,
+      "scrollY": 0,
+      "docScrollW": 1366,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-index",
+      "path": "/docs/",
+      "status": 200,
+      "width": 1440,
+      "height": 900,
+      "scrollY": 0,
+      "docScrollW": 1440,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-index",
+      "path": "/docs/",
+      "status": 200,
+      "width": 1536,
+      "height": 864,
+      "scrollY": 0,
+      "docScrollW": 1536,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-index",
+      "path": "/docs/",
+      "status": 200,
+      "width": 1920,
+      "height": 1080,
+      "scrollY": 0,
+      "docScrollW": 1920,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-index",
+      "path": "/docs/",
+      "status": 200,
+      "width": 2560,
+      "height": 1440,
+      "scrollY": 0,
+      "docScrollW": 2560,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-getting-started",
+      "path": "/docs/getting-started/",
+      "status": 200,
+      "width": 320,
+      "height": 720,
+      "scrollY": 0,
+      "docScrollW": 320,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 1,
+      "overlaps": [
+        {
+          "a": {
+            "selector": "pre > code.language-bash",
+            "text": "git clone https://github.com/akshayjadha",
+            "rect": {
+              "l": 38,
+              "t": 2494,
+              "r": 304,
+              "b": 2509
+            },
+            "fontSize": 13.6,
+            "lineHeight": "21.76px"
+          },
+          "b": {
+            "selector": "div > button.copy",
+            "text": "Copy",
+            "rect": {
+              "l": 257,
+              "t": 2486,
+              "r": 283,
+              "b": 2498
+            },
+            "fontSize": 12,
+            "lineHeight": "20.4px"
+          },
+          "overlapW": 26.4,
+          "overlapH": 4.1,
+          "elementBoxesOverlap": true
+        }
+      ],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [
+          {
+            "selector": "a[aria-label=\"Hush home\"]",
+            "tag": "a",
+            "text": "HUSH",
+            "width": 55.7,
+            "height": 27.2
+          },
+          {
+            "selector": "summary[aria-label=\"Open the menu\"]",
+            "tag": "summary",
+            "text": "Open the menu",
+            "width": 44,
+            "height": 38
+          },
+          {
+            "selector": "div > button.copy",
+            "tag": "button",
+            "text": "Copy",
+            "width": 51.8,
+            "height": 28.8
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Suggest a change to this page",
+            "width": 182.7,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Docs",
+            "width": 31.9,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Control panel",
+            "width": 82.3,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Pricing",
+            "width": 41.9,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Changelog",
+            "width": 67.4,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Roadmap",
+            "width": 59.3,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Security",
+            "width": 50.6,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Privacy",
+            "width": 44.9,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Terms",
+            "width": 38.5,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Support",
+            "width": 50,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "GitHub",
+            "width": 43.7,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Releases",
+            "width": 55.4,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Report a bug",
+            "width": 80,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "License (Apache 2.0)",
+            "width": 103,
+            "height": 41.5
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "About Hush",
+            "width": 73,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Press kit",
+            "width": 52.1,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Contributing",
+            "width": 76.4,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "RSS: changelog",
+            "width": 97.4,
+            "height": 17
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "known limitations",
+            "width": 94.8,
+            "height": 15
+          }
+        ],
+        "inlineProse": [
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "https://aistudio.google.com/apikey",
+            "width": 236.7,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Privacy",
+            "width": 49.2,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Python 3.10 or newer",
+            "width": 142.2,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "releases page",
+            "width": 95.6,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Self-hosting",
+            "width": 83,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "http://127.0.0.1:8765/",
+            "width": 138.1,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Your first run",
+            "width": 87,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Troubleshooting guide",
+            "width": 153,
+            "height": 20
+          }
+        ]
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-getting-started",
+      "path": "/docs/getting-started/",
+      "status": 200,
+      "width": 360,
+      "height": 740,
+      "scrollY": 0,
+      "docScrollW": 360,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 1,
+      "overlaps": [
+        {
+          "a": {
+            "selector": "pre > code.language-bash",
+            "text": "git clone https://github.com/akshayjadha",
+            "rect": {
+              "l": 38,
+              "t": 2309,
+              "r": 344,
+              "b": 2324
+            },
+            "fontSize": 13.6,
+            "lineHeight": "21.76px"
+          },
+          "b": {
+            "selector": "div > button.copy",
+            "text": "Copy",
+            "rect": {
+              "l": 297,
+              "t": 2301,
+              "r": 323,
+              "b": 2313
+            },
+            "fontSize": 12,
+            "lineHeight": "20.4px"
+          },
+          "overlapW": 26.4,
+          "overlapH": 4.1,
+          "elementBoxesOverlap": true
+        }
+      ],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [
+          {
+            "selector": "a[aria-label=\"Hush home\"]",
+            "tag": "a",
+            "text": "HUSH",
+            "width": 55.7,
+            "height": 27.2
+          },
+          {
+            "selector": "summary[aria-label=\"Open the menu\"]",
+            "tag": "summary",
+            "text": "Open the menu",
+            "width": 44,
+            "height": 38
+          },
+          {
+            "selector": "div > button.copy",
+            "tag": "button",
+            "text": "Copy",
+            "width": 51.8,
+            "height": 28.8
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Suggest a change to this page",
+            "width": 182.7,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Docs",
+            "width": 31.9,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Control panel",
+            "width": 82.3,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Pricing",
+            "width": 41.9,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Changelog",
+            "width": 67.4,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Roadmap",
+            "width": 59.3,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Security",
+            "width": 50.6,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Privacy",
+            "width": 44.9,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Terms",
+            "width": 38.5,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Support",
+            "width": 50,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "GitHub",
+            "width": 43.7,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Releases",
+            "width": 55.4,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Report a bug",
+            "width": 80,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "License (Apache 2.0)",
+            "width": 130.3,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "About Hush",
+            "width": 73,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Press kit",
+            "width": 52.1,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Contributing",
+            "width": 76.4,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "RSS: changelog",
+            "width": 97.4,
+            "height": 17
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "known limitations",
+            "width": 94.8,
+            "height": 15
+          }
+        ],
+        "inlineProse": [
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "https://aistudio.google.com/apikey",
+            "width": 236.7,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Privacy",
+            "width": 49.2,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Python 3.10 or newer",
+            "width": 142.2,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Self-hosting",
+            "width": 83,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "http://127.0.0.1:8765/",
+            "width": 138.1,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Your first run",
+            "width": 87,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Troubleshooting guide",
+            "width": 153,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "ask for help",
+            "width": 79.3,
+            "height": 20
+          }
+        ]
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-getting-started",
+      "path": "/docs/getting-started/",
+      "status": 200,
+      "width": 390,
+      "height": 844,
+      "scrollY": 0,
+      "docScrollW": 390,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 1,
+      "overlaps": [
+        {
+          "a": {
+            "selector": "pre > code.language-bash",
+            "text": "git clone https://github.com/akshayjadha",
+            "rect": {
+              "l": 38,
+              "t": 2230,
+              "r": 374,
+              "b": 2245
+            },
+            "fontSize": 13.6,
+            "lineHeight": "21.76px"
+          },
+          "b": {
+            "selector": "div > button.copy",
+            "text": "Copy",
+            "rect": {
+              "l": 327,
+              "t": 2222,
+              "r": 353,
+              "b": 2234
+            },
+            "fontSize": 12,
+            "lineHeight": "20.4px"
+          },
+          "overlapW": 26.4,
+          "overlapH": 4.1,
+          "elementBoxesOverlap": true
+        }
+      ],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [
+          {
+            "selector": "a[aria-label=\"Hush home\"]",
+            "tag": "a",
+            "text": "HUSH",
+            "width": 55.7,
+            "height": 27.2
+          },
+          {
+            "selector": "summary[aria-label=\"Open the menu\"]",
+            "tag": "summary",
+            "text": "Open the menu",
+            "width": 44,
+            "height": 38
+          },
+          {
+            "selector": "div > button.copy",
+            "tag": "button",
+            "text": "Copy",
+            "width": 51.8,
+            "height": 28.8
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Suggest a change to this page",
+            "width": 182.7,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Docs",
+            "width": 31.9,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Control panel",
+            "width": 82.3,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Pricing",
+            "width": 41.9,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Changelog",
+            "width": 67.4,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Roadmap",
+            "width": 59.3,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Security",
+            "width": 50.6,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Privacy",
+            "width": 44.9,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Terms",
+            "width": 38.5,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Support",
+            "width": 50,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "GitHub",
+            "width": 43.7,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Releases",
+            "width": 55.4,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Report a bug",
+            "width": 80,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "License (Apache 2.0)",
+            "width": 130.3,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "About Hush",
+            "width": 73,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Press kit",
+            "width": 52.1,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Contributing",
+            "width": 76.4,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "RSS: changelog",
+            "width": 97.4,
+            "height": 17
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "known limitations",
+            "width": 94.8,
+            "height": 15
+          }
+        ],
+        "inlineProse": [
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "https://aistudio.google.com/apikey",
+            "width": 236.7,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Privacy",
+            "width": 49.2,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Python 3.10 or newer",
+            "width": 142.2,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "releases page",
+            "width": 95.6,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Self-hosting",
+            "width": 83,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "http://127.0.0.1:8765/",
+            "width": 138.1,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "The desktop engine guide",
+            "width": 178.3,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Troubleshooting guide",
+            "width": 153,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "ask for help",
+            "width": 79.3,
+            "height": 20
+          }
+        ]
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-getting-started",
+      "path": "/docs/getting-started/",
+      "status": 200,
+      "width": 430,
+      "height": 880,
+      "scrollY": 0,
+      "docScrollW": 430,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 1,
+      "overlaps": [
+        {
+          "a": {
+            "selector": "pre > code.language-bash",
+            "text": "git clone https://github.com/akshayjadha",
+            "rect": {
+              "l": 38,
+              "t": 2091,
+              "r": 414,
+              "b": 2105
+            },
+            "fontSize": 13.6,
+            "lineHeight": "21.76px"
+          },
+          "b": {
+            "selector": "div > button.copy",
+            "text": "Copy",
+            "rect": {
+              "l": 367,
+              "t": 2083,
+              "r": 393,
+              "b": 2095
+            },
+            "fontSize": 12,
+            "lineHeight": "20.4px"
+          },
+          "overlapW": 26.4,
+          "overlapH": 4.1,
+          "elementBoxesOverlap": true
+        }
+      ],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [
+          {
+            "selector": "a[aria-label=\"Hush home\"]",
+            "tag": "a",
+            "text": "HUSH",
+            "width": 55.7,
+            "height": 27.2
+          },
+          {
+            "selector": "summary[aria-label=\"Open the menu\"]",
+            "tag": "summary",
+            "text": "Open the menu",
+            "width": 44,
+            "height": 38
+          },
+          {
+            "selector": "div > button.copy",
+            "tag": "button",
+            "text": "Copy",
+            "width": 51.8,
+            "height": 28.8
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Suggest a change to this page",
+            "width": 182.7,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Docs",
+            "width": 31.9,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Control panel",
+            "width": 82.3,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Pricing",
+            "width": 41.9,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Changelog",
+            "width": 67.4,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Roadmap",
+            "width": 59.3,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Security",
+            "width": 50.6,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Privacy",
+            "width": 44.9,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Terms",
+            "width": 38.5,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Support",
+            "width": 50,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "GitHub",
+            "width": 43.7,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Releases",
+            "width": 55.4,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Report a bug",
+            "width": 80,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "License (Apache 2.0)",
+            "width": 130.3,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "About Hush",
+            "width": 73,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Press kit",
+            "width": 52.1,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Contributing",
+            "width": 76.4,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "RSS: changelog",
+            "width": 97.4,
+            "height": 17
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "known limitations",
+            "width": 94.8,
+            "height": 15
+          }
+        ],
+        "inlineProse": [
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "https://aistudio.google.com/apikey",
+            "width": 236.7,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Privacy",
+            "width": 49.2,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Python 3.10 or newer",
+            "width": 142.2,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "releases page",
+            "width": 95.6,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Self-hosting",
+            "width": 83,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "http://127.0.0.1:8765/",
+            "width": 138.1,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "The desktop engine guide",
+            "width": 178.3,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Troubleshooting guide",
+            "width": 153,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "ask for help",
+            "width": 79.3,
+            "height": 20
+          }
+        ]
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-getting-started",
+      "path": "/docs/getting-started/",
+      "status": 200,
+      "width": 600,
+      "height": 800,
+      "scrollY": 0,
+      "docScrollW": 600,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 1,
+      "overlaps": [
+        {
+          "a": {
+            "selector": "pre > code.language-bash",
+            "text": "git clone https://github.com/akshayjadha",
+            "rect": {
+              "l": 38,
+              "t": 1800,
+              "r": 575,
+              "b": 1815
+            },
+            "fontSize": 13.6,
+            "lineHeight": "21.76px"
+          },
+          "b": {
+            "selector": "div > button.copy",
+            "text": "Copy",
+            "rect": {
+              "l": 537,
+              "t": 1792,
+              "r": 563,
+              "b": 1804
+            },
+            "fontSize": 12,
+            "lineHeight": "20.4px"
+          },
+          "overlapW": 26.4,
+          "overlapH": 4.1,
+          "elementBoxesOverlap": true
+        }
+      ],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-getting-started",
+      "path": "/docs/getting-started/",
+      "status": 200,
+      "width": 768,
+      "height": 900,
+      "scrollY": 0,
+      "docScrollW": 768,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-getting-started",
+      "path": "/docs/getting-started/",
+      "status": 200,
+      "width": 820,
+      "height": 900,
+      "scrollY": 0,
+      "docScrollW": 820,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-getting-started",
+      "path": "/docs/getting-started/",
+      "status": 200,
+      "width": 1024,
+      "height": 768,
+      "scrollY": 0,
+      "docScrollW": 1024,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 1,
+      "overlaps": [
+        {
+          "a": {
+            "selector": "pre > code.language-bash",
+            "text": "git clone https://github.com/akshayjadha",
+            "rect": {
+              "l": 326,
+              "t": 2004,
+              "r": 736,
+              "b": 2018
+            },
+            "fontSize": 13.6,
+            "lineHeight": "21.76px"
+          },
+          "b": {
+            "selector": "div > button.copy",
+            "text": "Copy",
+            "rect": {
+              "l": 689,
+              "t": 1996,
+              "r": 715,
+              "b": 2008
+            },
+            "fontSize": 12,
+            "lineHeight": "20.4px"
+          },
+          "overlapW": 26.4,
+          "overlapH": 4.1,
+          "elementBoxesOverlap": true
+        }
+      ],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-getting-started",
+      "path": "/docs/getting-started/",
+      "status": 200,
+      "width": 1180,
+      "height": 820,
+      "scrollY": 0,
+      "docScrollW": 1180,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 1,
+      "overlaps": [
+        {
+          "a": {
+            "selector": "pre > code.language-bash",
+            "text": "git clone https://github.com/akshayjadha",
+            "rect": {
+              "l": 326,
+              "t": 1792,
+              "r": 863,
+              "b": 1806
+            },
+            "fontSize": 13.6,
+            "lineHeight": "21.76px"
+          },
+          "b": {
+            "selector": "div > button.copy",
+            "text": "Copy",
+            "rect": {
+              "l": 845,
+              "t": 1784,
+              "r": 871,
+              "b": 1796
+            },
+            "fontSize": 12,
+            "lineHeight": "20.4px"
+          },
+          "overlapW": 18.1,
+          "overlapH": 4.1,
+          "elementBoxesOverlap": true
+        }
+      ],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-getting-started",
+      "path": "/docs/getting-started/",
+      "status": 200,
+      "width": 1280,
+      "height": 720,
+      "scrollY": 0,
+      "docScrollW": 1280,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-getting-started",
+      "path": "/docs/getting-started/",
+      "status": 200,
+      "width": 1366,
+      "height": 768,
+      "scrollY": 0,
+      "docScrollW": 1366,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-getting-started",
+      "path": "/docs/getting-started/",
+      "status": 200,
+      "width": 1440,
+      "height": 900,
+      "scrollY": 0,
+      "docScrollW": 1440,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-getting-started",
+      "path": "/docs/getting-started/",
+      "status": 200,
+      "width": 1536,
+      "height": 864,
+      "scrollY": 0,
+      "docScrollW": 1536,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-getting-started",
+      "path": "/docs/getting-started/",
+      "status": 200,
+      "width": 1920,
+      "height": 1080,
+      "scrollY": 0,
+      "docScrollW": 1920,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-getting-started",
+      "path": "/docs/getting-started/",
+      "status": 200,
+      "width": 2560,
+      "height": 1440,
+      "scrollY": 0,
+      "docScrollW": 2560,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "security",
+      "path": "/security/",
+      "status": 200,
+      "width": 320,
+      "height": 720,
+      "scrollY": 0,
+      "docScrollW": 320,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [
+          {
+            "selector": "a[aria-label=\"Hush home\"]",
+            "tag": "a",
+            "text": "HUSH",
+            "width": 55.7,
+            "height": 27.2
+          },
+          {
+            "selector": "summary[aria-label=\"Open the menu\"]",
+            "tag": "summary",
+            "text": "Open the menu",
+            "width": 44,
+            "height": 38
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Known limitations",
+            "width": 120.3,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Suggest a change to this page",
+            "width": 182.7,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Docs",
+            "width": 31.9,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Control panel",
+            "width": 82.3,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Pricing",
+            "width": 41.9,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Changelog",
+            "width": 67.4,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Roadmap",
+            "width": 59.3,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Security",
+            "width": 50.6,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Privacy",
+            "width": 44.9,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Terms",
+            "width": 38.5,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Support",
+            "width": 50,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "GitHub",
+            "width": 43.7,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Releases",
+            "width": 55.4,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Report a bug",
+            "width": 80,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "License (Apache 2.0)",
+            "width": 103,
+            "height": 41.5
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "About Hush",
+            "width": 73,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Press kit",
+            "width": 52.1,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Contributing",
+            "width": 76.4,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "RSS: changelog",
+            "width": 97.4,
+            "height": 17
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "known limitations",
+            "width": 94.8,
+            "height": 15
+          }
+        ],
+        "inlineProse": [
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "private security advisory",
+            "width": 167.3,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "SECURITY.md",
+            "width": 98.4,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Protect your server",
+            "width": 131,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Threat model",
+            "width": 91.3,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Security questionnaire answers",
+            "width": 214.2,
+            "height": 20
+          }
+        ]
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "security",
+      "path": "/security/",
+      "status": 200,
+      "width": 360,
+      "height": 740,
+      "scrollY": 0,
+      "docScrollW": 360,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [
+          {
+            "selector": "a[aria-label=\"Hush home\"]",
+            "tag": "a",
+            "text": "HUSH",
+            "width": 55.7,
+            "height": 27.2
+          },
+          {
+            "selector": "summary[aria-label=\"Open the menu\"]",
+            "tag": "summary",
+            "text": "Open the menu",
+            "width": 44,
+            "height": 38
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Security policy and operational hygiene",
+            "width": 267.7,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Known limitations",
+            "width": 120.3,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Suggest a change to this page",
+            "width": 182.7,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Docs",
+            "width": 31.9,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Control panel",
+            "width": 82.3,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Pricing",
+            "width": 41.9,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Changelog",
+            "width": 67.4,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Roadmap",
+            "width": 59.3,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Security",
+            "width": 50.6,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Privacy",
+            "width": 44.9,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Terms",
+            "width": 38.5,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Support",
+            "width": 50,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "GitHub",
+            "width": 43.7,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Releases",
+            "width": 55.4,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Report a bug",
+            "width": 80,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "License (Apache 2.0)",
+            "width": 130.3,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "About Hush",
+            "width": 73,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Press kit",
+            "width": 52.1,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Contributing",
+            "width": 76.4,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "RSS: changelog",
+            "width": 97.4,
+            "height": 17
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "known limitations",
+            "width": 94.8,
+            "height": 15
+          }
+        ],
+        "inlineProse": [
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "private security advisory",
+            "width": 167.3,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "SECURITY.md",
+            "width": 98.4,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "/.well-known/security.txt",
+            "width": 167.7,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Protect your server",
+            "width": 131,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Threat model",
+            "width": 91.3,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Security questionnaire answers",
+            "width": 214.2,
+            "height": 20
+          }
+        ]
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "security",
+      "path": "/security/",
+      "status": 200,
+      "width": 390,
+      "height": 844,
+      "scrollY": 0,
+      "docScrollW": 390,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [
+          {
+            "selector": "a[aria-label=\"Hush home\"]",
+            "tag": "a",
+            "text": "HUSH",
+            "width": 55.7,
+            "height": 27.2
+          },
+          {
+            "selector": "summary[aria-label=\"Open the menu\"]",
+            "tag": "summary",
+            "text": "Open the menu",
+            "width": 44,
+            "height": 38
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Security policy and operational hygiene",
+            "width": 267.7,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Known limitations",
+            "width": 120.3,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Suggest a change to this page",
+            "width": 182.7,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Docs",
+            "width": 31.9,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Control panel",
+            "width": 82.3,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Pricing",
+            "width": 41.9,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Changelog",
+            "width": 67.4,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Roadmap",
+            "width": 59.3,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Security",
+            "width": 50.6,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Privacy",
+            "width": 44.9,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Terms",
+            "width": 38.5,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Support",
+            "width": 50,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "GitHub",
+            "width": 43.7,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Releases",
+            "width": 55.4,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Report a bug",
+            "width": 80,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "License (Apache 2.0)",
+            "width": 130.3,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "About Hush",
+            "width": 73,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Press kit",
+            "width": 52.1,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Contributing",
+            "width": 76.4,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "RSS: changelog",
+            "width": 97.4,
+            "height": 17
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "known limitations",
+            "width": 94.8,
+            "height": 15
+          }
+        ],
+        "inlineProse": [
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "private security advisory",
+            "width": 167.3,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "SECURITY.md",
+            "width": 98.4,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "/.well-known/security.txt",
+            "width": 167.7,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Protect your server",
+            "width": 131,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Threat model",
+            "width": 91.3,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Security questionnaire answers",
+            "width": 214.2,
+            "height": 20
+          }
+        ]
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "security",
+      "path": "/security/",
+      "status": 200,
+      "width": 430,
+      "height": 880,
+      "scrollY": 0,
+      "docScrollW": 430,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [
+          {
+            "selector": "a[aria-label=\"Hush home\"]",
+            "tag": "a",
+            "text": "HUSH",
+            "width": 55.7,
+            "height": 27.2
+          },
+          {
+            "selector": "summary[aria-label=\"Open the menu\"]",
+            "tag": "summary",
+            "text": "Open the menu",
+            "width": 44,
+            "height": 38
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Security policy and operational hygiene",
+            "width": 267.7,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Known limitations",
+            "width": 120.3,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Suggest a change to this page",
+            "width": 182.7,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Docs",
+            "width": 31.9,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Control panel",
+            "width": 82.3,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Pricing",
+            "width": 41.9,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Changelog",
+            "width": 67.4,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Roadmap",
+            "width": 59.3,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Security",
+            "width": 50.6,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Privacy",
+            "width": 44.9,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Terms",
+            "width": 38.5,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Support",
+            "width": 50,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "GitHub",
+            "width": 43.7,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Releases",
+            "width": 55.4,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Report a bug",
+            "width": 80,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "License (Apache 2.0)",
+            "width": 130.3,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "About Hush",
+            "width": 73,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Press kit",
+            "width": 52.1,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Contributing",
+            "width": 76.4,
+            "height": 17
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "RSS: changelog",
+            "width": 97.4,
+            "height": 17
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "known limitations",
+            "width": 94.8,
+            "height": 15
+          }
+        ],
+        "inlineProse": [
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "private security advisory",
+            "width": 167.3,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "SECURITY.md",
+            "width": 98.4,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "/.well-known/security.txt",
+            "width": 167.7,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Protect your server",
+            "width": 131,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Threat model",
+            "width": 91.3,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Security questionnaire answers",
+            "width": 214.2,
+            "height": 20
+          }
+        ]
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "security",
+      "path": "/security/",
+      "status": 200,
+      "width": 600,
+      "height": 800,
+      "scrollY": 0,
+      "docScrollW": 600,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "security",
+      "path": "/security/",
+      "status": 200,
+      "width": 768,
+      "height": 900,
+      "scrollY": 0,
+      "docScrollW": 768,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "security",
+      "path": "/security/",
+      "status": 200,
+      "width": 820,
+      "height": 900,
+      "scrollY": 0,
+      "docScrollW": 820,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "security",
+      "path": "/security/",
+      "status": 200,
+      "width": 1024,
+      "height": 768,
+      "scrollY": 0,
+      "docScrollW": 1024,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "security",
+      "path": "/security/",
+      "status": 200,
+      "width": 1180,
+      "height": 820,
+      "scrollY": 0,
+      "docScrollW": 1180,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "security",
+      "path": "/security/",
+      "status": 200,
+      "width": 1280,
+      "height": 720,
+      "scrollY": 0,
+      "docScrollW": 1280,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "security",
+      "path": "/security/",
+      "status": 200,
+      "width": 1366,
+      "height": 768,
+      "scrollY": 0,
+      "docScrollW": 1366,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "security",
+      "path": "/security/",
+      "status": 200,
+      "width": 1440,
+      "height": 900,
+      "scrollY": 0,
+      "docScrollW": 1440,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "security",
+      "path": "/security/",
+      "status": 200,
+      "width": 1536,
+      "height": 864,
+      "scrollY": 0,
+      "docScrollW": 1536,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "security",
+      "path": "/security/",
+      "status": 200,
+      "width": 1920,
+      "height": 1080,
+      "scrollY": 0,
+      "docScrollW": 1920,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "security",
+      "path": "/security/",
+      "status": 200,
+      "width": 2560,
+      "height": 1440,
+      "scrollY": 0,
+      "docScrollW": 2560,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "dashboard",
+      "path": "/app.html?demo=1",
+      "status": 200,
+      "width": 320,
+      "height": 720,
+      "scrollY": 0,
+      "docScrollW": 394,
+      "hasHorizontalOverflow": true,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 2,
+      "clipped": [
+        {
+          "selector": "div > button.relative.rounded-full.px-2.5",
+          "text": "Settings",
+          "reason": "viewport-right(348>320)",
+          "rect": {
+            "left": 286,
+            "right": 348,
+            "top": 8,
+            "width": 62
+          }
+        },
+        {
+          "selector": "div > button.relative.rounded-full.px-2.5",
+          "text": "Help",
+          "reason": "viewport-right(394>320)",
+          "rect": {
+            "left": 350,
+            "right": 394,
+            "top": 8,
+            "width": 44
+          }
+        }
+      ],
+      "tapTargets": {
+        "controls": [
+          {
+            "selector": "button[aria-label=\"Hush panel home\"]",
+            "tag": "button",
+            "text": "HUSH",
+            "width": 49,
+            "height": 20
+          },
+          {
+            "selector": "div > button.relative.rounded-full.px-2.5",
+            "tag": "button",
+            "text": "Setup",
+            "width": 50.4,
+            "height": 24
+          },
+          {
+            "selector": "div > button.relative.rounded-full.px-2.5",
+            "tag": "button",
+            "text": "Run",
+            "width": 40.6,
+            "height": 24
+          },
+          {
+            "selector": "div > button.relative.rounded-full.px-2.5",
+            "tag": "button",
+            "text": "Pipeline",
+            "width": 59.9,
+            "height": 24
+          },
+          {
+            "selector": "div > button.relative.rounded-full.px-2.5",
+            "tag": "button",
+            "text": "History",
+            "width": 56.9,
+            "height": 24
+          },
+          {
+            "selector": "div > button.relative.rounded-full.px-2.5",
+            "tag": "button",
+            "text": "Settings",
+            "width": 62.3,
+            "height": 24
+          },
+          {
+            "selector": "div > button.relative.rounded-full.px-2.5",
+            "tag": "button",
+            "text": "Help",
+            "width": 43.7,
+            "height": 24
+          },
+          {
+            "selector": "div > button.text-sm.underline.underline-offset-2",
+            "tag": "button",
+            "text": "Alert me when Hush needs me",
+            "width": 140,
+            "height": 40
+          },
+          {
+            "selector": "div > a.inline-flex.items-center.gap-1",
+            "tag": "a",
+            "text": "Back to site",
+            "width": 66.4,
+            "height": 40
+          },
+          {
+            "selector": "div > button.rounded-full.border.px-4",
+            "tag": "button",
+            "text": "Demo",
+            "width": 70.8,
+            "height": 34
+          },
+          {
+            "selector": "div > button.rounded-full.border.px-4",
+            "tag": "button",
+            "text": "API only",
+            "width": 82.4,
+            "height": 34
+          },
+          {
+            "selector": "div > button.rounded-full.border.px-4",
+            "tag": "button",
+            "text": "Real, visible",
+            "width": 103.5,
+            "height": 34
+          },
+          {
+            "selector": "div > button.rounded-full.border.px-4",
+            "tag": "button",
+            "text": "Real, background",
+            "width": 138.1,
+            "height": 34
+          },
+          {
+            "selector": "div > button.group.inline-flex.items-center",
+            "tag": "button",
+            "text": "Start run",
+            "width": 119.7,
+            "height": 40
+          },
+          {
+            "selector": "label > input",
+            "tag": "input",
+            "text": "",
+            "width": 13,
+            "height": 13
+          },
+          {
+            "selector": "nav > a.hover:text-accent",
+            "tag": "a",
+            "text": "Docs",
+            "width": 26.5,
+            "height": 16
+          },
+          {
+            "selector": "nav > a.hover:text-accent",
+            "tag": "a",
+            "text": "Security",
+            "width": 42.2,
+            "height": 16
+          },
+          {
+            "selector": "nav > a.hover:text-accent",
+            "tag": "a",
+            "text": "Privacy",
+            "width": 37.4,
+            "height": 16
+          },
+          {
+            "selector": "nav > a.hover:text-accent",
+            "tag": "a",
+            "text": "Report a problem",
+            "width": 89.1,
+            "height": 16
+          }
+        ],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 7,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "dashboard",
+      "path": "/app.html?demo=1",
+      "status": 200,
+      "width": 360,
+      "height": 740,
+      "scrollY": 0,
+      "docScrollW": 394,
+      "hasHorizontalOverflow": true,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 1,
+      "clipped": [
+        {
+          "selector": "div > button.relative.rounded-full.px-2.5",
+          "text": "Help",
+          "reason": "viewport-right(394>360)",
+          "rect": {
+            "left": 350,
+            "right": 394,
+            "top": 8,
+            "width": 44
+          }
+        }
+      ],
+      "tapTargets": {
+        "controls": [
+          {
+            "selector": "button[aria-label=\"Hush panel home\"]",
+            "tag": "button",
+            "text": "HUSH",
+            "width": 49,
+            "height": 20
+          },
+          {
+            "selector": "div > button.relative.rounded-full.px-2.5",
+            "tag": "button",
+            "text": "Setup",
+            "width": 50.4,
+            "height": 24
+          },
+          {
+            "selector": "div > button.relative.rounded-full.px-2.5",
+            "tag": "button",
+            "text": "Run",
+            "width": 40.6,
+            "height": 24
+          },
+          {
+            "selector": "div > button.relative.rounded-full.px-2.5",
+            "tag": "button",
+            "text": "Pipeline",
+            "width": 59.9,
+            "height": 24
+          },
+          {
+            "selector": "div > button.relative.rounded-full.px-2.5",
+            "tag": "button",
+            "text": "History",
+            "width": 56.9,
+            "height": 24
+          },
+          {
+            "selector": "div > button.relative.rounded-full.px-2.5",
+            "tag": "button",
+            "text": "Settings",
+            "width": 62.3,
+            "height": 24
+          },
+          {
+            "selector": "div > button.relative.rounded-full.px-2.5",
+            "tag": "button",
+            "text": "Help",
+            "width": 43.7,
+            "height": 24
+          },
+          {
+            "selector": "div > button.text-sm.underline.underline-offset-2",
+            "tag": "button",
+            "text": "Alert me when Hush needs me",
+            "width": 167.1,
+            "height": 40
+          },
+          {
+            "selector": "div > a.inline-flex.items-center.gap-1",
+            "tag": "a",
+            "text": "Back to site",
+            "width": 79.3,
+            "height": 40
+          },
+          {
+            "selector": "div > button.rounded-full.border.px-4",
+            "tag": "button",
+            "text": "Demo",
+            "width": 70.8,
+            "height": 34
+          },
+          {
+            "selector": "div > button.rounded-full.border.px-4",
+            "tag": "button",
+            "text": "API only",
+            "width": 82.4,
+            "height": 34
+          },
+          {
+            "selector": "div > button.rounded-full.border.px-4",
+            "tag": "button",
+            "text": "Real, visible",
+            "width": 103.5,
+            "height": 34
+          },
+          {
+            "selector": "div > button.rounded-full.border.px-4",
+            "tag": "button",
+            "text": "Real, background",
+            "width": 138.1,
+            "height": 34
+          },
+          {
+            "selector": "div > button.group.inline-flex.items-center",
+            "tag": "button",
+            "text": "Start run",
+            "width": 119.7,
+            "height": 40
+          },
+          {
+            "selector": "label > input",
+            "tag": "input",
+            "text": "",
+            "width": 13,
+            "height": 13
+          },
+          {
+            "selector": "nav > a.hover:text-accent",
+            "tag": "a",
+            "text": "Docs",
+            "width": 26.5,
+            "height": 16
+          },
+          {
+            "selector": "nav > a.hover:text-accent",
+            "tag": "a",
+            "text": "Security",
+            "width": 42.2,
+            "height": 16
+          },
+          {
+            "selector": "nav > a.hover:text-accent",
+            "tag": "a",
+            "text": "Privacy",
+            "width": 37.4,
+            "height": 16
+          },
+          {
+            "selector": "nav > a.hover:text-accent",
+            "tag": "a",
+            "text": "Report a problem",
+            "width": 89.1,
+            "height": 16
+          }
+        ],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 7,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "dashboard",
+      "path": "/app.html?demo=1",
+      "status": 200,
+      "width": 390,
+      "height": 844,
+      "scrollY": 0,
+      "docScrollW": 394,
+      "hasHorizontalOverflow": true,
+      "overflowOffenders": [],
+      "overlapCount": 3,
+      "overlaps": [
+        {
+          "a": {
+            "selector": "div > button.relative.rounded-full.px-2.5",
+            "text": "Setup",
+            "rect": {
+              "l": 81,
+              "t": 13,
+              "r": 110,
+              "b": 26
+            },
+            "fontSize": 12,
+            "lineHeight": "16px"
+          },
+          "b": {
+            "selector": "button > span.block.text-sm.font-medium",
+            "text": "Product landing page",
+            "rect": {
+              "l": 55,
+              "t": 10,
+              "r": 184,
+              "b": 24
+            },
+            "fontSize": 14,
+            "lineHeight": "20px"
+          },
+          "overlapW": 29.4,
+          "overlapH": 10.5,
+          "elementBoxesOverlap": true
+        },
+        {
+          "a": {
+            "selector": "div > button.relative.rounded-full.px-2.5",
+            "text": "Run",
+            "rect": {
+              "l": 133,
+              "t": 13,
+              "r": 153,
+              "b": 26
+            },
+            "fontSize": 12,
+            "lineHeight": "16px"
+          },
+          "b": {
+            "selector": "button > span.block.text-sm.font-medium",
+            "text": "Product landing page",
+            "rect": {
+              "l": 55,
+              "t": 10,
+              "r": 184,
+              "b": 24
+            },
+            "fontSize": 14,
+            "lineHeight": "20px"
+          },
+          "overlapW": 19.6,
+          "overlapH": 10.5,
+          "elementBoxesOverlap": true
+        },
+        {
+          "a": {
+            "selector": "div > button.relative.rounded-full.px-2.5",
+            "text": "Pipeline",
+            "rect": {
+              "l": 176,
+              "t": 13,
+              "r": 214,
+              "b": 26
+            },
+            "fontSize": 12,
+            "lineHeight": "16px"
+          },
+          "b": {
+            "selector": "button > span.block.text-sm.font-medium",
+            "text": "Product landing page",
+            "rect": {
+              "l": 55,
+              "t": 10,
+              "r": 184,
+              "b": 24
+            },
+            "fontSize": 14,
+            "lineHeight": "20px"
+          },
+          "overlapW": 8.6,
+          "overlapH": 10.5,
+          "elementBoxesOverlap": true
+        }
+      ],
+      "clippedCount": 1,
+      "clipped": [
+        {
+          "selector": "div > button.relative.rounded-full.px-2.5",
+          "text": "Help",
+          "reason": "viewport-right(394>390)",
+          "rect": {
+            "left": 350,
+            "right": 394,
+            "top": 8,
+            "width": 44
+          }
+        }
+      ],
+      "tapTargets": {
+        "controls": [
+          {
+            "selector": "button[aria-label=\"Hush panel home\"]",
+            "tag": "button",
+            "text": "HUSH",
+            "width": 49,
+            "height": 20
+          },
+          {
+            "selector": "div > button.relative.rounded-full.px-2.5",
+            "tag": "button",
+            "text": "Setup",
+            "width": 50.4,
+            "height": 24
+          },
+          {
+            "selector": "div > button.relative.rounded-full.px-2.5",
+            "tag": "button",
+            "text": "Run",
+            "width": 40.6,
+            "height": 24
+          },
+          {
+            "selector": "div > button.relative.rounded-full.px-2.5",
+            "tag": "button",
+            "text": "Pipeline",
+            "width": 59.9,
+            "height": 24
+          },
+          {
+            "selector": "div > button.relative.rounded-full.px-2.5",
+            "tag": "button",
+            "text": "History",
+            "width": 56.9,
+            "height": 24
+          },
+          {
+            "selector": "div > button.relative.rounded-full.px-2.5",
+            "tag": "button",
+            "text": "Settings",
+            "width": 62.3,
+            "height": 24
+          },
+          {
+            "selector": "div > button.relative.rounded-full.px-2.5",
+            "tag": "button",
+            "text": "Help",
+            "width": 43.7,
+            "height": 24
+          },
+          {
+            "selector": "div > button.text-sm.underline.underline-offset-2",
+            "tag": "button",
+            "text": "Alert me when Hush needs me",
+            "width": 184.6,
+            "height": 20
+          },
+          {
+            "selector": "div > a.inline-flex.items-center.gap-1",
+            "tag": "a",
+            "text": "Back to site",
+            "width": 87.6,
+            "height": 20
+          },
+          {
+            "selector": "div > button.rounded-full.border.px-4",
+            "tag": "button",
+            "text": "Demo",
+            "width": 70.8,
+            "height": 34
+          },
+          {
+            "selector": "div > button.rounded-full.border.px-4",
+            "tag": "button",
+            "text": "API only",
+            "width": 82.4,
+            "height": 34
+          },
+          {
+            "selector": "div > button.rounded-full.border.px-4",
+            "tag": "button",
+            "text": "Real, visible",
+            "width": 103.5,
+            "height": 34
+          },
+          {
+            "selector": "div > button.rounded-full.border.px-4",
+            "tag": "button",
+            "text": "Real, background",
+            "width": 138.1,
+            "height": 34
+          },
+          {
+            "selector": "div > button.group.inline-flex.items-center",
+            "tag": "button",
+            "text": "Start run",
+            "width": 119.7,
+            "height": 40
+          },
+          {
+            "selector": "label > input",
+            "tag": "input",
+            "text": "",
+            "width": 13,
+            "height": 13
+          },
+          {
+            "selector": "nav > a.hover:text-accent",
+            "tag": "a",
+            "text": "Docs",
+            "width": 26.5,
+            "height": 16
+          },
+          {
+            "selector": "nav > a.hover:text-accent",
+            "tag": "a",
+            "text": "Security",
+            "width": 42.2,
+            "height": 16
+          },
+          {
+            "selector": "nav > a.hover:text-accent",
+            "tag": "a",
+            "text": "Privacy",
+            "width": 37.4,
+            "height": 16
+          },
+          {
+            "selector": "nav > a.hover:text-accent",
+            "tag": "a",
+            "text": "Report a problem",
+            "width": 89.1,
+            "height": 16
+          }
+        ],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 7,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "dashboard",
+      "path": "/app.html?demo=1",
+      "status": 200,
+      "width": 430,
+      "height": 880,
+      "scrollY": 0,
+      "docScrollW": 430,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [
+          {
+            "selector": "button[aria-label=\"Hush panel home\"]",
+            "tag": "button",
+            "text": "HUSH",
+            "width": 49,
+            "height": 20
+          },
+          {
+            "selector": "div > button.relative.rounded-full.px-2.5",
+            "tag": "button",
+            "text": "Setup",
+            "width": 50.4,
+            "height": 24
+          },
+          {
+            "selector": "div > button.relative.rounded-full.px-2.5",
+            "tag": "button",
+            "text": "Run",
+            "width": 40.6,
+            "height": 24
+          },
+          {
+            "selector": "div > button.relative.rounded-full.px-2.5",
+            "tag": "button",
+            "text": "Pipeline",
+            "width": 59.9,
+            "height": 24
+          },
+          {
+            "selector": "div > button.relative.rounded-full.px-2.5",
+            "tag": "button",
+            "text": "History",
+            "width": 56.9,
+            "height": 24
+          },
+          {
+            "selector": "div > button.relative.rounded-full.px-2.5",
+            "tag": "button",
+            "text": "Settings",
+            "width": 62.3,
+            "height": 24
+          },
+          {
+            "selector": "div > button.relative.rounded-full.px-2.5",
+            "tag": "button",
+            "text": "Help",
+            "width": 43.7,
+            "height": 24
+          },
+          {
+            "selector": "div > button.text-sm.underline.underline-offset-2",
+            "tag": "button",
+            "text": "Alert me when Hush needs me",
+            "width": 184.6,
+            "height": 20
+          },
+          {
+            "selector": "div > a.inline-flex.items-center.gap-1",
+            "tag": "a",
+            "text": "Back to site",
+            "width": 87.6,
+            "height": 20
+          },
+          {
+            "selector": "div > button.rounded-full.border.px-4",
+            "tag": "button",
+            "text": "Demo",
+            "width": 70.8,
+            "height": 34
+          },
+          {
+            "selector": "div > button.rounded-full.border.px-4",
+            "tag": "button",
+            "text": "API only",
+            "width": 82.4,
+            "height": 34
+          },
+          {
+            "selector": "div > button.rounded-full.border.px-4",
+            "tag": "button",
+            "text": "Real, visible",
+            "width": 103.5,
+            "height": 34
+          },
+          {
+            "selector": "div > button.rounded-full.border.px-4",
+            "tag": "button",
+            "text": "Real, background",
+            "width": 138.1,
+            "height": 34
+          },
+          {
+            "selector": "div > button.group.inline-flex.items-center",
+            "tag": "button",
+            "text": "Start run",
+            "width": 119.7,
+            "height": 40
+          },
+          {
+            "selector": "label > input",
+            "tag": "input",
+            "text": "",
+            "width": 13,
+            "height": 13
+          },
+          {
+            "selector": "nav > a.hover:text-accent",
+            "tag": "a",
+            "text": "Docs",
+            "width": 26.5,
+            "height": 16
+          },
+          {
+            "selector": "nav > a.hover:text-accent",
+            "tag": "a",
+            "text": "Security",
+            "width": 42.2,
+            "height": 16
+          },
+          {
+            "selector": "nav > a.hover:text-accent",
+            "tag": "a",
+            "text": "Privacy",
+            "width": 37.4,
+            "height": 16
+          },
+          {
+            "selector": "nav > a.hover:text-accent",
+            "tag": "a",
+            "text": "Report a problem",
+            "width": 89.1,
+            "height": 16
+          }
+        ],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 7,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "dashboard",
+      "path": "/app.html?demo=1",
+      "status": 200,
+      "width": 600,
+      "height": 800,
+      "scrollY": 0,
+      "docScrollW": 600,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 3,
+      "overlaps": [
+        {
+          "a": {
+            "selector": "button[aria-label=\"Hush panel home\"]",
+            "text": "HUSH",
+            "rect": {
+              "l": 110,
+              "t": 13,
+              "r": 146,
+              "b": 26
+            },
+            "fontSize": 14,
+            "lineHeight": "20px"
+          },
+          "b": {
+            "selector": "button > span.block.text-xs.text-text-muted",
+            "text": "Log spending, see totals by category.",
+            "rect": {
+              "l": 55,
+              "t": 12,
+              "r": 246,
+              "b": 24
+            },
+            "fontSize": 12,
+            "lineHeight": "16px"
+          },
+          "overlapW": 36,
+          "overlapH": 11.5,
+          "elementBoxesOverlap": true
+        },
+        {
+          "a": {
+            "selector": "div > button.relative.rounded-full.px-2.5",
+            "text": "Setup",
+            "rect": {
+              "l": 177,
+              "t": 13,
+              "r": 207,
+              "b": 26
+            },
+            "fontSize": 12,
+            "lineHeight": "16px"
+          },
+          "b": {
+            "selector": "button > span.block.text-xs.text-text-muted",
+            "text": "Log spending, see totals by category.",
+            "rect": {
+              "l": 55,
+              "t": 12,
+              "r": 246,
+              "b": 24
+            },
+            "fontSize": 12,
+            "lineHeight": "16px"
+          },
+          "overlapW": 29.4,
+          "overlapH": 10.8,
+          "elementBoxesOverlap": true
+        },
+        {
+          "a": {
+            "selector": "div > button.relative.rounded-full.px-2.5",
+            "text": "Run",
+            "rect": {
+              "l": 230,
+              "t": 13,
+              "r": 249,
+              "b": 26
+            },
+            "fontSize": 12,
+            "lineHeight": "16px"
+          },
+          "b": {
+            "selector": "button > span.block.text-xs.text-text-muted",
+            "text": "Log spending, see totals by category.",
+            "rect": {
+              "l": 55,
+              "t": 12,
+              "r": 246,
+              "b": 24
+            },
+            "fontSize": 12,
+            "lineHeight": "16px"
+          },
+          "overlapW": 16,
+          "overlapH": 10.8,
+          "elementBoxesOverlap": true
+        }
+      ],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 7,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "dashboard",
+      "path": "/app.html?demo=1",
+      "status": 200,
+      "width": 768,
+      "height": 900,
+      "scrollY": 0,
+      "docScrollW": 768,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 7,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "dashboard",
+      "path": "/app.html?demo=1",
+      "status": 200,
+      "width": 820,
+      "height": 900,
+      "scrollY": 0,
+      "docScrollW": 820,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 7,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "dashboard",
+      "path": "/app.html?demo=1",
+      "status": 200,
+      "width": 1024,
+      "height": 768,
+      "scrollY": 0,
+      "docScrollW": 1024,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 3,
+      "overlaps": [
+        {
+          "a": {
+            "selector": "div > button.relative.rounded-full.px-2.5",
+            "text": "Setup",
+            "rect": {
+              "l": 356,
+              "t": 15,
+              "r": 390,
+              "b": 28
+            },
+            "fontSize": 14,
+            "lineHeight": "20px"
+          },
+          "b": {
+            "selector": "button > span.block.text-xs.text-text-muted",
+            "text": "A personal site with projects and a cont",
+            "rect": {
+              "l": 348,
+              "t": 18,
+              "r": 387,
+              "b": 30
+            },
+            "fontSize": 12,
+            "lineHeight": "16px"
+          },
+          "overlapW": 30.8,
+          "overlapH": 10.7,
+          "elementBoxesOverlap": true
+        },
+        {
+          "a": {
+            "selector": "div > button.relative.rounded-full.px-2.5",
+            "text": "Settings",
+            "rect": {
+              "l": 633,
+              "t": 15,
+              "r": 681,
+              "b": 28
+            },
+            "fontSize": 14,
+            "lineHeight": "20px"
+          },
+          "b": {
+            "selector": "section > pre.max-h-72.overflow-auto.whitespace-pre-wrap",
+            "text": "No output yet.",
+            "rect": {
+              "l": 666,
+              "t": 20,
+              "r": 765,
+              "b": 33
+            },
+            "fontSize": 12,
+            "lineHeight": "16px"
+          },
+          "overlapW": 15.9,
+          "overlapH": 8.7,
+          "elementBoxesOverlap": true
+        },
+        {
+          "a": {
+            "selector": "div > button.relative.rounded-full.px-2.5",
+            "text": "Help",
+            "rect": {
+              "l": 714,
+              "t": 15,
+              "r": 741,
+              "b": 28
+            },
+            "fontSize": 14,
+            "lineHeight": "20px"
+          },
+          "b": {
+            "selector": "section > pre.max-h-72.overflow-auto.whitespace-pre-wrap",
+            "text": "No output yet.",
+            "rect": {
+              "l": 666,
+              "t": 20,
+              "r": 765,
+              "b": 33
+            },
+            "fontSize": 12,
+            "lineHeight": "16px"
+          },
+          "overlapW": 26.7,
+          "overlapH": 8.7,
+          "elementBoxesOverlap": true
+        }
+      ],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 7,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "dashboard",
+      "path": "/app.html?demo=1",
+      "status": 200,
+      "width": 1180,
+      "height": 820,
+      "scrollY": 0,
+      "docScrollW": 1180,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 7,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "dashboard",
+      "path": "/app.html?demo=1",
+      "status": 200,
+      "width": 1280,
+      "height": 720,
+      "scrollY": 0,
+      "docScrollW": 1280,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 7,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "dashboard",
+      "path": "/app.html?demo=1",
+      "status": 200,
+      "width": 1366,
+      "height": 768,
+      "scrollY": 0,
+      "docScrollW": 1366,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 2,
+      "overlaps": [
+        {
+          "a": {
+            "selector": "div > button.relative.rounded-full.px-2.5",
+            "text": "Setup",
+            "rect": {
+              "l": 527,
+              "t": 15,
+              "r": 561,
+              "b": 28
+            },
+            "fontSize": 14,
+            "lineHeight": "20px"
+          },
+          "b": {
+            "selector": "button > span.block.text-sm.font-medium",
+            "text": "Portfolio page",
+            "rect": {
+              "l": 519,
+              "t": 15,
+              "r": 603,
+              "b": 28
+            },
+            "fontSize": 14,
+            "lineHeight": "20px"
+          },
+          "overlapW": 34.5,
+          "overlapH": 13.5,
+          "elementBoxesOverlap": true
+        },
+        {
+          "a": {
+            "selector": "div > button.relative.rounded-full.px-2.5",
+            "text": "Run",
+            "rect": {
+              "l": 594,
+              "t": 15,
+              "r": 617,
+              "b": 28
+            },
+            "fontSize": 14,
+            "lineHeight": "20px"
+          },
+          "b": {
+            "selector": "button > span.block.text-sm.font-medium",
+            "text": "Portfolio page",
+            "rect": {
+              "l": 519,
+              "t": 15,
+              "r": 603,
+              "b": 28
+            },
+            "fontSize": 14,
+            "lineHeight": "20px"
+          },
+          "overlapW": 9,
+          "overlapH": 13.5,
+          "elementBoxesOverlap": true
+        }
+      ],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 7,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "dashboard",
+      "path": "/app.html?demo=1",
+      "status": 200,
+      "width": 1440,
+      "height": 900,
+      "scrollY": 0,
+      "docScrollW": 1440,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 7,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "dashboard",
+      "path": "/app.html?demo=1",
+      "status": 200,
+      "width": 1536,
+      "height": 864,
+      "scrollY": 0,
+      "docScrollW": 1536,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 7,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "dashboard",
+      "path": "/app.html?demo=1",
+      "status": 200,
+      "width": 1920,
+      "height": 1080,
+      "scrollY": 0,
+      "docScrollW": 1920,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 7,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "dashboard",
+      "path": "/app.html?demo=1",
+      "status": 200,
+      "width": 2560,
+      "height": 1440,
+      "scrollY": 0,
+      "docScrollW": 2560,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 7,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    }
+  ]
+}
