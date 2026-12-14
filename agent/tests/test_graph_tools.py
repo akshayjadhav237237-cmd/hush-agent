@@ -7,12 +7,20 @@ import os
 import subprocess
 from typing import Any
 
+import pytest
+
 from core.checkpoint import RunState
 from core.graph_tools import (
     GRAPHIFY_INSTALL_HELP,
     MAX_REPORT_CHARS,
     GraphTools,
 )
+
+
+@pytest.fixture(autouse=True)
+def _isolate_find_graphify(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep GraphTools unit tests independent of host graphify installations."""
+    monkeypatch.setattr("core.graph_tools.find_graphify", lambda: None)
 
 
 def test_funcs_returns_all_six_tools(tmp_path: Any) -> None:
@@ -238,3 +246,17 @@ def test_graph_update_stall_without_notifier(tmp_path: Any) -> None:
     assert state.graph_stalls == 2
     alert_msg = "The code graph has not changed for 2 rounds in a row. The build may be stuck."
     assert f"\n[!] ATTENTION: {alert_msg}" in res
+
+
+def test_graph_tools_uses_resolved_graphify_binary(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
+    """Verify GraphTools passes the executable resolved by find_graphify()."""
+    calls: list[list[str]] = []
+    monkeypatch.setattr("core.graph_tools.find_graphify", lambda: "/custom/uv/bin/graphify")
+
+    def mock_run(cmd: list[str], **kwargs: Any) -> Any:
+        calls.append(cmd)
+        return subprocess.CompletedProcess(args=cmd, returncode=0, stdout="ok", stderr="")
+
+    tools = GraphTools(project_dir=str(tmp_path), run=mock_run)
+    assert tools.graph_query("hello") == "ok"
+    assert calls == [["/custom/uv/bin/graphify", "query", "hello"]]

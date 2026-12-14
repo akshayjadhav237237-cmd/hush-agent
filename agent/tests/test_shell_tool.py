@@ -1,5 +1,7 @@
 """Unit tests for bounded shell tool execution."""
 
+import os
+import shutil
 import subprocess
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -50,9 +52,10 @@ def test_allowed_command_executes_in_project_dir() -> None:
 
     result = run_cmd("git status")
 
+    expected_git = (shutil.which("git") or "git") if os.name == "nt" else "git"
     assert result == "On branch main\nnothing to commit\n"
     mock_run.assert_called_once_with(
-        ["git", "status"],
+        [expected_git, "status"],
         shell=False,
         cwd=project_dir,
         capture_output=True,
