@@ -203,7 +203,7 @@ class BrowserDriver:
             cmd += ["--headless=new", "--window-size=1280,900", "--mute-audio", "--disable-gpu"]
         # Chrome's sandbox stays ON for normal use. It is only disabled when Chrome cannot run with it:
         # as root, or when HUSH_CHROME_NO_SANDBOX=1 is set explicitly (locked-down CI runners).
-        if (os.name != "nt" and os.geteuid() == 0) or os.getenv("HUSH_CHROME_NO_SANDBOX") == "1":
+        if (sys.platform != "win32" and os.geteuid() == 0) or os.getenv("HUSH_CHROME_NO_SANDBOX") == "1":
             cmd.append("--no-sandbox")
         cmd.append("about:blank")
         popen_kwargs: dict[str, Any] = {}
