@@ -12,6 +12,9 @@ test('slugify makes GitHub-style heading ids', () => {
   assert.equal(slugify('Getting started!'), 'getting-started');
   assert.equal(slugify('What `leaves` my computer?'), 'what-leaves-my-computer');
   assert.equal(slugify('  A  --  B  '), 'a-b');
+  assert.equal(slugify('<<script>Hello</script>>'), 'hello');
+  assert.equal(slugify('<scr<script>ipt>Hello</script> <img src=x'), 'ipthello-img-srcx');
+  assert.equal(slugify('<<SCRIPT>Title</SCRIPT>>'), 'title');
 });
 
 test('parseFrontMatter reads text, numbers and booleans', () => {
@@ -41,9 +44,10 @@ test('headings get ids, and repeated headings get unique ids', () => {
 });
 
 test('raw HTML in a page is escaped, so content can never inject script', () => {
-  const { html } = renderMarkdown('Hello <script>alert(1)</script> world');
-  assert.ok(!html.includes('<script>'));
+  const { html } = renderMarkdown('Hello <script>alert(1)</script> and <SCRIPT>alert(2)</SCRIPT> world');
+  assert.ok(!/<script\b[^>]*>/i.test(html));
   assert.ok(html.includes('&lt;script&gt;'));
+  assert.ok(html.includes('&lt;SCRIPT&gt;'));
 });
 
 test('code spans and fenced code are escaped and kept as written', () => {
@@ -126,8 +130,10 @@ test('a generated page has its own base address, a canonical link and no inline 
   assert.ok(html.includes('<base href="/docs/example/">'));
   assert.ok(html.includes('<link rel="canonical" href="https://example.com/docs/example/">'));
   // The only script elements are structured data and the one external file, so a strict Content-Security-Policy works.
-  const scripts = [...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]);
-  assert.ok(scripts.every((tag) => tag.includes('application/ld+json') || tag.includes('src=')));
+  const scripts = [...html.matchAll(/<script\b[^>]*>/gi)].map((m) => m[0]);
+  assert.equal(scripts.length, 2);
+  assert.equal([...html.matchAll(/<\/script\b[^>]*>/gi)].length, 2);
+  assert.ok(scripts.every((tag) => /type="application\/ld\+json"/i.test(tag) || /\bsrc="/i.test(tag)));
   assert.ok(!/\son[a-z]+="/i.test(html));
 });
 

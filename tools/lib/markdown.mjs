@@ -10,9 +10,14 @@ export function escapeHtml(s) {
 
 /** "Getting started!" becomes "getting-started" (the same idea as GitHub's heading ids). */
 export function slugify(text) {
-  return String(text)
-    .toLowerCase()
-    .replace(/<[^>]+>/g, '')
+  let clean = String(text).toLowerCase();
+  let prev;
+  do {
+    prev = clean;
+    clean = clean.replace(/<[^>]*>/g, '');
+  } while (clean !== prev);
+  clean = clean.replace(/[<>]/g, '');
+  return clean
     .replace(/[`*_~]/g, '')
     .replace(/[^\p{L}\p{N}\s-]/gu, '')
     .trim()

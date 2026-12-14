@@ -13,7 +13,7 @@
 //   PLAUSIBLE_DOMAIN  adds the privacy-friendly Plausible script to public pages (never to the control panel)
 //   SITE_STRICT       1 = a broken internal link fails the build
 
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -48,9 +48,15 @@ function siteUrl() {
 }
 
 function walk(dir) {
-  if (!existsSync(dir)) return [];
+  let entries;
+  try {
+    entries = readdirSync(dir);
+  } catch (err) {
+    if (err && err.code === 'ENOENT') return [];
+    throw err;
+  }
   const out = [];
-  for (const name of readdirSync(dir).sort()) {
+  for (const name of entries.sort()) {
     const full = join(dir, name);
     if (statSync(full).isDirectory()) out.push(...walk(full));
     else out.push(full);
@@ -122,8 +128,14 @@ function loadPages() {
 
 function changelogPage() {
   const path = join(ROOT, 'CHANGELOG.md');
-  if (!existsSync(path)) return null;
-  const body = readFileSync(path, 'utf8').replace(/^# .*\n/, '');
+  let raw;
+  try {
+    raw = readFileSync(path, 'utf8');
+  } catch (err) {
+    if (err && err.code === 'ENOENT') return null;
+    throw err;
+  }
+  const body = raw.replace(/^# .*\n/, '');
   return {
     slug: 'changelog',
     title: 'Changelog',
@@ -213,11 +225,16 @@ function copyFonts() {
   const rules = [];
   for (const f of FONTS) {
     const src = join(ROOT, 'node_modules', f.pkg, 'files', f.file);
-    if (!existsSync(src)) {
-      warn(`font file ${f.file} is missing (run npm ci); the docs use system fonts for ${f.family}`);
-      continue;
+    let data;
+    try {
+      data = readFileSync(src);
+    } catch (err) {
+      if (err && err.code === 'ENOENT') {
+        warn(`font file ${f.file} is missing (run npm ci); the docs use system fonts for ${f.family}`);
+        continue;
+      }
+      throw err;
     }
-    const data = readFileSync(src);
     const hash = createHash('sha256').update(data).digest('hex').slice(0, 10);
     const name = f.file.replace(/\.woff2$/, `.${hash}.woff2`);
     mkdirSync(join(DIST, 'site-assets', 'fonts'), { recursive: true });
@@ -235,8 +252,13 @@ function copyAssets() {
   const out = {};
   for (const [key, name] of Object.entries(names)) {
     const src = join(SITE_DIR, 'assets', name);
-    if (!existsSync(src)) throw new Error(`Missing site/assets/${name}`);
-    let data = readFileSync(src);
+    let data;
+    try {
+      data = readFileSync(src);
+    } catch (err) {
+      if (err && err.code === 'ENOENT') throw new Error(`Missing site/assets/${name}`);
+      throw err;
+    }
     if (key === 'css' && fontCss) data = Buffer.from(`${fontCss}\n${data.toString('utf8')}`);
     const hash = createHash('sha256').update(data).digest('hex').slice(0, 10);
     const file = `site-assets/${name.replace(/\.(\w+)$/, `.${hash}.$1`)}`;
@@ -247,14 +269,34 @@ function copyAssets() {
   return out;
 }
 
+function hasPlausibleScript(html) {
+  for (const m of html.matchAll(/<script\b([^>]*)>/gi)) {
+    const srcMatch = /(?:^|\s)src\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(m[1]);
+    if (!srcMatch) continue;
+    const src = srcMatch[1] ?? srcMatch[2] ?? '';
+    try {
+      const parsed = new URL(src);
+      if (parsed.hostname === 'plausible.io') return true;
+    } catch {
+      // Relative or invalid script src is not Plausible.
+    }
+  }
+  return false;
+}
+
 /** Point the landing page, control panel and v1 page at SITE_URL, and add analytics to public pages only. */
 function patchBuiltPages(url, analytics) {
   for (const name of ['index.html', 'app.html', 'v1.html']) {
     const path = join(DIST, name);
-    if (!existsSync(path)) continue;
-    let html = readFileSync(path, 'utf8');
+    let html;
+    try {
+      html = readFileSync(path, 'utf8');
+    } catch (err) {
+      if (err && err.code === 'ENOENT') continue;
+      throw err;
+    }
     if (url !== DEFAULT_URL) html = html.split(DEFAULT_URL).join(url);
-    if (analytics && name !== 'app.html' && !html.includes('plausible.io')) html = html.replace('</head>', `${analytics}\n</head>`);
+    if (analytics && name !== 'app.html' && !hasPlausibleScript(html)) html = html.replace('</head>', `${analytics}\n</head>`);
     writeFileSync(path, html);
   }
 }
@@ -287,8 +329,19 @@ function checkLinks(basePath) {
       } else {
         full = resolve(dir, target);
       }
-      if (target.endsWith('/') || (existsSync(full) && statSync(full).isDirectory())) full = join(full, 'index.html');
-      if (!existsSync(full)) broken.push(`${posix(relative(DIST, file))} -> ${m[1]}`);
+      let stat = null;
+      try {
+        stat = statSync(full);
+      } catch (err) {
+        if (!err || err.code !== 'ENOENT') throw err;
+      }
+      if (target.endsWith('/') || (stat && stat.isDirectory())) full = join(full, 'index.html');
+      try {
+        statSync(full);
+      } catch (err) {
+        if (err && err.code === 'ENOENT') broken.push(`${posix(relative(DIST, file))} -> ${m[1]}`);
+        else throw err;
+      }
     }
   }
   return broken;
@@ -296,7 +349,7 @@ function checkLinks(basePath) {
 
 function main() {
   console.log('Building site pages...');
-  if (!existsSync(DIST)) mkdirSync(DIST, { recursive: true });
+  mkdirSync(DIST, { recursive: true });
   const version = readVersion();
   const url = siteUrl();
   const basePath = `${new URL(url).pathname.replace(/\/+$/, '')}/`;
