@@ -182,14 +182,16 @@ def check_command(command: str, project_dir: str) -> str | None:
     if not command or not command.strip():
         return "BLOCKED: empty command"
 
-    # 2. Blocked substrings (case-insensitive check)
-    cmd_lower = command.lower()
+    # 2. Normalize Unicode before blocked-substring checks so fullwidth/homoglyph
+    #    metacharacters (e.g. \uff06\uff06 -> &&) cannot slip past and reach npm.CMD.
+    norm_cmd = normalize_text(command)
+    cmd_variants = (command.lower(), norm_cmd.lower())
     for pattern in BLOCKED_SUBSTRINGS:
-        if pattern.lower() in cmd_lower:
+        pat_lower = pattern.lower()
+        if any(pat_lower in variant for variant in cmd_variants):
             return f"BLOCKED: contains disallowed pattern '{pattern}'"
 
-    # 3. Normalize Unicode and tokenize with shlex
-    norm_cmd = normalize_text(command)
+    # 3. Tokenize normalized command with shlex
     try:
         tokens = shlex.split(norm_cmd, posix=False)
     except Exception:

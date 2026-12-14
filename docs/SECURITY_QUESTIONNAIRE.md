@@ -77,7 +77,7 @@ How to read the answers: **Yes** (done and in the repository), **Partly** (done 
 | - | -------- | ------ |
 | 6.1 | Default network exposure | Listens on `127.0.0.1` only. |
 | 6.2 | Can it be exposed on a network? | **Yes, deliberately.** Setting `HUSH_HOST` requires an access token or the server will not start. HTTPS is **not** provided by Hush. |
-| 6.3 | Outbound connections | Model providers, optional ntfy.sh, optional GitHub API for updates. The API engine's command allowlist blocks `curl`, `wget`, `git push` and `pip install` (with a known Windows caveat where `npm.CMD` + pre-NFKC checks allow fullwidth operator chaining via `npm`). Scripts the model writes can still open connections. There is no egress filtering. |
+| 6.3 | Outbound connections | Model providers, optional ntfy.sh, optional GitHub API for updates. The API engine's command allowlist blocks `curl`, `wget`, `git push` and `pip install` (including after `NFKC` Unicode normalization; note on Windows `npm.CMD` still executes via `cmd.exe`). Scripts the model writes can still open connections. There is no egress filtering. |
 | 6.4 | Container hardening | The Dockerfile runs as uid 10001. The compose file sets a read-only root filesystem, `tmpfs` for `/tmp`, all capabilities dropped and `no-new-privileges`, and publishes the port on loopback. |
 | 6.5 | Is it safe to run untrusted ideas or multi-tenant? | **No.** Do not. It is a single-user tool. |
 

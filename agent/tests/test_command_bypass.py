@@ -427,3 +427,19 @@ def test_i009_limitations_docstring_present() -> None:
     assert "Operational Filter vs. OS Sandbox" in README_LIMITATIONS
     assert "Code Execution by Design" in README_LIMITATIONS
     assert "Confinement Scope" in README_LIMITATIONS
+
+
+def test_fullwidth_unicode_chaining_blocked(project_dir: str) -> None:
+    """Fullwidth shell metacharacters must be NFKC-normalized before substring checks."""
+    attempts = [
+        "npm --version \uff06\uff06 echo PWNED",
+        "npm --version \uff5c\uff5c echo PWNED",
+        "npm --version \uff1b echo PWNED",
+        "echo hi \uff5c whoami",
+        "echo hi \uff1e out.txt",
+        "type \uff1c secret.txt",
+        "echo \uff05PATH\uff05",
+    ]
+    for cmd in attempts:
+        result = check_command(cmd, project_dir)
+        assert result is not None and result.startswith("BLOCKED:"), f"Expected BLOCKED for {cmd!r}, got {result!r}"
