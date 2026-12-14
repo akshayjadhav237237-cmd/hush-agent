@@ -215,6 +215,8 @@ def check_command(command: str, project_dir: str) -> str | None:
             tl = t.lower()
             if t == "-c" or t.startswith(("-c=", "-c")) or tl == "--config-env" or tl.startswith("--config-env"):
                 return "BLOCKED: git -c or --config-env configuration override is disallowed"
+            if tl.startswith(("--exec-path", "--upload-pack", "--receive-pack")):
+                return "BLOCKED: git option that runs another program is disallowed"
 
         # Find subcommand
         subcmd = None

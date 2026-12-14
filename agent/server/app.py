@@ -283,7 +283,7 @@ def diagnostics_bundle() -> dict[str, Any]:
     summary = readiness_mod.summarize(
         readiness_mod.collect(manager.secrets, engine=str(settings.get("engine", "desktop")))
     )
-    past = list_runs()
+    past = list_runs(manager.secrets)
     last_run: dict[str, Any] | None = None
     last_events: list[dict[str, Any]] = []
     if past:
@@ -389,7 +389,7 @@ def answer(body: AnswerBody) -> dict[str, Any]:
 
 @app.get("/api/runs")
 def runs() -> list[dict[str, Any]]:
-    return list_runs()
+    return list_runs(manager.secrets)
 
 
 def _check_run(run_id: str) -> None:
@@ -400,7 +400,7 @@ def _check_run(run_id: str) -> None:
 @app.get("/api/runs/{run_id}/events")
 def events(run_id: str, after: int = 0) -> list[dict[str, Any]]:
     _check_run(run_id)
-    return read_events(run_id, max(after, 0))
+    return manager.redact_value(read_events(run_id, max(after, 0)))
 
 
 _login_proc: subprocess.Popen[Any] | None = None
@@ -597,7 +597,7 @@ def run_report(run_id: str) -> Response:
     path = os.path.join(runner_mod.RUNS_DIR, run_id, "REPORT.md")
     try:
         with open(path, encoding="utf-8") as f:
-            return Response(content=f.read(), media_type="text/markdown; charset=utf-8")
+            return Response(content=manager.redact_text(f.read()), media_type="text/markdown; charset=utf-8")
     except OSError as exc:
         raise HTTPException(404, "no report yet") from exc
 

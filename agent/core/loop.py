@@ -224,7 +224,30 @@ def run_loop(
     first_message: str,
     start_step: int = 0,
 ) -> int:
-    """Execute the orchestrator loop, managing steps, safety, and dispatching."""
+    """Execute the orchestrator loop, managing steps, safety, and dispatching.
+
+    A mouse-corner fail-safe can fire anywhere (while asking the human, while waiting, between tool calls), so it is
+    turned into exit code 2 here, in one place, instead of escaping as a crash.
+    """
+    try:
+        return _run_loop(ctx, desktop, registry, model, first_message, start_step)
+    except BaseException as exc:
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)) or not is_failsafe(exc):
+            raise
+        if ctx.audit:
+            ctx.audit.log("failsafe_abort")
+        print("FailSafe aborted by user moving mouse to corner.")
+        return EXIT_FAILSAFE
+
+
+def _run_loop(
+    ctx: RunContext,
+    desktop: Desktop,
+    registry: dict[str, ToolFunc],
+    model: Any,
+    first_message: str,
+    start_step: int = 0,
+) -> int:
     from google.genai import types
 
     contents: list[Any] = [types.Content(role="user", parts=[types.Part.from_text(text=first_message)])]

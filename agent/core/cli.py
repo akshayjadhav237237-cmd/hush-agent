@@ -18,6 +18,7 @@ from core.constants import (
     RUNS_DIR,
     get_configured_model,
     get_configured_provider,
+    get_fallback_model,
     resolve_project_dir,
 )
 
@@ -64,6 +65,18 @@ def _require_interactive_desktop(test_mode: bool = False) -> int | None:
         return None
     print(f"Error: {non_interactive_desktop_hint(info.desktop_name)}")
     return EXIT_NO_INTERACTIVE_DESKTOP
+
+
+def _missing_api_key_error(provider: str) -> str | None:
+    """The error to print when the chosen provider has no API key in the environment (None when it is fine)."""
+    var = {"openai": "OPENAI_API_KEY", "gemma": "GEMINI_API_KEY"}.get(provider)
+    if var is None or os.getenv(var):
+        return None
+    return (
+        f"Error: {var} environment variable is required "
+        f"(even in --demo mode, which simulates the desktop environment while querying the model). "
+        f"Please set {var} and retry."
+    )
 
 
 def _run_diagnostic_with_kill(action_name: str, fn: Callable[[Any], int]) -> int:
@@ -437,6 +450,13 @@ def main(
                 print("Error: Please provide a project idea or use --resume.")
                 return EXIT_ERROR
 
+        # Check the key before anything is written, so a missing key does not leave an empty run folder behind.
+        if model_factory is None:
+            key_error = _missing_api_key_error(provider)
+            if key_error:
+                print(key_error)
+                return EXIT_ERROR
+
         from core.audit import AuditLog, generate_genesis_seed
         from core.checkpoint import RunState, new_run_id, save_checkpoint
         from core.prompts import build_first_message
@@ -468,22 +488,10 @@ def main(
 
     # Pre-check API keys before initialization when model_factory is not provided
     if model_factory is None:
-        if provider == "openai":
-            if not os.getenv("OPENAI_API_KEY"):
-                print(
-                    "Error: OPENAI_API_KEY environment variable is required "
-                    "(even in --demo mode, which simulates the desktop environment "
-                    "while querying the model). Please set OPENAI_API_KEY and retry."
-                )
-                return EXIT_ERROR
-        elif provider == "gemma":
-            if not os.getenv("GEMINI_API_KEY"):
-                print(
-                    "Error: GEMINI_API_KEY environment variable is required "
-                    "(even in --demo mode, which simulates the desktop environment "
-                    "while querying the model). Please set GEMINI_API_KEY and retry."
-                )
-                return EXIT_ERROR
+        key_error = _missing_api_key_error(provider)
+        if key_error:
+            print(key_error)
+            return EXIT_ERROR
 
     # Kill Switch
     from core.killswitch import KillSwitch
@@ -585,7 +593,7 @@ def main(
             from core.model_client import ModelClient
 
             try:
-                model = ModelClient(model_name, tools, audit=audit)
+                model = ModelClient(model_name, tools, audit=audit, fallback_model=get_fallback_model())
             except ValueError:
                 print(
                     "Error: GEMINI_API_KEY environment variable is required "

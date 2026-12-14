@@ -44,6 +44,12 @@ HOW TO WORK
 5. Write README.md explaining how to run it.
 6. Call finish with a short summary of what you built and any choices you made.
 
+run_cmd rules (a command that breaks them is refused, and repeating it wastes your steps):
+ - Only these programs run: git, npm, node, python, pip, dir, type, echo, mkdir, cd. Use `python`, never `python3`.
+ - Run tests with `python -m unittest` or `python -m pytest` (only if the project already has it), or with `node`.
+ - `pip install`, `git push`, curl and wget are blocked. Chaining (&&, ;, |) and redirects (>) are blocked: one
+   command per call. Do not depend on packages that are not already installed; prefer the standard library.
+
 Attention rules:
  - Keep going silently whenever progress is possible.
  - MANDATORY ESCALATION: use notify_human if a login, credentials, payment or destructive action would be
@@ -242,7 +248,7 @@ def run_api_engine(args: Any, provider: str, model_name: str, model_factory: Any
     """Run (or resume) a build with the API engine. Returns the process exit code."""
     from core.audit import AuditLog, generate_genesis_seed
     from core.checkpoint import RunState, latest_run, load_checkpoint, new_run_id, save_checkpoint
-    from core.constants import EXIT_ERROR, RUNS_DIR
+    from core.constants import EXIT_ERROR, RUNS_DIR, get_fallback_model
     from core.killswitch import KillSwitch
     from core.loop import run_loop
     from core.loopbreaker import LoopBreaker
@@ -300,7 +306,7 @@ def run_api_engine(args: Any, provider: str, model_name: str, model_factory: Any
     else:
         from core.model_client import ModelClient
 
-        model = ModelClient(model_name, tools, audit=audit)
+        model = ModelClient(model_name, tools, audit=audit, fallback_model=get_fallback_model())
 
     kill = KillSwitch()
     if not kill.start():
@@ -314,7 +320,7 @@ def run_api_engine(args: Any, provider: str, model_name: str, model_factory: Any
             audit=audit,
             kill=kill,
             breaker=LoopBreaker(),
-            notifier=Notifier(topic=os.getenv("NTFY_TOPIC"), audit=audit, kill=kill),
+            notifier=Notifier(topic=os.getenv("NTFY_TOPIC"), audit=audit, kill=kill, pyautogui=False),
             switcher=None,
             state=state,
             max_steps=args.max_steps,

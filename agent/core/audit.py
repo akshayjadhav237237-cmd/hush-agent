@@ -47,6 +47,10 @@ SECRET_PATTERNS: list[str] = [
     r"(?<![A-Za-z0-9])[rp]k[-_](?:live|test)[-_][A-Za-z0-9_-]{16,}",
     r"(?<![A-Za-z0-9])gh[pousr]_[A-Za-z0-9_-]{20,}",
     r"(?<![A-Za-z0-9])github_pat_[A-Za-z0-9_-]{20,}",
+    r"(?<![A-Za-z0-9])xox[abeoprs]-[A-Za-z0-9-]{10,}",
+    r"(?<![A-Za-z0-9])AKIA[0-9A-Z]{16}(?![A-Za-z0-9])",
+    r"(?<![A-Za-z0-9])npm_[A-Za-z0-9]{30,}",
+    r"(?<![A-Za-z0-9])vcp_[A-Za-z0-9]{20,}",
 ]
 
 EVENTS: frozenset[str] = frozenset(

@@ -12,6 +12,7 @@ import os
 from typing import Any
 
 from core.artifacts import list_artifacts
+from core.audit import redact
 from core.progress_guard import is_failure
 
 OUTCOMES: dict[int, tuple[str, str]] = {
@@ -109,7 +110,7 @@ def build_report(run_dir: str, exit_code: int, idea: str = "") -> str:
         f"**Outcome:** {title}  ",
         f"**What to do next:** {advice}",
         "",
-        f"- Idea: {idea or '(not recorded)'}",
+        f"- Idea: {redact(idea, limit=-1) if idea else '(not recorded)'}",
         f"- Duration: {seconds or 'unknown'}; steps logged: {len(events)}; tool calls: {sum(tools_used.values())}",
         f"- Times Hush asked a human: {gates}",
         f"- Model tokens used: {tokens_in:,} in, {tokens_out:,} out"

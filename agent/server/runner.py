@@ -23,6 +23,9 @@ from core.process_tracker import ProcessTracker, _collect_tree_bottom_up, _extra
 RUN_ID_RE = re.compile(r"^[0-9]{8}-[0-9]{6}$")
 SETTINGS_PATH = os.path.join(DATA_DIR, "config", "settings.json")
 SECRET_KEYS = ("GEMINI_API_KEY", "OPENAI_API_KEY", "NTFY_TOPIC")
+# Values scrubbed from anything shown to the browser. The access token is not a run secret (it is never passed to a
+# run), but it must never come back out through a log line or a report either.
+REDACT_ENV_KEYS = (*SECRET_KEYS, "HUSH_ACCESS_TOKEN")
 MIN_STEPS_LIMIT = 5
 MAX_STEPS_LIMIT = 200
 
@@ -57,7 +60,7 @@ def redact_text(text: str, secrets_map: dict[str, str] | None = None) -> str:
         return text
     out = text
     candidates: list[str] = []
-    for key in SECRET_KEYS:
+    for key in REDACT_ENV_KEYS:
         if secrets_map:
             val = (secrets_map.get(key) or "").strip()
             if len(val) >= 6:
@@ -71,6 +74,17 @@ def redact_text(text: str, secrets_map: dict[str, str] | None = None) -> str:
     out = redact(out, limit=-1)
     out = _EXTRA_SECRET_RE.sub("[REDACTED]", out)
     return out
+
+
+def redact_value(value: Any, secrets_map: dict[str, str] | None = None) -> Any:
+    """``redact_text`` applied to every string inside a JSON-like value (dicts, lists, strings)."""
+    if isinstance(value, str):
+        return redact_text(value, secrets_map)
+    if isinstance(value, dict):
+        return {k: redact_value(v, secrets_map) for k, v in value.items()}
+    if isinstance(value, list):
+        return [redact_value(v, secrets_map) for v in value]
+    return value
 
 
 def _is_valid_steps(steps: Any) -> bool:
@@ -206,7 +220,7 @@ def _count_lines(path: str) -> int:
         return 0
 
 
-def list_runs() -> list[dict[str, Any]]:
+def list_runs(secrets_map: dict[str, str] | None = None) -> list[dict[str, Any]]:
     runs: list[dict[str, Any]] = []
     if not os.path.isdir(RUNS_DIR):
         return runs
@@ -228,7 +242,7 @@ def list_runs() -> list[dict[str, Any]]:
         runs.append(
             {
                 "run_id": name,
-                "idea": redact_text(state.idea) if state else "",
+                "idea": redact_text(state.idea, secrets_map) if state else "",
                 "step": state.step if state else 0,
                 "phase": state.phase if state else "",
                 "mode": mode,
@@ -273,6 +287,10 @@ class RunManager:
     def redact_text(self, text: str) -> str:
         """Scrub secret patterns and in-memory secret values from text."""
         return redact_text(text, self.secrets)
+
+    def redact_value(self, value: Any) -> Any:
+        """Scrub every string inside a JSON-like value."""
+        return redact_value(value, self.secrets)
 
     def _existing_runs(self) -> set[str]:
         return set(os.listdir(RUNS_DIR)) if os.path.isdir(RUNS_DIR) else set()

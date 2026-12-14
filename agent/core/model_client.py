@@ -89,6 +89,7 @@ class ModelClient:
         self.rand = rand
         self.audit = audit
         self.last_usage: dict[str, int] | None = None
+        self._on_fallback = False
         if client is None:
             if not os.getenv("GEMINI_API_KEY"):
                 raise ValueError("GEMINI_API_KEY environment variable is not set. Please set it to use ModelClient.")
@@ -142,19 +143,23 @@ class ModelClient:
                 on_retry=_on_retry,
             )
 
+        # Once the fallback has answered, keep using it first: a model that is down would otherwise cost every
+        # later step a full round of retries before the fallback gets its turn.
+        first, second = self.model_name, self.fallback_model
+        if self._on_fallback and second:
+            first, second = second, first
         try:
-            content, resp = _call_for_model(self.model_name)
+            content, resp = _call_for_model(first)
             self.last_usage = extract_usage(resp)
             return content
         except Exception as e:
-            if self.fallback_model and self.fallback_model != self.model_name:
+            if second and second != first:
                 if self.audit:
-                    self.audit.log(
-                        "model_fallback", from_model=self.model_name, to_model=self.fallback_model, error=str(e)[:200]
-                    )
+                    self.audit.log("model_fallback", from_model=first, to_model=second, error=str(e)[:200])
                 try:
-                    content, resp = _call_for_model(self.fallback_model)
+                    content, resp = _call_for_model(second)
                     self.last_usage = extract_usage(resp)
+                    self._on_fallback = second == self.fallback_model
                     return content
                 except Exception as fb_err:
                     raise ModelUnavailable(
