@@ -88,7 +88,8 @@ def build_bundle(
 
 def _event_detail(entry: dict[str, Any]) -> str:
     """A short, non-sensitive description of an audit entry: tool names and results, not prompts or model text."""
-    fields = entry.get("fields") if isinstance(entry.get("fields"), dict) else {}
+    raw_fields = entry.get("fields")
+    fields: dict[str, Any] = raw_fields if isinstance(raw_fields, dict) else {}
     name = entry.get("event")
     if name == "tool_call":
         return str(fields.get("tool", ""))

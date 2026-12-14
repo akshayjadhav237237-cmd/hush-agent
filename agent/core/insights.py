@@ -10,7 +10,7 @@ import json
 import os
 import re
 import threading
-from typing import Any
+from typing import Any, TypedDict
 
 RUN_ID_RE = re.compile(r"^[0-9]{8}-[0-9]{6}$")
 MAX_RUNS = 500
@@ -18,6 +18,14 @@ MAX_AUDIT_BYTES = 32 * 1024 * 1024
 ACTIVITY_DAYS = 14
 
 SUCCESS = frozenset({"finished", "plan_ready"})
+
+
+class _DayActivity(TypedDict):
+    day: str
+    runs: int
+    succeeded: int
+
+
 TERMINAL_EVENTS = {
     "finish": "finished",
     "plan_only_complete": "plan_ready",
@@ -66,7 +74,8 @@ def scan_audit(path: str) -> dict[str, Any]:
                 if isinstance(t, (int, float)) and not isinstance(t, bool):
                     stats["seconds"] = max(stats["seconds"], float(t))
                 name = entry.get("event")
-                fields = entry.get("fields") if isinstance(entry.get("fields"), dict) else {}
+                raw_fields = entry.get("fields")
+                fields: dict[str, Any] = raw_fields if isinstance(raw_fields, dict) else {}
                 if name == "model_text":
                     stats["tokens_in"] += _int(fields.get("prompt_tokens"))
                     stats["tokens_out"] += _int(fields.get("completion_tokens"))
@@ -111,7 +120,9 @@ def summarize(runs_dir: str, now: datetime.datetime | None = None, days: int = A
     """Totals across the newest runs, split so that demo runs never inflate the real success rate."""
     today = (now or datetime.datetime.now()).date()
     window = [today - datetime.timedelta(days=i) for i in range(days - 1, -1, -1)]
-    activity = {d: {"day": d.isoformat(), "runs": 0, "succeeded": 0} for d in window}
+    activity: dict[datetime.date, _DayActivity] = {
+        d: {"day": d.isoformat(), "runs": 0, "succeeded": 0} for d in window
+    }
 
     names: list[str] = []
     if os.path.isdir(runs_dir):
@@ -137,7 +148,7 @@ def summarize(runs_dir: str, now: datetime.datetime | None = None, days: int = A
         human_asks += s["human_asks"]
         ok = s["outcome"] in SUCCESS
         day = _run_day(name)
-        if day in activity:
+        if day is not None and day in activity:
             activity[day]["runs"] += 1
             activity[day]["succeeded"] += 1 if ok else 0
         if mode == "demo":

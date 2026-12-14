@@ -3,9 +3,9 @@ rem One-click start for Hush on Windows: installs what is missing, then opens th
 setlocal
 cd /d "%~dp0"
 
-where python >nul 2>nul
+python -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)" >nul 2>nul
 if errorlevel 1 (
-  echo Python is not installed. Install Python 3.10 or newer from https://www.python.org/downloads/
+  echo Python 3.10 or newer was not found. Install it from https://www.python.org/downloads/
   echo and tick "Add python.exe to PATH" during setup. Then double-click this file again.
   pause
   exit /b 1
@@ -32,10 +32,27 @@ if not exist dist\app.html (
   )
   echo Building the dashboard. This happens once...
   call npm install
+  if errorlevel 1 (
+    echo.
+    echo Installing Node packages failed. Read the message above, fix it, then run this file again.
+    pause
+    exit /b 1
+  )
   call npm run build
+  if errorlevel 1 (
+    echo.
+    echo Building the dashboard failed. Read the message above, fix it, then run this file again.
+    pause
+    exit /b 1
+  )
 )
 
 cd agent
+if errorlevel 1 (
+  echo The agent folder is missing. Re-download or unpack Hush again.
+  pause
+  exit /b 1
+)
 echo Starting Hush. Your browser will open. Close this window to stop Hush.
 python -m server.app --open
 pause

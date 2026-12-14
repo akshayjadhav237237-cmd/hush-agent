@@ -34,7 +34,9 @@ def test_frame_history_is_bounded(tmp_path, monkeypatch):
 def test_save_frame_never_raises_and_rejects_bad_input(tmp_path):
     assert frames.save_frame(str(tmp_path), b"") is False
     assert frames.save_frame(str(tmp_path), b"x" * (frames.MAX_FRAME_BYTES + 1)) is False
-    assert frames.save_frame("/proc/definitely/not/writable", png()) is False
+    not_a_dir = tmp_path / "not_a_dir"
+    not_a_dir.write_bytes(b"x")
+    assert frames.save_frame(str(not_a_dir), png()) is False
     assert frames.latest_frame(str(tmp_path / "nothing")) is None
 
 

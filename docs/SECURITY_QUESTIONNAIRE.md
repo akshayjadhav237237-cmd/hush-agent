@@ -50,13 +50,13 @@ How to read the answers: **Yes** (done and in the repository), **Partly** (done 
 | - | -------- | ------ |
 | 4.1 | Secure development practices | Pull requests with a template, owners file, and CI gates: lint (ruff), types (mypy), static security analysis (bandit), unit tests with a 75% coverage floor on core and server code, web type-check and build. |
 | 4.2 | Static analysis / SAST | **Yes:** CodeQL (Python and JavaScript/TypeScript) and bandit. |
-| 4.3 | Dependency scanning | **Yes:** `pip-audit`, `npm audit`, Dependabot, dependency review on pull requests. |
+| 4.3 | Dependency scanning | **Yes:** `pip-audit`, `npm audit --omit=dev`, Dependabot, dependency review on pull requests. |
 | 4.4 | Secret scanning | **Yes:** Gitleaks over the full history in CI, on a weekly schedule and on pushes. Redaction of known key shapes in logs and notifications. |
 | 4.5 | Penetration test | **No.** None has been done. |
 | 4.6 | Bug bounty | **No.** There is a private reporting channel (GitHub private vulnerability reporting). Responses are goals, not guarantees: acknowledge in 5 working days, plan in 14 days, fix high severity in 30 days. |
 | 4.7 | Input validation | **Yes** for settings and ids (allowlists, bounded numbers, a strict run-id pattern), request size limit of 512 KB, rate limits on state-changing routes. |
 | 4.8 | Protection against web attacks (XSS, CSRF, clickjacking) | Content-Security-Policy, `X-Frame-Options: DENY`, `nosniff`, Host and Origin checks, `SameSite=Strict` cookies, React escaping on the dashboard. |
-| 4.9 | Third-party code | Open-source dependencies via `pip` and `npm` with lockfiles. |
+| 4.9 | Third-party code | Open-source dependencies via `pip` (exact `==` pins in `requirements*.txt`) and `npm` (`package-lock.json`). |
 | 4.10 | Software bill of materials | **Yes, in the release workflow** (CycloneDX). No release has been published yet. |
 | 4.11 | Code signing | **No.** The Windows installer script and portable bundle are not code-signed. Windows will show a warning. |
 | 4.12 | Build integrity | Release builds run in CI, publish `SHA256SUMS.txt` and a build provenance attestation. Core actions are pinned to commit SHAs. Several newer actions are pinned to version tags (on the launch checklist). |
@@ -67,7 +67,7 @@ How to read the answers: **Yes** (done and in the repository), **Partly** (done 
 | - | -------- | ------ |
 | 5.1 | Is activity logged? | **Yes.** Every run writes an append-only audit log (model text, tool calls and results, gates, limits, retries, finish). |
 | 5.2 | Is the log tamper-evident? | **Yes, tamper-evident.** SHA-256 hash chain, checked with `verify_chain` or the **Verify audit** button. **Not tamper-proof:** someone able to rewrite the whole file can recompute it. There is no external anchor or signature. |
-| 5.3 | Are secrets kept out of logs? | **Partly.** Known key patterns are redacted before writing. Unknown formats are not. Pasted text is stored as a length and hash unless `log_text` is on. Ideas and model replies are logged as written, so do not type secrets into them. |
+| 5.3 | Are secrets kept out of logs? | **Partly.** `audit.jsonl` runs `audit.redact()` on known key patterns across fields including `idea` and `model_text` before writing (unknown formats pass). Pasted/clipboard tool payloads are stored as a length and hash unless `log_text` is on. However, `checkpoint.json` and `REPORT.md` (`GET /api/runs/{run_id}/report`) store and serve `idea` unredacted, `list_runs()` (`GET /api/runs`) omits in-memory `PUT /api/secrets`, and `HUSH_ACCESS_TOKEN` is not in `SECRET_KEYS`. Do not type secrets into ideas or model prompts. |
 | 5.4 | Central logging / SIEM | **No.** Logs are local files. |
 | 5.5 | Alerting | Optional phone alerts through ntfy.sh. Not a security monitoring system. |
 
@@ -77,7 +77,7 @@ How to read the answers: **Yes** (done and in the repository), **Partly** (done 
 | - | -------- | ------ |
 | 6.1 | Default network exposure | Listens on `127.0.0.1` only. |
 | 6.2 | Can it be exposed on a network? | **Yes, deliberately.** Setting `HUSH_HOST` requires an access token or the server will not start. HTTPS is **not** provided by Hush. |
-| 6.3 | Outbound connections | Model providers, optional ntfy.sh, optional GitHub API for updates. The API engine's command allowlist blocks `curl`, `wget`, `git push` and `pip install`. Scripts the model writes can still open connections. There is no egress filtering. |
+| 6.3 | Outbound connections | Model providers, optional ntfy.sh, optional GitHub API for updates. The API engine's command allowlist blocks `curl`, `wget`, `git push` and `pip install` (with a known Windows caveat where `npm.CMD` + pre-NFKC checks allow fullwidth operator chaining via `npm`). Scripts the model writes can still open connections. There is no egress filtering. |
 | 6.4 | Container hardening | The Dockerfile runs as uid 10001. The compose file sets a read-only root filesystem, `tmpfs` for `/tmp`, all capabilities dropped and `no-new-privileges`, and publishes the port on loopback. |
 | 6.5 | Is it safe to run untrusted ideas or multi-tenant? | **No.** Do not. It is a single-user tool. |
 
