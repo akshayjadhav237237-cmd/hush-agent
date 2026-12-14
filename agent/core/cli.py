@@ -67,27 +67,23 @@ def _require_interactive_desktop(test_mode: bool = False) -> int | None:
     return EXIT_NO_INTERACTIVE_DESKTOP
 
 
-_MISSING_KEY_ERRORS: dict[str, str] = {
-    "openai": (
-        "Error: OPENAI_API_KEY environment variable is required "
-        "(even in --demo mode, which simulates the desktop environment while querying the model). "
-        "Please set OPENAI_API_KEY and retry."
-    ),
-    "gemma": (
-        "Error: GEMINI_API_KEY environment variable is required "
-        "(even in --demo mode, which simulates the desktop environment while querying the model). "
-        "Please set GEMINI_API_KEY and retry."
-    ),
-}
-_PROVIDER_KEY_ENV: dict[str, str] = {"openai": "OPENAI_API_KEY", "gemma": "GEMINI_API_KEY"}
-
-
-def _missing_api_key_error(provider: str) -> str | None:
-    """The fixed error text to print when the chosen provider has no API key set (None when it is fine)."""
-    env_name = _PROVIDER_KEY_ENV.get(provider)
-    if env_name is None or os.getenv(env_name):
-        return None
-    return _MISSING_KEY_ERRORS[provider]
+def _api_key_missing(provider: str) -> bool:
+    """Print the fixed error and return True when the chosen provider has no API key set."""
+    if provider == "openai" and not os.getenv("OPENAI_API_KEY"):
+        print(
+            "Error: OPENAI_API_KEY environment variable is required "
+            "(even in --demo mode, which simulates the desktop environment while querying the model). "
+            "Please set OPENAI_API_KEY and retry."
+        )
+        return True
+    if provider == "gemma" and not os.getenv("GEMINI_API_KEY"):
+        print(
+            "Error: GEMINI_API_KEY environment variable is required "
+            "(even in --demo mode, which simulates the desktop environment while querying the model). "
+            "Please set GEMINI_API_KEY and retry."
+        )
+        return True
+    return False
 
 
 def _run_diagnostic_with_kill(action_name: str, fn: Callable[[Any], int]) -> int:
@@ -463,9 +459,7 @@ def main(
 
         # Check the key before anything is written, so a missing key does not leave an empty run folder behind.
         if model_factory is None:
-            key_error = _missing_api_key_error(provider)
-            if key_error:
-                print(key_error)
+            if _api_key_missing(provider):
                 return EXIT_ERROR
 
         from core.audit import AuditLog, generate_genesis_seed
@@ -499,9 +493,7 @@ def main(
 
     # Pre-check API keys before initialization when model_factory is not provided
     if model_factory is None:
-        key_error = _missing_api_key_error(provider)
-        if key_error:
-            print(key_error)
+        if _api_key_missing(provider):
             return EXIT_ERROR
 
     # Kill Switch

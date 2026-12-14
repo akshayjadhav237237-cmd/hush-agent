@@ -48,7 +48,6 @@ async function main() {
   const entry = join(SSR_DIR, 'entry-server.js');
   if (!existsSync(entry)) fail('.prerender/entry-server.js is missing. Run `vite build --ssr src/v2/entry-server.tsx --outDir .prerender` first.');
   const indexPath = join(DIST, 'index.html');
-  if (!existsSync(indexPath)) fail('dist/index.html is missing. Run `vite build` first.');
 
   const { render } = await import(pathToFileURL(entry).href);
   // React puts <link rel="preload"> hints for images at the start of what it renders. They belong in <head>, where the
@@ -62,7 +61,12 @@ async function main() {
   const problems = check(markup);
   if (problems.length) fail(`the rendered landing page is not usable:\n  - ${problems.join('\n  - ')}`);
 
-  const html = readFileSync(indexPath, 'utf8');
+  let html;
+  try {
+    html = readFileSync(indexPath, 'utf8');
+  } catch {
+    fail('dist/index.html is missing. Run `vite build` first.');
+  }
   if (!html.includes(EMPTY_ROOT)) fail('dist/index.html has no empty <div id="root"></div> to fill (already pre-rendered?)');
   const hintTags = hints.map((tag) => `    ${tag}\n`).join('');
   writeFileSync(
