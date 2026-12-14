@@ -391,7 +391,7 @@ def test_the_dashboard_mount_serves_docs_folders_and_the_404_page(tmp_path):
     (dist / "docs" / "index.html").write_text("<title>docs home</title>", encoding="utf-8")
     (dist / "404.html").write_text("<title>no such page</title>", encoding="utf-8")
 
-    target = FastAPI()
+    target = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     assert app_module.mount_dashboard(target, str(dist)) is True
     c = TestClient(target, base_url="http://localhost")
     assert "the panel" in c.get("/").text
