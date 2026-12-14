@@ -19,7 +19,7 @@
 | **Unaided first-run success** | Out of people who have never used Hush, how many install it, start a real run in API only mode and end with a finished run, using only the docs and without help from us | Watched sessions. Count: *finished unaided / sessions* |
 | **Time to first result** | Minutes from opening Getting started to opening the first finished run's report | Stopwatch in the watched session |
 | **Setup stops** | Number of times a person gets stuck before the run starts, with a one-line cause for each | Notes from the session, grouped by cause |
-| **Demo-mode completion** | Share who finish the Demo mode run (no keys needed) | Watched sessions. A cheap first test of the interface |
+| **Demo-mode completion** | Share who finish the Demo mode run (CLI `--demo` still requires a model API key; only the static browser mock `app.html?demo=1` needs no key) | Watched sessions. A cheap first test of the interface |
 | **Run outcome mix** | Of real runs: finished, plan ready, stuck, step limit, model failure, killed | The **Insights** panel on the History tab, which computes this on the person's own computer from their audit logs. Ask them to read it out or show it |
 
 ### 2.2 Does it keep its promise to stay quiet?
