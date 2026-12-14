@@ -36,10 +36,30 @@ export const VideoBg: React.FC<VideoBgProps> = ({
     }
   }, []);
 
-  // The pre-rendered page holds the poster only. The video is added once the browser has taken over, so a visitor who
-  // prefers reduced motion or has Save-Data on never starts downloading it, and the poster is not competing with it.
+  // The pre-rendered page holds the poster only. The video is added once the browser is idle after hydration, so a
+  // visitor who prefers reduced motion or has Save-Data on never starts downloading it, and the video does not compete
+  // with hydration or the poster paint.
   const isClient = useIsClient();
-  const shouldShowVideo = isClient && !reducedMotion && !saveData;
+  const [idleReady, setIdleReady] = useState(false);
+
+  useEffect(() => {
+    if (!isClient || reducedMotion || saveData) return;
+
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+
+    if (typeof win.requestIdleCallback === 'function') {
+      const id = win.requestIdleCallback(() => setIdleReady(true), { timeout: 1500 });
+      return () => win.cancelIdleCallback?.(id);
+    }
+
+    const timer = window.setTimeout(() => setIdleReady(true), 200);
+    return () => window.clearTimeout(timer);
+  }, [isClient, reducedMotion, saveData]);
+
+  const shouldShowVideo = isClient && idleReady && !reducedMotion && !saveData;
 
   // Autoplay with play() call in useEffect and retry on user interaction if blocked
   useEffect(() => {
