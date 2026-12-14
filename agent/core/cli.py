@@ -527,12 +527,13 @@ def main(
         breaker = LoopBreaker()
 
         # Notifier
-        from core.notify import Notifier
+        from core.notify import Notifier, is_scripted_demo_question
 
         auto_answer = args.demo_answer if args.demo else None
         notifier = Notifier(
             topic=os.getenv("NTFY_TOPIC"),
             auto_answer=auto_answer,
+            auto_answer_filter=is_scripted_demo_question if auto_answer is not None else None,
             audit=audit,
             kill=kill,
         )

@@ -8,6 +8,13 @@ from typing import Any
 WIDTH: int = 1280
 HEIGHT: int = 720
 SUPPORTED_APPS: set[str] = {"desktop", "claude", "gemini", "antigravity"}
+DEFAULT_BUTTONS: tuple[str, ...] = ("[F1] Run", "[F2] Copy reply", "[Enter] Submit")
+BUTTON_START_X: int = 40
+BUTTON_Y1: int = 615
+BUTTON_Y2: int = 655
+BUTTON_GAP: int = 16
+BUTTON_MIN_WIDTH: int = 110
+BUTTON_PAD_X: int = 28
 
 _PALETTES: dict[str, dict[str, tuple[int, int, int]]] = {
     "antigravity": {
@@ -69,6 +76,46 @@ _PALETTES: dict[str, dict[str, tuple[int, int, int]]] = {
 }
 
 
+def _layout_buttons(
+    buttons: list[str] | tuple[str, ...],
+    draw: Any | None = None,
+    font: Any | None = None,
+) -> list[tuple[str, tuple[int, int, int, int], float]]:
+    """Compute (label, (x1, y1, x2, y2), text_width) for rendered buttons."""
+    btn_x = BUTTON_START_X
+    layout: list[tuple[str, tuple[int, int, int, int], float]] = []
+    for btn_label in buttons:
+        btn_str = str(btn_label)
+        if draw is not None and font is not None:
+            text_w = float(draw.textlength(btn_str, font=font))
+        else:
+            text_w = float(len(btn_str) * 6)
+        btn_w = max(BUTTON_MIN_WIDTH, int(text_w) + BUTTON_PAD_X)
+        if btn_x + btn_w > WIDTH - BUTTON_START_X:
+            break
+        layout.append((btn_str, (btn_x, BUTTON_Y1, btn_x + btn_w, BUTTON_Y2), text_w))
+        btn_x += btn_w + BUTTON_GAP
+    return layout
+
+
+def button_hitboxes(
+    buttons: list[str] | tuple[str, ...] | None = None,
+) -> dict[str, tuple[int, int, int, int]]:
+    """Return rendered button label -> (x1, y1, x2, y2) hitboxes matching render_screen()."""
+    labels = list(DEFAULT_BUTTONS) if buttons is None else [str(b) for b in buttons]
+    draw = None
+    font = None
+    try:
+        from PIL import Image, ImageDraw, ImageFont
+
+        img = Image.new("RGB", (1, 1))
+        draw = ImageDraw.Draw(img)
+        font = ImageFont.load_default()
+    except ImportError:
+        pass
+    return {label: rect for label, rect, _tw in _layout_buttons(labels, draw=draw, font=font)}
+
+
 def render_screen(app: str, state: dict[str, Any] | None = None) -> bytes:
     """Render synthetic PNG display bytes (1280x720) for the specified app."""
     from PIL import Image, ImageDraw, ImageFont
@@ -116,32 +163,24 @@ def render_screen(app: str, state: dict[str, Any] | None = None) -> bytes:
     # 3. Draw interactive buttons labeled with their keyboard shortcuts
     raw_buttons = state.get("buttons")
     if raw_buttons is None:
-        buttons = ["[F1] Run", "[F2] Copy reply", "[Enter] Submit"]
+        buttons = list(DEFAULT_BUTTONS)
     elif isinstance(raw_buttons, (list, tuple)):
         buttons = [str(btn) for btn in raw_buttons]
     else:
         buttons = [str(raw_buttons)]
 
-    btn_x = 40
-    btn_y1 = 615
-    btn_y2 = 655
-    for btn_label in buttons:
-        btn_str = str(btn_label)
-        text_w = draw.textlength(btn_str, font=font)
-        btn_w = max(110, int(text_w) + 28)
-        if btn_x + btn_w > WIDTH - 40:
-            break
+    for btn_str, (x1, y1, x2, y2), text_w in _layout_buttons(buttons, draw=draw, font=font):
+        btn_w = x2 - x1
         draw.rounded_rectangle(
-            (btn_x, btn_y1, btn_x + btn_w, btn_y2),
+            (x1, y1, x2, y2),
             radius=6,
             fill=palette["button_bg"],
             outline=palette["button_border"],
             width=1,
         )
-        tx = btn_x + (btn_w - text_w) / 2
-        ty = btn_y1 + (btn_y2 - btn_y1 - 11) / 2
+        tx = x1 + (btn_w - text_w) / 2
+        ty = y1 + (y2 - y1 - 11) / 2
         draw.text((tx, ty), btn_str, fill=palette["button_text"], font=font)
-        btn_x += btn_w + 16
 
     # 4. Draw "DEMO MODE" footer at the bottom
     footer_y1 = 680
