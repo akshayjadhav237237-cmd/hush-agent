@@ -21,6 +21,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from core import control_files, diagnostics, idea_refiner, insights, project_view, updates
 from core import readiness as readiness_mod
@@ -55,7 +56,13 @@ LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
 DIST_DIR = os.path.join(os.path.dirname(AGENT_DIR), "dist")
 
 manager = RunManager()
-security = Security.from_env(os.environ)
+try:
+    security = Security.from_env(os.environ)
+except ValueError as exc:
+    if __name__ == "__main__":
+        print(exc, file=sys.stderr)
+        raise SystemExit(2) from None
+    raise
 
 MAX_IDEA = 4000
 MAX_ANSWER = 2000
@@ -74,6 +81,56 @@ async def lifespan(_app: FastAPI):  # type: ignore[no-untyped-def]
 
 
 app = FastAPI(title="Hush control server", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+
+
+class BodySizeLimit:
+    """Reject /api/ bodies larger than MAX_BODY_BYTES even when Content-Length is absent (e.g. chunked encoding)."""
+
+    def __init__(self, asgi_app: ASGIApp, max_bytes: int = MAX_BODY_BYTES) -> None:
+        self.app = asgi_app
+        self.max_bytes = max_bytes
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or not str(scope.get("path", "")).startswith("/api/"):
+            await self.app(scope, receive, send)
+            return
+        headers = {k.lower() for k, _ in scope.get("headers", ())}
+        if b"content-length" in headers or str(scope.get("method", "")).upper() not in ("POST", "PUT", "PATCH"):
+            await self.app(scope, receive, send)
+            return
+        chunks: list[bytes] = []
+        total = 0
+        while True:
+            msg = await receive()
+            if msg["type"] == "http.disconnect":
+                return
+            if msg["type"] != "http.request":
+                continue
+            chunk = msg.get("body", b"")
+            if chunk:
+                total += len(chunk)
+                if total > self.max_bytes:
+                    resp = JSONResponse({"detail": "request too large"}, status_code=413)
+                    await resp(scope, receive, send)
+                    return
+                chunks.append(chunk)
+            if not msg.get("more_body", False):
+                break
+        body = b"".join(chunks)
+        sent = False
+
+        async def replay_receive() -> Message:
+            nonlocal sent
+            if not sent:
+                sent = True
+                return {"type": "http.request", "body": body, "more_body": False}
+            return await receive()
+
+        await self.app(scope, replay_receive, send)
+
+
+# Registered first so it runs inside access_control (after auth & rate limit) and inside security_headers.
+app.add_middleware(BodySizeLimit)
 
 
 @app.middleware("http")
@@ -138,7 +195,7 @@ async def security_headers(request: Request, call_next):  # type: ignore[no-unty
     response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()")
     response.headers.setdefault(
         "Content-Security-Policy",
-        "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+        "default-src 'self'; img-src 'self' data:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; "
         "script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'",
     )
     return response
@@ -651,7 +708,7 @@ def main(argv: list[str] | None = None) -> int:
         print("Sign-in is on: the dashboard will ask for your access token.")
     if args.open:
         threading.Timer(1.5, lambda: webbrowser.open(url)).start()
-    uvicorn.run(app, host=host, port=port, log_level="warning")
+    uvicorn.run(app, host=host, port=port, log_level="warning", proxy_headers=security.trust_proxy)
     return 0
 
 
