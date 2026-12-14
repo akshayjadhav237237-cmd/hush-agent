@@ -142,7 +142,7 @@ export const Nav: React.FC = () => {
         </a>
 
         {/* Desktop Links: centered, compact, sleek font matching reference */}
-        <div className="hidden sm:flex items-center gap-7 sm:gap-9 font-normal text-sm">
+        <div className="hidden sm:flex items-center gap-5 md:gap-7 lg:gap-9 whitespace-nowrap font-normal text-sm">
           {COPY_V2.nav.map((item) => {
             const isAnchor = item.href.startsWith('#');
             const targetId = isAnchor ? item.href.slice(1) : '';

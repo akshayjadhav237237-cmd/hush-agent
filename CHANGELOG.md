@@ -16,6 +16,7 @@ and the project follows [Semantic Versioning](https://semver.org/) once it reach
 - A mouse-corner fail-safe during an API-engine run ended the run with a crash instead of exit code 2.
 - The fallback model was never used in real runs. It is now, and it stays in use once the main model has failed.
 - Access tokens and more key formats are removed from the events, report and run list the dashboard shows.
+- The landing page's hero text no longer overlaps the "HUSH" wordmark on phones, tablets and laptops (below 1536 px wide the text sits above the wordmark), and the top menu stays on one line on tablets. Checked at 15 sizes from 320 to 2560 px wide: no overlap and no sideways scrolling.
 - Accessibility: one skip link on the landing page, headings in order, a valid event list.
 
 ## [0.9.0] - Launch preparation
