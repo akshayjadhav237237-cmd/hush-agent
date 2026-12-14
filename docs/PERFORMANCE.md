@@ -58,6 +58,7 @@ Found by reading the code. They are intentions that still need a measurement to 
 **Landing page**
 
 - Sections below the first screens load as separate JavaScript chunks (`React.lazy` in `src/v2/App.tsx`), each with reserved height so nothing jumps.
+- **The first screens are pre-rendered.** `npm run build` renders the hero and the manifesto into `dist/index.html` as real HTML (`tools/prerender.mjs`, from a server copy of the same React code), and the browser takes that markup over instead of drawing it again (`src/v2/main.tsx`). The poster is in the HTML, so the browser fetches it right away, and the page shows without waiting for any script. The build fails if the markup is missing its headline, poster or navigation targets. Until the browser has taken over, the video and the lazy sections are placeholders only, so visitors who prefer reduced motion or have Save-Data on never start the video download.
 - The hero's LCP element is a 20 KB WebP poster loaded eagerly with high priority. The video starts on top of it.
 - The hero video is offered as **WebM first** (about 0.9 MB), with an MP4 only as a fallback for browsers that cannot play WebM. The MP4 was re-encoded on 2026-12-11 from 16 MB to about 2.4 MB with no visible loss in a side-by-side frame check ([MEDIA_CREDITS.md](MEDIA_CREDITS.md)). Before this change, browsers fetched the 16 MB MP4 first.
 - The video in the feature grid is not mounted until the grid scrolls into view.
@@ -158,10 +159,26 @@ Lighthouse 13.5.0 no longer emits `performance-budget` / `timing-budget` audits 
 - **`budget.json` resource budgets:** all transferred sizes (`script <= 400 KB`, max 158.4 KiB on `/`; `stylesheet <= 100 KB`, max 20.0 KiB; `font <= 250 KB`, max 150.6 KiB; `image <= 500 KB`, max 318.9 KiB; `document <= 60 KB`, max 4.7 KiB; `total <= 2500 KB`, max 1570.7 KiB) and third-party requests (`<= 3`, measured `0`) passed across all 8 pages. (Note on uncompressed `dist/` assets: `app-BBTZxk1s.css` is `114.30 kB` raw and `main-BtY0bgLv.css` is `98.41 kB` raw due to bundled `@fontsource` subset rules, though gzipped transfers are `20.12 kB` and `18.81 kB`.)
 - **`lighthouserc.json` threshold misses:** `/` Performance `82 < 90`; `/` and `/app.html*` LCP `> 2500 ms`; `/app.html?demo=1` CLS `0.1047 > 0.1`; docs/legal/pricing Accessibility `90–92 < 95` (and `/security/` SEO `92 < 95`) under default `npm run build` due to `<base href="/hush-agent/...">` failing to load `site.*.css` and `site.*.js` on `vite preview`.
 
-### What was tried on the landing page, and what did not help (2026-12-14)
+### Landing page pre-rendering (2026-12-14)
 
-- A `<link rel="preload" as="image" fetchpriority="high">` for the hero poster (the largest element painted, found late because the page is drawn by JavaScript) made no measurable difference in Lighthouse (LCP 3626 ms against 3593 ms, FCP unchanged), so it was not kept.
-- The remaining cost is that the first paint waits for JavaScript: the page is a client-rendered React app, so nothing is drawn until the scripts download and run. The real fix is to put the hero's markup in the HTML and let React take over (pre-rendering), which has not been done. Until it is, treat the landing page's FCP and LCP budgets as missed.
+Same machine, same build, three runs each, median. Lighthouse 13.5.0, mobile profile, Playwright Chromium in a Linux container. "Applied" throttling (`--throttling-method=devtools`) slows the real network and CPU while the page loads. "Simulated" is Lighthouse's default: it loads the page at full speed and estimates what a slow phone would see.
+
+| Measure | Before (applied) | After (applied) | Before (simulated) | After (simulated) |
+| ------- | ---------------- | --------------- | ------------------ | ----------------- |
+| Performance score | 69 | 91 | 82 | 81 |
+| First Contentful Paint | 2736 ms | 1832 ms | 3249 ms | 2871 ms |
+| Largest Contentful Paint | 5613 ms | 2131 ms | 3626 ms | 3021 ms |
+| Total Blocking Time | 145 ms | 306 ms | 145 ms | 338 ms |
+| Time to Interactive | 5394 ms | 4767 ms | 4215 ms | 4231 ms |
+| Speed of the first paint on the unthrottled run | 313 ms | 223 ms | | |
+
+What it shows, and what it does not:
+
+- With real throttling the page now paints its first screen sooner and the largest element (the hero poster) arrives at 2.1 s instead of 5.6 s, inside the 2.5 s budget. FCP of 1.8 s is right at the 1.8 s budget, so treat it as met only just.
+- The default simulated score does not move (82 to 81) and its FCP and LCP stay above budget. The simulation charges the page for every byte requested before the first paint, including the scripts and fonts that the browser fetches in parallel and that no longer hold the paint back. Which of the two is closer to a real phone has not been checked on a real phone. Treat the applied numbers as the better guide and the simulated ones as the number CI will report.
+- **Total Blocking Time went up** (145 to 306 ms): the browser now spends time taking over the markup. It is above the 200 ms "good" line and is the next thing to look at (hydrate the manifesto and later sections lazily).
+- Tried and dropped: a `<link rel="preload">` for the poster on its own, before pre-rendering. It changed nothing in Lighthouse (LCP 3626 ms against 3593 ms). The preload that is in the page now comes from the pre-rendered markup.
+- Verified in a real browser against the production build: no console errors or warnings on a desktop, a phone-sized and a reduced-motion visit; with JavaScript off the page shows the hero and the headline; with reduced motion on (so no video), the page with JavaScript on is pixel-identical to the page without it at 1280x800 (0 of 1,024,000 pixels differ); the video starts after the take-over (WebM first) and does not start for reduced motion.
 - The three small bento thumbnails were 1280x1280 images shown at 40 to 48 px (about 277 KB in total, loaded lazily). They are now 144x144 (about 10 KB in total) with no visible difference at the size they are shown.
 
 ## 8. When a number is bad

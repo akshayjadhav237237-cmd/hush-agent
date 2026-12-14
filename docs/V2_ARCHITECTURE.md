@@ -58,6 +58,17 @@ Hush v2 is now the primary landing page (`index.html`), replacing the original v
 ### QA Subagent Q (`qa/*`, `docs/QA_V2.md`)
 - Playwright-driven automated visual regression, responsiveness (360px, 768px, 1280px, 1920px), accessibility, contrast, and performance audit.
 
+## Pre-rendering (`tools/prerender.mjs`, `src/v2/entry-server.tsx`)
+
+The built landing page (`dist/index.html`) already contains the hero and manifesto as HTML. `npm run build` does it in three steps: `vite build` (the page), `vite build --ssr src/v2/entry-server.tsx --outDir .prerender` (a server copy of the same code), then `node tools/prerender.mjs`, which renders `<App />` to a string, puts it inside `<div id="root">`, moves React's image preload hint into `<head>`, and removes `.prerender/`. `src/v2/main.tsx` hydrates when the container is not empty and draws from scratch otherwise (`vite dev`).
+
+Rules for code under `src/v2/` so the server and the first browser render produce the same markup:
+
+- Do not read `window`, `document`, `navigator` or the visitor's preferences while rendering. Use an effect, or `useIsClient()` (`src/v2/ui/useIsClient.ts`), which is false on the server and during hydration.
+- `useReducedMotion()` returns false for the first render and the real value straight after.
+- Anything heavy or optional (the hero video, the lazy sections in `App.tsx`) renders a placeholder until `useIsClient()` is true. Do not put a `Suspense` boundary around something that suspends during the server render; the build rejects the markers it leaves behind.
+- Media paths use `./` (see `src/v2/data/media.ts`), so the page works under any address.
+
 ## Data Flow & Adapters
 All claims and statistics are resolved at build time via `src/v2/data/adapters.ts`:
 1. `stats()`: Extracts `TEST_COUNT` via dynamic eager glob (`import.meta.glob('/src/data/testcount.ts')`), policy gate count from `ATTENTION_GATES.length`, and coordinated engines count.

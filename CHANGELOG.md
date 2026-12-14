@@ -5,6 +5,19 @@ and the project follows [Semantic Versioning](https://semver.org/) once it reach
 
 ## [Unreleased]
 
+### Changed
+
+- The landing page's first screens are now in the HTML itself (pre-rendered at build time), so the page shows before its scripts have run. With real network throttling in a lab run, the largest element paints at 2.1 s instead of 5.6 s. Total blocking time went up, from 145 to 306 ms; see [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+- The hero video's WebM version was re-encoded for a sharper picture (0.9 MB to 1.2 MB).
+
+### Fixed
+
+- The Vercel preview build failed because `.vercelignore` excluded the file the site build reads the version from.
+- A mouse-corner fail-safe during an API-engine run ended the run with a crash instead of exit code 2.
+- The fallback model was never used in real runs. It is now, and it stays in use once the main model has failed.
+- Access tokens and more key formats are removed from the events, report and run list the dashboard shows.
+- Accessibility: one skip link on the landing page, headings in order, a valid event list.
+
 ## [0.9.0] - Launch preparation
 
 This is the first version that is organised as a product rather than a demo. Several parts below have been written but have

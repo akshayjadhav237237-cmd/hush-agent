@@ -252,7 +252,8 @@ Test runs for this section: `ruff`, `mypy` (56 files) and `bandit` clean; `pytes
 
 ### Still open after these fixes
 
-- Landing page first paint: Lighthouse Perf 82, FCP about 3.2 s, LCP about 3.6 s on the mobile profile. Needs pre-rendered hero markup; see `docs/PERFORMANCE.md`.
+- Landing page first paint: pre-rendered since this report (LCP 5.6 s to 2.1 s with applied throttling). The default simulated Lighthouse score is unchanged (82 to 81), and Total Blocking Time rose from 145 to 306 ms. See `docs/PERFORMANCE.md`.
+- The hero wordmark overlaps the paragraph beside it between about 1024 and 1440 px wide (measured: they overlap at 1024, 1280 and 1440, not at 1920). This was already there before pre-rendering.
 - `/app.html?demo=1` CLS 0.1047 (font swap) and the `/frame.json` and `/report` 404 console noise.
 - `command_safety.py` and `api_engine.py` path gaps listed in section 3.2 (bare names, single-letter flags, `credentials.json`-style names, ADS and reserved device names), the `[F2]` demo hitbox, `--demo-answer` answering loop-breaker gates, `--selftest model` treating HTTP 503 as FAIL, the report double-count and mislabelling items, `export_replay.py --help`, `packaging/hush.iss` findings and unpinned third-party Actions.
 - Everything that needs you: the Dependency graph setting, placeholders, real runs on the desktop engine, Docker and Inno Setup on a machine that has them (section 5).
