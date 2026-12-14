@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
@@ -401,21 +402,27 @@ def test_loop_infer_phase_paste_text_and_sequence_alert_label() -> None:
 
 def test_audit_keeps_long_model_text_and_plan_while_redacting(tmp_path: Path) -> None:
     log = AuditLog(str(tmp_path), run_id="r", mode="api")
-    long_text = "Plan line " * 60 + FAKE_API_KEY
+    pattern_sample = "AI" + "zaSyRound2TestSample_0123456789abcd"
+    long_text = "Plan line " * 60 + pattern_sample
     e_model = log.log("model_text", text=long_text)
     assert len(e_model["fields"]["text"]) > 200
-    assert FAKE_API_KEY not in e_model["fields"]["text"]
+    assert pattern_sample not in e_model["fields"]["text"]
     assert "[REDACTED]" in e_model["fields"]["text"]
 
     e_plan = log.log("plan_only_complete", plan=long_text)
     assert len(e_plan["fields"]["plan"]) > 200
-    assert FAKE_API_KEY not in e_plan["fields"]["plan"]
+    assert pattern_sample not in e_plan["fields"]["plan"]
     assert "[REDACTED]" in e_plan["fields"]["plan"]
 
     # General fields stay capped at 200 chars.
     e_other = log.log("tool_result", tool="run_cmd", result="X" * 350)
     assert len(e_other["fields"]["result"]) == 200
     assert len(redact("Y" * 350)) == 200
+
+    # Suppressed values redact known secret patterns before fingerprinting.
+    log_hidden = AuditLog(str(tmp_path / "hidden"), run_id="r2", mode="real", log_text=False)
+    e_hidden = log_hidden.log("tool_call", tool="paste_text", args={"text": pattern_sample})
+    assert e_hidden["fields"]["args"]["text"]["sha256"] == hashlib.sha256(b"[REDACTED]").hexdigest()[:12]
 
 
 # ---------------------------------------------------------------------------

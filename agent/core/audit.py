@@ -113,11 +113,13 @@ def redact(text: str, limit: int = DEFAULT_REDACT_LIMIT) -> str:
 
 
 def _mask_value(val: Any) -> Any:
-    """Mask text content with its length and sha256 prefix."""
+    """Mask text content with its length and sha256 prefix (after pattern redaction)."""
     if isinstance(val, str):
+        # Redact known secret patterns before computing the short audit fingerprint.
+        redacted = redact(val, limit=-1)
         return {
             "len": len(val),
-            "sha256": hashlib.sha256(val.encode("utf-8")).hexdigest()[:12],
+            "sha256": hashlib.sha256(redacted.encode("utf-8")).hexdigest()[:12],
         }
     if isinstance(val, dict):
         return {k: _mask_value(v) for k, v in val.items()}
