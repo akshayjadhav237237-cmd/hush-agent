@@ -228,3 +228,31 @@ All other items in Sections 2.1 and 2.2 remain `[ ]` unticked (Docker, Inno Setu
    - Pin remaining third-party GitHub Actions to commit SHAs.
    - Decide whether to fix the unfixed WS5/WS7 bugs above (`api_engine.py` `pyautogui=False` + `FailSafeException`, `FALLBACK_MODEL` wiring, redaction of `REPORT.md`/`events`/`list_runs`, `API_PLAYBOOK` allowlist) before merging PR #38.
    - Decide `SITE_URL` / hosting (Vercel vs GitHub Pages) and update `docs/LAUNCH_CHECKLIST.md` §8 business decisions.
+
+---
+
+## 6. Follow-up fixes after this report (2026-12-14)
+
+These were made after the verification run above, on the same branch. Each one is covered by a test where a test makes sense (`agent/tests/test_verification_fixes.py`).
+
+| Item from section 3.2 or 5 | What changed | How it was checked |
+| --- | --- | --- |
+| Vercel preview deploy failing | `.vercelignore` excluded the whole `agent/` folder, but the site build reads the version from `agent/core/version.py` (`tools/build-pages.mjs`). The ignore file now keeps that one file. **Cause reproduced, not confirmed from the Vercel logs:** a copy of the repository with the ignored folders removed fails the build with `Could not read __version__ from agent/core/version.py`; the same copy with the fix builds. Check the next preview deployment. | Local build with and without the ignored folders; the new rules were tested with git's ignore matcher |
+| `--engine api` crash on a mouse in the screen corner (`api_engine.py:317`, `loop.py`) | The API engine's notifier no longer uses `pyautogui` at all (it has no desktop). `run_loop` now turns a fail-safe from any place into exit code 2 with a `failsafe_abort` audit event, instead of crashing with exit 1 and no `REPORT.md`. | `test_run_loop_turns_a_failsafe_from_anywhere_into_exit_2`, existing `test_flow_failsafe.py` |
+| `FALLBACK_MODEL` not wired | `core/cli.py` and `core/api_engine.py` pass the fallback to `ModelClient`. After the fallback has answered once it is tried first for the rest of the run, so a model that is down does not cost every step a full round of retries. | `test_the_fallback_model_answers_and_is_then_tried_first` |
+| `API_PLAYBOOK` omitted the `run_cmd` rules | The playbook now lists the allowed programs and says: `python` not `python3`, no `pip install`, one command per call, prefer the standard library. | `test_the_api_playbook_names_every_allowed_command_and_the_traps` |
+| Redaction gaps | `HUSH_ACCESS_TOKEN` is scrubbed from text shown in the browser (kept out of `SECRET_KEYS` on purpose, because that list is passed to runs and editable in Settings). Slack, AWS access key, npm and Vercel token shapes are scrubbed everywhere `audit.redact` is used. `/api/runs/{id}/events`, `/api/runs/{id}/report` and `/api/runs` are scrubbed with the secrets the server holds; the report's idea line is redacted when it is written. | `test_events_do_not_carry_a_secret_the_server_holds` and the other redaction tests in that file |
+| Orphaned `runs/<id>/` when the API key is missing | The key is checked before the run folder is created. The error text is unchanged. | `test_a_missing_key_leaves_no_empty_run_folder_behind`, existing `test_cli.py` |
+| `git --exec-path=` / `--upload-pack=` not blocked | Blocked in `check_command`. | `test_git_options_that_run_a_program_are_blocked` |
+| Accessibility on `/`, `/app.html`, `/docs/` | Removed the duplicate skip link on `/`; `<main>` is now focusable (`tabindex="-1"`) so the skip link lands; footer headings are `h3`; `EventFeed` no longer puts a `div` inside its `ol`. Lighthouse A11y on `/`: 95 to 97 (median of 3). | Lighthouse, `tsc`, `npm run test:site`, strict site build |
+| Hero video softness | `hero.webm` (the file most browsers play) was visibly blotchy in dark areas. Re-encoded from the 16 MB original: 0.9 MB to 1.2 MB, 32.4 dB to 40.4 dB PSNR on the same frame. `hero.mp4` is unchanged. | Frame comparison against the original, see `docs/MEDIA_CREDITS.md` |
+| Bento thumbnails | 1280x1280 images shown at 40 to 48 px are now 144x144 (about 277 KB to 10 KB). | Side-by-side comparison, no visible difference |
+
+Test runs for this section: `ruff`, `mypy` (56 files) and `bandit` clean; `pytest` 837 passed, 2 failed, with coverage 85.8 percent. The 2 failures (`tests/test_gemini_probe.py`, `doctor` returns 1 in this Linux container) fail the same way with these changes removed, so they are about the container and not about these fixes; CI on Ubuntu passed the same file on the previous commit. Web: `tsc`, `npm run test:site` (26 of 26) and `SITE_STRICT=1 npm run build` pass.
+
+### Still open after these fixes
+
+- Landing page first paint: Lighthouse Perf 82, FCP about 3.2 s, LCP about 3.6 s on the mobile profile. Needs pre-rendered hero markup; see `docs/PERFORMANCE.md`.
+- `/app.html?demo=1` CLS 0.1047 (font swap) and the `/frame.json` and `/report` 404 console noise.
+- `command_safety.py` and `api_engine.py` path gaps listed in section 3.2 (bare names, single-letter flags, `credentials.json`-style names, ADS and reserved device names), the `[F2]` demo hitbox, `--demo-answer` answering loop-breaker gates, `--selftest model` treating HTTP 503 as FAIL, the report double-count and mislabelling items, `export_replay.py --help`, `packaging/hush.iss` findings and unpinned third-party Actions.
+- Everything that needs you: the Dependency graph setting, placeholders, real runs on the desktop engine, Docker and Inno Setup on a machine that has them (section 5).

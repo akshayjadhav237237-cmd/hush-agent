@@ -145,6 +145,7 @@ Add a row per run. Keep old rows. All 2026-12-14 rows below are medians of 3 Lig
 | 2026-12-14 | `1463b30` | `/security/` | mobile (LH 13.5.0, median of 3) | 100 | 91 | 96 | 92 | 906 ms | 0 | 0 ms | 11.7 KiB (11,949 B) | `budget.json` pass; same `<base href="/hush-agent/...">` CSS/JS/manifest failure on `vite preview` (A11y 91 <95, BP 96) + unhidden mobile TOC `Read more` link (SEO 92 <95). With `SITE_URL=http://localhost:4173` (1 run): 100/100/100/100, LCP 1515 ms, 94.9 KiB |
 | 2026-12-14 | `1463b30` | `/terms/` | mobile (LH 13.5.0, median of 3) | 100 | 91 | 96 | 100 | 906 ms | 0 | 0 ms | 10.8 KiB (11,043 B) | `budget.json` pass; same `<base href="/hush-agent/...">` CSS/JS/manifest failure on `vite preview` (A11y 91 <95, BP 96) |
 | 2026-12-14 | `1463b30` | `/pricing/` | mobile (LH 13.5.0, median of 3) | 100 | 90 | 96 | 100 | 906 ms | 0 | 0 ms | 10.6 KiB (10,871 B) | `budget.json` pass; same `<base href="/hush-agent/...">` CSS/JS/manifest failure on `vite preview` (A11y 90 <95, BP 96) |
+| 2026-12-14 | follow-up fixes (see commit log) | `/` | mobile (LH 13.5.0, median of 3, Linux container, Playwright Chromium) | 82 | 97 | 100 | 100 | 3593 ms | 0 | 135 ms | 1566.1 KiB | After removing the duplicate skip link and the footer heading skip: A11y 95 to 97. Perf, FCP (3232 ms) and LCP are unchanged, so the landing page still misses the FCP, LCP and 90-point targets. Measured on a different machine from the rows above: compare the A11y change, not the milliseconds |
 
 ### `budget.json` & threshold check (2026-12-14)
 
@@ -156,6 +157,12 @@ Lighthouse 13.5.0 no longer emits `performance-budget` / `timing-budget` audits 
   - `interactive` (`<= 3800 ms`): missed on `/` (`4215 ms`).
 - **`budget.json` resource budgets:** all transferred sizes (`script <= 400 KB`, max 158.4 KiB on `/`; `stylesheet <= 100 KB`, max 20.0 KiB; `font <= 250 KB`, max 150.6 KiB; `image <= 500 KB`, max 318.9 KiB; `document <= 60 KB`, max 4.7 KiB; `total <= 2500 KB`, max 1570.7 KiB) and third-party requests (`<= 3`, measured `0`) passed across all 8 pages. (Note on uncompressed `dist/` assets: `app-BBTZxk1s.css` is `114.30 kB` raw and `main-BtY0bgLv.css` is `98.41 kB` raw due to bundled `@fontsource` subset rules, though gzipped transfers are `20.12 kB` and `18.81 kB`.)
 - **`lighthouserc.json` threshold misses:** `/` Performance `82 < 90`; `/` and `/app.html*` LCP `> 2500 ms`; `/app.html?demo=1` CLS `0.1047 > 0.1`; docs/legal/pricing Accessibility `90–92 < 95` (and `/security/` SEO `92 < 95`) under default `npm run build` due to `<base href="/hush-agent/...">` failing to load `site.*.css` and `site.*.js` on `vite preview`.
+
+### What was tried on the landing page, and what did not help (2026-12-14)
+
+- A `<link rel="preload" as="image" fetchpriority="high">` for the hero poster (the largest element painted, found late because the page is drawn by JavaScript) made no measurable difference in Lighthouse (LCP 3626 ms against 3593 ms, FCP unchanged), so it was not kept.
+- The remaining cost is that the first paint waits for JavaScript: the page is a client-rendered React app, so nothing is drawn until the scripts download and run. The real fix is to put the hero's markup in the HTML and let React take over (pre-rendering), which has not been done. Until it is, treat the landing page's FCP and LCP budgets as missed.
+- The three small bento thumbnails were 1280x1280 images shown at 40 to 48 px (about 277 KB in total, loaded lazily). They are now 144x144 (about 10 KB in total) with no visible difference at the size they are shown.
 
 ## 8. When a number is bad
 
