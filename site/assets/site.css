@@ -70,6 +70,7 @@ a:hover { color: var(--accent); }
   .layout-article:has(.toc-col) { grid-template-columns: minmax(0, 1fr) 14rem; }
 }
 .content { min-width: 0; max-width: 46rem; }
+.content:focus { outline: none; }
 .layout-article .content { margin: 0 auto; }
 .layout-article:has(.toc-col) .content { margin: 0; }
 .eyebrow { font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.2em; color: var(--muted); margin: 0 0 0.75rem; text-transform: uppercase; }

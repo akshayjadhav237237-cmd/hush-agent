@@ -131,7 +131,7 @@ const Shell: React.FC<{ canSignOut: boolean; onSignedOut: () => void }> = ({ can
         </div>
       </nav>
 
-      <main id="main" className="mx-auto max-w-[1280px] px-4 pb-20 pt-10 sm:px-6 sm:pt-14 lg:px-8">
+      <main id="main" tabIndex={-1} className="mx-auto max-w-[1280px] px-4 pb-20 pt-10 outline-none sm:px-6 sm:pt-14 lg:px-8">
         {mockActive && (
           <p className="mb-8 rounded-2xl border border-border bg-surface px-4 py-3 text-sm text-text-muted">
             <span className="section-label mr-2">[ DEMO ]</span>

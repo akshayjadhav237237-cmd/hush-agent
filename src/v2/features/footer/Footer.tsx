@@ -29,9 +29,9 @@ export const Footer: React.FC = () => {
 
           {/* Quick Links Col */}
           <div>
-            <h4 className="font-mono text-xs uppercase tracking-widest text-[var(--v2-muted)] mb-4">
+            <h3 className="font-mono text-xs uppercase tracking-widest text-[var(--v2-muted)] mb-4">
               QUICK LINKS
-            </h4>
+            </h3>
             <ul className="space-y-2.5">
               {COPY_V2.footer.quickLinks.map((link) => (
                 <li key={link.label}>
@@ -48,9 +48,9 @@ export const Footer: React.FC = () => {
 
           {/* Resources Col: docs and the trust pages, all on this site */}
           <div>
-            <h4 className="font-mono text-xs uppercase tracking-widest text-[var(--v2-muted)] mb-4">
+            <h3 className="font-mono text-xs uppercase tracking-widest text-[var(--v2-muted)] mb-4">
               RESOURCES
-            </h4>
+            </h3>
             <ul className="space-y-2.5">
               {COPY_V2.footer.resourceLinks.map((link) => (
                 <li key={link.label}>
@@ -67,9 +67,9 @@ export const Footer: React.FC = () => {
 
           {/* Project Col */}
           <div>
-            <h4 className="font-mono text-xs uppercase tracking-widest text-[var(--v2-muted)] mb-4">
+            <h3 className="font-mono text-xs uppercase tracking-widest text-[var(--v2-muted)] mb-4">
               PROJECT
-            </h4>
+            </h3>
             <ul className="space-y-2.5">
               {COPY_V2.footer.projectLinks.map((link) => (
                 <li key={link.label}>
@@ -90,9 +90,9 @@ export const Footer: React.FC = () => {
           {/* Built For Col (rendered only if not TODO) */}
           {hasBuiltFor && (
             <div>
-              <h4 className="font-mono text-xs uppercase tracking-widest text-[var(--v2-muted)] mb-4">
+              <h3 className="font-mono text-xs uppercase tracking-widest text-[var(--v2-muted)] mb-4">
                 BUILT FOR
-              </h4>
+              </h3>
               <ul className="space-y-2.5">
                 <li>
                   <a

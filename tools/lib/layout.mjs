@@ -216,7 +216,7 @@ ${analytics}
 </header>
 <div class="wrap layout ${isDocs ? 'layout-docs' : 'layout-article'}">
 ${isDocs ? docsSidebar(root, docsPages, page.slug) : ''}
-<main id="main" class="content">
+<main id="main" class="content" tabindex="-1">
 <article>
 <p class="eyebrow">[ ${escapeHtml((page.eyebrow || (isDocs ? 'DOCS' : page.title)).toUpperCase())} ]</p>
 <h1 class="page-title">${escapeHtml(page.title)}</h1>

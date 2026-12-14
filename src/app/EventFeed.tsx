@@ -13,7 +13,7 @@ const MAX_SHOWN = 500;
 
 export const EventFeed: React.FC<{ events: AuditEvent[]; follow?: boolean }> = ({ events, follow = true }) => {
   const [showAll, setShowAll] = useState(false);
-  const end = useRef<HTMLDivElement>(null);
+  const end = useRef<HTMLLIElement>(null);
   const visible = showAll ? events : events.filter((e) => e.event !== 'checkpoint' && e.event !== 'screenshot');
   const shown = visible.slice(-MAX_SHOWN); // keep the DOM small on very long runs
   useEffect(() => {
@@ -40,7 +40,7 @@ export const EventFeed: React.FC<{ events: AuditEvent[]; follow?: boolean }> = (
             </div>
           </li>
         ))}
-        <div ref={end} />
+        <li ref={end} aria-hidden="true" className="h-0" />
       </ol>
     </div>
   );
