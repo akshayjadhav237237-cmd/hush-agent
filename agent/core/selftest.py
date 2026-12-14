@@ -294,6 +294,54 @@ def _generate_retrying(
             raise
 
 
+def _run_model_capability_check(
+    client: Any,
+    *,
+    label: str,
+    working: str,
+    candidates: list[str],
+    contents: Any,
+    config: Any = None,
+    api_key: str,
+    sleep: Callable[[float], None],
+    evaluate: Callable[[Any, bool], Result],
+) -> tuple[Result, str]:
+    """Run a tool-call or vision probe, warning on transient 5xx and trying fallback models."""
+    order = [working] + [name for name in candidates if name != working]
+    primary_info: Any | None = None
+    for idx, model_name in enumerate(order):
+        try:
+            resp = _generate_retrying(
+                client,
+                model=model_name,
+                contents=contents,
+                config=config,
+                api_key=api_key,
+                sleep=sleep,
+            )
+            return evaluate(resp, model_name != working), model_name
+        except Exception as exc:
+            info = classify_gemini_exception(exc, model=model_name, api_key=api_key)
+            if primary_info is None:
+                primary_info = info
+            if info.retryable and idx + 1 < len(order):
+                continue
+            break
+    if primary_info is None:
+        return Result(label, FAIL, "model check finished without a result"), working
+    return (
+        Result(
+            label,
+            primary_info.status,
+            primary_info.detail,
+            primary_info.hint,
+            status_code=primary_info.status_code,
+            classification=primary_info.classification,
+        ),
+        working,
+    )
+
+
 def check_model(
     kill: Any | None = None,
     *,
@@ -374,78 +422,66 @@ def check_model(
     if not working:
         return out
 
-    try:
-        resp = _generate_retrying(
-            client,
-            model=working,
-            contents="Call the echo tool with text 'hello'.",
-            config=types.GenerateContentConfig(tools=[echo]),
-            api_key=api_key,
-            sleep=sleep,
-        )
+    def _eval_tools(resp: Any, used_fallback: bool) -> Result:
         cands = resp.candidates or []
         parts = (cands[0].content.parts or []) if cands and cands[0].content else []
         calls = [p.function_call for p in parts if getattr(p, "function_call", None)]
-        out.append(
-            Result(
-                "model tool calls",
-                PASS if calls else FAIL,
-                "function call returned" if calls else "no function call",
-                "" if calls else "This model may not support tool calling; set GEMMA_MODEL to one that does.",
-                status_code=200,
-                classification="ok" if calls else "empty_response",
-            )
-        )
-    except Exception as exc:
-        info = classify_gemini_exception(exc, model=working, api_key=api_key)
-        out.append(
-            Result(
-                "model tool calls",
-                FAIL,
-                info.detail,
-                info.hint,
-                status_code=info.status_code,
-                classification=info.classification,
-            )
+        detail = "function call returned" if calls else "no function call"
+        if calls and used_fallback:
+            detail += " (via fallback model)"
+        return Result(
+            "model tool calls",
+            PASS if calls else FAIL,
+            detail,
+            "" if calls else "This model may not support tool calling; set GEMMA_MODEL to one that does.",
+            status_code=200,
+            classification="ok" if calls else "empty_response",
         )
 
-    try:
-        resp = _generate_retrying(
-            client,
-            model=working,
-            contents=cast(
-                Any,
-                [
-                    types.Part.from_bytes(data=red.getvalue(), mime_type="image/png"),
-                    "What single colour fills this image? Answer with one word.",
-                ],
-            ),
-            api_key=api_key,
-            sleep=sleep,
-        )
+    tool_result, working = _run_model_capability_check(
+        client,
+        label="model tool calls",
+        working=working,
+        candidates=candidates,
+        contents="Call the echo tool with text 'hello'.",
+        config=types.GenerateContentConfig(tools=[echo]),
+        api_key=api_key,
+        sleep=sleep,
+        evaluate=_eval_tools,
+    )
+    out.append(tool_result)
+
+    def _eval_vision(resp: Any, used_fallback: bool) -> Result:
         text = (resp.text or "").strip().lower()
-        out.append(
-            Result(
-                "model vision",
-                PASS if "red" in text else FAIL,
-                f"answered: {redact(text, limit=40)!r}",
-                "" if "red" in text else "Model may not accept images; Hush needs vision.",
-                status_code=200,
-                classification="ok" if "red" in text else "unexpected_response",
-            )
+        detail = f"answered: {redact(text, limit=40)!r}"
+        if "red" in text and used_fallback:
+            detail += " (via fallback model)"
+        return Result(
+            "model vision",
+            PASS if "red" in text else FAIL,
+            detail,
+            "" if "red" in text else "Model may not accept images; Hush needs vision.",
+            status_code=200,
+            classification="ok" if "red" in text else "unexpected_response",
         )
-    except Exception as exc:
-        info = classify_gemini_exception(exc, model=working, api_key=api_key)
-        out.append(
-            Result(
-                "model vision",
-                FAIL,
-                info.detail,
-                info.hint,
-                status_code=info.status_code,
-                classification=info.classification,
-            )
-        )
+
+    vision_result, working = _run_model_capability_check(
+        client,
+        label="model vision",
+        working=working,
+        candidates=candidates,
+        contents=cast(
+            Any,
+            [
+                types.Part.from_bytes(data=red.getvalue(), mime_type="image/png"),
+                "What single colour fills this image? Answer with one word.",
+            ],
+        ),
+        api_key=api_key,
+        sleep=sleep,
+        evaluate=_eval_vision,
+    )
+    out.append(vision_result)
     return out
 
 

@@ -251,28 +251,28 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
               ))}
             </div>
           </div>
-          {mode && (
-            <fieldset className="mt-4" disabled={running}>
-              <legend className="section-label mb-2">[ How to run ]</legend>
-              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="How to run">
-                {MODES.map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={mode === m.id}
-                    onClick={() => chooseMode(m.id)}
-                    className={`rounded-full border px-4 py-1.5 text-sm transition disabled:opacity-40 ${
-                      mode === m.id ? 'border-accent bg-accent font-medium text-accent-contrast' : 'border-white/15 text-text-muted hover:text-text'
-                    }`}
-                  >
-                    {m.label}
-                  </button>
-                ))}
-              </div>
-              <p className="mt-2 text-xs text-text-muted">{MODES.find((m) => m.id === mode)?.help}</p>
-            </fieldset>
-          )}
+          <fieldset className="mt-4" disabled={running || !mode}>
+            <legend className="section-label mb-2">[ How to run ]</legend>
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="How to run">
+              {MODES.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={mode === m.id}
+                  onClick={() => chooseMode(m.id)}
+                  className={`rounded-full border px-4 py-1.5 text-sm transition disabled:opacity-40 ${
+                    mode === m.id ? 'border-accent bg-accent font-medium text-accent-contrast' : 'border-white/15 text-text-muted hover:text-text'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+            <p className="mt-2 min-h-[1rem] text-xs text-text-muted">
+              {(mode ? MODES.find((m) => m.id === mode)?.help : MODES[0].help) ?? ''}
+            </p>
+          </fieldset>
           <div className="mt-4 flex flex-wrap gap-2">
             <Button
               tone="primary"
@@ -373,9 +373,9 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
           </Card>
         )}
 
-        <LiveView runId={status?.run_id ?? null} events={events} running={running} />
+        <LiveView runId={status?.run_id ?? null} events={events} running={running} hasFrame={status?.has_frame === true} />
 
-        <ReportCard runId={status?.run_id ?? null} ready={!!status && status.state !== 'running' && status.state !== 'idle'} />
+        <ReportCard runId={status?.run_id ?? null} ready={!!status && status.state !== 'running' && status.state !== 'idle' && status.has_report === true} />
         <ProjectCard runId={status?.run_id ?? null} ready={!!status && status.state !== 'running' && status.state !== 'idle'} />
         <ArtifactsCard runId={status?.run_id ?? null} ready={!!status && status.state !== 'running' && status.state !== 'idle'} />
 

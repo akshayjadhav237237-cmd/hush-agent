@@ -523,6 +523,12 @@ class RunManager:
                 )
             with self._console_lock:
                 console_tail = list(self._console)[-120:]
+            has_frame = False
+            has_report = False
+            if run_id:
+                run_dir = os.path.join(RUNS_DIR, run_id)
+                has_frame = os.path.isfile(os.path.join(run_dir, "frames", "latest.png"))
+                has_report = os.path.isfile(os.path.join(run_dir, "REPORT.md"))
             return {
                 "state": phase,
                 "run_id": run_id,
@@ -533,6 +539,8 @@ class RunManager:
                 "pipeline_phase": state.phase if state else None,
                 "question": self._pending_question(),
                 "paused": bool(run_id and control_files.is_paused(os.path.join(RUNS_DIR, run_id))),
+                "has_frame": has_frame,
+                "has_report": has_report,
                 "console": console_tail,
             }
 

@@ -15,6 +15,11 @@ from typing import Any
 INITIAL_PREV_HASH: str = "0" * 64
 GENESIS_HASH: str = INITIAL_PREV_HASH
 DEFAULT_REDACT_LIMIT: int = 200
+LONG_TEXT_REDACT_LIMIT: int = 8000
+LONG_TEXT_FIELDS: dict[str, frozenset[str]] = {
+    "model_text": frozenset({"text"}),
+    "plan_only_complete": frozenset({"plan"}),
+}
 
 
 def generate_genesis_seed() -> str:
@@ -123,16 +128,16 @@ def _mask_value(val: Any) -> Any:
     return val
 
 
-def _redact_value(val: Any) -> Any:
+def _redact_value(val: Any, limit: int = DEFAULT_REDACT_LIMIT) -> Any:
     """Recursively redact strings and truncate to limit."""
     if isinstance(val, str):
-        return redact(val, limit=DEFAULT_REDACT_LIMIT)
+        return redact(val, limit=limit)
     if isinstance(val, dict):
-        return {k: _redact_value(v) for k, v in val.items()}
+        return {k: _redact_value(v, limit=limit) for k, v in val.items()}
     if isinstance(val, list):
-        return [_redact_value(v) for v in val]
+        return [_redact_value(v, limit=limit) for v in val]
     if isinstance(val, tuple):
-        return tuple(_redact_value(v) for v in val)
+        return tuple(_redact_value(v, limit=limit) for v in val)
     return val
 
 
@@ -155,6 +160,7 @@ def _sanitize_fields(event: str, fields: dict[str, Any], log_text: bool) -> dict
                     is_suppressed_context = True
                     break
 
+    long_keys = LONG_TEXT_FIELDS.get(event, frozenset())
     for k, v in fields.items():
         if not log_text:
             if _is_suppressed_tool(k):
@@ -168,7 +174,8 @@ def _sanitize_fields(event: str, fields: dict[str, Any], log_text: bool) -> dict
                 sanitized[k] = _mask_value(v)
                 continue
 
-        sanitized[k] = _redact_value(v)
+        field_limit = LONG_TEXT_REDACT_LIMIT if k in long_keys and isinstance(v, str) else DEFAULT_REDACT_LIMIT
+        sanitized[k] = _redact_value(v, limit=field_limit)
 
     return sanitized
 

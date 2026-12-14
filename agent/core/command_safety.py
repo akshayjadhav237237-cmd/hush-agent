@@ -187,6 +187,11 @@ def check_command(command: str, project_dir: str) -> str | None:
     norm_cmd = normalize_text(command)
     cmd_variants = (command.lower(), norm_cmd.lower())
     for pattern in BLOCKED_SUBSTRINGS:
+        if pattern == "git -c":
+            # Match lowercase -c config overrides only so `git -C <dir>` can be path-checked below.
+            if re.search(r"(?i:git) -c", command) or re.search(r"(?i:git) -c", norm_cmd):
+                return f"BLOCKED: contains disallowed pattern '{pattern}'"
+            continue
         pat_lower = pattern.lower()
         if any(pat_lower in variant for variant in cmd_variants):
             return f"BLOCKED: contains disallowed pattern '{pattern}'"
@@ -209,6 +214,7 @@ def check_command(command: str, project_dir: str) -> str | None:
     clean_tokens = [strip_quotes(t) for t in tokens]
 
     # 5. Specific binary restrictions
+    git_subcmd_idx: int | None = None
     if base_binary == "git":
         # Block -c and --config-env at token level in any spacing, tab, or quoting form
         for t in clean_tokens[1:]:
@@ -221,7 +227,7 @@ def check_command(command: str, project_dir: str) -> str | None:
         # Find subcommand
         subcmd = None
         skip_next = False
-        for t in clean_tokens[1:]:
+        for idx, t in enumerate(clean_tokens[1:], start=1):
             if skip_next:
                 skip_next = False
                 continue
@@ -231,6 +237,7 @@ def check_command(command: str, project_dir: str) -> str | None:
                     skip_next = True
                 continue
             subcmd = t.lower()
+            git_subcmd_idx = idx
             break
 
         if not subcmd:
@@ -299,8 +306,10 @@ def check_command(command: str, project_dir: str) -> str | None:
         else:
             path_token = clean_token
 
-        # Skip Windows-style switch flags like /w, /b, /s, /?, etc.
-        if token.startswith("/") and re.match(r"^/[a-zA-Z\?]$", token):
+        # Skip Windows-style switch flags like /w, /b, /s, /? ONLY for `dir`,
+        # which runs natively and ignores `/` switches. For other binaries a
+        # token like `/a` is an absolute POSIX path and must be path-checked.
+        if base_binary == "dir" and token.startswith("/") and re.match(r"^/[a-zA-Z\?]$", token):
             continue
 
         # Trailing dots and spaces check
@@ -314,6 +323,14 @@ def check_command(command: str, project_dir: str) -> str | None:
             or path_token.startswith(("~", "%", "$"))
             or path_token == ".."  # noqa: S105 - a path-looking token, not a credential
         )
+        if not looks_like_path and i != git_subcmd_idx and path_token and not path_token.startswith("-"):
+            # Bare single-segment names that already exist on disk (e.g. NTFS junctions or symlinks)
+            # must still be resolved and checked against project_dir.
+            try:
+                if os.path.lexists(os.path.join(project_dir, path_token)):
+                    looks_like_path = True
+            except (OSError, ValueError):
+                pass
         if not looks_like_path:
             continue
 

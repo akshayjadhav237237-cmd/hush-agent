@@ -14,7 +14,7 @@ from __future__ import annotations
 import os
 from typing import TYPE_CHECKING, Any
 
-from core.command_safety import BLOCKED_PATH_NAMES
+from core.command_safety import BLOCKED_PATH_NAMES, WINDOWS_RESERVED_DEVICE_NAMES
 from core.shell_tool import make_run_cmd
 
 if TYPE_CHECKING:
@@ -117,11 +117,16 @@ class NullDesktop:
 def resolve_in_project(project_dir: str, rel: str) -> str | None:
     """Absolute path of ``rel`` inside the project, or None if it escapes or names something sensitive."""
     rel = (rel or ".").strip().replace("\\", "/")
-    if not rel or rel.startswith(("/", "~")) or (len(rel) > 1 and rel[1] == ":") or "\x00" in rel:
+    if not rel or rel.startswith(("/", "~")) or ":" in rel or "\x00" in rel:
         return None
     parts = [p for p in rel.split("/") if p not in ("", ".")]
-    if ".." in parts or any(p.lower() in BLOCKED_PATH_NAMES or p.lower().startswith(".env") for p in parts):
-        return None
+    for p in parts:
+        p_stripped = p.rstrip(". ")
+        p_low = p_stripped.lower()
+        if p == ".." or p_low == ".." or WINDOWS_RESERVED_DEVICE_NAMES.match(p_stripped):
+            return None
+        if any(name.lower() in p_low for name in BLOCKED_PATH_NAMES):
+            return None
     root = os.path.realpath(project_dir)
     target = os.path.realpath(os.path.join(root, *parts))
     try:

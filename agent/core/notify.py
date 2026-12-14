@@ -17,6 +17,26 @@ from core.killswitch import check_failsafe, is_killed, resolve_live_pyautogui
 DEFAULT_ASK_HUMAN_TIMEOUT_SECONDS: float = 600.0
 MAX_ASK_HUMAN_POLL_SECONDS: float = 1.0
 
+_SYSTEM_GATE_PREFIXES: tuple[str, ...] = (
+    "loop breaker alert:",
+    "the agent seems stuck:",
+    "model generation failed:",
+    "non-retryable model error:",
+)
+
+
+def is_system_gate_message(message: str | None) -> bool:
+    """Return True for loop-breaker, progress-guard, or fatal/model-error gates."""
+    if not isinstance(message, str):
+        return False
+    low = message.strip().lower()
+    return low.startswith(_SYSTEM_GATE_PREFIXES)
+
+
+def is_scripted_demo_question(message: str | None) -> bool:
+    """Allow --demo-answer only on scripted/human questions, never on system gates."""
+    return not is_system_gate_message(message)
+
 
 def is_aborted_reply(reply: str | None) -> bool:
     """Return True if an ask_human() reply indicates a KillSwitch abort."""
@@ -81,6 +101,7 @@ class Notifier:
         post: Callable[..., Any] | None = None,
         input_fn: Callable[[], str] = input,
         auto_answer: str | None = None,
+        auto_answer_filter: Callable[[str], bool] | None = None,
         audit: Any | None = None,
         auth_token: str | None = None,
         timeout: int = 10,
@@ -102,6 +123,7 @@ class Notifier:
         self.post = post
         self.input_fn = input_fn
         self.auto_answer = auto_answer
+        self.auto_answer_filter = auto_answer_filter
         self.audit = audit
         self.auth_token = auth_token
         self.timeout = timeout
@@ -228,7 +250,12 @@ class Notifier:
         if self.audit:
             self.audit.log("gate", trigger="human_notification", reason=message[:200])
         if self.auto_answer is not None:
-            return f"Human replied: {self.auto_answer}"
+            allowed = is_scripted_demo_question(message) and (
+                self.auto_answer_filter is None or bool(self.auto_answer_filter(message))
+            )
+            if allowed:
+                return f"Human replied: {self.auto_answer}"
+            print("[!] Skipping auto-answer for system/non-scripted gate.")
 
         pya = self._pyautogui()
         check_failsafe(pya)

@@ -10,6 +10,8 @@ export interface Status {
   pipeline_phase: string | null;
   question: { seq: number; message: string } | null;
   paused?: boolean;
+  has_frame?: boolean;
+  has_report?: boolean;
   console: string[];
 }
 

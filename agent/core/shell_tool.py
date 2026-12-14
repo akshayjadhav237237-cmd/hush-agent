@@ -6,6 +6,7 @@ import os
 import shlex
 import shutil
 import subprocess
+import sys
 from collections.abc import Callable
 from typing import Any
 
@@ -124,7 +125,9 @@ class ShellTool:
             except OSError as e:
                 return f"Execution error: {e}"
 
-        if os.name == "nt":  # npm and friends are .cmd files on Windows
+        if name == "python" and sys.executable:
+            argv[0] = sys.executable
+        elif os.name == "nt":  # npm and friends are .cmd files on Windows
             resolved = shutil.which(argv[0])
             if resolved:
                 argv[0] = resolved
