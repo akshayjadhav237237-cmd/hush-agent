@@ -13,13 +13,16 @@ Validates OS prerequisites, credentials, display scaling, hooks, and local tools
 ```powershell
 python orchestrator.py --doctor
 ```
-This inspects 14 system checkpoints:
+This inspects 17 system checkpoints:
 - **Python Version**: Confirms Python $\ge$ 3.10.
 - **Required Packages**: Verifies 10 core libraries (`google-genai`, `pyautogui`, `pyperclip`, `pygetwindow`, `requests`, `pillow`, `openai`, `playwright`, `pywinauto`, `psutil`).
-- **Gemini API Credentials**: Checks `GEMINI_API_KEY` validity and live response from Gemma 4 (`gemma-4-26b-a4b-it`).
+- **Model Configuration**: Reports the active `provider` and `model` selected for probing.
+- **Gemini API Credentials**: Checks `GEMINI_API_KEY` validity and live response from the configured Gemma/Gemini model (default `gemma-4-26b-a4b-it`).
 - **Push Notifications (ntfy.sh)**: Tests connectivity to configured `NTFY_TOPIC`.
+- **Interactive Desktop**: Verifies that Hush is running on an active interactive `Default` desktop (not an isolated `exebox-...` or disconnected session).
 - **Display Resolution & DPI Scaling**: Detects active screen resolution and warns if DPI scaling is not 100%.
 - **Monitor Configuration**: Identifies multi-monitor setups that may cause coordinate offsets.
+- **Screenshot Capture**: Tests live desktop screen capture via `BitBlt` / Pillow.
 - **Google Chrome & Profiles**: Locates `chrome.exe` and enumerates user data profiles.
 - **Graphify Code Knowledge Graph**: Checks `graphify` CLI availability on PATH or via `uv tool list`.
 - **Clipboard Round-Trip**: Performs atomic write, read, and restore verification using `pyperclip`.
@@ -46,12 +49,12 @@ python orchestrator.py --calibrate
 Interactively guides positioning over the chat prompt input and editor pane, saving exact raw physical pixel screen coordinates (`click_physical()`) to `config/calibration.json`.
 
 ### 4. Capability Self-Tests (`--selftest [STAGE]`)
-Tests individual real-desktop components step-by-step before running a full workflow (`basic`, `model`, `chrome`, `claude`, `gemini`, `antigravity`, `all`):
+Tests individual real-desktop components step-by-step before running a full workflow (`basic`, `model`, `chrome`, `claude`, `gemini`, `antigravity`, `killtest [gate]`, `all`):
 ```powershell
 python orchestrator.py --selftest basic
 python orchestrator.py --selftest all
 ```
-Writes JSON evidence to `verification/selftest_{stamp}.json` and supports `KillSwitch` (`EXIT_KILL = 3`) and `FailSafeException` (`EXIT_FAILSAFE = 2`) cancellation inside `run_selftest(..., kill=...)`. Note that `--doctor`, `--doctor-ui`, `--calibrate`, and `--selftest` are mutually exclusive diagnostic flags and cannot be combined with `--demo`, `--resume`, `--plan-only`, or `--account-switch`.
+Writes JSON evidence to `verification/selftest_{stamp}.json` and supports `KillSwitch` (`EXIT_KILL = 3`) and `FailSafeException` (`EXIT_FAILSAFE = 2`) cancellation inside `run_selftest(..., kill=...)`. Note that `--doctor`, `--doctor-ui`, `--calibrate`, `--login`, and `--selftest` are mutually exclusive diagnostic flags and cannot be combined with `--demo`, `--resume`, `--plan-only`, or `--account-switch`.
 
 ---
 
@@ -60,7 +63,7 @@ Writes JSON evidence to `verification/selftest_{stamp}.json` and supports `KillS
 ### 1. PyAutoGUI Failsafe Trips at `(0, 0)` in Background / Headless Sessions
 
 #### The Issue
-Hush enables hardware failsafes by default (`pyautogui.FAILSAFE = True` in [`agent/core/desktop_tools.py`](../agent/core/desktop_tools.py#L53)). When the mouse cursor reaches the extreme top-left corner `(0, 0)`, PyAutoGUI immediately raises `pyautogui.FailSafeException`, which Hush catches via `is_failsafe()` to abort execution with exit code `2` (`EXIT_FAILSAFE`).
+Hush enables hardware failsafes by default (`pyautogui.FAILSAFE = True` in [`agent/core/desktop_tools.py`](../agent/core/desktop_tools.py#L130)). When the mouse cursor reaches the extreme top-left corner `(0, 0)`, PyAutoGUI immediately raises `pyautogui.FailSafeException`, which Hush catches via `is_failsafe()` to abort execution with exit code `2` (`EXIT_FAILSAFE`).
 
 In background automation, remote desktop (RDP) sessions, virtual machines, or right after screen unlocking, Windows frequently parks or initializes the mouse pointer at coordinate `(0, 0)`. When Hush attempts to paste text, click, or switch windows, PyAutoGUI evaluates the cursor coordinate, sees `(0, 0)`, and immediately trips an accidental failsafe abort.
 
@@ -210,14 +213,14 @@ Operator Solves Challenge in Browser & Hits Enter
 Reload Page, Verify Active Session, & Resume Silently
 ```
 
-1. **Automatic Detection**: [`agent/core/browser_driver.py`](../agent/core/browser_driver.py#L274-L370) (`_is_logged_out()` and `navigate_app()`) continuously monitors `config/selectors.json` for `login_indicators`, cross-origin auth redirects, and `/login` or `/signin` paths.
+1. **Automatic Detection**: [`agent/core/browser_driver.py`](../agent/core/browser_driver.py#L334) (`_is_logged_out()` and `navigate_app()`) continuously monitors `config/selectors.json` for `login_indicators`, cross-origin auth redirects, and `/login` or `/signin` paths.
 2. **Execution Halt**: Rather than retrying or guessing coordinates, the driver halts turn progression and calls `ask_human`:
    ```
    "Please log in to Claude in the Hush Chrome browser window, then press Enter to continue..."
    ```
 3. **Multi-Channel Alert**: Hush prints the prompt to the active console and sends an immediate push notification to your phone via `ntfy.sh` (if `NTFY_TOPIC` is configured).
 4. **Clean Resume**: The operator brings the dedicated Chrome window into focus, completes the login/CAPTCHA manually, and presses Enter in the console. Hush reloads the page (`page.reload()`), redirects back to the app URL if still on an auth origin, verifies that prompt inputs are available, and resumes execution seamlessly (up to `login_timeout_seconds=300.0`).
-5. **Missing UI Target Fail-Closed (`_locate_target_with_retry`)**: If a prompt box, send button, or mode control is not found in `browser_driver.py` ([`agent/core/browser_driver.py#L461-L511`](../agent/core/browser_driver.py#L461-L511)), Hush captures a fresh screenshot, retries once, and if still missing logs `browser_target_missing`, alerts the operator via `ask_human`, and raises `RuntimeError` instead of clicking blindly. Similarly, [`agent/core/antigravity_driver.py#L194-L225`](../agent/core/antigravity_driver.py#L194-L225) verifies the focused window title (`_is_target_window_focused`), retries once after a screenshot, and fails closed if Antigravity cannot be focused.
+5. **Missing UI Target Fail-Closed (`_locate_target_with_retry`)**: If a prompt box, send button, or mode control is not found in `browser_driver.py` ([`agent/core/browser_driver.py#L537`](../agent/core/browser_driver.py#L537)), Hush captures a fresh screenshot, retries once, and if still missing logs `browser_target_missing`, alerts the operator via `ask_human`, and raises `RuntimeError` instead of clicking blindly. Similarly, [`agent/core/antigravity_driver.py#L152`](../agent/core/antigravity_driver.py#L152) verifies the focused window title (`_is_target_window_focused`), retries once after a screenshot, and fails closed if Antigravity cannot be focused.
 
 ---
 
@@ -244,7 +247,7 @@ If the agent needs to be stopped immediately at any point:
 
 ### Process Exit Codes Reference
 
-All orchestrator termination paths map to exit codes defined in [`agent/core/constants.py`](../agent/core/constants.py#L8-L13) and aliases exposed in [`agent/core/cli.py`](../agent/core/cli.py#L19-L29):
+All orchestrator termination paths map to exit codes defined in [`agent/core/constants.py`](../agent/core/constants.py#L12-L20) (and [`#L69`](../agent/core/constants.py#L69)) and aliases exposed in [`agent/core/cli.py`](../agent/core/cli.py#L25-L31):
 
 | Exit Code | `constants.py` Name | `cli.py` Alias | Description |
 |:---:|:---|:---|:---|
@@ -253,7 +256,10 @@ All orchestrator termination paths map to exit codes defined in [`agent/core/con
 | `2` | `EXIT_FAILSAFE` | `EXIT_FAILSAFE` | Top-left mouse corner slam `(0, 0)` failsafe abort. |
 | `3` | `EXIT_KILL` | `EXIT_KILL` | Emergency kill switch hotkey (`Ctrl+Alt+K`). |
 | `4` | `EXIT_MAX_STEPS` | `EXIT_MAX_STEPS` | Max step budget exceeded (`MAX_STEPS_DEFAULT = 80`). |
-| `5` | `EXIT_MODEL_FAILURE` | `EXIT_HUMAN_TIMEOUT` | Unrecoverable model generation failure after retries/escalation. |
+| `5` | `EXIT_MODEL_FAILURE` | `EXIT_HUMAN_TIMEOUT` | Unrecoverable model generation failure after retries/escalation, or human gate timeout/EOF. |
+| `6` | `EXIT_NO_INTERACTIVE_DESKTOP` | `EXIT_NO_INTERACTIVE_DESKTOP` | Real desktop mode, `--calibrate`, or browser/Antigravity/`killtest` self-test refused outside an interactive `Default` desktop. |
+| `7` | `EXIT_KILLTEST_TIMEOUT` | `EXIT_KILLTEST_TIMEOUT` | `--selftest killtest` timed out without observing kill hotkey or corner failsafe. |
+| `8` | `EXIT_STUCK` | — | Progress guard halted a run that kept idling, failing, or stalling. |
 
 ---
 
@@ -261,7 +267,7 @@ All orchestrator termination paths map to exit codes defined in [`agent/core/con
 
 - **"Can't reach the Hush control server" on localhost:** Start the FastAPI server from `agent/`: `python -m server.app` (binds `127.0.0.1:8765`, overridable with `HUSH_PORT`). In Vite dev mode (`npm run dev`), requests to `/api/*` proxy to `http://127.0.0.1:8765`.
 - **Static / Hosted Preview (`[ DEMO ]` banner):** When opening `app.html` on GitHub Pages or with `?demo=1`, `src/app/main.tsx` intentionally activates `src/app/mock.ts` — an in-browser simulated backend with scripted events and fake doctor output. Use `python -m server.app` locally for real runs.
-- **HTTP `403 forbidden host` or `forbidden origin`:** `agent/server/app.py` restricts `Host` and `Origin` headers to `127.0.0.1`, `localhost`, and `::1`. Access the dashboard only through a loopback URL.
+- **HTTP `403 forbidden host` or `forbidden origin`:** `agent/server/app.py` restricts `Host` and `Origin` headers to `127.0.0.1`, `localhost`, `::1`, and any extra names listed in `HUSH_ALLOWED_HOSTS`. Access the dashboard only through a loopback or explicitly allowed host URL.
 - **API keys missing after server restart:** Credentials saved in the Control Panel Settings tab (`PUT /api/secrets`) are stored in server memory only and are never written to disk; re-enter them after restarting `server.app` or export `GEMINI_API_KEY` / `OPENAI_API_KEY` / `NTFY_TOPIC` in your terminal environment.
 - **Custom `--pipeline` rejected (`PipelineError` / `PipelineValidationError`):** Ensure `stages` is non-empty (`<= 20` stages), at least one stage has `enabled: true`, stage `id` values are unique and contain only letters/digits/`_`/`-` (`<= 64` chars), `agent` is one of `claude`, `gemini`, `antigravity`, `graphify`, `hush`, `instructions` is non-empty (`<= 4000` chars), `max_build_rounds` is an integer from `1` to `10`, and every artifact read by an enabled stage (`paste_artifact`/`load_artifact`/`browser_send_artifact`/`antigravity_send_artifact` or declared `reads`/`inputs`/`requires`) is produced by an earlier enabled stage (e.g., `deep_research` must remain enabled before `build_spec`). Note that `agent/config/pipeline.default.json` is the tracked read-only default and `save_pipeline()` writes user overrides to gitignored `agent/config/pipeline.json`.
 - **`--account-switch` rejected in real mode:** `agent/core/cli.py` blocks `--account-switch` on real CDP browser workflows (`EXIT_ERROR = 1`) because `AccountSwitcher` opens personal Chrome profiles rather than the isolated `%LOCALAPPDATA%\Hush\chrome-profile` CDP window. Use `--account-switch` only with `--demo` or `--plan-only`.

@@ -59,7 +59,7 @@ How to read the answers: **Yes** (done and in the repository), **Partly** (done 
 | 4.9 | Third-party code | Open-source dependencies via `pip` (exact `==` pins in `requirements*.txt`) and `npm` (`package-lock.json`). |
 | 4.10 | Software bill of materials | **Yes, in the release workflow** (CycloneDX). No release has been published yet. |
 | 4.11 | Code signing | **No.** The Windows installer script and portable bundle are not code-signed. Windows will show a warning. |
-| 4.12 | Build integrity | Release builds run in CI, publish `SHA256SUMS.txt` and a build provenance attestation. Core actions are pinned to commit SHAs. Several newer actions are pinned to version tags (on the launch checklist). |
+| 4.12 | Build integrity | Release builds run in CI, publish `SHA256SUMS.txt` and a build provenance attestation. All 30 `uses:` references across `.github/workflows/` are pinned to 40-character commit SHAs. |
 
 ## 5. Logging and monitoring
 
@@ -67,7 +67,7 @@ How to read the answers: **Yes** (done and in the repository), **Partly** (done 
 | - | -------- | ------ |
 | 5.1 | Is activity logged? | **Yes.** Every run writes an append-only audit log (model text, tool calls and results, gates, limits, retries, finish). |
 | 5.2 | Is the log tamper-evident? | **Yes, tamper-evident.** SHA-256 hash chain, checked with `verify_chain` or the **Verify audit** button. **Not tamper-proof:** someone able to rewrite the whole file can recompute it. There is no external anchor or signature. |
-| 5.3 | Are secrets kept out of logs? | **Partly.** `audit.jsonl` runs `audit.redact()` on known key patterns across fields including `idea` and `model_text` before writing (unknown formats pass). Pasted/clipboard tool payloads are stored as a length and hash unless `log_text` is on. However, `checkpoint.json` and `REPORT.md` (`GET /api/runs/{run_id}/report`) store and serve `idea` unredacted, `list_runs()` (`GET /api/runs`) omits in-memory `PUT /api/secrets`, and `HUSH_ACCESS_TOKEN` is not in `SECRET_KEYS`. Do not type secrets into ideas or model prompts. |
+| 5.3 | Are secrets kept out of logs? | **Partly.** `audit.jsonl` runs `audit.redact()` on known key patterns (including Google, OpenAI-style, GitHub, Slack, AWS `AKIA`, npm, Vercel, JWT, and Bearer shapes) across fields including `idea` and `model_text` before writing (unknown formats pass). Pasted/clipboard tool payloads are stored as a length and hash unless `log_text` is on. `REPORT.md`, `/api/runs`, `/api/runs/{run_id}/events`, `/api/runs/{run_id}/report`, `/api/runs/{run_id}/artifacts/{name}`, and `/api/diagnostics` scrub with `runner.redact_text()` / `redact_value()` (including `HUSH_ACCESS_TOKEN` via `REDACT_ENV_KEYS`). However, `checkpoint.json` still stores raw `idea` on disk, and `/api/runs/{run_id}/download` zips raw project files without redaction. Do not type secrets into ideas or model prompts. |
 | 5.4 | Central logging / SIEM | **No.** Logs are local files. |
 | 5.5 | Alerting | Optional phone alerts through ntfy.sh. Not a security monitoring system. |
 
@@ -112,7 +112,7 @@ How to read the answers: **Yes** (done and in the repository), **Partly** (done 
 
 | # | Question | Answer |
 | - | -------- | ------ |
-| 10.1 | Which models are used? | Gemma 4 on the Gemini API as the controller, with a larger Gemma as fallback for the self-test, optionally an OpenAI model. Claude and Gemini Deep Research are driven through their websites in desktop mode. |
+| 10.1 | Which models are used? | Gemma 4 on the Gemini API as the controller, with a larger Gemma (`GEMMA_FALLBACK_MODEL`, default `gemma-4-31b-it`) as fallback in CLI runs, the API engine, and the model self-test; optionally an OpenAI model for orchestration. Claude and Gemini Deep Research are driven through their websites in desktop mode. |
 | 10.2 | Is there a human in the loop? | **Yes, by design.** The agent must stop and ask for logins, CAPTCHAs, destructive steps and unrecoverable failures. Alerts can reach a phone. This depends on the model following the rule: code enforces the command allowlist and file confinement, not every possible action. |
 | 10.3 | Can the agent be stopped? | A stop button, a mouse-corner abort, and the `Ctrl+Alt+K` hotkey. The hotkey and corner abort are **not yet verified on physical hardware**. |
 | 10.4 | Prompt injection | **Not solved.** Contained by limiting tools. See [THREAT_MODEL.md](THREAT_MODEL.md) section 5.2. |

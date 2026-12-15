@@ -14,7 +14,7 @@ unless noted.
 
 ## Signing in
 
-If the server was started with `HUSH_ACCESS_TOKEN`, every endpoint except `/api/auth/*` and `/api/version` needs either:
+If the server was started with `HUSH_ACCESS_TOKEN`, every endpoint except `/api/auth/*` and `GET /api/version` needs either:
 
 - `Authorization: Bearer <token>` (best for scripts), or
 - the `hush_session` cookie returned by `POST /api/auth/login` (what the browser uses).

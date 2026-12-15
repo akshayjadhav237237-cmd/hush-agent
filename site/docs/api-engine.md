@@ -64,7 +64,7 @@ You pay your model provider for tokens. Hush records the tokens each model call 
 - Lower the **step limit** in Settings. The default is 80 and the maximum is 200.
 - Use **Improve my idea** once, then edit the result. A clearer brief means fewer wasted steps.
 - Choose a smaller model in **Settings → Model override** if quality is good enough for your project.
-- Use **Plan only** (a dry run) to see the plan without building.
+- Switch to **Demo** or **Real** mode with **Plan only** (a dry run) if you want a plan without building; `--plan-only` is not used by the API engine.
 
 Hush has no built-in prices because they change. Enter your provider's current prices in Insights to see an estimate.
 
