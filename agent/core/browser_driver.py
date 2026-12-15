@@ -79,8 +79,15 @@ class BrowserDriver:
         import_profile: bool | None = None,
         helper: Any | None = None,
         fresh_session: bool | None = None,
+        quick_research: bool | None = None,
     ) -> None:
         self.helper = helper
+        # Quick test mode: skip Deep Research (which can take 20+ minutes) and use the normal Gemini chat.
+        self.quick_research = (
+            quick_research
+            if quick_research is not None
+            else os.getenv("HUSH_QUICK_RESEARCH", "").strip().lower() in ("1", "true", "on", "yes")
+        )
         # A new run starts in a brand-new browser window and closes the tabs left from earlier runs.
         self.fresh_session = (
             fresh_session
@@ -1090,6 +1097,17 @@ class BrowserDriver:
         active_kill = kill if kill is not None else self.kill
         page = self.navigate_app(app, kill=active_kill)
         app_cfg = self.selectors.get(app_key, {})
+
+        if app_key == "gemini" and self.quick_research and ("deep" in mode_low or "start" in mode_low):
+            self._active_mode.pop(app_key, None)
+            print("  [quick] Quick test mode: skipping Deep Research and using the normal Gemini chat.")
+            if self.audit:
+                self.audit.log("browser_quick_research", app=app, mode=mode)
+            return (
+                "Quick test mode: Deep Research was skipped on purpose and there is nothing to confirm. "
+                "Send the prompt in the normal Gemini chat with browser_send_artifact, then browser_wait_done "
+                "and browser_get_reply as usual."
+            )
 
         if app_key == "gemini" and ("start" in mode_low or "confirm" in mode_low):
             cur_text, cur_count = self._latest_reply_state(page, app_cfg)

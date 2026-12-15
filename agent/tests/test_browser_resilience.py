@@ -217,3 +217,25 @@ def test_open_url_for_other_sites_stays_in_the_hush_browser() -> None:
 
     assert "Hush browser" in msg
     context.new_page.assert_called_once()
+
+
+def test_quick_research_mode_skips_deep_research_without_clicking_anything() -> None:
+    page = FakePage(GEMINI + "/app")
+    driver, _ = _driver_with_pages([page])
+    driver.quick_research = True
+    driver.selectors = {"gemini": {"url": GEMINI, "login_indicators": []}}
+    driver._active_mode["gemini"] = "deep_research"
+
+    msg = driver.select_mode("gemini", "Deep Research")
+
+    assert "skipped" in msg.lower()
+    assert "gemini" not in driver._active_mode
+    assert "Start research" not in msg or "nothing to confirm" in msg
+
+
+def test_signed_in_account_link_is_not_a_login_prompt() -> None:
+    import json
+    from pathlib import Path
+
+    cfg = json.loads((Path(__file__).resolve().parent.parent / "config" / "selectors.json").read_text())
+    assert "a[href*='accounts.google.com']" not in cfg["gemini"]["login_indicators"]

@@ -219,6 +219,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Run Claude and Gemini in a hidden (headless) browser and minimize Antigravity so you can keep working.",
     )
     parser.add_argument(
+        "--quick-research",
+        action="store_true",
+        help=(
+            "Test mode: skip Gemini Deep Research (it can take 20+ minutes) and ask the same prompt in the "
+            "normal Gemini chat, so the later steps can be tried quickly. Same as HUSH_QUICK_RESEARCH=1."
+        ),
+    )
+    parser.add_argument(
         "--no-self-heal",
         action="store_true",
         help=(
@@ -739,6 +747,8 @@ def main(
             from core.browser_driver import BrowserDriver
             from core.self_heal import ScreenHelper, build_advisor
 
+            if getattr(args, "quick_research", False):
+                os.environ["HUSH_QUICK_RESEARCH"] = "1"
             if getattr(args, "no_self_heal", False):
                 os.environ["HUSH_SELF_HEAL"] = "0"
             advisor = build_advisor(model_name, get_fallback_model()) if provider == "gemma" else None

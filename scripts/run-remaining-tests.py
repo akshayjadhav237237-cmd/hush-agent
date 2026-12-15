@@ -17,7 +17,7 @@ not touch the keyboard or mouse while they run. The keystrokes are simulated wit
 through the same key-state check the real hotkey uses. Step 6 takes over the mouse and keyboard for a while.
 
 Options: --skip-build (only steps 1-5), --only-build (only step 6), --browser NAME, --max-steps N,
---build-timeout MINUTES, --idea "text".
+--build-timeout MINUTES, --idea "text", --quick-research (skip Deep Research for a fast test).
 Everything is also written to verification/remaining_tests_<time>.log.
 """
 
@@ -185,6 +185,7 @@ def run_build(log: Log, args: argparse.Namespace) -> Outcome:
             args.browser,
             "--max-steps",
             str(args.max_steps),
+            *(["--quick-research"] if args.quick_research else []),
             args.idea,
         ],
         cwd=AGENT,
@@ -240,6 +241,11 @@ def main() -> int:
     ap.add_argument("--idea", default="A single-page to-do app with local storage")
     ap.add_argument("--skip-build", action="store_true")
     ap.add_argument("--only-build", action="store_true")
+    ap.add_argument(
+        "--quick-research",
+        action="store_true",
+        help="skip Deep Research and use the normal Gemini chat, so the build steps after it can be tested quickly",
+    )
     args = ap.parse_args()
 
     if sys.platform != "win32":

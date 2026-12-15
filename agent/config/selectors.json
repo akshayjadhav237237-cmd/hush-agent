@@ -48,7 +48,8 @@
       "button[aria-label*='Sign in' i]",
       "a:has-text('Sign in')",
       "button:has-text('Sign in')",
-      "a[href*='accounts.google.com']"
+      "a[href*='accounts.google.com/ServiceLogin' i]",
+      "a[href*='accounts.google.com/signin' i]"
     ],
     "prompt_box": [
       "[role='textbox'][aria-label*='prompt' i]",
