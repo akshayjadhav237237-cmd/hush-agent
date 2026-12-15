@@ -415,7 +415,7 @@ def _hub_driver(monkeypatch: Any, mode: str = "auto", hub_maximizes: bool = True
     return drv, d, gw
 
 
-def _dialog_opens_on_second_click(d: MagicMock, gw: FakeGw) -> FakeWin:
+def _dialog_opens_on_second_click(d: MagicMock, gw: FakeGw, needs_second_enter: bool = False) -> FakeWin:
     dialog = FakeWin("Open workspace")
 
     def on_click(x: int, y: int) -> None:
@@ -423,12 +423,18 @@ def _dialog_opens_on_second_click(d: MagicMock, gw: FakeGw) -> FakeWin:
             gw.wins.append(dialog)
 
     def on_paste(text: str, press_enter: bool = False) -> str:
-        if dialog in gw.wins:
+        if dialog in gw.wins and not needs_second_enter:
             gw.wins.remove(dialog)
         return "Pasted"
 
+    def on_keys(keys: str) -> str:
+        if keys == "enter" and dialog in gw.wins:
+            gw.wins.remove(dialog)
+        return "Pressed"
+
     d.click_physical.side_effect = on_click
     d.paste_any.side_effect = on_paste
+    d.press_keys.side_effect = on_keys
     return dialog
 
 
@@ -455,6 +461,24 @@ def test_hub_open_project_maximises_clicks_in_order_then_pastes_once_dialog_exis
     assert d.hub.isMaximized is True
     assert [c.args for c in d.click_physical.call_args_list] == [(904, 856), (912, 763)]
     d.paste_any.assert_called_once_with(str(tmp_path.resolve()), press_enter=True)
+
+
+def test_hub_sends_a_second_enter_when_the_picker_only_navigated_into_the_folder(
+    monkeypatch: Any, tmp_path: Path
+) -> None:
+    drv, d, gw = _hub_driver(monkeypatch)
+    _dialog_opens_on_second_click(d, gw, needs_second_enter=True)
+    assert drv._hub_open_project(str(tmp_path)) is True
+    d.press_keys.assert_called_once_with("enter")
+
+
+def test_hub_reports_a_dialog_that_never_closes(monkeypatch: Any, tmp_path: Path) -> None:
+    drv, d, gw = _hub_driver(monkeypatch)
+    dialog = _dialog_opens_on_second_click(d, gw, needs_second_enter=True)
+    d.press_keys.side_effect = None
+    assert dialog not in gw.wins
+    with pytest.raises(RuntimeError, match="still open"):
+        drv._hub_open_project(str(tmp_path))
 
 
 def test_hub_never_pastes_when_the_dialog_does_not_open(monkeypatch: Any, tmp_path: Path) -> None:

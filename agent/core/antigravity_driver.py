@@ -386,12 +386,24 @@ class AntigravityDriver:
         self.desktop.paste_any(os.path.abspath(folder), press_enter=True)
         if self.audit:
             self.audit.log("antigravity_hub_step", step="folder_dialog")
-        if not self._wait_for_window("Open workspace", present=False, timeout=10.0, kill=active_kill):
+        # In a Windows folder picker the first Enter after a typed path usually navigates INTO that folder. A second
+        # Enter with the box now empty selects the current folder. Only send it if the dialog is still open.
+        if not self._wait_for_window("Open workspace", present=False, timeout=3.0, kill=active_kill):
             if is_killed(active_kill):
                 return False
-            raise RuntimeError(
-                "The 'Open workspace' dialog is still open after entering the folder. Select the folder by hand."
-            )
+            for dialog in self._find_windows("Open workspace"):
+                dialog.activate()
+            if not pause(0.5) or not checkpoint():
+                return False
+            self.desktop.press_keys("enter")
+            if self.audit:
+                self.audit.log("antigravity_hub_step", step="folder_dialog_confirm")
+            if not self._wait_for_window("Open workspace", present=False, timeout=10.0, kill=active_kill):
+                if is_killed(active_kill):
+                    return False
+                raise RuntimeError(
+                    "The 'Open workspace' dialog is still open after entering the folder. Select the folder by hand."
+                )
         if not pause(2.0):
             return False
         hub.activate()
