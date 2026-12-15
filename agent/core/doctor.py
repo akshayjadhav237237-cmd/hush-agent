@@ -13,6 +13,7 @@ import uuid
 from collections.abc import Callable
 from typing import Any, cast
 
+from core.audit import redact
 from core.desktop_session import (
     DesktopSessionInfo,
     get_desktop_session,

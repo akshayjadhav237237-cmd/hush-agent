@@ -11,7 +11,6 @@ import tempfile
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any
 from urllib.request import pathname2url
 
@@ -242,11 +241,14 @@ def _which_commands(browser_name: str) -> tuple[str, ...]:
 
 
 def _is_valid_exe_file(path: str | None) -> str | None:
-    if not path:
+    if not path or "\x00" in path:
         return None
     cleaned = os.path.expandvars(os.path.expanduser(path.strip()))
-    if cleaned and os.path.exists(cleaned) and os.path.isfile(cleaned):
-        return cleaned
+    if not cleaned or "\x00" in cleaned:
+        return None
+    resolved = os.path.realpath(cleaned)
+    if os.path.exists(resolved) and os.path.isfile(resolved):
+        return resolved
     return None
 
 

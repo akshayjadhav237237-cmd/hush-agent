@@ -478,19 +478,17 @@ def import_profile(body: dict[str, Any] | None = None) -> dict[str, Any]:
     """Copy local browser login data for Claude/Gemini into Hush's isolated copy (stays on this machine)."""
     if manager.running():
         raise HTTPException(409, "A run is in progress. Stop it before importing a browser login.")
-    from core.browsers import BrowserError, VALID_BROWSER_SETTINGS, import_browser_profile
+    from core.browsers import VALID_BROWSER_SETTINGS, BrowserError, import_browser_profile
 
     saved = load_settings()
     req_browser = (body or {}).get("browser", saved.get("browser", "chrome"))
-    req_path = (body or {}).get("browser_path", saved.get("browser_path", ""))
     b_clean = str(req_browser or "chrome").strip().lower()
-    if b_clean not in VALID_BROWSER_SETTINGS:
+    canonical_map = {name: name for name in VALID_BROWSER_SETTINGS}
+    browser_choice = canonical_map.get(b_clean)
+    if browser_choice is None:
         raise HTTPException(422, f"Unsupported browser '{req_browser}'.")
     try:
-        res = import_browser_profile(
-            b_clean,
-            exe_path=str(req_path or "").strip() or None,
-        )
+        res = import_browser_profile(browser_choice)
     except BrowserError as exc:
         raise HTTPException(422, str(exc)) from exc
     if not res.ok:
