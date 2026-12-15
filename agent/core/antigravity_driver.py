@@ -287,34 +287,115 @@ class AntigravityDriver:
                     raise
         return int(width * fraction[0]), int(height * fraction[1])
 
+    def _find_windows(self, needle: str, *, exact: bool = False) -> list[Any]:
+        """Windows whose title contains (or, with exact, equals) needle; needs pygetwindow."""
+        gw = getattr(self.desktop, "gw", None)
+        if gw is None:
+            raise RuntimeError(
+                "Cannot control windows (pygetwindow unavailable), so Hush will not drive the Antigravity Hub blindly."
+            )
+        wins = list(gw.getWindowsWithTitle(needle))
+        if exact:
+            wins = [w for w in wins if str(getattr(w, "title", "")).strip().lower() == needle.lower()]
+        return wins
+
+    def _wait_for_window(self, needle: str, *, present: bool, timeout: float, kill: Any | None) -> bool:
+        """Poll until a window with needle in its title exists (present) or is gone; False on timeout or kill."""
+        waited = 0.0
+        while True:
+            if bool(self._find_windows(needle)) == present:
+                return True
+            if waited >= timeout:
+                return False
+            slept, aborted = self._sleep_chunked(0.5, kill=kill)
+            if aborted:
+                return False
+            waited += max(slept, 0.5)
+
     def _hub_open_project(self, folder: str, kill: Any | None = None) -> bool:
         """Add folder as a project in the Antigravity Hub: project selector > New Project > folder dialog.
 
-        Returns False if the kill switch fired. The Hub has no command line for this, so the clicks are the only way.
+        The Hub has no command line for this, so the clicks are the only way. Every step is checked: the window
+        is restored and maximised first, and the folder path is only pasted once the 'Open workspace' dialog
+        exists, so keystrokes can never land in another window. Returns False if the kill switch fired and raises
+        RuntimeError with a plain message if the Hub does not behave as expected.
         """
         active_kill = kill if kill is not None else self.kill
         click = getattr(self.desktop, "click_physical", self.desktop.click)
-        steps: list[tuple[str, Any]] = [
-            ("maximise", lambda: self.desktop.press_keys("win+up")),
-            (
-                "project_selector",
-                lambda: click(*self._screen_point("hub_project_selector", HUB_PROJECT_SELECTOR_FRACTION)),
-            ),
-            ("new_project", lambda: click(*self._screen_point("hub_new_project", HUB_NEW_PROJECT_FRACTION))),
-            ("folder_dialog", lambda: self.desktop.paste_any(os.path.abspath(folder), press_enter=True)),
-        ]
-        waits = {"maximise": 1.0, "project_selector": 1.0, "new_project": 2.0, "folder_dialog": 3.0}
-        for name, action in steps:
+
+        def checkpoint() -> bool:
             check_failsafe(self._pyautogui())
-            if is_killed(active_kill):
+            return not is_killed(active_kill)
+
+        def pause(seconds: float) -> bool:
+            _, aborted = self._sleep_chunked(seconds, kill=active_kill)
+            return not aborted
+
+        if not checkpoint():
+            return False
+        hubs = self._find_windows("Antigravity", exact=True)
+        if not hubs:
+            raise RuntimeError("The Antigravity Hub window was not found. Open Antigravity and retry.")
+        hub = hubs[0]
+        if getattr(hub, "isMinimized", False):
+            hub.restore()
+        hub.activate()
+        if not pause(0.6):
+            return False
+        hub.maximize()
+        if not pause(1.0):
+            return False
+        hub.activate()
+        if not pause(0.4):
+            return False
+        if not getattr(hub, "isMaximized", False):
+            raise RuntimeError(
+                "Could not maximise the Antigravity window, so its buttons are not where Hush expects. "
+                "Maximise it by hand and retry."
+            )
+        if self.audit:
+            self.audit.log("antigravity_hub_step", step="maximised")
+
+        for name, key, fraction in (
+            ("project_selector", "hub_project_selector", HUB_PROJECT_SELECTOR_FRACTION),
+            ("new_project", "hub_new_project", HUB_NEW_PROJECT_FRACTION),
+        ):
+            if not checkpoint():
                 return False
-            action()
+            click(*self._screen_point(key, fraction))
             if self.audit:
                 self.audit.log("antigravity_hub_step", step=name)
-            _, aborted = self._sleep_chunked(waits[name], kill=active_kill)
-            if aborted:
+            if not pause(1.0 if name == "project_selector" else 0.5):
                 return False
-        return True
+
+        if not checkpoint():
+            return False
+        if not self._wait_for_window("Open workspace", present=True, timeout=8.0, kill=active_kill):
+            if is_killed(active_kill):
+                return False
+            raise RuntimeError(
+                "Antigravity's 'Open workspace' folder dialog did not appear after clicking New Project. "
+                "Nothing was typed. Set hub_project_selector and hub_new_project in config/calibration.json."
+            )
+        dialogs = self._find_windows("Open workspace")
+        dialogs[0].activate()
+        if not pause(0.8):
+            return False
+        if not checkpoint():
+            return False
+        self.desktop.paste_any(os.path.abspath(folder), press_enter=True)
+        if self.audit:
+            self.audit.log("antigravity_hub_step", step="folder_dialog")
+        if not self._wait_for_window("Open workspace", present=False, timeout=10.0, kill=active_kill):
+            if is_killed(active_kill):
+                return False
+            raise RuntimeError(
+                "The 'Open workspace' dialog is still open after entering the folder. Select the folder by hand."
+            )
+        if not pause(2.0):
+            return False
+        hub.activate()
+        return pause(0.5)
 
     def close(self, reason: str = "close") -> None:
         """Terminate ONLY tracked Antigravity processes spawned by this driver."""

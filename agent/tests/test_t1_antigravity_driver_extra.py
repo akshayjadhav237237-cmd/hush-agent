@@ -372,21 +372,68 @@ def test_bare_antigravity_title_is_accepted_but_other_projects_are_not() -> None
     assert d._is_target_window_focused("Focused window: Notepad") is False
 
 
-def _hub_driver(monkeypatch: Any, mode: str = "auto") -> tuple[Any, MagicMock]:
+class FakeWin:
+    def __init__(self, title: str, maximizes: bool = True) -> None:
+        self.title = title
+        self.isMinimized = False
+        self.isMaximized = False
+        self._maximizes = maximizes
+        self.activated = 0
+
+    def activate(self) -> None:
+        self.activated += 1
+
+    def restore(self) -> None:
+        self.isMinimized = False
+
+    def maximize(self) -> None:
+        self.isMaximized = self._maximizes
+
+
+class FakeGw:
+    def __init__(self, wins: list[FakeWin]) -> None:
+        self.wins = wins
+
+    def getWindowsWithTitle(self, needle: str) -> list[FakeWin]:  # noqa: N802 - mirrors pygetwindow
+        return [w for w in self.wins if needle.lower() in w.title.lower()]
+
+
+def _hub_driver(monkeypatch: Any, mode: str = "auto", hub_maximizes: bool = True) -> tuple[Any, MagicMock, FakeGw]:
     monkeypatch.setenv("HUSH_ANTIGRAVITY_MODE", mode)
     clk = FakeClock()
     d = _make_desktop()
+    hub = FakeWin("Antigravity", maximizes=hub_maximizes)
+    gw = FakeGw([hub, FakeWin("Windows PowerShell")])
+    d.gw = gw
+    d.hub = hub
     pya = MagicMock()
     pya.size.return_value = (1920, 1080)
     pya.position.return_value = types.SimpleNamespace(x=500, y=500)
     pya.FAILSAFE = False
     drv = ag.AntigravityDriver(d, audit=MagicMock(), kill=FakeKill(), clock=clk, sleep=clk.advance, pyautogui=pya)
     drv.calibration = {"agent_input": {"x": 1115, "y": 908, "calibrated": True}}
-    return drv, d
+    return drv, d, gw
+
+
+def _dialog_opens_on_second_click(d: MagicMock, gw: FakeGw) -> FakeWin:
+    dialog = FakeWin("Open workspace")
+
+    def on_click(x: int, y: int) -> None:
+        if d.click_physical.call_count == 2 and dialog not in gw.wins:
+            gw.wins.append(dialog)
+
+    def on_paste(text: str, press_enter: bool = False) -> str:
+        if dialog in gw.wins:
+            gw.wins.remove(dialog)
+        return "Pasted"
+
+    d.click_physical.side_effect = on_click
+    d.paste_any.side_effect = on_paste
+    return dialog
 
 
 def test_hub_detected_from_bare_title_and_not_from_ide_title(monkeypatch: Any) -> None:
-    drv, _ = _hub_driver(monkeypatch)
+    drv, _, _ = _hub_driver(monkeypatch)
     drv._workspace_name = "hush-ag-1"
     drv._last_focus_title = "antigravity"
     assert drv._detect_hub() is True
@@ -399,17 +446,46 @@ def test_hub_detected_from_bare_title_and_not_from_ide_title(monkeypatch: Any) -
     assert drv._detect_hub() is True
 
 
-def test_hub_open_project_clicks_selector_then_new_project_then_pastes_path(monkeypatch: Any, tmp_path: Path) -> None:
-    drv, d = _hub_driver(monkeypatch)
+def test_hub_open_project_maximises_clicks_in_order_then_pastes_once_dialog_exists(
+    monkeypatch: Any, tmp_path: Path
+) -> None:
+    drv, d, gw = _hub_driver(monkeypatch)
+    _dialog_opens_on_second_click(d, gw)
     assert drv._hub_open_project(str(tmp_path)) is True
-    d.press_keys.assert_called_once_with("win+up")
-    clicks = [c.args for c in d.click_physical.call_args_list]
-    assert clicks == [(904, 856), (912, 763)]
+    assert d.hub.isMaximized is True
+    assert [c.args for c in d.click_physical.call_args_list] == [(904, 856), (912, 763)]
     d.paste_any.assert_called_once_with(str(tmp_path.resolve()), press_enter=True)
 
 
+def test_hub_never_pastes_when_the_dialog_does_not_open(monkeypatch: Any, tmp_path: Path) -> None:
+    drv, d, _ = _hub_driver(monkeypatch)
+    with pytest.raises(RuntimeError, match="Open workspace"):
+        drv._hub_open_project(str(tmp_path))
+    d.paste_any.assert_not_called()
+
+
+def test_hub_refuses_to_click_when_window_cannot_be_maximised(monkeypatch: Any, tmp_path: Path) -> None:
+    drv, d, _ = _hub_driver(monkeypatch, hub_maximizes=False)
+    with pytest.raises(RuntimeError, match="maximise"):
+        drv._hub_open_project(str(tmp_path))
+    d.click_physical.assert_not_called()
+    d.paste_any.assert_not_called()
+
+
+def test_hub_missing_window_or_window_control_is_a_clear_error(monkeypatch: Any, tmp_path: Path) -> None:
+    drv, d, gw = _hub_driver(monkeypatch)
+    gw.wins.clear()
+    with pytest.raises(RuntimeError, match="not found"):
+        drv._hub_open_project(str(tmp_path))
+    d.gw = None
+    with pytest.raises(RuntimeError, match="pygetwindow"):
+        drv._hub_open_project(str(tmp_path))
+    d.paste_any.assert_not_called()
+
+
 def test_hub_calibration_overrides_default_positions(monkeypatch: Any, tmp_path: Path) -> None:
-    drv, d = _hub_driver(monkeypatch)
+    drv, d, gw = _hub_driver(monkeypatch)
+    _dialog_opens_on_second_click(d, gw)
     drv.calibration["hub_project_selector"] = {"x": 700, "y": 800}
     drv.calibration["hub_new_project"] = {"x": 710, "y": 700}
     drv._hub_open_project(str(tmp_path))
@@ -417,7 +493,7 @@ def test_hub_calibration_overrides_default_positions(monkeypatch: Any, tmp_path:
 
 
 def test_hub_open_project_stops_when_killed(monkeypatch: Any, tmp_path: Path) -> None:
-    drv, d = _hub_driver(monkeypatch)
+    drv, d, _ = _hub_driver(monkeypatch)
     drv.kill = FakeKill(killed=True)
     assert drv._hub_open_project(str(tmp_path), kill=drv.kill) is False
     d.click_physical.assert_not_called()
@@ -425,7 +501,7 @@ def test_hub_open_project_stops_when_killed(monkeypatch: Any, tmp_path: Path) ->
 
 
 def test_hub_prompt_clicks_chat_box_and_skips_ide_hotkey(monkeypatch: Any) -> None:
-    drv, d = _hub_driver(monkeypatch, mode="hub")
+    drv, d, _ = _hub_driver(monkeypatch, mode="hub")
     drv._workspace_name = "hush-ag-1"
     assert drv.focus_agent_input() is True
     d.press_keys.assert_not_called()
