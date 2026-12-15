@@ -163,16 +163,17 @@ def _sanitize_fields(event: str, fields: dict[str, Any], log_text: bool) -> dict
                     break
 
     long_keys = LONG_TEXT_FIELDS.get(event, frozenset())
+    safe_unmasked_keys = {"status", "call_id", "tool_call_id", "app", "artifact", "chars"}
+    if event == "browser_get_reply":
+        # browser_driver.get_reply logs a pre-redacted <=200-char preview; keep preview redacted
+        # as a string while masking any raw text/payload fields when log_text=False.
+        safe_unmasked_keys = safe_unmasked_keys | {"preview"}
     for k, v in fields.items():
         if not log_text:
             if _is_suppressed_tool(k):
                 sanitized[k] = _mask_value(v)
                 continue
-            if (
-                is_suppressed_context
-                and k not in TOOL_IDENTIFIER_KEYS
-                and k not in {"status", "call_id", "tool_call_id", "app", "artifact", "chars"}
-            ):
+            if is_suppressed_context and k not in TOOL_IDENTIFIER_KEYS and k not in safe_unmasked_keys:
                 sanitized[k] = _mask_value(v)
                 continue
 

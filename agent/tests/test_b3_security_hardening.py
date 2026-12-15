@@ -80,11 +80,23 @@ def test_api_engine_resolve_in_project_normalizes_unicode(tmp_path: Path) -> Non
 
 def test_raw_browser_get_reply_event_masked_when_log_text_false(tmp_path: Path) -> None:
     log = AuditLog(str(tmp_path), run_id="r", mode="real", log_text=False)
-    sample_text = "private model reply preview text"
-    entry = log.log("browser_get_reply", app="claude", artifact="research_prompt", chars=len(sample_text), preview=sample_text)
+    sample_text = "private model reply body"
+    sample_secret = "npm" + "_" + "aB3dE5fG7hJ9kL1mN2pQ"
+    entry = log.log(
+        "browser_get_reply",
+        app="claude",
+        artifact="research_prompt",
+        chars=len(sample_text),
+        preview=f"Token={sample_secret} ok",
+        text=sample_text,
+    )
     assert entry["fields"]["app"] == "claude"
     assert entry["fields"]["artifact"] == "research_prompt"
     assert entry["fields"]["chars"] == len(sample_text)
-    assert isinstance(entry["fields"]["preview"], dict)
-    assert entry["fields"]["preview"]["len"] == len(sample_text)
+    # Pre-redacted preview stays a redacted <=200-char string (matching test_browser_driver.py).
+    assert "[REDACTED]" in entry["fields"]["preview"]
+    assert sample_secret not in entry["fields"]["preview"]
+    # Raw reply body field `text` is masked when log_text=False.
+    assert isinstance(entry["fields"]["text"], dict)
+    assert entry["fields"]["text"]["len"] == len(sample_text)
     assert sample_text not in str(entry)
