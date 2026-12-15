@@ -95,14 +95,17 @@
       "[role='menuitem']:has-text('More tools')",
       "[role='button']:has-text('More tools')",
       "button:has-text('More tools')",
-      "[mat-menu-item]:has-text('More tools')"
+      "[mat-menu-item]:has-text('More tools')",
+      "[role^='menuitem']:has-text('More tools')",
+      "text=More tools"
     ],
     "deep_research_item": [
       "[role='menuitem']:has-text('Deep Research')",
       "[role='menuitemradio']:has-text('Deep Research')",
       "[role='menuitemcheckbox']:has-text('Deep Research')",
       "[mat-menu-item]:has-text('Deep Research')",
-      "[role='option']:has-text('Deep Research')"
+      "[role='option']:has-text('Deep Research')",
+      "[role^='menuitem']:has-text('Deep Research')"
     ],
     "deep_research_active": [
       "[data-placeholder*='research' i]",

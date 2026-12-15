@@ -966,6 +966,20 @@ class BrowserDriver:
         if aborted or is_killed(kill):
             raise RuntimeError(f"Mode selection for {app} aborted by kill switch.")
 
+    def _resolve_waiting(
+        self, page: Any, selectors: list[str], kill: Any | None, seconds: float = 3.0
+    ) -> Any | None:
+        """Resolve a menu entry that is still animating open: look now, then every 0.4 s for up to ``seconds``."""
+        waited = 0.0
+        while True:
+            found = self._resolve_target(page, selectors, require_enabled=True, kill=kill)
+            if found is not None or waited >= seconds:
+                return found
+            _, aborted = self._sleep_chunked(0.4, kill=kill, chunk_seconds=0.2)
+            if aborted or is_killed(kill):
+                raise RuntimeError("Mode selection for gemini aborted by kill switch.")
+            waited += 0.4
+
     def _wait_deep_research_active(self, page: Any, app_cfg: dict[str, Any], kill: Any | None) -> bool:
         """After clicking the item, wait a few seconds for the chip. With no active-selectors configured, trust it."""
         if not app_cfg.get("deep_research_active"):
@@ -1006,12 +1020,14 @@ class BrowserDriver:
             opener = self._resolve_target(page, opener_selectors, require_enabled=True, kill=kill)
             if opener is not None:
                 self._click_and_wait(opener, app, kill)
-                item = self._resolve_target(page, item_selectors, require_enabled=True, kill=kill)
+                # Deep Research is listed directly in some layouts and under "More tools" in others; whichever
+                # shows up first once the menu has opened is used.
+                item = self._resolve_waiting(page, item_selectors, kill, seconds=1.2)
                 if item is None and more_selectors:
-                    more = self._resolve_target(page, more_selectors, require_enabled=True, kill=kill)
+                    more = self._resolve_waiting(page, more_selectors, kill)
                     if more is not None:
                         self._click_and_wait(more, app, kill)
-                        item = self._resolve_target(page, item_selectors, require_enabled=True, kill=kill)
+                        item = self._resolve_waiting(page, item_selectors, kill)
 
         goal = (
             "Switch Gemini to Deep Research mode. In the message box, click the '+' button, open 'More tools' if "

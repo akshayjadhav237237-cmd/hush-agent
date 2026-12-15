@@ -150,3 +150,24 @@ def test_locate_failure_goes_to_helper_before_the_person() -> None:
 
     assert target is late
     ask.assert_not_called()
+
+
+def test_menu_that_animates_open_slowly_is_waited_for() -> None:
+    driver, el, ask = _make(PLUS_NEW_CHAT)
+    page = driver.navigate_app("gemini")
+    polls = {"n": 0}
+
+    def _late(_p: Any) -> None:
+        # "More tools" only becomes visible a few lookups after the + menu was clicked.
+        if el["plus"].clicks:
+            polls["n"] += 1
+            el["more"].visible = polls["n"] > 6
+
+    page.on_poll = _late
+    el["plus"].on_click = None
+
+    driver.select_mode("gemini", "Deep Research")
+
+    assert el["more"].clicks == 1
+    assert el["item"].clicks == 1
+    ask.assert_not_called()
