@@ -1015,19 +1015,30 @@ class BrowserDriver:
         ]
         more_selectors = list(app_cfg.get("more_tools_item", []))
 
+        def _note(text: str) -> None:
+            print(f"  [deep-research] {text}")
+
         item = self._resolve_target(page, item_selectors, require_enabled=True, kill=kill)
         if item is None and opener_selectors:
             opener = self._resolve_target(page, opener_selectors, require_enabled=True, kill=kill)
-            if opener is not None:
+            if opener is None:
+                _note("the + button was not found")
+            else:
+                _note(f"opening the + menu via {self._last_matched_selector}")
                 self._click_and_wait(opener, app, kill)
                 # Deep Research is listed directly in some layouts and under "More tools" in others; whichever
                 # shows up first once the menu has opened is used.
                 item = self._resolve_waiting(page, item_selectors, kill, seconds=1.2)
                 if item is None and more_selectors:
                     more = self._resolve_waiting(page, more_selectors, kill)
-                    if more is not None:
+                    if more is None:
+                        _note("'More tools' was not found after opening the + menu")
+                    else:
+                        _note(f"opening 'More tools' via {self._last_matched_selector}")
                         self._click_and_wait(more, app, kill)
                         item = self._resolve_waiting(page, item_selectors, kill)
+                        if item is None:
+                            _note("'Deep Research' was not found under 'More tools'")
 
         goal = (
             "Switch Gemini to Deep Research mode. In the message box, click the '+' button, open 'More tools' if "
