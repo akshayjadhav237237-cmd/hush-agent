@@ -505,12 +505,25 @@ def check_model(
 
 
 # --- browser -----------------------------------------------------------------
+def _screen_helper(kill: Any | None) -> Any | None:
+    """A screenshot helper when a Gemini key is set (so a missing button is fixed before the person is asked)."""
+    try:
+        from core.constants import get_configured_model, get_fallback_model
+        from core.self_heal import ScreenHelper, build_advisor
+
+        advisor = build_advisor(get_configured_model("gemma", None), get_fallback_model())
+        return ScreenHelper(advisor, kill=kill) if advisor is not None else None
+    except Exception:
+        return None
+
+
 def _driver(kill: Any | None = None, *, browser: str | None = None) -> Any:
     from core.browser_driver import BrowserDriver
 
+    helper = _screen_helper(kill)
     if browser is not None:
-        return BrowserDriver(ask_human=_ask, kill=kill, browser=browser)
-    return BrowserDriver(ask_human=_ask, kill=kill)
+        return BrowserDriver(ask_human=_ask, kill=kill, browser=browser, helper=helper)
+    return BrowserDriver(ask_human=_ask, kill=kill, helper=helper)
 
 
 def _driver_for(kill: Any | None, browser: str | None) -> Any:
@@ -599,8 +612,33 @@ def check_claude(kill: Any | None = None, *, browser: str | None = None) -> list
     return _check_chat("claude", kill=kill, browser=browser)
 
 
+def _check_gemini_mode(kill: Any | None = None, *, browser: str | None = None) -> list[Result]:
+    """Switch Gemini to Deep Research (nothing is sent), the step the real pipeline needs."""
+    if is_killed(kill):
+        return [Result("gemini deep research", FAIL, "aborted by kill switch")]
+    d = _driver_for(kill, browser)
+    try:
+        d.select_mode("gemini", "Deep Research")
+        return [Result("gemini deep research", PASS, "Deep Research mode switched on")]
+    except Exception as exc:
+        if is_failsafe(exc):
+            raise
+        return [
+            Result(
+                "gemini deep research",
+                FAIL,
+                redact(str(exc), limit=200),
+                "Run: python orchestrator.py --doctor-ui   (shows which gemini selectors are stale)",
+            )
+        ]
+    finally:
+        d.close()
+
+
 def check_gemini(kill: Any | None = None, *, browser: str | None = None) -> list[Result]:
-    return _check_chat("gemini", kill=kill, browser=browser)
+    results = _check_chat("gemini", kill=kill, browser=browser)
+    results.extend(_check_gemini_mode(kill=kill, browser=browser))
+    return results
 
 
 # --- antigravity -------------------------------------------------------------

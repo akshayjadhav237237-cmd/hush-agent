@@ -73,7 +73,9 @@ class BrowserDriver:
         browser: str | None = None,
         browser_path: str | None = None,
         import_profile: bool | None = None,
+        helper: Any | None = None,
     ) -> None:
+        self.helper = helper
         self.background = background
         self.frame_dir = frame_dir
         self._last_frame_at = 0.0
@@ -586,8 +588,9 @@ class BrowserDriver:
         app: str,
         require_enabled: bool = False,
         kill: Any | None = None,
+        heal: bool = True,
     ) -> Any:
-        """Locate a UI target; if missing, take a fresh screenshot and retry ONCE, then fail closed."""
+        """Locate a UI target; if missing, retry once, let the screenshot helper try, then ask the person."""
         active_kill = kill if kill is not None else self.kill
         if is_killed(active_kill):
             raise RuntimeError(f"Locating {target_name} for {app} aborted by kill switch.")
@@ -618,6 +621,19 @@ class BrowserDriver:
 
         if self.audit:
             self.audit.log("browser_target_missing", app=app, target=target_name)
+        if heal and self.helper is not None:
+            self.helper.heal(
+                page,
+                f"Make the {target_name} on the {app.title()} page visible and usable "
+                "(open the menu or panel it is in, if needed). Do not change any setting unrelated to it.",
+                lambda: self._resolve_target(page, selectors, require_enabled=require_enabled, kill=active_kill)
+                is not None,
+                app=app,
+                kill=active_kill,
+            )
+            target = self._resolve_target(page, selectors, require_enabled=require_enabled, kill=active_kill)
+            if target is not None:
+                return target
         msg = f"Could not locate {target_name} for {app}. Please check the browser window."
         if self.ask_human is not None:
             raise_if_denied_or_aborted(self.ask_human(msg))
@@ -907,50 +923,7 @@ class BrowserDriver:
             return "Confirmed Gemini Deep Research plan."
 
         if app_key == "gemini" and "deep" in mode_low:
-            mode_selectors = list(app_cfg.get("mode_selector", []))
-            mode_btn = self._locate_target_with_retry(
-                page,
-                mode_selectors,
-                target_name="mode selector",
-                app=app,
-                require_enabled=True,
-                kill=active_kill,
-            )
-            matched_sel = (self._last_matched_selector or "").lower()
-            mode_btn.click()
-            _, aborted = self._sleep_chunked(0.5, kill=active_kill, chunk_seconds=0.25)
-            if aborted or is_killed(active_kill):
-                raise RuntimeError(f"Mode selection for {app} aborted by kill switch.")
-
-            if "deep" not in matched_sel and "research" not in matched_sel:
-                option_selectors: list[str] = []
-                for cand in (
-                    list(app_cfg.get("mode_option", []))
-                    + [s for s in mode_selectors if "deep" in s.lower() or "research" in s.lower()]
-                    + [
-                        "[role='option']:has-text('Deep Research')",
-                        "[role='menuitem']:has-text('Deep Research')",
-                        "[role='menuitemradio']:has-text('Deep Research')",
-                        "button[aria-label*='Deep Research' i]",
-                        "[role='button'][aria-label*='Deep Research' i]",
-                        "button:has-text('Deep Research')",
-                    ]
-                ):
-                    if cand not in option_selectors:
-                        option_selectors.append(cand)
-
-                option_btn = self._locate_target_with_retry(
-                    page,
-                    option_selectors,
-                    target_name="Deep Research option",
-                    app=app,
-                    require_enabled=True,
-                    kill=active_kill,
-                )
-                option_btn.click()
-                _, aborted = self._sleep_chunked(0.5, kill=active_kill, chunk_seconds=0.25)
-                if aborted or is_killed(active_kill):
-                    raise RuntimeError(f"Mode selection for {app} aborted by kill switch.")
+            self._select_gemini_deep_research(page, app, app_cfg, active_kill)
 
             # Check for optional Deep Research confirmation modal
             confirm_btn = self._resolve_target(
@@ -978,6 +951,104 @@ class BrowserDriver:
             return f"Reset mode to '{mode}' for {app}."
 
         raise ValueError(f"Unsupported mode '{mode}' for {app}.")
+
+
+    def _gemini_deep_research_active(self, page: Any, app_cfg: dict[str, Any]) -> bool:
+        """True if Gemini already shows Deep Research as switched on (its chip or the research placeholder)."""
+        selectors = list(app_cfg.get("deep_research_active", []))
+        if not selectors:
+            return False
+        return self._resolve_target(page, selectors) is not None
+
+    def _click_and_wait(self, target: Any, app: str, kill: Any | None, seconds: float = 0.6) -> None:
+        target.click()
+        _, aborted = self._sleep_chunked(seconds, kill=kill, chunk_seconds=0.25)
+        if aborted or is_killed(kill):
+            raise RuntimeError(f"Mode selection for {app} aborted by kill switch.")
+
+    def _wait_deep_research_active(self, page: Any, app_cfg: dict[str, Any], kill: Any | None) -> bool:
+        """After clicking the item, wait a few seconds for the chip. With no active-selectors configured, trust it."""
+        if not app_cfg.get("deep_research_active"):
+            return True
+        for _ in range(8):
+            if self._gemini_deep_research_active(page, app_cfg):
+                return True
+            _, aborted = self._sleep_chunked(0.4, kill=kill, chunk_seconds=0.2)
+            if aborted or is_killed(kill):
+                raise RuntimeError("Mode selection for gemini aborted by kill switch.")
+        return False
+
+    def _select_gemini_deep_research(self, page: Any, app: str, app_cfg: dict[str, Any], kill: Any | None) -> None:
+        """Switch Gemini to Deep Research by following the menu the page really shows.
+
+        Nothing here depends on where the message box is: the menu is found by its labels, so it works whether the
+        box is centred (new chat) or docked at the bottom (open conversation), and whether the menu opens above or
+        below it. Flow: message-box "+" button -> "More tools" (when the item is not listed directly) -> "Deep
+        Research". If a step cannot be found, a screenshot is sent to the model and, only if that fails too, the
+        person is asked.
+        """
+        if self._gemini_deep_research_active(page, app_cfg):
+            return
+
+        legacy = list(app_cfg.get("mode_selector", []))
+        item_selectors = (
+            list(app_cfg.get("deep_research_item", []))
+            + list(app_cfg.get("mode_option", []))
+            + [s for s in legacy if "deep" in s.lower() or "research" in s.lower()]
+        )
+        opener_selectors = list(app_cfg.get("composer_menu_button", [])) + [
+            s for s in legacy if "deep" not in s.lower() and "research" not in s.lower()
+        ]
+        more_selectors = list(app_cfg.get("more_tools_item", []))
+
+        item = self._resolve_target(page, item_selectors, require_enabled=True, kill=kill)
+        if item is None and opener_selectors:
+            opener = self._resolve_target(page, opener_selectors, require_enabled=True, kill=kill)
+            if opener is not None:
+                self._click_and_wait(opener, app, kill)
+                item = self._resolve_target(page, item_selectors, require_enabled=True, kill=kill)
+                if item is None and more_selectors:
+                    more = self._resolve_target(page, more_selectors, require_enabled=True, kill=kill)
+                    if more is not None:
+                        self._click_and_wait(more, app, kill)
+                        item = self._resolve_target(page, item_selectors, require_enabled=True, kill=kill)
+
+        goal = (
+            "Switch Gemini to Deep Research mode. In the message box, click the '+' button, open 'More tools' if "
+            "Deep Research is not listed, then click 'Deep Research'. It is on when a 'Deep Research' chip shows "
+            "in the message box and the placeholder reads 'What do you want to research?'. Do not send anything."
+        )
+
+        def _is_on() -> bool:
+            return self._gemini_deep_research_active(page, app_cfg)
+
+        if item is None:
+            if self.helper is not None and self.helper.heal(page, goal, _is_on, app=app, kill=kill):
+                return
+            item = self._locate_target_with_retry(
+                page,
+                item_selectors,
+                target_name="Deep Research option",
+                app=app,
+                require_enabled=True,
+                kill=kill,
+                heal=False,
+            )
+
+        self._click_and_wait(item, app, kill)
+        if self._wait_deep_research_active(page, app_cfg, kill):
+            return
+        if self.helper is not None and self.helper.heal(page, goal, _is_on, app=app, kill=kill):
+            return
+        msg = (
+            "Clicked Deep Research but Gemini did not switch it on (no Deep Research chip appeared). "
+            "Please check the browser window."
+        )
+        if self.audit:
+            self.audit.log("browser_target_missing", app=app, target="Deep Research active")
+        if self.ask_human is not None:
+            raise_if_denied_or_aborted(self.ask_human(msg))
+        raise RuntimeError(msg)
 
 
 def _instantiate_driver(**kwargs: Any) -> Any:

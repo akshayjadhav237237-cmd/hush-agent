@@ -397,7 +397,10 @@ def test_send_prompt_enter_fallback_escalation_block_and_deep_research_menu(tmp_
     mode_btn.is_visible.return_value = True
     mode_btn.is_enabled.return_value = True
     option_btn = MagicMock()
-    option_btn.is_visible.return_value = True
+    # The menu entry only exists once the menu button has been clicked, as on the real page.
+    menu_open = {"yes": False}
+    option_btn.is_visible.side_effect = lambda *a, **k: menu_open["yes"]
+    mode_btn.click.side_effect = lambda: menu_open.update(yes=True)
     option_btn.is_enabled.return_value = True
     confirm_btn = MagicMock()
     confirm_btn.is_visible.return_value = True

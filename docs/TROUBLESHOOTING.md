@@ -316,3 +316,9 @@ python orchestrator.py --model gemini-3.5-flash-lite --engine api "your idea"
 ## Antigravity Hub (2.x) layout
 
 The newer Antigravity app opens on a chat home screen with a project selector and has no code-editor pane. Hush detects it from the window title ("Antigravity", no folder name) or from `HUSH_ANTIGRAVITY_MODE=hub` (`ide` forces the old layout). It adds its project folder through the selector (New Project, then the Windows folder dialog), so each run leaves a project entry in the Hub's list; delete old ones there. The window is maximised first. If a click lands in the wrong place on your screen, set `hub_project_selector`, `hub_new_project` and `agent_input` (`{"x": .., "y": ..}` in pixels) in `agent/config/calibration.json`.
+
+## Screenshot self-help and Gemini Deep Research
+
+If Hush cannot find a button in Claude or Gemini it first asks the model to look at a screenshot of the browser page and click its way there (look for `[self-help]` lines in the terminal and `self_heal_*` events in the audit log), and only then asks you. It is on whenever `GEMINI_API_KEY` is set; switch it off with `--no-self-heal` or `HUSH_SELF_HEAL=0`.
+
+Gemini Deep Research is reached through the message box's `+` menu (`More tools` > `Deep Research`). The selectors for each step are `composer_menu_button`, `more_tools_item`, `deep_research_item` and `deep_research_active` in `agent/config/selectors.json`; run `python orchestrator.py --doctor-ui` to see which are stale after a Gemini redesign, and `python orchestrator.py --browser brave --selftest gemini` to check the whole flow.
