@@ -531,3 +531,93 @@ def test_hub_prompt_clicks_chat_box_and_skips_ide_hotkey(monkeypatch: Any) -> No
     d.press_keys.assert_not_called()
     d.click_physical.assert_called_once_with(1115, 908)
     assert drv.last_locate_strategy == "hub-position"
+
+
+def test_wait_completion_does_not_treat_an_empty_folder_as_finished(tmp_path: Path) -> None:
+    """The agent may think for a long time before its first file; an empty folder must not look 'stable'."""
+    proj = tmp_path / "empty"
+    proj.mkdir()
+    clk = FakeClock()
+    drv = ag.AntigravityDriver(_make_desktop(), kill=FakeKill(), clock=clk, sleep=clk.advance)
+    assert drv.wait_completion(str(proj), stable_seconds=5, timeout_seconds=30, ask_on_timeout=False) is False
+
+    # Once a file appears mid-wait and then stays quiet, the wait finishes normally.
+    clk2 = FakeClock()
+    drv2 = ag.AntigravityDriver(_make_desktop(), kill=FakeKill(), clock=clk2, sleep=clk2.advance)
+    seen = {"n": 0}
+
+    def late_first_file(_p: str) -> float:
+        seen["n"] += 1
+        return 0.0 if seen["n"] <= 12 else 500.0
+
+    drv2._latest_mtime = late_first_file  # type: ignore[method-assign]
+    assert drv2.wait_completion(str(proj), stable_seconds=5, timeout_seconds=60, ask_on_timeout=False) is True
+    assert seen["n"] > 12
+
+
+def test_wait_completion_done_when_ends_early_and_timeout_does_not_ask_when_disabled(tmp_path: Path) -> None:
+    proj = tmp_path / "p"
+    proj.mkdir()
+    clk = FakeClock()
+    asked: list[str] = []
+    drv = ag.AntigravityDriver(
+        _make_desktop(), kill=FakeKill(), clock=clk, sleep=clk.advance, ask_human=lambda m: asked.append(m) or "y"
+    )
+    flag = {"n": 0}
+
+    def ready() -> bool:
+        flag["n"] += 1
+        return flag["n"] >= 4
+
+    assert drv.wait_completion(str(proj), stable_seconds=50, timeout_seconds=100, done_when=ready) is True
+    assert drv.wait_completion(str(proj), stable_seconds=50, timeout_seconds=3, ask_on_timeout=False) is False
+    assert asked == []
+    # Default behaviour is unchanged: at the timeout the human is asked.
+    assert drv.wait_completion(str(proj), stable_seconds=50, timeout_seconds=3) is True
+    assert len(asked) == 1
+
+
+def test_selftest_antigravity_skips_the_enter_prompt_in_hub_mode(monkeypatch: Any, tmp_path: Path) -> None:
+    import core.antigravity_driver as ag_mod
+    import core.desktop_tools as dt_mod
+    import core.dpi as dpi_mod
+    import core.selftest as st
+
+    folder = tmp_path / "hush-ag-x"
+    folder.mkdir()
+    asked: list[str] = []
+    monkeypatch.setattr(ag_mod, "find_antigravity_exe", lambda: "fake.exe")
+    monkeypatch.setattr(st.tempfile, "mkdtemp", lambda prefix="": str(folder))
+    monkeypatch.setattr(dpi_mod, "make_dpi_aware", lambda: "ok")
+    monkeypatch.setattr(st, "_ask", lambda msg: asked.append(msg) or "")
+
+    def make_fake(hub: bool) -> Any:
+        class FakeAG:
+            hub_mode = hub
+
+            def __init__(self, desk: Any, ask_human: Any = None, kill: Any = None) -> None:
+                pass
+
+            def open_workspace(self, folder: str) -> str:
+                return "ok"
+
+            def submit_prompt(self, prompt: str) -> str:
+                return "ok"
+
+            def wait_completion(self, folder: str, **kwargs: Any) -> bool:
+                assert kwargs["ask_on_timeout"] is False
+                assert callable(kwargs["done_when"])
+                (Path(folder) / "hello.txt").write_text("hi", encoding="utf-8")
+                return kwargs["done_when"]()
+
+        return FakeAG
+
+    monkeypatch.setattr(dt_mod, "DesktopTools", lambda kill=None: object())
+    monkeypatch.setattr(ag_mod, "AntigravityDriver", make_fake(True))
+    assert st.check_antigravity(kill=None)[0].status == st.PASS
+    assert asked == []
+
+    folder.mkdir(exist_ok=True)
+    monkeypatch.setattr(ag_mod, "AntigravityDriver", make_fake(False))
+    assert st.check_antigravity(kill=None)[0].status == st.PASS
+    assert len(asked) == 1

@@ -624,14 +624,25 @@ def check_antigravity(kill: Any | None = None) -> list[Result]:
         ag.open_workspace(folder)
         if is_killed(kill):
             return [Result("antigravity prompt", FAIL, "aborted by kill switch")]
-        _ask("Antigravity should now be open. Sign in if asked, and make sure the agent chat panel is visible.")
+        # The Hub (Antigravity 2.x) is already signed in and the driver has just opened the project itself, and its
+        # maximised window would hide this prompt anyway, so nobody is asked to press Enter there.
+        if getattr(ag, "hub_mode", False) is not True:
+            _ask("Antigravity should now be open. Sign in if asked, and make sure the agent chat panel is visible.")
         if is_killed(kill):
             return [Result("antigravity prompt", FAIL, "aborted by kill switch")]
         ag.submit_prompt("Create a file named hello.txt in this folder containing exactly: hi")
-        ag.wait_completion(folder, stable_seconds=15, timeout_seconds=240)
+        hello = os.path.join(folder, "hello.txt")
+        print("    Prompt sent. Waiting up to 4 minutes for Antigravity to create hello.txt ...")
+        ag.wait_completion(
+            folder,
+            stable_seconds=15,
+            timeout_seconds=240,
+            done_when=lambda: os.path.isfile(hello),
+            ask_on_timeout=False,
+        )
         if is_killed(kill):
             return [Result("antigravity prompt", FAIL, "aborted by kill switch")]
-        made = os.path.isfile(os.path.join(folder, "hello.txt"))
+        made = os.path.isfile(hello)
         return [
             Result(
                 "antigravity prompt",

@@ -657,7 +657,9 @@ def test_selftest_check_antigravity_passes_kill_to_drivers(tmp_path, monkeypatch
         def submit_prompt(self, prompt: str) -> str:
             return "ok"
 
-        def wait_completion(self, folder: str, stable_seconds: int = 15, timeout_seconds: int = 240) -> bool:
+        def wait_completion(
+            self, folder: str, stable_seconds: int = 15, timeout_seconds: int = 240, **_kwargs: object
+        ) -> bool:
             with open(os.path.join(folder, "hello.txt"), "w", encoding="utf-8") as f:
                 f.write("hi")
             return True

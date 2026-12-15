@@ -589,8 +589,16 @@ class AntigravityDriver:
         stable_seconds: int = 10,
         timeout_seconds: int = 600,
         kill: Any | None = None,
+        *,
+        done_when: Callable[[], bool] | None = None,
+        ask_on_timeout: bool = True,
     ) -> bool:
-        """Wait until code generation finishes (no filesystem updates for stable_seconds)."""
+        """Wait until code generation finishes (no filesystem updates for stable_seconds).
+
+        An empty folder never counts as finished: the agent is still thinking until its first file appears.
+        done_when ends the wait as soon as it returns True; ask_on_timeout=False returns False at the timeout
+        instead of asking the human whether the build finished.
+        """
         active_kill = kill if kill is not None else self.kill
         clock_fn = self._clock_fn()
         sleep_fn = self._sleep_fn()
@@ -627,9 +635,14 @@ class AntigravityDriver:
                     self.audit.log("antigravity_wait_aborted_kill", project_dir=project_dir)
                 return False
 
+            if done_when is not None and done_when():
+                return True
             current_mtime = self._latest_mtime(project_dir)
             now = clock_fn()
-            if current_mtime == last_mtime:
+            if current_mtime <= 0.0:
+                last_mtime = current_mtime
+                stable_since = now
+            elif current_mtime == last_mtime:
                 if now - stable_since >= stable_req:
                     return True
             else:
@@ -641,7 +654,7 @@ class AntigravityDriver:
                 self.audit.log("antigravity_wait_aborted_kill", project_dir=project_dir)
             return False
 
-        if self.ask_human:
+        if self.ask_human and ask_on_timeout:
             reply = raise_if_denied_or_aborted(
                 self.ask_human(
                     "Antigravity build has been running for 10 minutes. Has it finished generating code? [y/N]: "
