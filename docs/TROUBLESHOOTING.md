@@ -273,3 +273,35 @@ All orchestrator termination paths map to exit codes defined in [`agent/core/con
 - **`--account-switch` rejected in real mode:** `agent/core/cli.py` blocks `--account-switch` on real CDP browser workflows (`EXIT_ERROR = 1`) because `AccountSwitcher` opens personal Chrome profiles rather than the isolated `%LOCALAPPDATA%\Hush\chrome-profile` CDP window. Use `--account-switch` only with `--demo` or `--plan-only`.
 - **Settings `max_steps` rejected with HTTP `422`:** `agent/server/runner.py` enforces `MIN_STEPS_LIMIT = 5` and `MAX_STEPS_LIMIT = 200` (exposed via `GET /api/settings` and used dynamically by the Settings UI slider in `src/app/SettingsView.tsx`).
 
+---
+
+## ⚡ Model Busy / Switching Models & Real-Desktop Failure Checklist
+
+### Default Model Busy (HTTP 503 / 429) or Retired Model (HTTP 404)
+
+Model selection precedence in [`agent/core/constants.py`](../agent/core/constants.py#L40-L52) is:
+`--model` flag → `GEMMA_MODEL` → `HUSH_MODEL` → default `gemma-4-26b-a4b-it` (fallback: `GEMMA_FALLBACK_MODEL` → `gemma-4-31b-it`).
+
+If the default model is busy (HTTP `503 UNAVAILABLE` / `429 RESOURCE_EXHAUSTED`), switch per run:
+
+```powershell
+python orchestrator.py --model gemini-3.5-flash-lite --engine api "your idea"
+```
+
+- Auth/request errors (`401`, `403`, `400`) fail fast without calling the fallback model.
+- `404 NOT_FOUND` on the primary model tries the fallback model once.
+- Retries honour `Retry-After` (capped at `30 s` per wait, `120 s` total per call) with jitter and print `"the model is busy, waiting"`.
+
+### Windows 11 Desktop Run Failure Modes (`selftest.py` & `antigravity_driver.py`)
+
+| Symptom | Cause | Fix / Status |
+| --- | --- | --- |
+| `Interactive Desktop` FAIL (`exebox-...`) / exit `6` | Running inside an IDE, agent, or sandbox terminal instead of `Default` desktop | Close terminal and open PowerShell from Start menu / `Win+R` |
+| Clicks land off-target at `125%` or `150%` DPI | Mixed-DPI window scaling or stale calibration | Run `python orchestrator.py --calibrate` after changing display scaling, or temporarily set `100%` scaling |
+| Multi-monitor coordinate offset / negative coordinates | Secondary display to the left/above primary (`x < 0` or `y < 0`) | Keep Chrome and Antigravity on the **primary display** |
+| Antigravity window not found / wrong focus | Changed Antigravity window title/layout or minimized/background UAC window | Keep Antigravity open and visible on the primary screen; check `agent/config/calibration.json` after UI updates *(needs the owner's real run)* |
+| Chrome profile locked / `SingletonLock` / CDP port `9222` in use | A leftover Chrome process is holding `%LOCALAPPDATA%\Hush\chrome-profile` | Close only the Hush Chrome window (never your personal Chrome) and retry `--selftest chrome` |
+| Claude / Gemini selector missing (`STALE`) | Live site DOM changed (`agent/config/selectors.json`) | Run `python orchestrator.py --doctor-ui` to report stale selectors *(do not edit selectors blindly — needs the owner's real run)* |
+| Usage-limit / quota banner inside Claude or Gemini | Service account hit message/time cap | Pause or let Hush's limit watcher wait (exit `3` with `Ctrl+Alt+K` if stopping early); avoid violating site terms |
+| `--doctor` / `--doctor-ui` note | `--doctor` briefly overwrites & restores clipboard (`_check_clipboard`) and probes the live Gemini API; `--doctor-ui` connects to Chrome CDP | Run these when you are not actively copying/pasting; see [DESKTOP_RUN_SHEET.md](DESKTOP_RUN_SHEET.md) |
+

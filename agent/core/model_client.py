@@ -113,11 +113,13 @@ class ModelClient:
 
     def generate(self, contents: list[Any]) -> Any:
         """Generate content from Gemini model with backoff retries and audit logging."""
-        from core.retry import extract_content, with_backoff
+        from core.retry import extract_content, extract_retry_after, should_try_fallback_model, with_backoff
 
         config = self.make_config(self.tools)
 
         def _call_for_model(m_name: str) -> tuple[Any, Any]:
+            total_wait = 0.0
+
             def _call() -> tuple[Any, Any]:
                 resp = self.client.models.generate_content(
                     model=m_name,
@@ -130,14 +132,32 @@ class ModelClient:
                 return content, resp
 
             def _on_retry(attempt: int, exc: Exception, delay: float) -> None:
+                nonlocal total_wait
+                total_wait += delay
+                retry_after = extract_retry_after(exc)
+                print(
+                    f"  [busy] The model is busy; waiting {delay:.1f}s "
+                    f"(total wait {total_wait:.1f}s) before retrying {m_name} (attempt {attempt})."
+                )
                 if self.audit:
-                    self.audit.log("retry", model=m_name, attempt=attempt, error=str(exc)[:200], delay=round(delay, 2))
+                    fields: dict[str, Any] = {
+                        "model": m_name,
+                        "attempt": attempt,
+                        "error": str(exc)[:200],
+                        "delay": round(delay, 2),
+                        "total_wait": round(total_wait, 2),
+                        "message": "the model is busy, waiting",
+                    }
+                    if retry_after is not None:
+                        fields["retry_after"] = round(retry_after, 2)
+                    self.audit.log("retry", **fields)
 
             return with_backoff(
                 _call,
                 retries=5,
                 base=2.0,
-                cap=60.0,
+                cap=30.0,
+                max_total_wait=120.0,
                 sleep=self.sleep,
                 rand=self.rand,
                 on_retry=_on_retry,
@@ -153,6 +173,10 @@ class ModelClient:
             self.last_usage = extract_usage(resp)
             return content
         except Exception as e:
+            if not should_try_fallback_model(e):
+                raise ModelUnavailable(
+                    f"Model authentication or request error (not trying fallback): {e}"
+                ) from e
             if second and second != first:
                 if self.audit:
                     self.audit.log("model_fallback", from_model=first, to_model=second, error=str(e)[:200])
