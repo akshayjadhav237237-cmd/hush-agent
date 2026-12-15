@@ -27,6 +27,14 @@ CALIBRATION_PATH = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config", "calibration.json"
 )
 
+# Antigravity Hub (v2.x) layout: positions as fractions of the screen for a maximised window, measured on a
+# 1920x1080 display. Override per machine with "hub_project_selector" / "hub_new_project" ({"x":..,"y":..}) in
+# config/calibration.json.
+HUB_PROJECT_SELECTOR_FRACTION: tuple[float, float] = (0.471, 0.793)
+HUB_NEW_PROJECT_FRACTION: tuple[float, float] = (0.475, 0.707)
+HUB_AGENT_INPUT_FRACTION: tuple[float, float] = (0.581, 0.841)
+ANTIGRAVITY_MODES: tuple[str, ...] = ("auto", "hub", "ide")
+
 DEFAULT_ANTIGRAVITY_PATH = os.path.expandvars(r"%LOCALAPPDATA%\Programs\antigravity\Antigravity.exe")
 
 
@@ -44,6 +52,12 @@ def load_calibration() -> dict[str, Any]:
         "agent_input": {"hotkey": "ctrl+l", "calibrated": False},
         "editor_area": {"calibrated": False},
     }
+
+
+def antigravity_mode() -> str:
+    """HUSH_ANTIGRAVITY_MODE: auto (detect from the window title), hub (Antigravity 2.x Hub app) or ide."""
+    mode = os.getenv("HUSH_ANTIGRAVITY_MODE", "auto").strip().lower()
+    return mode if mode in ANTIGRAVITY_MODES else "auto"
 
 
 def find_antigravity_exe() -> str | None:
@@ -93,6 +107,8 @@ class AntigravityDriver:
         self._proc: subprocess.Popen[Any] | None = None
         self._workspace_dir: str | None = None
         self._workspace_name: str | None = None
+        self._last_focus_title: str | None = None
+        self.hub_mode: bool = antigravity_mode() == "hub"
         if process_tracker is not None:
             self._tracker = process_tracker
             if self.kill is not None:
@@ -154,6 +170,7 @@ class AntigravityDriver:
         if not isinstance(focus_result, str) or not focus_result.startswith("Focused window:"):
             return False
         title = focus_result[len("Focused window:") :].strip().lower()
+        self._last_focus_title = title
         if "antigravity" not in title:
             return False
         if self._workspace_name and self._workspace_name.lower() not in title:
@@ -233,7 +250,71 @@ class AntigravityDriver:
                 self.audit.log("antigravity_open_aborted_kill", folder=folder)
             return f"Aborted opening {folder} in Antigravity (kill switch triggered)."
         self._try_focus_target_window()
+        if self._detect_hub():
+            self.hub_mode = True
+            if self.audit:
+                self.audit.log("antigravity_hub_mode", folder=folder)
+            if not self._hub_open_project(self._workspace_dir or folder, kill=active_kill):
+                return f"Aborted opening {folder} in Antigravity (kill switch triggered)."
+            return f"Opened {folder} as an Antigravity Hub project."
         return f"Opened {folder} in Antigravity (new window)."
+
+    def _detect_hub(self) -> bool:
+        """True for the Antigravity Hub app, which ignores a folder argument and titles its window just 'Antigravity'."""
+        mode = antigravity_mode()
+        if mode == "ide":
+            return False
+        if mode == "hub":
+            return True
+        title = self._last_focus_title
+        return bool(title) and title == "antigravity" and bool(self._workspace_name)
+
+    def _screen_point(self, key: str, fraction: tuple[float, float]) -> tuple[int, int]:
+        """Calibrated pixel position for a Hub control, else the default fraction of the screen size."""
+        entry = self.calibration.get(key, {})
+        x, y = entry.get("x"), entry.get("y")
+        if isinstance(x, (int, float)) and isinstance(y, (int, float)) and x > 0 and y > 0:
+            return int(x), int(y)
+        width, height = 1920, 1080
+        pya = self._pyautogui()
+        size_fn = getattr(pya, "size", None)
+        if callable(size_fn):
+            try:
+                size = size_fn()
+                width, height = int(size[0]), int(size[1])
+            except Exception as exc:
+                if is_failsafe(exc):
+                    raise
+        return int(width * fraction[0]), int(height * fraction[1])
+
+    def _hub_open_project(self, folder: str, kill: Any | None = None) -> bool:
+        """Add folder as a project in the Antigravity Hub: project selector > New Project > folder dialog.
+
+        Returns False if the kill switch fired. The Hub has no command line for this, so the clicks are the only way.
+        """
+        active_kill = kill if kill is not None else self.kill
+        click = getattr(self.desktop, "click_physical", self.desktop.click)
+        steps: list[tuple[str, Any]] = [
+            ("maximise", lambda: self.desktop.press_keys("win+up")),
+            (
+                "project_selector",
+                lambda: click(*self._screen_point("hub_project_selector", HUB_PROJECT_SELECTOR_FRACTION)),
+            ),
+            ("new_project", lambda: click(*self._screen_point("hub_new_project", HUB_NEW_PROJECT_FRACTION))),
+            ("folder_dialog", lambda: self.desktop.paste_any(os.path.abspath(folder), press_enter=True)),
+        ]
+        waits = {"maximise": 1.0, "project_selector": 1.0, "new_project": 2.0, "folder_dialog": 3.0}
+        for name, action in steps:
+            check_failsafe(self._pyautogui())
+            if is_killed(active_kill):
+                return False
+            action()
+            if self.audit:
+                self.audit.log("antigravity_hub_step", step=name)
+            _, aborted = self._sleep_chunked(waits[name], kill=active_kill)
+            if aborted:
+                return False
+        return True
 
     def close(self, reason: str = "close") -> None:
         """Terminate ONLY tracked Antigravity processes spawned by this driver."""
@@ -308,14 +389,22 @@ class AntigravityDriver:
         cal = self.calibration.get("agent_input", {})
         hotkey = cal.get("hotkey", "ctrl+l")
 
-        # Use keyboard shortcut on the verified Antigravity window.
-        self.desktop.press_keys(hotkey)
-        _, aborted = self._sleep_chunked(0.5, kill=active_kill)
-        if aborted:
-            return False
+        # Use keyboard shortcut on the verified Antigravity window. The Hub has no such shortcut: it is a
+        # click on the chat box.
+        if not self.hub_mode:
+            self.desktop.press_keys(hotkey)
+            _, aborted = self._sleep_chunked(0.5, kill=active_kill)
+            if aborted:
+                return False
 
         # Find the chat input from the real UI (UI Automation, then YOLO); never from fixed coordinates.
         click = getattr(self.desktop, "click_physical", self.desktop.click)
+        if self.hub_mode:
+            # The Hub's chat box is at a fixed place on its home screen; UI Automation sees a web page there.
+            self.last_locate_strategy = "hub-position"
+            click(*self._screen_point("agent_input", HUB_AGENT_INPUT_FRACTION))
+            _, aborted = self._sleep_chunked(0.3, kill=active_kill)
+            return not aborted
         found = self._locate_input()
         if found is not None:
             box, strategy = found

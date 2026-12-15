@@ -370,3 +370,64 @@ def test_bare_antigravity_title_is_accepted_but_other_projects_are_not() -> None
     assert d._is_target_window_focused("Focused window: hush-ag-test123 - Antigravity") is True
     assert d._is_target_window_focused("Focused window: other-project - Antigravity") is False
     assert d._is_target_window_focused("Focused window: Notepad") is False
+
+
+def _hub_driver(monkeypatch: Any, mode: str = "auto") -> tuple[Any, MagicMock]:
+    monkeypatch.setenv("HUSH_ANTIGRAVITY_MODE", mode)
+    clk = FakeClock()
+    d = _make_desktop()
+    pya = MagicMock()
+    pya.size.return_value = (1920, 1080)
+    pya.position.return_value = types.SimpleNamespace(x=500, y=500)
+    pya.FAILSAFE = False
+    drv = ag.AntigravityDriver(d, audit=MagicMock(), kill=FakeKill(), clock=clk, sleep=clk.advance, pyautogui=pya)
+    drv.calibration = {"agent_input": {"x": 1115, "y": 908, "calibrated": True}}
+    return drv, d
+
+
+def test_hub_detected_from_bare_title_and_not_from_ide_title(monkeypatch: Any) -> None:
+    drv, _ = _hub_driver(monkeypatch)
+    drv._workspace_name = "hush-ag-1"
+    drv._last_focus_title = "antigravity"
+    assert drv._detect_hub() is True
+    drv._last_focus_title = "hush-ag-1 - antigravity"
+    assert drv._detect_hub() is False
+    monkeypatch.setenv("HUSH_ANTIGRAVITY_MODE", "ide")
+    drv._last_focus_title = "antigravity"
+    assert drv._detect_hub() is False
+    monkeypatch.setenv("HUSH_ANTIGRAVITY_MODE", "hub")
+    assert drv._detect_hub() is True
+
+
+def test_hub_open_project_clicks_selector_then_new_project_then_pastes_path(monkeypatch: Any, tmp_path: Path) -> None:
+    drv, d = _hub_driver(monkeypatch)
+    assert drv._hub_open_project(str(tmp_path)) is True
+    d.press_keys.assert_called_once_with("win+up")
+    clicks = [c.args for c in d.click_physical.call_args_list]
+    assert clicks == [(904, 856), (912, 763)]
+    d.paste_any.assert_called_once_with(str(tmp_path.resolve()), press_enter=True)
+
+
+def test_hub_calibration_overrides_default_positions(monkeypatch: Any, tmp_path: Path) -> None:
+    drv, d = _hub_driver(monkeypatch)
+    drv.calibration["hub_project_selector"] = {"x": 700, "y": 800}
+    drv.calibration["hub_new_project"] = {"x": 710, "y": 700}
+    drv._hub_open_project(str(tmp_path))
+    assert [c.args for c in d.click_physical.call_args_list] == [(700, 800), (710, 700)]
+
+
+def test_hub_open_project_stops_when_killed(monkeypatch: Any, tmp_path: Path) -> None:
+    drv, d = _hub_driver(monkeypatch)
+    drv.kill = FakeKill(killed=True)
+    assert drv._hub_open_project(str(tmp_path), kill=drv.kill) is False
+    d.click_physical.assert_not_called()
+    d.paste_any.assert_not_called()
+
+
+def test_hub_prompt_clicks_chat_box_and_skips_ide_hotkey(monkeypatch: Any) -> None:
+    drv, d = _hub_driver(monkeypatch, mode="hub")
+    drv._workspace_name = "hush-ag-1"
+    assert drv.focus_agent_input() is True
+    d.press_keys.assert_not_called()
+    d.click_physical.assert_called_once_with(1115, 908)
+    assert drv.last_locate_strategy == "hub-position"

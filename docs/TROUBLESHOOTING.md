@@ -311,3 +311,8 @@ python orchestrator.py --model gemini-3.5-flash-lite --engine api "your idea"
 | Usage-limit / quota banner inside Claude or Gemini | Service account hit message/time cap | Pause or let Hush's limit watcher wait (exit `3` with `Ctrl+Alt+K` if stopping early); avoid violating site terms |
 | `--doctor` / `--doctor-ui` note | `--doctor` briefly overwrites & restores clipboard (`_check_clipboard`) and probes the live Gemini API; `--doctor-ui` connects to Chrome CDP | Run these when you are not actively copying/pasting; see [DESKTOP_RUN_SHEET.md](DESKTOP_RUN_SHEET.md) |
 
+
+
+## Antigravity Hub (2.x) layout
+
+The newer Antigravity app opens on a chat home screen with a project selector and has no code-editor pane. Hush detects it from the window title ("Antigravity", no folder name) or from `HUSH_ANTIGRAVITY_MODE=hub` (`ide` forces the old layout). It adds its project folder through the selector (New Project, then the Windows folder dialog), so each run leaves a project entry in the Hub's list; delete old ones there. The window is maximised first. If a click lands in the wrong place on your screen, set `hub_project_selector`, `hub_new_project` and `agent_input` (`{"x": .., "y": ..}` in pixels) in `agent/config/calibration.json`.

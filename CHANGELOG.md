@@ -11,6 +11,7 @@ and the project follows [Semantic Versioning](https://semver.org/) once it reach
 
 ### Fixed
 
+- Antigravity 2.x ("Hub") support in the desktop driver. The Hub ignores a folder argument, so Hush now adds its project folder through the Hub's project selector and sends the prompt to the chat box. It is detected from the window title, or forced with `HUSH_ANTIGRAVITY_MODE=hub`; click positions can be overridden in `config/calibration.json`. Not yet verified on a real Hub run.
 - A single stuck model request could hang a run forever with no output. Requests now time out after 90 s (`HUSH_MODEL_TIMEOUT_S`) and are retried as "model busy". `python -m unittest` is allowed in the API engine, as its playbook already told the model.
 
 ### Changed
