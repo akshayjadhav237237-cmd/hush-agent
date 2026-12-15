@@ -5,6 +5,10 @@ and the project follows [Semantic Versioning](https://semver.org/) once it reach
 
 ## [Unreleased]
 
+### Fixed
+
+- A single stuck model request could hang a run forever with no output. Requests now time out after 90 s (`HUSH_MODEL_TIMEOUT_S`) and are retried as "model busy". `python -m unittest` is allowed in the API engine, as its playbook already told the model.
+
 ### Changed
 
 - The landing page's first screens are now in the HTML itself (pre-rendered at build time), so the page shows before its scripts have run. With real network throttling in a lab run, the largest element paints at 2.1 s instead of 5.6 s. Total blocking time went up, from 145 to 306 ms; see [docs/PERFORMANCE.md](docs/PERFORMANCE.md).

@@ -141,6 +141,9 @@ def is_retryable_error(exc: BaseException) -> bool:
     status = getattr(exc, "status_code", None)
     if status in (429, 500, 503):
         return True
+    # httpx/requests timeouts often have an empty message; the class name is the only signal.
+    if any("timeout" in type(item).__name__.lower() for item in _iter_exc_chain(exc)):
+        return True
     msg = str(exc).lower()
     return any(pattern.lower() in msg for pattern in RETRYABLE_PATTERNS)
 

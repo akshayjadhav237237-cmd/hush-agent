@@ -151,3 +151,26 @@ def test_model_env_precedence(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("GEMMA_FALLBACK_MODEL", "fb-override")
     assert get_fallback_model() == "fb-override"
     assert os.getenv("GEMMA_FALLBACK_MODEL") == "fb-override"
+
+
+def test_timeout_exception_with_empty_message_is_retryable() -> None:
+    """httpx-style timeouts carry no message text; the class name must still mark them retryable."""
+    from core.retry import is_retryable_error
+
+    class ReadTimeout(Exception):
+        pass
+
+    assert is_retryable_error(ReadTimeout()) is True
+    wrapped = RuntimeError("request failed")
+    wrapped.__cause__ = ReadTimeout()
+    assert is_retryable_error(wrapped) is True
+
+
+def test_real_client_gets_request_timeout(monkeypatch) -> None:
+    """The real genai client must be built with a per-request timeout so a stuck call cannot hang a run."""
+    from core import model_client
+
+    monkeypatch.setenv("GEMINI_API_KEY", "fake-key-for-test")
+    mc = model_client.ModelClient("gemma-4-26b-a4b-it", None)
+    assert mc.client._api_client._http_options.timeout == model_client.REQUEST_TIMEOUT_MS
+    assert 0 < model_client.REQUEST_TIMEOUT_MS <= 300_000

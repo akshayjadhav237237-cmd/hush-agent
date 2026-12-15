@@ -282,6 +282,8 @@ All orchestrator termination paths map to exit codes defined in [`agent/core/con
 Model selection precedence in [`agent/core/constants.py`](../agent/core/constants.py#L40-L52) is:
 `--model` flag → `GEMMA_MODEL` → `HUSH_MODEL` → default `gemma-4-26b-a4b-it` (fallback: `GEMMA_FALLBACK_MODEL` → `gemma-4-31b-it`).
 
+Each model request has a 90 s timeout (`HUSH_MODEL_TIMEOUT_S` to change it). A timed-out request is retried like a 503 and shows "the model is busy, waiting"; before this limit existed, one stuck request could hang a run with no output.
+
 If the default model is busy (HTTP `503 UNAVAILABLE` / `429 RESOURCE_EXHAUSTED`), switch per run:
 
 ```powershell

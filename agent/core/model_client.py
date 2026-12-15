@@ -8,6 +8,8 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+REQUEST_TIMEOUT_MS: int = int(os.getenv("HUSH_MODEL_TIMEOUT_S", "90") or "90") * 1000
+
 
 class ModelUnavailable(Exception):
     """Raised when model generation fails after exhausting backoff retries."""
@@ -94,8 +96,11 @@ class ModelClient:
             if not os.getenv("GEMINI_API_KEY"):
                 raise ValueError("GEMINI_API_KEY environment variable is not set. Please set it to use ModelClient.")
             from google import genai
+            from google.genai import types as genai_types
 
-            self.client = genai.Client()
+            # Without a per-request timeout one stuck request hangs the whole run with no output.
+            # A timeout is retried like a 503 (see core.retry), so a slow model degrades into a visible wait.
+            self.client = genai.Client(http_options=genai_types.HttpOptions(timeout=REQUEST_TIMEOUT_MS))
         else:
             self.client = client
 
