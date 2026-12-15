@@ -144,4 +144,15 @@ help a few times, then stops the run with **exit code 8 (stuck)** instead of bur
 | 2 | `a static portfolio page in HTML and CSS` | `20261214-181337` | `gemma-4-26b-a4b-it` → `gemma-4-31b-it` (yes) | Timed out (`360 s`) | `54` events / `7` calls | `26,201` / `3,399` | `11` / `13` (24 retries total) | `PLAN.md`, `README.md`, `index.html`, `style.css` (`README.md` matches features) | n/a (no tests requested) | Rate limit / 503 demand; `0` blocked commands |
 | 3–8, demo | Remaining 6 ideas + `--demo` | — | — | Not run | — | — | — | — | — | Stopped cleanly after 2 consecutive runs hit repeated HTTP `429` errors |
 
-Additional minor engine finding observed during an accidental invalid-key probe (HTTP `401 UNAUTHENTICATED`, aborted cleanly with exit `5`): `ModelClient` still tried the fallback model (`gemma-4-26b-a4b-it` → `gemma-4-31b-it`) on a key-level `401` error before giving up.
+Additional minor engine finding observed during an accidental invalid-key probe (HTTP `401 UNAUTHENTICATED`, aborted cleanly with exit `5`): `ModelClient` still tried the fallback model (`gemma-4-26b-a4b-it` → `gemma-4-31b-it`) on a key-level `401` error before giving up. *(Fixed in `7d6cdd7`.)*
+
+### Background round follow-up (2026-12-15)
+
+**2 completed attempts + 1 halted partial attempt, not a benchmark** (total `4` timed-out attempts + `1` halted across overnight & background rounds; stopped after repeated HTTP `429`/`503` responses).
+
+| # | Idea | Run ID | Models (fallback?) | Exit / Status | Events / Tool calls | Tokens (in / out) | HTTP 429 / 503 retries | Generated files & README | Own tests (run manually) | Failure class / notes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 3 | `a markdown-to-HTML converter script in Python with tests` | `20261215-072518` | `gemma-4-26b-a4b-it` (no) | Timed out (`300 s`) | `31` / `6` | `23,886` / `2,911` | `1` / `5` | `PLAN.md`, `converter.py`, `test_converter.py` (no `README.md`) | **`7 passed in 0.15s`** (`pytest -q`) | Rate limit / 503 demand; `0` blocked commands |
+| 4 | `a unit converter CLI in Python with tests` | `20261215-073020` | `gemma-4-26b-a4b-it` (no) | Timed out (`300 s`) | `33` / `6` | `17,526` / `2,669` | `1` / `7` | `PLAN.md`, `converter.py`, `tests/test_converter.py` (no `README.md`) | **`1 failed, 4 passed in 1.28s`** (`pytest -q`) | Rate limit / 503 + model quality (`1` failing test) + tool-rule mismatch (`python -m unittest` blocked by `command_safety.py`) |
+| 5 | `a text-adventure game in Python with tests` | `20261215-073552` | `gemma-4-26b-a4b-it` (no) | Halted cleanly | `2` / `0` | `0` / `0` | `0` / `1` | None | n/a | Stopped immediately under the 429/quota stop rule |
+| 6–8 | Remaining 3 ideas | — | — | Not run | — | — | — | — | — | Stopped under the 429/quota stop rule |
