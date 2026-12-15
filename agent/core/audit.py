@@ -54,7 +54,7 @@ SECRET_PATTERNS: list[str] = [
     r"(?<![A-Za-z0-9])github_pat_[A-Za-z0-9_-]{20,}",
     r"(?<![A-Za-z0-9])xox[abeoprs]-[A-Za-z0-9-]{10,}",
     r"(?<![A-Za-z0-9])AKIA[0-9A-Z]{16}(?![A-Za-z0-9])",
-    r"(?<![A-Za-z0-9])npm_[A-Za-z0-9]{30,}",
+    r"(?<![A-Za-z0-9])npm_[A-Za-z0-9]{20,}",
     r"(?<![A-Za-z0-9])vcp_[A-Za-z0-9]{20,}",
 ]
 
@@ -154,7 +154,7 @@ def _sanitize_fields(event: str, fields: dict[str, Any], log_text: bool) -> dict
 
     is_suppressed_context = False
     if not log_text:
-        if event != "browser_get_reply" and _is_suppressed_tool(event):
+        if _is_suppressed_tool(event):
             is_suppressed_context = True
         else:
             for id_key in TOOL_IDENTIFIER_KEYS:
@@ -171,7 +171,7 @@ def _sanitize_fields(event: str, fields: dict[str, Any], log_text: bool) -> dict
             if (
                 is_suppressed_context
                 and k not in TOOL_IDENTIFIER_KEYS
-                and k not in {"status", "call_id", "tool_call_id"}
+                and k not in {"status", "call_id", "tool_call_id", "app", "artifact", "chars"}
             ):
                 sanitized[k] = _mask_value(v)
                 continue

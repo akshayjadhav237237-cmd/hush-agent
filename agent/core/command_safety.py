@@ -178,9 +178,11 @@ def _check_python_invocation(tokens: list[str], clean_tokens: list[str]) -> str 
 
 def check_command(command: str, project_dir: str) -> str | None:
     """Check a command against allowlists and security confinement rules."""
-    # 1. Empty or whitespace-only command
+    # 1. Empty or whitespace-only command, or embedded null byte
     if not command or not command.strip():
         return "BLOCKED: empty command"
+    if "\x00" in command:
+        return "BLOCKED: null byte in command is disallowed"
 
     # 2. Normalize Unicode before blocked-substring checks so fullwidth/homoglyph
     #    metacharacters (e.g. \uff06\uff06 -> &&) cannot slip past and reach npm.CMD.
@@ -248,20 +250,26 @@ def check_command(command: str, project_dir: str) -> str | None:
 
         if subcmd not in SAFE_GIT_SUBCOMMANDS:
             return f"BLOCKED: git subcommand '{subcmd}' is disallowed"
+        if subcmd == "diff" and any(t.lower() == "--ext-diff" for t in clean_tokens[1:]):
+            return "BLOCKED: git diff --ext-diff is disallowed"
 
     if base_binary == "pip":
         for t in clean_tokens[1:]:
             tl = t.lower()
-            if tl in ("install", "uninstall"):
+            if tl in ("install", "uninstall", "download", "wheel"):
                 return f"BLOCKED: pip '{tl}' is disallowed"
 
     if base_binary == "npm":
-        for t in clean_tokens[1:]:
-            tl = t.lower()
+        low_args = [t.lower() for t in clean_tokens[1:]]
+        for tl in low_args:
             if tl in ("-g", "--global", "--location=global") or tl.startswith(
                 ("-g=", "--global=", "--location=global")
             ):
                 return "BLOCKED: global npm installation is disallowed"
+            if tl == "--script-shell" or tl.startswith("--script-shell="):
+                return "BLOCKED: npm --script-shell is disallowed"
+        if low_args and low_args[0] in ("config", "c") and "set" in low_args[1:]:
+            return "BLOCKED: npm config set is disallowed"
 
     if base_binary == "node":
         for t in clean_tokens[1:]:
@@ -288,10 +296,11 @@ def check_command(command: str, project_dir: str) -> str | None:
         if re.search(r"(?:^|[\\/])[a-zA-Z0-9_]{1,6}~\d", clean_token):
             return f"BLOCKED: 8.3 short filename '{token}' is disallowed"
 
-        # Windows DOS reserved device names
+        # Windows DOS reserved device names (including "CON .txt" with spaces before the dot)
         parts = re.split(r"[\\/]", clean_token)
         for part in parts:
-            if WINDOWS_RESERVED_DEVICE_NAMES.match(part):
+            stem = part.split(".", 1)[0].rstrip(" ")
+            if WINDOWS_RESERVED_DEVICE_NAMES.match(part.rstrip(". ")) or WINDOWS_RESERVED_DEVICE_NAMES.match(stem):
                 return f"BLOCKED: Windows reserved device name '{token}' is disallowed"
 
         # Sensitive file names check (stripping quotes and trailing dots/spaces)

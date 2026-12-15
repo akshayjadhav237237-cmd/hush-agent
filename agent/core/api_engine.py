@@ -116,14 +116,22 @@ class NullDesktop:
 
 def resolve_in_project(project_dir: str, rel: str) -> str | None:
     """Absolute path of ``rel`` inside the project, or None if it escapes or names something sensitive."""
-    rel = (rel or ".").strip().replace("\\", "/")
+    from core.command_safety import normalize_text
+
+    rel = normalize_text(rel or ".").strip().replace("\\", "/")
     if not rel or rel.startswith(("/", "~")) or ":" in rel or "\x00" in rel:
         return None
     parts = [p for p in rel.split("/") if p not in ("", ".")]
     for p in parts:
         p_stripped = p.rstrip(". ")
+        p_stem = p.split(".", 1)[0].rstrip(" ")
         p_low = p_stripped.lower()
-        if p == ".." or p_low == ".." or WINDOWS_RESERVED_DEVICE_NAMES.match(p_stripped):
+        if (
+            p == ".."
+            or p_low == ".."
+            or WINDOWS_RESERVED_DEVICE_NAMES.match(p_stripped)
+            or WINDOWS_RESERVED_DEVICE_NAMES.match(p_stem)
+        ):
             return None
         if any(name.lower() in p_low for name in BLOCKED_PATH_NAMES):
             return None
