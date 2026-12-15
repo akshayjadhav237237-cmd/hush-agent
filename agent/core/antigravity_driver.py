@@ -157,7 +157,9 @@ class AntigravityDriver:
         if "antigravity" not in title:
             return False
         if self._workspace_name and self._workspace_name.lower() not in title:
-            return False
+            # Newer Antigravity builds title the window just "Antigravity" (no folder name). Accept that bare
+            # title, but never a window that names another project ("other-project - Antigravity").
+            return title == "antigravity"
         return True
 
     def _try_focus_target_window(self) -> bool:

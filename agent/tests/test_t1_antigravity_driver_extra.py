@@ -358,3 +358,15 @@ def test_calibration_corrupt_json_find_exe_and_submit_prompt_gates(monkeypatch: 
     blocked = drv_esc.submit_prompt("Please deploy with production password and api_key now")
     assert "BLOCKED" in blocked or "Human" in blocked or "denied" in blocked.lower()
     d.paste_any.assert_not_called()
+
+
+def test_bare_antigravity_title_is_accepted_but_other_projects_are_not() -> None:
+    """Newer Antigravity builds do not put the folder in the window title; other projects must still be refused."""
+    from core.antigravity_driver import AntigravityDriver
+
+    d = AntigravityDriver.__new__(AntigravityDriver)
+    d._workspace_name = "hush-ag-test123"
+    assert d._is_target_window_focused("Focused window: Antigravity") is True
+    assert d._is_target_window_focused("Focused window: hush-ag-test123 - Antigravity") is True
+    assert d._is_target_window_focused("Focused window: other-project - Antigravity") is False
+    assert d._is_target_window_focused("Focused window: Notepad") is False
