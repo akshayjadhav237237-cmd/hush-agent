@@ -54,3 +54,4 @@ release/
 
 # Server copy of the landing page, made and removed again by `npm run build`
 .prerender/
+verification/remaining_tests_*.log
