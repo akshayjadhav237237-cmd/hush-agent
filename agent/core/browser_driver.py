@@ -1035,8 +1035,21 @@ class BrowserDriver:
                         _note("'More tools' was not found after opening the + menu")
                     else:
                         _note(f"opening 'More tools' via {self._last_matched_selector}")
-                        self._click_and_wait(more, app, kill)
-                        item = self._resolve_waiting(page, item_selectors, kill)
+                        # A sub-menu often opens when the pointer rests on its entry, and a click then closes it
+                        # again. So hover first, click only if nothing opened, and click once more if that closed it.
+                        hover = getattr(more, "hover", None)
+                        if callable(hover):
+                            try:
+                                hover()
+                            except Exception as exc:
+                                if is_failsafe(exc):
+                                    raise
+                            item = self._resolve_waiting(page, item_selectors, kill, seconds=1.2)
+                        for _attempt in range(2):
+                            if item is not None:
+                                break
+                            self._click_and_wait(more, app, kill)
+                            item = self._resolve_waiting(page, item_selectors, kill, seconds=1.2)
                         if item is None:
                             _note("'Deep Research' was not found under 'More tools'")
 

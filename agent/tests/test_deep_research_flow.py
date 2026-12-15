@@ -171,3 +171,33 @@ def test_menu_that_animates_open_slowly_is_waited_for() -> None:
     assert el["more"].clicks == 1
     assert el["item"].clicks == 1
     ask.assert_not_called()
+
+
+def test_more_tools_submenu_that_opens_on_hover_is_not_closed_by_a_click() -> None:
+    driver, el, _ = _make(PLUS_NEW_CHAT)
+    more = el["more"]
+    item = el["item"]
+    more.on_click = lambda: setattr(item, "visible", not item.visible)  # a click toggles the sub-menu
+    more.hover = lambda: setattr(item, "visible", True)  # type: ignore[attr-defined]
+
+    driver.select_mode("gemini", "Deep Research")
+
+    assert more.clicks == 0
+    assert item.clicks == 1
+
+
+def test_more_tools_click_that_closed_the_submenu_is_repeated() -> None:
+    driver, el, _ = _make(PLUS_NEW_CHAT)
+    item = el["item"]
+    state = {"clicks": 0}
+
+    def _toggle() -> None:
+        state["clicks"] += 1
+        item.visible = state["clicks"] % 2 == 0  # first click does nothing useful, second opens it
+
+    el["more"].on_click = _toggle
+
+    driver.select_mode("gemini", "Deep Research")
+
+    assert el["more"].clicks == 2
+    assert item.clicks == 1
