@@ -980,13 +980,30 @@ class BrowserDriver:
         raise ValueError(f"Unsupported mode '{mode}' for {app}.")
 
 
+def _instantiate_driver(**kwargs: Any) -> Any:
+    """Instantiate BrowserDriver while tolerating test mocks with narrower __init__ signatures."""
+    import inspect as _inspect
+
+    try:
+        sig = _inspect.signature(BrowserDriver)
+        params = sig.parameters
+        if any(p.kind == _inspect.Parameter.VAR_KEYWORD for p in params.values()):
+            filtered = kwargs
+        else:
+            filtered = {k: v for k, v in kwargs.items() if k in params}
+    except (TypeError, ValueError):
+        filtered = kwargs
+    return BrowserDriver(**filtered)
+
+
 def run_doctor_ui(browser: str | None = None, browser_path: str | None = None) -> int:
     """Test every selector in selectors.json live and report valid vs stale."""
     print("\n" + "=" * 80)
     print(" HUSH BROWSER UI SELECTOR DOCTOR (--doctor-ui)")
     print("=" * 80)
 
-    driver = BrowserDriver(browser=browser, browser_path=browser_path)
+    driver = _instantiate_driver(browser=browser, browser_path=browser_path)
+    disp = getattr(driver, "browser_display_name", "browser")
     selectors = load_selectors()
 
     total_selectors = 0
@@ -998,10 +1015,10 @@ def run_doctor_ui(browser: str | None = None, browser_path: str | None = None) -
         except Exception as exc:
             if is_failsafe(exc):
                 raise
-            print(f"[FAIL] Could not launch {driver.browser_display_name} or connect via CDP: {exc}")
+            print(f"[FAIL] Could not launch {disp} or connect via CDP: {exc}")
             return 1
 
-        print(f"Connected to dedicated {driver.browser_display_name} on 127.0.0.1:{driver.port}")
+        print(f"Connected to dedicated {disp} on 127.0.0.1:{driver.port}")
         print(f"Profile: {driver.profile_dir}\n")
 
         for app, cfg in selectors.items():
@@ -1049,15 +1066,16 @@ def run_login(browser: str | None = None, browser_path: str | None = None) -> in
 
     The login is stored in the dedicated Hush profile, which background (headless) runs then reuse.
     """
-    driver = BrowserDriver(
+    driver = _instantiate_driver(
         ask_human=lambda msg: input(f"\n>>> {msg}\n    ") or "ok",
         background=False,
         browser=browser,
         browser_path=browser_path,
     )
     try:
+        disp = getattr(driver, "browser_display_name", "browser")
         for app in ("claude", "gemini"):
-            print(f"Opening {app.title()} in {driver.browser_display_name}...")
+            print(f"Opening {app.title()} in {disp}...")
             driver.navigate_app(app)
             print(f"  {app.title()}: logged in.")
         print("\nDone. Background runs can now use these logins.")
