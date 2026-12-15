@@ -14,8 +14,11 @@ RETRYABLE_PATTERNS: tuple[str, ...] = (
     "RESOURCE_EXHAUSTED",
     "500",
     "503",
+    "504",
     "UNAVAILABLE",
+    "DEADLINE_EXCEEDED",
     "timeout",
+    "timed out",
     "empty response",
 )
 
@@ -139,7 +142,7 @@ def is_retryable_error(exc: BaseException) -> bool:
     if is_non_retryable_error(exc):
         return False
     status = getattr(exc, "status_code", None)
-    if status in (429, 500, 503):
+    if status in (429, 500, 503, 504):
         return True
     # httpx/requests timeouts often have an empty message; the class name is the only signal.
     if any("timeout" in type(item).__name__.lower() for item in _iter_exc_chain(exc)):

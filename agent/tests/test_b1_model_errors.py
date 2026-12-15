@@ -174,3 +174,22 @@ def test_real_client_gets_request_timeout(monkeypatch) -> None:
     mc = model_client.ModelClient("gemma-4-26b-a4b-it", None)
     assert mc.client._api_client._http_options.timeout == model_client.REQUEST_TIMEOUT_MS
     assert 0 < model_client.REQUEST_TIMEOUT_MS <= 300_000
+
+
+def test_504_deadline_exceeded_and_timed_out_are_retryable() -> None:
+    """GenAI server deadline timeouts (504 DEADLINE_EXCEEDED) must trigger backoff retries and fallback."""
+    from core.retry import is_retryable_error
+
+    err_504 = HttpError("504 DEADLINE_EXCEEDED. Deadline expired before operation could complete.", 504)
+    assert is_retryable_error(err_504) is True
+    assert is_retryable_error(RuntimeError("upstream request timed out")) is True
+
+    client = MagicMock()
+    client.models.generate_content.side_effect = [
+        HttpError("504 DEADLINE_EXCEEDED", 504),
+        _make_text_resp("ok"),
+    ]
+    mc = ModelClient("gemma-4-26b-a4b-it", None, client=client, sleep=lambda _s: None, rand=lambda: 0.5)
+    res = mc.generate(["hi"])
+    assert res is not None
+    assert client.models.generate_content.call_count == 2
