@@ -148,6 +148,12 @@ def build_registry(ctx: RunContext, desktop: Desktop) -> dict[str, ToolFunc]:
             payload = f"{preface.strip()}\n\n{text}" if preface and preface.strip() else text
             return browser_inst.send_prompt(app, payload)
 
+        def _open_url(url: str) -> str:
+            # Links open in the dedicated Hush browser, so the person's own browser is never touched and the
+            # tab for Claude/Gemini is reused instead of a second one being added.
+            return browser_inst.open_url(url)
+
+        registry["open_url"] = _open_url
         registry["browser_send_artifact"] = _browser_send_artifact
         registry["browser_send_prompt"] = _browser_send_prompt
         registry["browser_wait_done"] = _browser_wait_done

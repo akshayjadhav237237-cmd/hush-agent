@@ -53,6 +53,10 @@ def find_chrome_binary(browser: str | None = None, exe_path: str | None = None) 
         return None
 
 
+MAX_STALL_RELOADS = 4
+DEEP_RESEARCH_MIN_WAIT_SECONDS = 2400
+
+
 class BrowserDriver:
     """Manages dedicated Chromium browser process and Playwright CDP automation."""
 
@@ -108,6 +112,7 @@ class BrowserDriver:
         self._awaiting_reply: dict[str, bool] = {}
         self._completed_wait: dict[str, bool] = {}
         self._last_matched_selector: str | None = None
+        self._app_pages: dict[str, Any] = {}
         if process_tracker is not None:
             self._tracker = process_tracker
             if kill is not None:
@@ -363,17 +368,80 @@ class BrowserDriver:
             return True
         return parsed.path == target_path or parsed.path.startswith(target_path + "/")
 
+    def open_url(self, url: str, kill: Any | None = None) -> str:
+        """Open a link in the dedicated Hush browser (never in the person's own browser), reusing its tabs."""
+        for name, cfg in self.selectors.items():
+            if isinstance(cfg, dict) and self._url_matches_target(url, str(cfg.get("url", ""))):
+                self.navigate_app(name, kill=kill if kill is not None else self.kill)
+                return f"Opened {name.title()} in the Hush browser (reusing its tab)."
+        page = self.get_or_create_page(url)
+        if getattr(page, "url", None) != url:
+            page.goto(url)
+        return f"Opened {url} in the Hush browser."
+
+    @staticmethod
+    def _is_blank_tab(page_url: Any) -> bool:
+        """True for an empty or new-tab page that holds nothing worth keeping."""
+        low = page_url.strip().lower() if isinstance(page_url, str) else ""
+        return low in ("", "about:blank") or "newtab" in low or "new-tab" in low or low.startswith("chrome-search://")
+
+    @staticmethod
+    def _page_closed(page: Any) -> bool:
+        check = getattr(page, "is_closed", None)
+        try:
+            return callable(check) and check() is True
+        except Exception:
+            return True
+
     def get_or_create_page(self, url: str) -> Any:
-        """Find an existing tab matching URL origin/path or create a new page."""
+        """Find the tab for this site, reusing the one used before, or an empty tab, before opening a new one.
+
+        A second tab used to appear when the first one was busy or redirected, and the agent then looked at the
+        empty one and decided nothing was open. Now the remembered tab wins, an empty tab is reused rather than
+        adding another, and any stray empty tabs are closed.
+        """
         browser = self.ensure_browser()
         context = browser.contexts[0]
-        for p in context.pages:
-            if self._url_matches_target(getattr(p, "url", None), url):
-                p.bring_to_front()
-                return p
-        page = context.new_page()
-        page.goto(url)
-        return page
+        pages = [p for p in context.pages if not self._page_closed(p)]
+
+        remembered = self._app_pages.get(url)
+        chosen: Any | None = None
+        if remembered is not None and any(p is remembered for p in pages):
+            if self._url_matches_target(getattr(remembered, "url", None), url):
+                chosen = remembered
+        if chosen is None:
+            chosen = next((p for p in pages if self._url_matches_target(getattr(p, "url", None), url)), None)
+        if chosen is not None:
+            chosen.bring_to_front()
+        else:
+            blank = next((p for p in pages if self._is_blank_tab(getattr(p, "url", None))), None)
+            if blank is not None:
+                chosen = blank
+                chosen.bring_to_front()
+            else:
+                chosen = context.new_page()
+            chosen.goto(url)
+
+        self._app_pages[url] = chosen
+        self._close_stray_blank_tabs(context, keep=chosen)
+        return chosen
+
+    def _close_stray_blank_tabs(self, context: Any, keep: Any) -> None:
+        """Close empty tabs other than ``keep``; only ever empty or new-tab pages, never one with content."""
+        try:
+            pages = list(context.pages)
+        except Exception:
+            return
+        for p in pages:
+            if p is keep or self._page_closed(p) or not self._is_blank_tab(getattr(p, "url", None)):
+                continue
+            closer = getattr(p, "close", None)
+            if callable(closer):
+                try:
+                    closer()
+                except Exception as exc:
+                    if is_failsafe(exc):
+                        raise
 
     def _is_logged_out(self, page: Any, app_cfg: dict[str, Any]) -> bool:
         """Return True if any logged-out indicator selector is visible or URL redirected to auth."""
@@ -715,6 +783,9 @@ class BrowserDriver:
         active_mode = self._active_mode.get(app_key, "")
         default_timeout = 2400 if "deep" in active_mode else 600
         timeout = max(0.0, float(timeout_seconds if timeout_seconds is not None else default_timeout))
+        if "deep" in active_mode:
+            # Deep Research regularly runs 20+ minutes; never give up earlier than that, whatever was asked for.
+            timeout = max(timeout, float(DEEP_RESEARCH_MIN_WAIT_SECONDS))
         active_kill = kill if kill is not None else self.kill
         clock_fn = self._clock_fn()
 
@@ -749,6 +820,14 @@ class BrowserDriver:
         stable_count = 0
         stable_since: float | None = None
         saw_stop = False
+        last_progress = start_time
+        last_confirm_click = float("-inf")
+        seen_text: str | None = None
+        seen_count: int | None = None
+        page_signature: int | None = None
+        next_signature_at = start_time
+        next_heartbeat_at = start_time + 120.0
+        reloads = 0
 
         while True:
             check_failsafe(self._pyautogui())
@@ -760,6 +839,8 @@ class BrowserDriver:
             remaining = deadline - clock_fn()
             if remaining <= 1e-9:
                 break
+
+            now = clock_fn()
 
             # 1. Check if stop control is active
             stop_visible = False
@@ -782,17 +863,42 @@ class BrowserDriver:
             current_text, current_count = self._latest_reply_state(page, app_cfg)
             self.capture_frame(page, f"waiting for {app}", min_interval=3.0)
 
-            # 3. In Deep Research mode, do not resolve while plan confirmation button is visible
+            # Anything that moves counts as progress: the stop button, new reply text, or the page text changing.
+            if stop_visible or current_text != seen_text or current_count != seen_count:
+                last_progress = now
+                seen_text, seen_count = current_text, current_count
+            if now >= next_signature_at:
+                next_signature_at = now + 15.0
+                signature = self._page_signature(page)
+                if signature is not None and signature != page_signature:
+                    page_signature = signature
+                    last_progress = now
+
+            # 3. Deep Research: click the "Start research" plan button by itself, then keep waiting.
+            deep_on = "deep" in active_mode or (app_key == "gemini" and self._gemini_deep_research_active(page, app_cfg))
             confirm_visible = False
-            if "deep" in active_mode:
-                for sel in app_cfg.get("deep_research_confirm", []):
-                    try:
-                        if page.locator(sel).first.is_visible(timeout=500):
-                            confirm_visible = True
-                            break
-                    except Exception as exc:
-                        if is_failsafe(exc):
-                            raise
+            if deep_on:
+                confirm_btn = self._resolve_target(
+                    page, app_cfg.get("deep_research_confirm", []), require_enabled=True, kill=active_kill
+                )
+                if confirm_btn is not None:
+                    confirm_visible = True
+                    if now - last_confirm_click >= 8.0:
+                        last_confirm_click = now
+                        print("  [auto] Clicking the Start research button.")
+                        if self.audit:
+                            self.audit.log("browser_auto_confirm", app=app, what="start research")
+                        try:
+                            confirm_btn.click()
+                        except Exception as exc:
+                            if is_failsafe(exc):
+                                raise
+                        last_progress = now
+
+            baseline = self._baseline.get(app_key, "")
+            baseline_count = self._baseline_count.get(app_key)
+            count_increased = baseline_count is not None and current_count is not None and current_count > baseline_count
+            started = not baseline or current_text != baseline or count_increased or saw_stop
 
             if confirm_visible:
                 if current_text:
@@ -802,13 +908,6 @@ class BrowserDriver:
                 stable_count = 0
                 stable_since = None
             else:
-                baseline = self._baseline.get(app_key, "")
-                baseline_count = self._baseline_count.get(app_key)
-                count_increased = (
-                    baseline_count is not None and current_count is not None and current_count > baseline_count
-                )
-                started = not baseline or current_text != baseline or count_increased or saw_stop
-                now = clock_fn()
                 if not stop_visible and current_text and started:
                     if current_text == last_text:
                         stable_count += 1
@@ -825,6 +924,33 @@ class BrowserDriver:
                 else:
                     stable_count = 0
                     stable_since = None
+
+            # 4. A tab that has shown nothing new for a while is reloaded (Deep Research carries on server-side;
+            #    a reload also brings up a plan that was waiting for "Start research").
+            stall_limit = 300.0 if deep_on else (180.0 if not started else None)
+            if (
+                stall_limit is not None
+                and not stop_visible
+                and not confirm_visible
+                and now - last_progress >= stall_limit
+                and reloads < MAX_STALL_RELOADS
+            ):
+                reloads += 1
+                last_progress = now
+                print(f"  [auto] {app.title()} looks stuck; reloading the tab ({reloads}/{MAX_STALL_RELOADS}).")
+                if self.audit:
+                    self.audit.log("browser_stall_reload", app=app, attempt=reloads)
+                try:
+                    page.reload()
+                    page.wait_for_load_state("domcontentloaded", timeout=15000)
+                except Exception as exc:
+                    if is_failsafe(exc):
+                        raise
+                page = self.navigate_app(app, kill=active_kill)
+
+            if now >= next_heartbeat_at:
+                next_heartbeat_at = now + 120.0
+                print(f"  [waiting] {app.title()} is still working ({int((now - start_time) / 60)} min so far).")
 
             # Responsive chunked sleep (<= 1.0s) checking kill state and failsafe
             step_budget = min(1.0, deadline - clock_fn())
@@ -952,6 +1078,17 @@ class BrowserDriver:
 
         raise ValueError(f"Unsupported mode '{mode}' for {app}.")
 
+
+    @staticmethod
+    def _page_signature(page: Any) -> int | None:
+        """A cheap fingerprint of the visible page text, or None when it cannot be read."""
+        try:
+            text = page.inner_text("body")
+        except Exception as exc:
+            if is_failsafe(exc):
+                raise
+            return None
+        return hash(text) if isinstance(text, str) else None
 
     def _gemini_deep_research_active(self, page: Any, app_cfg: dict[str, Any]) -> bool:
         """True if Gemini already shows Deep Research as switched on (its chip or the research placeholder)."""

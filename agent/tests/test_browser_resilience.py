@@ -1,0 +1,164 @@
+"""Tab handling, automatic "Start research", and reloading a stuck tab."""
+
+from __future__ import annotations
+
+from typing import Any
+from unittest.mock import MagicMock
+
+from core.browser_driver import BrowserDriver
+from tests.test_browser_modes_tabs import FakeClock, FakeElement, FakePage, _driver_with_pages
+
+GEMINI = "https://gemini.google.com"
+
+
+class ClosablePage(FakePage):
+    def __init__(self, url: str) -> None:
+        super().__init__(url)
+        self.closed = False
+        self.gotos_seen: list[str] = []
+
+    def close(self) -> None:
+        self.closed = True
+
+    def is_closed(self) -> bool:
+        return self.closed
+
+
+def test_empty_tab_is_reused_instead_of_opening_a_second_one() -> None:
+    blank = ClosablePage("about:blank")
+    driver, context = _driver_with_pages([blank])
+
+    page = driver.get_or_create_page(GEMINI)
+
+    assert page is blank
+    assert blank.gotos == [GEMINI]
+    context.new_page.assert_not_called()
+
+
+def test_remembered_tab_wins_and_stray_empty_tabs_are_closed() -> None:
+    first = ClosablePage("https://gemini.google.com/app/abc")
+    stray = ClosablePage("chrome://newtab/")
+    driver, context = _driver_with_pages([first, stray])
+    context.pages = [first, stray]
+
+    assert driver.get_or_create_page(GEMINI) is first
+    assert stray.closed is True
+    assert first.closed is False
+    # A later empty tab appearing does not make the agent lose the original one.
+    stray2 = ClosablePage("about:blank")
+    context.pages = [stray2, first]
+    assert driver.get_or_create_page(GEMINI) is first
+    assert stray2.closed is True
+
+
+def test_tabs_with_content_are_never_closed() -> None:
+    claude = ClosablePage("https://claude.ai/chat/1")
+    gemini = ClosablePage("https://gemini.google.com/app")
+    driver, context = _driver_with_pages([claude, gemini])
+    context.pages = [claude, gemini]
+
+    driver.get_or_create_page(GEMINI)
+
+    assert not claude.closed and not gemini.closed
+
+
+def _gemini_driver(page: FakePage, clock: FakeClock, **cfg: Any) -> BrowserDriver:
+    driver, _ = _driver_with_pages([page], clock=clock)
+    config = {
+        "url": GEMINI,
+        "login_indicators": [],
+        "stop_control": [],
+        "reply_text": [".model-response-text"],
+        "deep_research_confirm": ["button:has-text('Start research')"],
+    }
+    config.update(cfg)
+    driver.selectors = {"gemini": config}
+    driver._active_mode["gemini"] = "deep_research"
+    driver._baseline["gemini"] = ""
+    driver._awaiting_reply["gemini"] = True
+    return driver
+
+
+def test_start_research_is_clicked_by_itself_while_waiting() -> None:
+    clock = FakeClock(initial=0.0)
+    report = FakeElement("Full report", visible=False)
+    confirm = FakeElement("Start research", visible=True)
+
+    def _started() -> None:
+        confirm.visible = False
+        report.visible = True
+
+    confirm.on_click = _started
+    replies = [report]
+    page = FakePage(
+        GEMINI + "/app",
+        mapping={".model-response-text": replies, "button:has-text('Start research')": [confirm]},
+    )
+    driver = _gemini_driver(page, clock)
+
+    assert driver.wait_done("gemini", timeout_seconds=120, stable_seconds=2) is True
+
+    assert confirm.clicks == 1
+
+
+def test_deep_research_waits_at_least_forty_minutes_even_if_asked_for_less() -> None:
+    clock = FakeClock(initial=0.0)
+    page = FakePage(GEMINI + "/app")
+    driver = _gemini_driver(page, clock)
+
+    assert driver.wait_done("gemini", timeout_seconds=300, stable_seconds=2) is False
+
+    assert clock.now >= 2399.0
+
+
+def test_stuck_tab_is_reloaded_and_the_waiting_plan_is_then_started() -> None:
+    clock = FakeClock(initial=0.0)
+    confirm = FakeElement("Start research", visible=False)
+    report = FakeElement("Full report", visible=False)
+    confirm.on_click = lambda: (setattr(confirm, "visible", False), setattr(report, "visible", True))
+    page = FakePage(
+        GEMINI + "/app",
+        mapping={".model-response-text": [report], "button:has-text('Start research')": [confirm]},
+    )
+    # The plan only shows up after the tab is reloaded, as happened on the real page.
+    page.on_reload = lambda _p: setattr(confirm, "visible", True)
+    driver = _gemini_driver(page, clock)
+
+    assert driver.wait_done("gemini", timeout_seconds=1200, stable_seconds=2) is True
+
+    assert page.reloads == 1
+    assert confirm.clicks == 1
+    assert clock.now >= 300.0
+
+
+def test_reloads_are_limited() -> None:
+    clock = FakeClock(initial=0.0)
+    page = FakePage(GEMINI + "/app")
+    driver = _gemini_driver(page, clock)
+    driver.ask_human = MagicMock(return_value="n")
+
+    driver.wait_done("gemini", timeout_seconds=3000, stable_seconds=2)
+
+    assert page.reloads == 4
+
+
+def test_open_url_for_claude_or_gemini_reuses_the_app_tab() -> None:
+    gemini = ClosablePage("https://gemini.google.com/app/abc")
+    driver, context = _driver_with_pages([gemini])
+    driver.selectors = {"gemini": {"url": GEMINI, "login_indicators": []}}
+
+    msg = driver.open_url("https://gemini.google.com/app")
+
+    assert "Gemini" in msg
+    context.new_page.assert_not_called()
+    assert gemini.gotos == []
+
+
+def test_open_url_for_other_sites_stays_in_the_hush_browser() -> None:
+    driver, context = _driver_with_pages([])
+    driver.selectors = {}
+
+    msg = driver.open_url("https://example.com/")
+
+    assert "Hush browser" in msg
+    context.new_page.assert_called_once()

@@ -51,10 +51,11 @@ DEFAULT_PIPELINE: dict[str, Any] = {
             "Deep research",
             "gemini",
             'browser_select_mode(app="gemini", mode="Deep Research"), then '
-            'browser_send_artifact(app="gemini", artifact_name="research_prompt"). If Gemini shows a '
-            "research plan with a Start research button, take a screenshot and click it. Then "
-            'browser_wait_done(app="gemini", timeout_seconds=1800) and '
-            'browser_get_reply(app="gemini", artifact_name="research_report"). If browser_get_reply '
+            'browser_send_artifact(app="gemini", artifact_name="research_prompt"). Then '
+            'browser_wait_done(app="gemini", timeout_seconds=2700) and '
+            'browser_get_reply(app="gemini", artifact_name="research_report"). Deep Research can take 20-40 '
+            "minutes: do NOT poll with wait or screenshot. browser_wait_done clicks the Start research button "
+            "itself, reloads a stuck tab, and keeps waiting. If browser_get_reply "
             "fails (Deep Research reports often render in a side panel), take a screenshot, click "
             'the copy button, call read_clipboard, then save_artifact("research_report").',
             "Open Gemini Deep Research: open_url https://gemini.google.com/app (take a "

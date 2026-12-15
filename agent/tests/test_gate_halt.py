@@ -229,6 +229,7 @@ def test_pass_through_and_wait_callers_halt_run_without_leaking_to_llm(
 
     # 8. Pass-through: loop.py screenshot & tool loop-breaker halts without forwarding DENIED/ABORTED
     ctx8 = _make_ctx(tmp_path, f"breaker_tool_{expected_code}", ask_reply)
+    ctx8.breaker.auto_recoveries = 99  # automatic answers used up, so the person is asked
     ctx8.breaker.observe = MagicMock(return_value="stuck")  # type: ignore[method-assign]
     executed = False
 
@@ -247,6 +248,7 @@ def test_pass_through_and_wait_callers_halt_run_without_leaking_to_llm(
 
     # Screenshot loop-breaker also halts before another model turn
     ctx9 = _make_ctx(tmp_path, f"breaker_shot_{expected_code}", ask_reply)
+    ctx9.breaker.auto_recoveries = 99
     ctx9.breaker.observe = MagicMock(return_value="same screen")  # type: ignore[method-assign]
     gen_calls = 0
 

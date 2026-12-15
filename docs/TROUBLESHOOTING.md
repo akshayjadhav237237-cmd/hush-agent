@@ -322,3 +322,7 @@ The newer Antigravity app opens on a chat home screen with a project selector an
 If Hush cannot find a button in Claude or Gemini it first asks the model to look at a screenshot of the browser page and click its way there (look for `[self-help]` lines in the terminal and `self_heal_*` events in the audit log), and only then asks you. It is on whenever `GEMINI_API_KEY` is set; switch it off with `--no-self-heal` or `HUSH_SELF_HEAL=0`.
 
 Gemini Deep Research is reached through the message box's `+` menu (`More tools` > `Deep Research`). The selectors for each step are `composer_menu_button`, `more_tools_item`, `deep_research_item` and `deep_research_active` in `agent/config/selectors.json`; run `python orchestrator.py --doctor-ui` to see which are stale after a Gemini redesign, and `python orchestrator.py --browser brave --selftest gemini` to check the whole flow.
+
+## Long Deep Research runs and stuck tabs
+
+Deep Research can take 20-40 minutes. `browser_wait_done` handles that on its own: it clicks **Start research** when the plan appears, prints `[waiting]` lines, and reloads the Gemini tab (up to 4 times) if nothing on the page changes for 5 minutes. If Hush repeats itself, it first answers the loop-breaker alert itself (a fresh screenshot plus a nudge, `[auto]` lines in the terminal and `loop_auto_recovery` in the audit log) and only asks you after 4 automatic answers without progress. Links opened by the agent (`open_url`) go to the Hush browser, never to your own browser.

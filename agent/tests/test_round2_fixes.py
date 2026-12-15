@@ -386,13 +386,13 @@ def test_loop_infer_phase_paste_text_and_sequence_alert_label() -> None:
     with tempfile.TemporaryDirectory() as td:
         ctx.run_dir = td
         ctx.project_dir = td
-        model = _Model([tc("screenshot"), tc("wait"), tc("screenshot"), tc("wait"), tc("finish")])
+        model = _Model([tc("screenshot"), tc("scroll"), tc("screenshot"), tc("scroll"), tc("finish")])
         # Give finish a summary so it completes cleanly.
         model.turns[-1] = types.Content(
             role="model",
             parts=[types.Part.from_function_call(name="finish", args={"summary": "done"})],
         )
-        assert loop_module.run_loop(ctx, _Desktop(), {"wait": lambda: "ok"}, model, "go") == EXIT_OK
+        assert loop_module.run_loop(ctx, _Desktop(), {"scroll": lambda: "ok"}, model, "go") == EXIT_OK
     gate_calls = [c for c in audit.log.call_args_list if c[0][0] == "gate" and c[1].get("trigger") == "loop_breaker"]
     assert gate_calls
     reason = gate_calls[0][1]["reason"]
