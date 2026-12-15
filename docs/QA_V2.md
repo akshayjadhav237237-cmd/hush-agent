@@ -1,5 +1,8 @@
 # QA V2 Verification Report: Hush Landing Page v2
 
+> [!NOTE]
+> **Historical snapshot (2026-10-26, branch `landing-v2`, `v2.html`).** Findings below reflect that point-in-time audit and are kept unchanged for history. For current build, accessibility, Lighthouse, and cross-device QA results, see [VERIFICATION_REPORT.md](VERIFICATION_REPORT.md).
+
 ## Subagent Q3: Security, Secrets & Network Boundary Audit
 
 **Audit Date:** 2026-10-26  

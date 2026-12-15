@@ -1,5 +1,8 @@
 # 🛡️ Hush Independent QA Audit Report
 
+> [!NOTE]
+> **Historical snapshot (2026-12-09, branch `add-killtest-selftest`).** Test counts below (`575` tests across `52` files) reflect that point-in-time audit and are kept unchanged for history. For current numbers (`878` collected / `875 passed, 3 skipped` across `69` files, `33/33` site tests), see [VERIFICATION_REPORT.md](VERIFICATION_REPORT.md).
+
 **Auditor**: Independent QA Auditor (Phase 7 Audit, Updated Post-Hardening)  
 **Date**: 2026-12-09  
 **Target Repository**: `hush-agent` (Windows Desktop Autonomous Agent Orchestrator)  
