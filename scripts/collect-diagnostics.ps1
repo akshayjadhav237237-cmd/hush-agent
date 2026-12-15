@@ -95,7 +95,7 @@ try {
   }
 
   $envStatus = [ordered]@{}
-  foreach ($name in @('GEMINI_API_KEY', 'OPENAI_API_KEY', 'HUSH_ACCESS_TOKEN', 'NTFY_TOPIC', 'HUSH_PROVIDER', 'HUSH_MODEL', 'GEMMA_MODEL', 'GEMMA_FALLBACK_MODEL', 'OPENAI_MODEL', 'HUSH_HOME')) {
+  foreach ($name in @('GEMINI_API_KEY', 'OPENAI_API_KEY', 'HUSH_ACCESS_TOKEN', 'NTFY_TOPIC', 'HUSH_PROVIDER', 'HUSH_MODEL', 'GEMMA_MODEL', 'GEMMA_FALLBACK_MODEL', 'OPENAI_MODEL', 'HUSH_HOME', 'HUSH_BROWSER', 'HUSH_BROWSER_PATH', 'HUSH_IMPORT_PROFILE')) {
     $val = [System.Environment]::GetEnvironmentVariable($name)
     $envStatus[$name + '_SET'] = (-not [string]::IsNullOrEmpty($val))
   }
@@ -161,9 +161,12 @@ try {
     }
   }
 
-  # Never copy any .env* file even if someone passed an unusual directory.
+  # Never copy any .env* file or *-profile directories even if someone passed an unusual directory.
+  Get-ChildItem -Path $stage -Recurse -Directory -Force -ErrorAction SilentlyContinue |
+    Where-Object { $_.Name -like '*-profile' -or $_.Name -like '*_profile' } |
+    Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
   Get-ChildItem -Path $stage -Recurse -File -Force |
-    Where-Object { $_.Name -like '.env*' } |
+    Where-Object { $_.Name -like '.env*' -or $_.Name -in @('Cookies', 'Local State', 'Login Data', 'Preferences', 'Secure Preferences') } |
     Remove-Item -Force
 
   if (Test-Path $OutZip) { Remove-Item -Force $OutZip }

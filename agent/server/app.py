@@ -409,8 +409,14 @@ _login_proc: subprocess.Popen[Any] | None = None
 @app.get("/api/readiness")
 def readiness() -> dict[str, Any]:
     """Quick, non-interactive setup checks for the Setup tab."""
+    s = load_settings()
     return readiness_mod.summarize(
-        readiness_mod.collect(manager.secrets, engine=str(load_settings().get("engine", "desktop")))
+        readiness_mod.collect(
+            manager.secrets,
+            engine=str(s.get("engine", "desktop")),
+            browser=str(s.get("browser", "") or "") or None,
+            browser_path=str(s.get("browser_path", "") or "") or None,
+        )
     )
 
 
@@ -440,23 +446,74 @@ def readiness_model() -> dict[str, Any]:
 
 @app.post("/api/actions/login")
 def start_login() -> dict[str, str]:
-    """Open the one-time sign-in window (a visible Chrome plus a small console) for Claude and Gemini."""
+    """Open the one-time sign-in window (a visible browser plus a small console) for Claude and Gemini."""
     global _login_proc
     if manager.running():
         raise HTTPException(409, "A run is in progress. Stop it before signing in.")
     if _login_proc is not None and _login_proc.poll() is None:
         raise HTTPException(409, "The sign-in window is already open.")
-    kwargs: dict[str, Any] = {}
+    s = load_settings()
+    browser = str(s.get("browser", "chrome") or "chrome")
+    browser_path = str(s.get("browser_path", "") or "")
+    env = dict(os.environ)
+    env["HUSH_BROWSER"] = browser
+    if browser_path:
+        env["HUSH_BROWSER_PATH"] = browser_path
+    kwargs: dict[str, Any] = {"env": env}
     if os.name == "nt":
         kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_CONSOLE", 0)
     try:
         _login_proc = subprocess.Popen(  # noqa: S603 - fixed argv, no user input
-            [sys.executable, "-u", "orchestrator.py", "--login"], cwd=AGENT_DIR, **kwargs
+            [sys.executable, "-u", "orchestrator.py", "--browser", browser, "--login"], cwd=AGENT_DIR, **kwargs
         )
     except OSError as exc:
         raise HTTPException(500, f"Could not open the sign-in window: {exc}") from exc
     return {
         "detail": "A sign-in window is opening. Log in to Claude and Gemini there, then press Enter in its console."
+    }
+
+
+@app.post("/api/actions/import-profile")
+def import_profile(body: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Copy local browser login data for Claude/Gemini into Hush's isolated copy (stays on this machine)."""
+    if manager.running():
+        raise HTTPException(409, "A run is in progress. Stop it before importing a browser login.")
+    from core.browsers import BrowserError, VALID_BROWSER_SETTINGS, import_browser_profile
+
+    saved = load_settings()
+    req_browser = (body or {}).get("browser", saved.get("browser", "chrome"))
+    req_path = (body or {}).get("browser_path", saved.get("browser_path", ""))
+    b_clean = str(req_browser or "chrome").strip().lower()
+    if b_clean not in VALID_BROWSER_SETTINGS:
+        raise HTTPException(422, f"Unsupported browser '{req_browser}'.")
+    try:
+        res = import_browser_profile(
+            b_clean,
+            exe_path=str(req_path or "").strip() or None,
+        )
+    except BrowserError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    if not res.ok:
+        return {
+            "ok": False,
+            "browser": res.browser,
+            "display_name": res.display_name,
+            "source_profile": res.source_profile,
+            "copied_count": len(res.copied_files),
+            "skipped_files": res.skipped_files,
+            "detail": res.error or "No matching browser login could be imported.",
+        }
+    return {
+        "ok": True,
+        "browser": res.browser,
+        "display_name": res.display_name,
+        "source_profile": res.source_profile,
+        "copied_count": len(res.copied_files),
+        "skipped_files": res.skipped_files,
+        "detail": (
+            f"Copied {res.display_name} profile '{res.source_profile}' into Hush's local profile "
+            f"({len(res.copied_files)} files; stays on this computer). Run --selftest claude and --selftest gemini to confirm."
+        ),
     }
 
 
@@ -629,11 +686,16 @@ def verify(run_id: str) -> dict[str, Any]:
 
 @app.post("/api/doctor")
 def doctor() -> dict[str, Any]:
-    env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+    s = load_settings()
+    browser = str(s.get("browser", "chrome") or "chrome")
+    browser_path = str(s.get("browser_path", "") or "")
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8", "HUSH_BROWSER": browser}
+    if browser_path:
+        env["HUSH_BROWSER_PATH"] = browser_path
     env.update({k: v for k, v in manager.secrets.items() if k in SECRET_KEYS and v})
     try:
         proc = subprocess.run(
-            [sys.executable, "-u", "orchestrator.py", "--doctor"],
+            [sys.executable, "-u", "orchestrator.py", "--doctor", "--browser", browser],
             cwd=AGENT_DIR,
             capture_output=True,
             text=True,

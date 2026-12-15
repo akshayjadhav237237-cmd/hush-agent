@@ -32,6 +32,7 @@ EXIT_KILLTEST_TIMEOUT: int = getattr(_constants, "EXIT_KILLTEST_TIMEOUT", 7)
 SELFTEST_STAGES: tuple[str, ...] = (
     "basic",
     "model",
+    "browser",
     "chrome",
     "claude",
     "gemini",
@@ -180,7 +181,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--doctor-ui",
         action="store_true",
-        help="Test Claude and Gemini web selectors live in Chrome over CDP.",
+        help="Test Claude and Gemini web selectors live in the selected browser over CDP.",
     )
     parser.add_argument(
         "--calibrate",
@@ -209,7 +210,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         metavar="STAGE",
         help=(
             "Run opt-in desktop capability self-tests by stage "
-            "(basic, model, chrome, claude, gemini, antigravity, killtest [gate], or all; default: basic)."
+            "(basic, model, browser, chrome, claude, gemini, antigravity, killtest [gate], or all; default: basic)."
         ),
     )
     parser.add_argument(
@@ -220,7 +221,24 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--login",
         action="store_true",
-        help="Open a visible Chrome window to log in to Claude and Gemini once (needed before --background).",
+        help="Open a visible browser window to log in to Claude and Gemini once (needed before --background).",
+    )
+    parser.add_argument(
+        "--browser",
+        type=str,
+        default=None,
+        metavar="NAME",
+        help="Browser for Claude and Gemini automation: chrome (default), brave, edge, chromium, or auto (env: HUSH_BROWSER).",
+    )
+    parser.add_argument(
+        "--import-profile",
+        action="store_true",
+        help="Copy Claude and Gemini login cookies/storage from your local browser into Hush's isolated profile copy.",
+    )
+    parser.add_argument(
+        "--forget-browser-profile",
+        action="store_true",
+        help="Delete Hush's local profile copy for the selected browser (never touches your everyday browser profile).",
     )
     parser.add_argument(
         "--engine",
@@ -286,6 +304,8 @@ def main(
             ("--doctor-ui", bool(getattr(args, "doctor_ui", False))),
             ("--calibrate", bool(getattr(args, "calibrate", False))),
             ("--login", bool(getattr(args, "login", False))),
+            ("--import-profile", bool(getattr(args, "import_profile", False))),
+            ("--forget-browser-profile", bool(getattr(args, "forget_browser_profile", False))),
             ("--selftest", selftest_stage is not None),
         )
         if active
@@ -325,6 +345,65 @@ def main(
         return EXIT_ERROR
 
     model_name = get_configured_model(provider, getattr(args, "model", None))
+    browser_arg: str | None = getattr(args, "browser", None)
+    need_browser_exe = (
+        bool(getattr(args, "doctor_ui", False))
+        or bool(getattr(args, "login", False))
+        or selftest_stage in ("browser", "chrome", "claude", "gemini", "all")
+    )
+
+    if (
+        browser_arg is not None
+        or os.getenv("HUSH_BROWSER", "").strip()
+        or os.getenv("HUSH_BROWSER_PATH", "").strip()
+        or need_browser_exe
+    ):
+        from core.browsers import BrowserError, resolve_browser
+
+        try:
+            binfo = resolve_browser(
+                browser_arg,
+                require_exe=(need_browser_exe and desktop_factory is None and not args.demo),
+            )
+            if binfo.auto_selected and binfo.exe_path:
+                print(f"BROWSER: auto -> {binfo.display_name} ({binfo.exe_path})")
+        except BrowserError as exc:
+            print(f"Error: {exc}")
+            return EXIT_ERROR
+
+    if getattr(args, "forget_browser_profile", False):
+        from core.browsers import BrowserError, forget_browser_profile, resolve_browser
+
+        try:
+            target_info = resolve_browser(browser_arg, require_exe=False)
+            deleted = forget_browser_profile(target_info.name)
+            if deleted:
+                print(f"Deleted Hush local profile for {target_info.display_name}: {target_info.profile_dir}")
+            else:
+                print(f"No Hush local profile found for {target_info.display_name}: {target_info.profile_dir}")
+            return EXIT_SUCCESS
+        except (BrowserError, ValueError, OSError) as exc:
+            print(f"Error: {exc}")
+            return EXIT_ERROR
+
+    if getattr(args, "import_profile", False):
+        from core.browsers import BrowserError, import_browser_profile
+
+        try:
+            imp = import_browser_profile(browser_arg, log=print)
+        except BrowserError as exc:
+            print(f"Error: {exc}")
+            return EXIT_ERROR
+        if not imp.ok:
+            print(f"Error: {imp.error or 'Profile import failed.'}")
+            return EXIT_ERROR
+        print(
+            f"Imported {imp.display_name} profile '{imp.source_profile}' -> {imp.dest_profile_dir} "
+            f"({len(imp.copied_files)} file(s) copied, {len(imp.skipped_files)} skipped; stays on this computer)."
+        )
+        if imp.skipped_files:
+            print("Skipped locked/unreadable files: " + ", ".join(imp.skipped_files[:10]))
+        return EXIT_SUCCESS
 
     if getattr(args, "doctor", False):
         from core.doctor import run_doctor
@@ -341,6 +420,8 @@ def main(
                 doc_kwargs["provider"] = provider
             if "model_name" in doc_params:
                 doc_kwargs["model_name"] = model_name
+            if "browser" in doc_params and browser_arg is not None:
+                doc_kwargs["browser"] = browser_arg
         except (TypeError, ValueError):
             pass
         code, _ = run_doctor(project_dir, **doc_kwargs)
@@ -351,12 +432,24 @@ def main(
         from core.dpi import make_dpi_aware
 
         print(f"DISPLAY: {make_dpi_aware()}")
-        return int(run_doctor_ui())
+        ui_kwargs: dict[str, Any] = {}
+        try:
+            if "browser" in inspect.signature(run_doctor_ui).parameters and browser_arg is not None:
+                ui_kwargs["browser"] = browser_arg
+        except (TypeError, ValueError):
+            pass
+        return int(run_doctor_ui(**ui_kwargs))
 
     if getattr(args, "login", False):
         from core.browser_driver import run_login
 
-        return int(run_login())
+        login_kwargs: dict[str, Any] = {}
+        try:
+            if "browser" in inspect.signature(run_login).parameters and browser_arg is not None:
+                login_kwargs["browser"] = browser_arg
+        except (TypeError, ValueError):
+            pass
+        return int(run_login(**login_kwargs))
 
     if getattr(args, "calibrate", False):
         blocked = _require_interactive_desktop(test_mode=test_mode)
@@ -383,8 +476,11 @@ def main(
         print(f"DISPLAY: {make_dpi_aware()}")
         st_kwargs: dict[str, Any] = {}
         try:
-            if "model_name" in inspect.signature(run_selftest).parameters and getattr(args, "model", None):
+            st_params = inspect.signature(run_selftest).parameters
+            if "model_name" in st_params and getattr(args, "model", None):
                 st_kwargs["model_name"] = model_name
+            if "browser" in st_params and browser_arg is not None:
+                st_kwargs["browser"] = browser_arg
         except (TypeError, ValueError):
             pass
         return _run_diagnostic_with_kill("self-test", lambda k: run_selftest(selftest_stage, kill=k, **st_kwargs))
@@ -544,7 +640,7 @@ def main(
             from core.accounts import AccountSwitcher, parse_profiles
 
             profiles = parse_profiles(os.getenv("HUSH_CHROME_PROFILES"))
-            switcher = AccountSwitcher(profiles, audit=audit)
+            switcher = AccountSwitcher(profiles, audit=audit, browser=browser_arg)
             confirmed = switcher.confirm(accepted_flag=args.i_accept_account_switch_terms)
             if not confirmed:
                 print("Account switching terms declined.")
@@ -640,6 +736,7 @@ def main(
                 kill=kill,
                 background=bool(getattr(args, "background", False)),
                 frame_dir=run_dir,
+                browser=browser_arg,
             )
             ag_kwargs: dict[str, Any] = {
                 "ask_human": notifier.ask_human,

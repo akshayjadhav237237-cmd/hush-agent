@@ -303,45 +303,44 @@ def _check_screenshot_capture() -> dict[str, Any]:
         }
 
 
-def _check_chrome() -> dict[str, Any]:
-    candidates = [
-        shutil.which("chrome"),
-        shutil.which("google-chrome"),
-        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
-        os.path.expandvars(r"%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe"),
-    ]
-    chrome_path = None
-    for cand in candidates:
-        if cand and os.path.exists(cand):
-            chrome_path = cand
-            break
+def _check_chrome(browser: str | None = None, browser_path: str | None = None) -> dict[str, Any]:
+    from core.browsers import BROWSER_DISPLAY_NAMES, BrowserError, resolve_browser
 
-    if not chrome_path:
+    try:
+        binfo = resolve_browser(browser, exe_path=browser_path, require_exe=False)
+    except BrowserError as exc:
         return {
-            "name": "Google Chrome & Profiles",
+            "name": "Browser & Profiles",
             "status": "FAIL",
-            "detail": "Google Chrome executable was not found",
-            "fix_hint": "Install Google Chrome or add chrome.exe to your PATH.",
+            "detail": redact(str(exc), limit=200),
+            "fix_hint": "Set --browser or HUSH_BROWSER to chrome, brave, edge, chromium, or auto.",
         }
 
-    # Discover profiles in User Data
-    user_data = os.path.expandvars(r"%LOCALAPPDATA%\Google\Chrome\User Data")
+    check_name = f"{binfo.display_name} & Profiles"
+    if not binfo.exe_path:
+        return {
+            "name": check_name,
+            "status": "FAIL",
+            "detail": f"{binfo.display_name} executable was not found",
+            "fix_hint": f"Install {BROWSER_DISPLAY_NAMES.get(binfo.name, binfo.name)} or set HUSH_BROWSER_PATH.",
+        }
+
     profiles: list[str] = []
-    if os.path.exists(user_data):
+    if os.path.exists(binfo.user_data_dir):
         try:
-            for entry in os.listdir(user_data):
-                full = os.path.join(user_data, entry)
+            for entry in os.listdir(binfo.user_data_dir):
+                full = os.path.join(binfo.user_data_dir, entry)
                 if os.path.isdir(full) and (entry == "Default" or entry.startswith("Profile ")):
                     profiles.append(entry)
         except Exception:
             pass
 
     prof_str = f"Profiles: {', '.join(sorted(profiles))}" if profiles else "No standard profiles detected"
+    auto_note = "auto-selected, " if binfo.auto_selected else ""
     return {
-        "name": "Google Chrome & Profiles",
+        "name": check_name,
         "status": "PASS",
-        "detail": f"Found at {chrome_path} ({prof_str})",
+        "detail": f"Found {binfo.display_name} ({auto_note}hush profile: {binfo.profile_dir}) at {binfo.exe_path} ({prof_str})",
         "fix_hint": None,
     }
 
@@ -641,6 +640,8 @@ def run_doctor(
     *,
     provider: str | None = None,
     model_name: str | None = None,
+    browser: str | None = None,
+    browser_path: str | None = None,
 ) -> tuple[int, dict[str, Any]]:
     """Run full environment diagnostics, print report, and write results json."""
     from core.constants import get_configured_model, get_configured_provider
@@ -687,7 +688,8 @@ def run_doctor(
     checks.append(mon_res)
     checks.append(_check_screenshot_capture())
 
-    checks.append(_check_chrome())
+    browser_res = _check_chrome(browser=browser, browser_path=browser_path) if (browser is not None or browser_path is not None) else _check_chrome()
+    checks.append(browser_res)
     checks.append(_check_graphify())
     checks.append(_check_clipboard())
     checks.append(_check_keyboard_hook(desktop_info))

@@ -16,6 +16,7 @@ from typing import Any
 
 from core import control_files
 from core.audit import redact, verify_chain
+from core.browsers import VALID_BROWSER_SETTINGS
 from core.checkpoint import load_checkpoint
 from core.constants import AGENT_DIR, DATA_DIR, MAX_STEPS_DEFAULT, RUNS_DIR
 from core.process_tracker import ProcessTracker, _collect_tree_bottom_up, _extract_pid
@@ -28,6 +29,7 @@ SECRET_KEYS = ("GEMINI_API_KEY", "OPENAI_API_KEY", "NTFY_TOPIC")
 REDACT_ENV_KEYS = (*SECRET_KEYS, "HUSH_ACCESS_TOKEN")
 MIN_STEPS_LIMIT = 5
 MAX_STEPS_LIMIT = 200
+MAX_BROWSER_PATH_CHARS = 260
 
 _EXTRA_SECRET_RE = re.compile(r"\b(?:sk-[a-zA-Z0-9_-]{16,}|gho_[a-zA-Z0-9]{20,}|xox[baprs]-[a-zA-Z0-9_-]{16,})\b")
 
@@ -35,6 +37,9 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "provider": "gemma",
     "model": "",
     "max_steps": MAX_STEPS_DEFAULT,
+    "browser": "chrome",
+    "browser_path": "",
+    "import_profile": False,
     "demo": True,
     "demo_answer": "",
     "demo_limit": False,
@@ -102,9 +107,20 @@ def clean_settings(data: dict[str, Any]) -> dict[str, Any]:
     steps = data.get("max_steps", DEFAULT_SETTINGS["max_steps"])
     if _is_valid_steps(steps):
         out["max_steps"] = steps
+    browser_raw = data.get("browser")
+    if isinstance(browser_raw, str) and browser_raw.strip().lower() in VALID_BROWSER_SETTINGS:
+        out["browser"] = browser_raw.strip().lower()
+    raw_bpath = data.get("browser_path")
+    if isinstance(raw_bpath, str):
+        cleaned_bp = raw_bpath.strip()
+        if (
+            len(cleaned_bp) <= MAX_BROWSER_PATH_CHARS
+            and not any(ch in cleaned_bp for ch in ("\x00", "\n", "\r"))
+        ):
+            out["browser_path"] = cleaned_bp
     if data.get("engine") in ("desktop", "api"):
         out["engine"] = data["engine"]
-    for key in ("demo", "demo_limit", "plan_only", "log_text", "use_pipeline", "background"):
+    for key in ("demo", "demo_limit", "plan_only", "log_text", "use_pipeline", "background", "import_profile"):
         if key in data:
             out[key] = bool(data[key])
     out["demo_answer"] = str(data.get("demo_answer", "") or "")[:500]
@@ -117,6 +133,17 @@ def validate_settings(data: Any) -> dict[str, Any]:
         raise SettingsError("Settings must be a JSON object.")
     if "max_steps" in data and not _is_valid_steps(data["max_steps"]):
         raise SettingsError(f"max_steps must be an integer between {MIN_STEPS_LIMIT} and {MAX_STEPS_LIMIT}.")
+    if "browser" in data:
+        b = str(data["browser"] or "").strip().lower()
+        if b not in VALID_BROWSER_SETTINGS:
+            allowed = ", ".join(VALID_BROWSER_SETTINGS)
+            raise SettingsError(f"browser must be one of: {allowed}.")
+    if "browser_path" in data:
+        bp = data["browser_path"]
+        if not isinstance(bp, str) or len(bp.strip()) > MAX_BROWSER_PATH_CHARS or any(
+            ch in bp for ch in ("\x00", "\n", "\r")
+        ):
+            raise SettingsError("Invalid browser_path.")
     return clean_settings(data)
 
 
@@ -357,6 +384,8 @@ class RunManager:
             if s["use_pipeline"] and not api_engine:
                 args.append("--pipeline")
             args += ["--provider", s["provider"], "--max-steps", str(s["max_steps"])]
+            if not api_engine and s.get("browser"):
+                args += ["--browser", s["browser"]]
             if s["model"]:
                 args += ["--model", s["model"]]
             if not resume and idea:
@@ -364,6 +393,11 @@ class RunManager:
 
             env = dict(os.environ)
             env.update({k: v for k, v in self.secrets.items() if k in SECRET_KEYS and v})
+            env["HUSH_BROWSER"] = str(s.get("browser", "chrome") or "chrome")
+            if s.get("browser_path"):
+                env["HUSH_BROWSER_PATH"] = str(s["browser_path"])
+            if s.get("import_profile"):
+                env["HUSH_IMPORT_PROFILE"] = "1"
             env["PYTHONIOENCODING"] = "utf-8"
             env["PYTHONUNBUFFERED"] = "1"
 

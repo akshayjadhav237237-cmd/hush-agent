@@ -125,13 +125,13 @@ screenshot and look at it before deciding the next step. Coordinates you click a
 screenshot pixel space.
 
 GOAL: turn the user's idea into a built project by coordinating three apps:
-Claude (claude.ai in Chrome) = architect, Gemini (Deep Research) = researcher,
+Claude (claude.ai in browser) = architect, Gemini (Deep Research) = researcher,
 Antigravity (desktop IDE agent) = builder.
 
 Always call save_artifact and paste_artifact rather than re-typing long text."""
 
 
-_REAL_NOTE = """Claude and Gemini run in a dedicated Chrome window and are driven with the browser_* tools
+_REAL_NOTE = """Claude and Gemini run in a dedicated Chromium browser window and are driven with the browser_* tools
 (never by clicking). Antigravity is driven with the antigravity_* tools. Use screenshot to verify the
 screen when something looks wrong. Artifact names you may use: research_prompt, research_report,
 claude_bootstrap, build_prompt_1..9, build_report_1..9."""

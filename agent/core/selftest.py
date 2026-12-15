@@ -4,7 +4,7 @@ Run one stage at a time so a failure points at exactly one thing:
 
     basic        display scaling, clipboard, screenshot, installed tools, API key
     model        Gemma/Gemini text, tool-call and image understanding
-    chrome       launch the dedicated Chrome and connect over CDP
+    browser      launch the selected browser (chrome/brave/edge/chromium) and connect over CDP (alias: chrome)
     claude       log in, send a prompt, read the reply
     gemini       log in, send a prompt, read the reply
     antigravity  open a scratch folder, send a prompt, see a file appear
@@ -54,7 +54,7 @@ from core.killswitch import (
 )
 
 PASS, WARN, FAIL, SKIP = "PASS", "WARN", "FAIL", "SKIP"
-STAGES = ("basic", "model", "chrome", "claude", "gemini", "antigravity")
+STAGES = ("basic", "model", "browser", "claude", "gemini", "antigravity")
 DEFAULT_KILLTEST_TIMEOUT_SECONDS: float = 60.0
 KILLTEST_GATE_SAMPLE_TEXT: str = (
     "Killtest diagnostic prompt with trigger word password — nothing will be sent or executed."
@@ -194,20 +194,38 @@ def check_screenshot(kill: Any | None = None) -> Result:
         return Result("screenshot", FAIL, detail, hint)
 
 
-def check_tools() -> list[Result]:
+def check_tools(browser: str | None = None) -> list[Result]:
     from core.antigravity_driver import find_antigravity_exe
     from core.browser_driver import find_chrome_binary
+    from core.browsers import BrowserError, resolve_browser
 
-    chrome = find_chrome_binary()
+    if browser is None and not os.getenv("HUSH_BROWSER", "").strip() and not os.getenv("HUSH_BROWSER_PATH", "").strip():
+        exe = find_chrome_binary()
+        browser_res = Result(
+            "chrome installed",
+            PASS if exe else FAIL,
+            exe or "not found",
+            "" if exe else "Install Google Chrome.",
+        )
+    else:
+        try:
+            binfo = resolve_browser(browser, require_exe=False)
+            label = f"{binfo.name} installed"
+            exe = binfo.exe_path
+            detail = (f"{exe} ({binfo.display_name})" if binfo.auto_selected and exe else (exe or "not found"))
+            hint = "" if exe else f"Install {binfo.display_name} or set HUSH_BROWSER_PATH."
+            browser_res = Result(label, PASS if exe else FAIL, detail, hint)
+        except BrowserError as exc:
+            browser_res = Result(
+                "browser installed",
+                FAIL,
+                str(exc),
+                "Set --browser or HUSH_BROWSER to chrome, brave, edge, chromium, or auto.",
+            )
     ag = find_antigravity_exe()
     gr = find_graphify()
     return [
-        Result(
-            "chrome installed",
-            PASS if chrome else FAIL,
-            chrome or "not found",
-            "" if chrome else "Install Google Chrome.",
-        ),
+        browser_res,
         Result(
             "antigravity installed",
             PASS if ag else FAIL,
@@ -244,14 +262,15 @@ def check_interactive_desktop() -> Result:
     )
 
 
-def basic(kill: Any | None = None) -> list[Result]:
+def basic(kill: Any | None = None, *, browser: str | None = None) -> list[Result]:
     results: list[Result] = []
+    tools_fn: Callable[[], Any] = (lambda: check_tools(browser=browser)) if browser is not None else check_tools
     checks: list[Callable[[], Any]] = [
         check_interactive_desktop,
         check_display,
         check_clipboard,
         lambda: check_screenshot(kill=kill),
-        check_tools,
+        tools_fn,
         check_api_key,
     ]
     for fn in checks:
@@ -486,40 +505,68 @@ def check_model(
 
 
 # --- browser -----------------------------------------------------------------
-def _driver(kill: Any | None = None) -> Any:
+def _driver(kill: Any | None = None, *, browser: str | None = None) -> Any:
     from core.browser_driver import BrowserDriver
 
+    if browser is not None:
+        return BrowserDriver(ask_human=_ask, kill=kill, browser=browser)
     return BrowserDriver(ask_human=_ask, kill=kill)
 
 
-def check_chrome(kill: Any | None = None) -> list[Result]:
+def _driver_for(kill: Any | None, browser: str | None) -> Any:
+    if browser is None:
+        return _call_with_kill(_driver, kill=kill)
+    try:
+        params = inspect.signature(_driver).parameters
+        if "browser" in params or any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()):
+            return _call_with_kill(_driver, kill=kill, browser=browser)
+    except (TypeError, ValueError):
+        pass
+    return _call_with_kill(_driver, kill=kill)
+
+
+def check_browser(kill: Any | None = None, *, browser: str | None = None) -> list[Result]:
+    from core.browsers import BrowserError, resolve_browser
+
+    try:
+        binfo = resolve_browser(browser, require_exe=False)
+        label = "chrome CDP" if binfo.name == "chrome" else f"{binfo.name} CDP"
+        bname_display = binfo.display_name
+    except BrowserError as exc:
+        return [Result("browser CDP", FAIL, redact(str(exc), limit=200), "Set a supported browser: chrome, brave, edge, chromium, or auto.")]
+
     if is_killed(kill):
-        return [Result("chrome CDP", FAIL, "aborted by kill switch")]
-    d = _call_with_kill(_driver, kill=kill)
+        return [Result(label, FAIL, "aborted by kill switch")]
+    d = _driver_for(kill, browser)
     try:
         d.ensure_browser()
         if is_killed(kill):
-            return [Result("chrome CDP", FAIL, "aborted by kill switch")]
-        return [Result("chrome CDP", PASS, f"connected on port {d.port}, profile {d.profile_dir}")]
+            return [Result(label, FAIL, "aborted by kill switch")]
+        return [Result(label, PASS, f"connected ({bname_display}) on port {d.port}, profile {d.profile_dir}")]
     except Exception as exc:
         if is_failsafe(exc):
             raise
         return [
             Result(
-                "chrome CDP",
+                label,
                 FAIL,
                 redact(str(exc), limit=200),
-                "Close all Chrome windows using that profile, then retry. Make sure Playwright is installed.",
+                f"Close all {bname_display} windows using that profile, then retry. Make sure Playwright is installed.",
             )
         ]
     finally:
         d.close()
 
 
-def _check_chat(app: str, kill: Any | None = None) -> list[Result]:
+def check_chrome(kill: Any | None = None, *, browser: str | None = None) -> list[Result]:
+    """Backwards-compatible alias for check_browser."""
+    return check_browser(kill=kill, browser=browser)
+
+
+def _check_chat(app: str, kill: Any | None = None, *, browser: str | None = None) -> list[Result]:
     if is_killed(kill):
         return [Result(f"{app} chat", FAIL, "aborted by kill switch")]
-    d = _call_with_kill(_driver, kill=kill)
+    d = _driver_for(kill, browser)
     try:
         d.navigate_app(app)
         if is_killed(kill):
@@ -548,12 +595,12 @@ def _check_chat(app: str, kill: Any | None = None) -> list[Result]:
         d.close()
 
 
-def check_claude(kill: Any | None = None) -> list[Result]:
-    return _check_chat("claude", kill=kill)
+def check_claude(kill: Any | None = None, *, browser: str | None = None) -> list[Result]:
+    return _check_chat("claude", kill=kill, browser=browser)
 
 
-def check_gemini(kill: Any | None = None) -> list[Result]:
-    return _check_chat("gemini", kill=kill)
+def check_gemini(kill: Any | None = None, *, browser: str | None = None) -> list[Result]:
+    return _check_chat("gemini", kill=kill, browser=browser)
 
 
 # --- antigravity -------------------------------------------------------------
@@ -950,6 +997,7 @@ def check_killtest_gate(
 RUNNERS: dict[str, Callable[..., list[Result]]] = {
     "basic": basic,
     "model": check_model,
+    "browser": check_browser,
     "chrome": check_chrome,
     "claude": check_claude,
     "gemini": check_gemini,
@@ -965,6 +1013,7 @@ def run_selftest(
     kill: Any | None = None,
     *,
     model_name: str | None = None,
+    browser: str | None = None,
 ) -> int:
     """Run the requested stage(s), print results, save JSON evidence. Returns 0 if nothing failed."""
     if stage != "all" and stage not in RUNNERS:
@@ -995,6 +1044,8 @@ def run_selftest(
                 sig_params = inspect.signature(runner_fn).parameters
                 if model_name and "model_name" in sig_params:
                     extra_kw["model_name"] = model_name
+                if browser and "browser" in sig_params:
+                    extra_kw["browser"] = browser
                 if "_meta" in sig_params:
                     extra_kw["_meta"] = killtest_meta
             except (TypeError, ValueError):

@@ -14,6 +14,12 @@ from urllib.parse import urlparse
 
 from core.artifacts import save_artifact
 from core.audit import redact
+from core.browsers import (
+    BrowserError,
+    get_hush_profile_dir,
+    import_browser_profile,
+    resolve_browser,
+)
 from core.killswitch import (
     check_failsafe,
     interruptible_sleep,
@@ -24,7 +30,7 @@ from core.killswitch import (
 from core.notify import raise_if_denied_or_aborted
 from core.process_tracker import ProcessTracker
 
-DEFAULT_PROFILE_DIR = os.path.expandvars(r"%LOCALAPPDATA%\Hush\chrome-profile")
+DEFAULT_PROFILE_DIR = get_hush_profile_dir("chrome")
 DEFAULT_PORT = 9222
 SELECTORS_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config", "selectors.json")
 
@@ -40,30 +46,20 @@ def load_selectors() -> dict[str, Any]:
     return {}
 
 
-def find_chrome_binary() -> str | None:
-    override = os.getenv("HUSH_CHROME_PATH", "").strip()
-    if override and os.path.exists(override):
-        return override
-    """Locate Google Chrome executable on Windows."""
-    candidates = [
-        shutil.which("chrome"),
-        shutil.which("google-chrome"),
-        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
-        os.path.expandvars(r"%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe"),
-    ]
-    for cand in candidates:
-        if cand and os.path.exists(cand):
-            return cand
-    return None
+def find_chrome_binary(browser: str | None = None, exe_path: str | None = None) -> str | None:
+    """Locate configured Chromium browser executable via core.browsers."""
+    try:
+        return resolve_browser(browser, exe_path=exe_path, require_exe=False).exe_path
+    except BrowserError:
+        return None
 
 
 class BrowserDriver:
-    """Manages dedicated Chrome process and Playwright CDP automation."""
+    """Manages dedicated Chromium browser process and Playwright CDP automation."""
 
     def __init__(
         self,
-        profile_dir: str = DEFAULT_PROFILE_DIR,
+        profile_dir: str | None = None,
         port: int = DEFAULT_PORT,
         ask_human: Callable[[str], str] | None = None,
         audit: Any | None = None,
@@ -75,11 +71,22 @@ class BrowserDriver:
         enforce_escalation: bool = True,
         background: bool = False,
         frame_dir: str | None = None,
+        browser: str | None = None,
+        browser_path: str | None = None,
+        import_profile: bool | None = None,
     ) -> None:
         self.background = background
         self.frame_dir = frame_dir
         self._last_frame_at = 0.0
-        self.profile_dir = profile_dir
+        self._browser_arg = browser
+        self.browser_path = browser_path
+        self.import_profile = import_profile
+        self._explicit_profile_dir = profile_dir is not None
+        info = resolve_browser(browser, exe_path=browser_path, require_exe=False)
+        self.browser_name = info.name
+        self.browser_display_name = info.display_name
+        self.user_data_dir = info.user_data_dir
+        self.profile_dir = profile_dir if profile_dir is not None else info.profile_dir
         self.port = port
         self.ask_human = ask_human
         self.audit = audit
@@ -177,15 +184,48 @@ class BrowserDriver:
                 self.audit.log("browser_launch_aborted_kill")
             raise RuntimeError("Browser launch aborted by kill switch.")
 
-        chrome_exe = find_chrome_binary()
-        if not chrome_exe:
-            raise FileNotFoundError("Google Chrome executable not found on system.")
+        if self._browser_arg is None and not self.browser_path:
+            browser_exe = find_chrome_binary()
+        else:
+            info = resolve_browser(self._browser_arg, exe_path=self.browser_path, require_exe=False)
+            self.browser_name = info.name
+            self.browser_display_name = info.display_name
+            self.user_data_dir = info.user_data_dir
+            if not self._explicit_profile_dir:
+                self.profile_dir = info.profile_dir
+            browser_exe = info.exe_path
+
+        if not browser_exe:
+            raise FileNotFoundError(f"{self.browser_display_name} executable not found on system.")
+
+        from core.readiness import login_marker_path
+
+        want_import = (
+            self.import_profile is True
+            or (self.import_profile is None and os.getenv("HUSH_IMPORT_PROFILE", "").strip() == "1")
+        )
+        if want_import and not os.path.exists(login_marker_path(self.profile_dir)) and os.path.isdir(self.user_data_dir):
+            imp = import_browser_profile(
+                self.browser_name,
+                exe_path=self.browser_path,
+                source_user_data_dir=self.user_data_dir,
+                dest_profile_dir=self.profile_dir,
+            )
+            if self.audit:
+                self.audit.log(
+                    "browser_profile_import",
+                    browser=self.browser_name,
+                    ok=imp.ok,
+                    source_profile=imp.source_profile,
+                    copied=len(imp.copied_files),
+                    skipped=len(imp.skipped_files),
+                )
 
         os.makedirs(self.profile_dir, exist_ok=True)
 
-        # Launch Chrome bound strictly to 127.0.0.1
+        # Launch dedicated browser bound strictly to 127.0.0.1
         cmd = [
-            chrome_exe,
+            browser_exe,
             f"--user-data-dir={self.profile_dir}",
             f"--remote-debugging-port={self.port}",
             "--remote-debugging-address=127.0.0.1",
@@ -199,10 +239,9 @@ class BrowserDriver:
             "--disable-dev-shm-usage",
         ]
         if self.background:
-            # Real Chrome without a window: keeps working while you use the computer.
+            # Headless windowless mode: keeps working while you use the computer.
             cmd += ["--headless=new", "--window-size=1280,900", "--mute-audio", "--disable-gpu"]
-        # Chrome's sandbox stays ON for normal use. It is only disabled when Chrome cannot run with it:
-        # as root, or when HUSH_CHROME_NO_SANDBOX=1 is set explicitly (locked-down CI runners).
+        # Sandbox stays ON for normal use. Disabled only when root or HUSH_CHROME_NO_SANDBOX=1 (CI runners).
         if (sys.platform != "win32" and os.geteuid() == 0) or os.getenv("HUSH_CHROME_NO_SANDBOX") == "1":
             cmd.append("--no-sandbox")
         cmd.append("about:blank")
@@ -219,7 +258,7 @@ class BrowserDriver:
 
         try:
             self._proc = subprocess.Popen(cmd, **popen_kwargs)
-            self._tracker.track(self._proc, label="chrome", own_pgroup=own_pgroup)
+            self._tracker.track(self._proc, label=self.browser_name, own_pgroup=own_pgroup)
 
             _, aborted = self._sleep_chunked(1.5, chunk_seconds=0.25)
             if aborted or is_killed(self.kill):
@@ -236,7 +275,7 @@ class BrowserDriver:
             raise
 
     def _connect_cdp(self, attempts: int | None = None, delay: float = 0.5) -> Any:
-        """Connect to Chrome over CDP, waiting for it to start listening (slow starts are normal)."""
+        """Connect to browser over CDP, waiting for it to start listening (slow starts are normal)."""
         pw = self._playwright
         if pw is None:
             raise RuntimeError("Playwright is not started.")
@@ -249,7 +288,9 @@ class BrowserDriver:
         last_exc: Exception | None = None
         for _ in range(attempts):
             if self._proc is not None and self._proc.poll() is not None:
-                raise RuntimeError(f"Chrome exited during startup (code {self._proc.returncode}).")
+                raise RuntimeError(
+                    f"{self.browser_display_name} exited during startup (code {self._proc.returncode})."
+                )
             try:
                 return pw.chromium.connect_over_cdp(f"http://127.0.0.1:{self.port}")
             except Exception as exc:
@@ -257,7 +298,9 @@ class BrowserDriver:
                 _, aborted = self._sleep_chunked(delay, chunk_seconds=0.25)
                 if aborted or is_killed(self.kill):
                     raise RuntimeError("Browser startup aborted by kill switch.") from exc
-        raise RuntimeError(f"Chrome did not accept a debugging connection after {attempts * delay:.0f}s: {last_exc}")
+        raise RuntimeError(
+            f"{self.browser_display_name} did not accept a debugging connection after {attempts * delay:.0f}s: {last_exc}"
+        )
 
     def close(self, reason: str = "close") -> None:
         """Close browser CDP connection and terminate ONLY tracked dedicated process tree."""
@@ -418,7 +461,8 @@ class BrowserDriver:
 
             if self.ask_human and not prompted:
                 prompt = (
-                    f"Please log in to {app.title()} in the Hush Chrome browser window, then press Enter to continue..."
+                    f"Please log in to {app.title()} in the Hush {self.browser_display_name} browser window, "
+                    "then press Enter to continue..."
                 )
                 raise_if_denied_or_aborted(self.ask_human(prompt))
                 prompted = True
@@ -937,13 +981,13 @@ class BrowserDriver:
         raise ValueError(f"Unsupported mode '{mode}' for {app}.")
 
 
-def run_doctor_ui() -> int:
+def run_doctor_ui(browser: str | None = None, browser_path: str | None = None) -> int:
     """Test every selector in selectors.json live and report valid vs stale."""
     print("\n" + "=" * 80)
     print(" HUSH BROWSER UI SELECTOR DOCTOR (--doctor-ui)")
     print("=" * 80)
 
-    driver = BrowserDriver()
+    driver = BrowserDriver(browser=browser, browser_path=browser_path)
     selectors = load_selectors()
 
     total_selectors = 0
@@ -955,10 +999,10 @@ def run_doctor_ui() -> int:
         except Exception as exc:
             if is_failsafe(exc):
                 raise
-            print(f"[FAIL] Could not launch Chrome or connect via CDP: {exc}")
+            print(f"[FAIL] Could not launch {driver.browser_display_name} or connect via CDP: {exc}")
             return 1
 
-        print(f"Connected to dedicated Chrome on 127.0.0.1:{driver.port}")
+        print(f"Connected to dedicated {driver.browser_display_name} on 127.0.0.1:{driver.port}")
         print(f"Profile: {driver.profile_dir}\n")
 
         for app, cfg in selectors.items():
@@ -1001,21 +1045,32 @@ def run_doctor_ui() -> int:
         driver.close()
 
 
-def run_login() -> int:
-    """Open a visible Chrome window so you can log in to Claude and Gemini once.
+def run_login(browser: str | None = None, browser_path: str | None = None) -> int:
+    """Open a visible browser window so you can log in to Claude and Gemini once.
 
     The login is stored in the dedicated Hush profile, which background (headless) runs then reuse.
     """
-    driver = BrowserDriver(ask_human=lambda msg: input(f"\n>>> {msg}\n    ") or "ok", background=False)
+    driver = BrowserDriver(
+        ask_human=lambda msg: input(f"\n>>> {msg}\n    ") or "ok",
+        background=False,
+        browser=browser,
+        browser_path=browser_path,
+    )
     try:
         for app in ("claude", "gemini"):
-            print(f"Opening {app.title()}...")
+            print(f"Opening {app.title()} in {driver.browser_display_name}...")
             driver.navigate_app(app)
             print(f"  {app.title()}: logged in.")
         print("\nDone. Background runs can now use these logins.")
+        import inspect as _inspect
+
         from core.readiness import record_login
 
-        record_login(driver.profile_dir)
+        rec_params = _inspect.signature(record_login).parameters
+        if "source" in rec_params:
+            record_login(driver.profile_dir, source="manual", browser=driver.browser_name)
+        else:
+            record_login(driver.profile_dir)
         return 0
     except Exception as exc:
         print(f"Login check failed: {exc}")

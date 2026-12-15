@@ -21,9 +21,11 @@ qa/secret_scan_results.json
 .venv/
 venv/
 
-# Agent runs and workspaces
+# Agent runs, workspaces, and browser profiles
 agent/runs/
 agent/workspace/
+*-profile/
+agent/*-profile/
 
 # Verification & Audit screenshots
 verification/shots/
