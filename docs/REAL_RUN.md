@@ -133,3 +133,15 @@ python orchestrator.py --background "A single-page to-do app"
 Besides the screen-loop and repeating-action detectors, a progress guard watches for a model that keeps answering
 without acting, a tool that keeps failing, and long stretches with no new artifact or file change. It asks you for
 help a few times, then stops the run with **exit code 8 (stuck)** instead of burning every step.
+
+## Measured runs (2026-12-14)
+
+**2 live runs attempted, not a benchmark.** Both ran unattended from `agent/` with `--engine api --max-steps 40` and a `360 s` per-run harness timeout (`GEMINI_API_KEY` read from the environment only). Both triggered sticky fallback from `gemma-4-26b-a4b-it` to `gemma-4-31b-it` and hit repeated HTTP `429` / `503` quota and high-demand responses, so the remaining 6 planned API-engine ideas and the keyed `--demo` run were stopped immediately under the 429 stop rule.
+
+| # | Idea | Run ID | Models (fallback?) | Exit / Status | Events / Tool calls | Tokens (in / out) | HTTP 429 / 503 retries | Generated files & README | Own tests (run manually) | Failure class / notes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | `a small CLI todo app in Python with tests` | `20261214-180736` | `gemma-4-26b-a4b-it` → `gemma-4-31b-it` (yes) | Timed out (`360 s`) | `61` events / `10` calls | `29,970` / `2,134` | `5` / `13` (18 retries total) | `PLAN.md`, `README.md`, `tasks.json`, `todo.py`, `todo_test.py` (`README.md` matches features) | **`7 passed in 0.03s`** (`pytest -q`) | Rate limit / 503 demand; `0` blocked commands |
+| 2 | `a static portfolio page in HTML and CSS` | `20261214-181337` | `gemma-4-26b-a4b-it` → `gemma-4-31b-it` (yes) | Timed out (`360 s`) | `54` events / `7` calls | `26,201` / `3,399` | `11` / `13` (24 retries total) | `PLAN.md`, `README.md`, `index.html`, `style.css` (`README.md` matches features) | n/a (no tests requested) | Rate limit / 503 demand; `0` blocked commands |
+| 3–8, demo | Remaining 6 ideas + `--demo` | — | — | Not run | — | — | — | — | — | Stopped cleanly after 2 consecutive runs hit repeated HTTP `429` errors |
+
+Additional minor engine finding observed during an accidental invalid-key probe (HTTP `401 UNAUTHENTICATED`, aborted cleanly with exit `5`): `ModelClient` still tried the fallback model (`gemma-4-26b-a4b-it` → `gemma-4-31b-it`) on a key-level `401` error before giving up.
