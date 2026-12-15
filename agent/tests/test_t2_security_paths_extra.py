@@ -15,11 +15,6 @@ from core import desktop_session, doctor
 from core.shell_tool import ShellTool
 
 
-# ---------------------------------------------------------------------------
-# 1. core.shell_tool
-# ---------------------------------------------------------------------------
-
-
 def test_shell_tool_cleanup_kills_hung_processes(tmp_path: Path) -> None:
     tool = ShellTool(str(tmp_path))
     proc_hung = MagicMock()
