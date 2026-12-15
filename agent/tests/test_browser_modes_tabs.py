@@ -172,6 +172,7 @@ def _driver_with_pages(
         kill=kill or FakeKill(),
         sleep=clk.sleep,
         clock=clk.time,
+        fresh_session=False,
     )
     new_page = FakePage("about:blank")
     context = MagicMock()

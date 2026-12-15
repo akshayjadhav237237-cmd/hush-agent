@@ -12,6 +12,7 @@ and the project follows [Semantic Versioning](https://semver.org/) once it reach
 
 ### Fixed
 
+- **One fresh window per run, no unused tabs:** every run now opens a new window in the dedicated Hush browser and closes the tabs left over from earlier runs (if the new window cannot be opened, nothing is closed). While running, any tab nothing is using (not the Claude/Gemini tab, not a sign-in popup) is closed. Only the Hush browser is touched, never your own. Turn the fresh window off with `HUSH_FRESH_WINDOW=0`.
 - **Extra browser tabs and lost tab:** `open_url` now opens links in the dedicated Hush browser (it used to open them in your default browser), the tab used for Claude/Gemini is remembered and reused, an empty tab is reused instead of adding a second one, and stray empty tabs are closed (tabs with content are never closed).
 - **Deep Research "Start research":** `browser_wait_done` now clicks the Start research button itself, waits at least 40 minutes for Deep Research, prints a progress line every 2 minutes, and reloads a tab that shows nothing new for 5 minutes (up to 4 times).
 - **Loop breaker no longer asks first:** the first alerts are answered automatically with a fresh screenshot and a nudge (use `browser_wait_done` for long tasks, click visible buttons, try something else); you are asked only after 4 automatic answers without progress. Alternating `screenshot`/`wait` polling is no longer treated as a loop by itself (an unchanging screen still is).

@@ -51,15 +51,70 @@ def test_remembered_tab_wins_and_stray_empty_tabs_are_closed() -> None:
     assert stray2.closed is True
 
 
-def test_tabs_with_content_are_never_closed() -> None:
+def test_tabs_nothing_is_using_are_closed_but_app_tabs_and_sign_in_popups_stay() -> None:
+    claude = ClosablePage("https://claude.ai/chat/1")
+    other = ClosablePage("https://example.com/")
+    popup = ClosablePage("https://accounts.google.com/o/oauth2/auth")
+    driver, context = _driver_with_pages([claude, other, popup])
+    context.pages = [claude, other, popup]
+
+    assert driver.get_or_create_page("https://claude.ai") is claude
+
+    assert claude.closed is False  # the tab in use
+    assert other.closed is True  # nothing uses it
+    assert popup.closed is False  # a sign-in window may be in use
+
+
+def test_app_tabs_used_in_this_run_are_kept() -> None:
     claude = ClosablePage("https://claude.ai/chat/1")
     gemini = ClosablePage("https://gemini.google.com/app")
     driver, context = _driver_with_pages([claude, gemini])
     context.pages = [claude, gemini]
 
+    driver._app_pages["https://claude.ai"] = claude  # claude was used earlier in this run
     driver.get_or_create_page(GEMINI)
 
     assert not claude.closed and not gemini.closed
+
+
+def test_new_session_opens_a_fresh_window_and_closes_old_tabs() -> None:
+    old1 = ClosablePage("https://gemini.google.com/app/old")
+    old2 = ClosablePage("https://claude.ai/chat/old")
+    fresh = ClosablePage("about:blank")
+    clock = FakeClock()
+    driver = BrowserDriver(sleep=clock.sleep, clock=clock.time, fresh_session=True)
+    context = MagicMock()
+    context.pages = [old1, old2]
+    cdp = MagicMock()
+    context.new_cdp_session.return_value = cdp
+    cdp.send.side_effect = lambda *a, **k: context.pages.append(fresh)
+    browser = MagicMock()
+    browser.contexts = [context]
+    driver.ensure_browser = MagicMock(return_value=browser)  # type: ignore[method-assign]
+
+    page = driver.get_or_create_page(GEMINI)
+
+    cdp.send.assert_called_once_with("Target.createTarget", {"url": "about:blank", "newWindow": True})
+    assert old1.closed and old2.closed
+    assert page is fresh and fresh.gotos == [GEMINI]
+    # Only once per run: a second call does not open another window.
+    driver.get_or_create_page(GEMINI)
+    cdp.send.assert_called_once()
+
+
+def test_if_no_fresh_window_can_be_opened_nothing_is_closed() -> None:
+    old = ClosablePage("https://gemini.google.com/app/old")
+    clock = FakeClock()
+    driver = BrowserDriver(sleep=clock.sleep, clock=clock.time, fresh_session=True)
+    context = MagicMock()
+    context.pages = [old]
+    context.new_cdp_session.side_effect = RuntimeError("no cdp")
+    browser = MagicMock()
+    browser.contexts = [context]
+    driver.ensure_browser = MagicMock(return_value=browser)  # type: ignore[method-assign]
+
+    assert driver.get_or_create_page(GEMINI) is old
+    assert old.closed is False
 
 
 def _gemini_driver(page: FakePage, clock: FakeClock, **cfg: Any) -> BrowserDriver:

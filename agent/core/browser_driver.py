@@ -78,8 +78,16 @@ class BrowserDriver:
         browser_path: str | None = None,
         import_profile: bool | None = None,
         helper: Any | None = None,
+        fresh_session: bool | None = None,
     ) -> None:
         self.helper = helper
+        # A new run starts in a brand-new browser window and closes the tabs left from earlier runs.
+        self.fresh_session = (
+            fresh_session
+            if fresh_session is not None
+            else os.getenv("HUSH_FRESH_WINDOW", "").strip().lower() not in ("0", "false", "off", "no")
+        )
+        self._session_started = False
         self.background = background
         self.frame_dir = frame_dir
         self._last_frame_at = 0.0
@@ -402,6 +410,7 @@ class BrowserDriver:
         """
         browser = self.ensure_browser()
         context = browser.contexts[0]
+        self._start_fresh_session(context)
         pages = [p for p in context.pages if not self._page_closed(p)]
 
         remembered = self._app_pages.get(url)
@@ -423,22 +432,79 @@ class BrowserDriver:
             chosen.goto(url)
 
         self._app_pages[url] = chosen
-        self._close_stray_blank_tabs(context, keep=chosen)
+        self._close_unused_tabs(context, keep=chosen)
         return chosen
 
-    def _close_stray_blank_tabs(self, context: Any, keep: Any) -> None:
-        """Close empty tabs other than ``keep``; only ever empty or new-tab pages, never one with content."""
+    def _start_fresh_session(self, context: Any) -> None:
+        """Open a new browser window for this run, then close the tabs from earlier runs.
+
+        Only the dedicated Hush browser is touched. If the new window cannot be opened, nothing is closed, so the
+        browser is never left without a tab.
+        """
+        if self._session_started:
+            return
+        self._session_started = True
+        if not self.fresh_session:
+            return
+        old = [p for p in context.pages if not self._page_closed(p)]
+        fresh: Any | None = None
+        try:
+            if old:
+                before = list(old)
+                cdp = context.new_cdp_session(old[0])
+                cdp.send("Target.createTarget", {"url": "about:blank", "newWindow": True})
+                for _ in range(20):
+                    fresh = next(
+                        (p for p in context.pages if not self._page_closed(p) and all(p is not b for b in before)),
+                        None,
+                    )
+                    if fresh is not None:
+                        break
+                    self._sleep_fn()(0.2)
+            else:
+                fresh = context.new_page()
+        except Exception as exc:
+            if is_failsafe(exc):
+                raise
+            fresh = None
+        if self.audit:
+            self.audit.log("browser_fresh_session", opened=fresh is not None, closed_old=len(old) if fresh else 0)
+        if fresh is None:
+            return
+        print("  [browser] Opened a fresh window for this run; closing tabs left over from earlier runs.")
+        for p in old:
+            closer = getattr(p, "close", None)
+            if callable(closer):
+                try:
+                    closer()
+                except Exception as exc:
+                    if is_failsafe(exc):
+                        raise
+        try:
+            fresh.bring_to_front()
+        except Exception as exc:
+            if is_failsafe(exc):
+                raise
+
+    def _close_unused_tabs(self, context: Any, keep: Any) -> None:
+        """Close tabs of the Hush browser that nothing is using (not an app tab, not a sign-in popup)."""
+        in_use = [p for p in self._app_pages.values()] + [keep]
         try:
             pages = list(context.pages)
         except Exception:
             return
         for p in pages:
-            if p is keep or self._page_closed(p) or not self._is_blank_tab(getattr(p, "url", None)):
+            if self._page_closed(p) or any(p is u for u in in_use):
                 continue
+            low = str(getattr(p, "url", "") or "").lower()
+            if any(marker in low for marker in ("accounts.google.com", "/login", "/signin", "oauth", "/auth")):
+                continue  # a sign-in window the person may be using
             closer = getattr(p, "close", None)
             if callable(closer):
                 try:
                     closer()
+                    if self.audit:
+                        self.audit.log("browser_closed_unused_tab", url=redact(low, limit=80))
                 except Exception as exc:
                     if is_failsafe(exc):
                         raise
