@@ -89,6 +89,9 @@ def test_allowed_python_invocations(project_dir: str) -> None:
     assert check_command("python -m pytest", project_dir) is None
     assert check_command("python.exe -m pytest", project_dir) is None
     assert check_command("python -m py_compile script.py", project_dir) is None
+    # stdlib test runner; the API playbook tells the model to use it
+    assert check_command("python -m unittest", project_dir) is None
+    assert check_command("python -m unittest discover -s tests", project_dir) is None
     assert check_command("python local_script.py", project_dir) is None
     assert check_command("python subfolder/nested_script.py", project_dir) is None
     assert check_command("python local_script.py --arg1 val1", project_dir) is None
@@ -97,7 +100,7 @@ def test_allowed_python_invocations(project_dir: str) -> None:
 def test_disallowed_python_invocations(project_dir: str) -> None:
     """Disallowed python invocations (arbitrary flags, non-.py, absolute paths)."""
     assert check_command("python", project_dir) == "BLOCKED: python invocation requires a script or allowed module"
-    assert check_command("python -m unittest", project_dir) == "BLOCKED: python -m module 'unittest' is disallowed"
+    assert check_command("python -m http.server", project_dir) == "BLOCKED: python -m module 'http.server' is disallowed"
     assert check_command("python -v script.py", project_dir) == "BLOCKED: arbitrary python flag '-v' is disallowed"
     assert (
         check_command("python script.sh", project_dir) == "BLOCKED: python script must be a .py file, got 'script.sh'"

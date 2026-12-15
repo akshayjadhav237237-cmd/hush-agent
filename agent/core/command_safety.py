@@ -159,6 +159,7 @@ def _check_python_invocation(tokens: list[str], clean_tokens: list[str]) -> str 
         if len(clean_tokens) < 3 or clean_tokens[2].lower() not in (
             "pytest",
             "py_compile",
+            "unittest",
         ):
             mod = clean_tokens[2] if len(clean_tokens) > 2 else ""
             return f"BLOCKED: python -m module '{mod}' is disallowed"
