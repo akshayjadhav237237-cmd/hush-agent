@@ -48,7 +48,7 @@ export const Hero: React.FC = () => {
         <div className="relative z-20 w-full h-full flex flex-col justify-end px-6 sm:px-10 lg:px-16 pb-8 sm:pb-12 pt-28">
           
           {/* Bottom-Left Wordmark */}
-          <div className="relative order-2 z-20 mt-8 flex items-start select-none 2xl:absolute 2xl:bottom-[2vw] 2xl:left-[4vw] 2xl:mt-0">
+          <div className="relative order-2 z-20 mt-8 flex items-start select-none pointer-events-none 2xl:absolute 2xl:bottom-[2vw] 2xl:left-[4vw] 2xl:mt-0">
             <h1 
               style={{ fontFamily: 'var(--font-display)' }}
               className="font-normal text-[26vw] sm:text-[25vw] md:text-[24vw] lg:text-[22vw] xl:text-[310px] tracking-[-0.04em] leading-[0.8] text-[#E4E2D0] flex items-start"

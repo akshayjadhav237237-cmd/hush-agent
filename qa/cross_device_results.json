@@ -1,6 +1,6 @@
 {
-  "baseUrl": "http://localhost:4177",
-  "timestamp": "2026-12-14T17:44:57.928Z",
+  "baseUrl": "http://localhost:4179",
+  "timestamp": "2026-12-15T07:33:22.730Z",
   "pages": [
     "/",
     "/docs/",
@@ -42,22 +42,22 @@
       "phoneTapControlIssues": [
         {
           "width": 320,
-          "count": 17,
+          "count": 5,
           "inlineProseCount": 2
         },
         {
           "width": 360,
-          "count": 17,
+          "count": 5,
           "inlineProseCount": 2
         },
         {
           "width": 390,
-          "count": 17,
+          "count": 5,
           "inlineProseCount": 2
         },
         {
           "width": 430,
-          "count": 17,
+          "count": 5,
           "inlineProseCount": 2
         }
       ]
@@ -74,22 +74,22 @@
       "phoneTapControlIssues": [
         {
           "width": 320,
-          "count": 20,
+          "count": 7,
           "inlineProseCount": 3
         },
         {
           "width": 360,
-          "count": 20,
+          "count": 7,
           "inlineProseCount": 3
         },
         {
           "width": 390,
-          "count": 20,
+          "count": 7,
           "inlineProseCount": 4
         },
         {
           "width": 430,
-          "count": 20,
+          "count": 7,
           "inlineProseCount": 4
         }
       ]
@@ -106,22 +106,22 @@
       "phoneTapControlIssues": [
         {
           "width": 320,
-          "count": 21,
+          "count": 7,
           "inlineProseCount": 8
         },
         {
           "width": 360,
-          "count": 21,
+          "count": 7,
           "inlineProseCount": 8
         },
         {
           "width": 390,
-          "count": 21,
+          "count": 7,
           "inlineProseCount": 9
         },
         {
           "width": 430,
-          "count": 21,
+          "count": 7,
           "inlineProseCount": 9
         }
       ]
@@ -138,22 +138,22 @@
       "phoneTapControlIssues": [
         {
           "width": 320,
-          "count": 21,
+          "count": 8,
           "inlineProseCount": 5
         },
         {
           "width": 360,
-          "count": 22,
+          "count": 9,
           "inlineProseCount": 6
         },
         {
           "width": 390,
-          "count": 22,
+          "count": 9,
           "inlineProseCount": 6
         },
         {
           "width": 430,
-          "count": 22,
+          "count": 9,
           "inlineProseCount": 6
         }
       ]
@@ -579,109 +579,25 @@
             "height": 20
           },
           {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
-            "tag": "a",
-            "text": "How it works",
-            "width": 86.4,
-            "height": 16
-          },
-          {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "selector": "li > a.inline-flex.min-h-11.items-center",
             "tag": "a",
             "text": "Gates",
             "width": 36,
-            "height": 16
+            "height": 44
           },
           {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "selector": "li > a.inline-flex.min-h-11.items-center",
             "tag": "a",
             "text": "FAQ",
             "width": 21.6,
-            "height": 16
+            "height": 44
           },
           {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
-            "tag": "a",
-            "text": "Control panel",
-            "width": 93.6,
-            "height": 16
-          },
-          {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
-            "tag": "a",
-            "text": "Documentation",
-            "width": 93.6,
-            "height": 16
-          },
-          {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
-            "tag": "a",
-            "text": "Pricing",
-            "width": 50.4,
-            "height": 16
-          },
-          {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
-            "tag": "a",
-            "text": "Security",
-            "width": 57.6,
-            "height": 16
-          },
-          {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
-            "tag": "a",
-            "text": "Privacy",
-            "width": 50.4,
-            "height": 16
-          },
-          {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "selector": "li > a.inline-flex.min-h-11.items-center",
             "tag": "a",
             "text": "Terms",
             "width": 36,
-            "height": 16
-          },
-          {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
-            "tag": "a",
-            "text": "Changelog",
-            "width": 64.8,
-            "height": 16
-          },
-          {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
-            "tag": "a",
-            "text": "Roadmap",
-            "width": 50.4,
-            "height": 16
-          },
-          {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
-            "tag": "a",
-            "text": "Support",
-            "width": 50.4,
-            "height": 16
-          },
-          {
-            "selector": "li > a.inline-flex.items-center.gap-1",
-            "tag": "a",
-            "text": "GitHub repository",
-            "width": 138.4,
-            "height": 16
-          },
-          {
-            "selector": "li > a.inline-flex.items-center.gap-1",
-            "tag": "a",
-            "text": "Graphify",
-            "width": 73.6,
-            "height": 16
-          },
-          {
-            "selector": "li > a.inline-flex.items-center.gap-1",
-            "tag": "a",
-            "text": "Gemma 4 documentation",
-            "width": 167.2,
-            "height": 16
+            "height": 44
           }
         ],
         "inlineProse": [
@@ -741,109 +657,25 @@
             "height": 20
           },
           {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
-            "tag": "a",
-            "text": "How it works",
-            "width": 86.4,
-            "height": 16
-          },
-          {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "selector": "li > a.inline-flex.min-h-11.items-center",
             "tag": "a",
             "text": "Gates",
             "width": 36,
-            "height": 16
+            "height": 44
           },
           {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "selector": "li > a.inline-flex.min-h-11.items-center",
             "tag": "a",
             "text": "FAQ",
             "width": 21.6,
-            "height": 16
+            "height": 44
           },
           {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
-            "tag": "a",
-            "text": "Control panel",
-            "width": 93.6,
-            "height": 16
-          },
-          {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
-            "tag": "a",
-            "text": "Documentation",
-            "width": 93.6,
-            "height": 16
-          },
-          {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
-            "tag": "a",
-            "text": "Pricing",
-            "width": 50.4,
-            "height": 16
-          },
-          {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
-            "tag": "a",
-            "text": "Security",
-            "width": 57.6,
-            "height": 16
-          },
-          {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
-            "tag": "a",
-            "text": "Privacy",
-            "width": 50.4,
-            "height": 16
-          },
-          {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "selector": "li > a.inline-flex.min-h-11.items-center",
             "tag": "a",
             "text": "Terms",
             "width": 36,
-            "height": 16
-          },
-          {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
-            "tag": "a",
-            "text": "Changelog",
-            "width": 64.8,
-            "height": 16
-          },
-          {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
-            "tag": "a",
-            "text": "Roadmap",
-            "width": 50.4,
-            "height": 16
-          },
-          {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
-            "tag": "a",
-            "text": "Support",
-            "width": 50.4,
-            "height": 16
-          },
-          {
-            "selector": "li > a.inline-flex.items-center.gap-1",
-            "tag": "a",
-            "text": "GitHub repository",
-            "width": 138.4,
-            "height": 16
-          },
-          {
-            "selector": "li > a.inline-flex.items-center.gap-1",
-            "tag": "a",
-            "text": "Graphify",
-            "width": 73.6,
-            "height": 16
-          },
-          {
-            "selector": "li > a.inline-flex.items-center.gap-1",
-            "tag": "a",
-            "text": "Gemma 4 documentation",
-            "width": 167.2,
-            "height": 16
+            "height": 44
           }
         ],
         "inlineProse": [
@@ -903,109 +735,25 @@
             "height": 20
           },
           {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
-            "tag": "a",
-            "text": "How it works",
-            "width": 86.4,
-            "height": 16
-          },
-          {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "selector": "li > a.inline-flex.min-h-11.items-center",
             "tag": "a",
             "text": "Gates",
             "width": 36,
-            "height": 16
+            "height": 44
           },
           {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "selector": "li > a.inline-flex.min-h-11.items-center",
             "tag": "a",
             "text": "FAQ",
             "width": 21.6,
-            "height": 16
+            "height": 44
           },
           {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
-            "tag": "a",
-            "text": "Control panel",
-            "width": 93.6,
-            "height": 16
-          },
-          {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
-            "tag": "a",
-            "text": "Documentation",
-            "width": 93.6,
-            "height": 16
-          },
-          {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
-            "tag": "a",
-            "text": "Pricing",
-            "width": 50.4,
-            "height": 16
-          },
-          {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
-            "tag": "a",
-            "text": "Security",
-            "width": 57.6,
-            "height": 16
-          },
-          {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
-            "tag": "a",
-            "text": "Privacy",
-            "width": 50.4,
-            "height": 16
-          },
-          {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "selector": "li > a.inline-flex.min-h-11.items-center",
             "tag": "a",
             "text": "Terms",
             "width": 36,
-            "height": 16
-          },
-          {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
-            "tag": "a",
-            "text": "Changelog",
-            "width": 64.8,
-            "height": 16
-          },
-          {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
-            "tag": "a",
-            "text": "Roadmap",
-            "width": 50.4,
-            "height": 16
-          },
-          {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
-            "tag": "a",
-            "text": "Support",
-            "width": 50.4,
-            "height": 16
-          },
-          {
-            "selector": "li > a.inline-flex.items-center.gap-1",
-            "tag": "a",
-            "text": "GitHub repository",
-            "width": 138.4,
-            "height": 16
-          },
-          {
-            "selector": "li > a.inline-flex.items-center.gap-1",
-            "tag": "a",
-            "text": "Graphify",
-            "width": 73.6,
-            "height": 16
-          },
-          {
-            "selector": "li > a.inline-flex.items-center.gap-1",
-            "tag": "a",
-            "text": "Gemma 4 documentation",
-            "width": 167.2,
-            "height": 16
+            "height": 44
           }
         ],
         "inlineProse": [
@@ -1065,109 +813,25 @@
             "height": 20
           },
           {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
-            "tag": "a",
-            "text": "How it works",
-            "width": 86.4,
-            "height": 16
-          },
-          {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "selector": "li > a.inline-flex.min-h-11.items-center",
             "tag": "a",
             "text": "Gates",
             "width": 36,
-            "height": 16
+            "height": 44
           },
           {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "selector": "li > a.inline-flex.min-h-11.items-center",
             "tag": "a",
             "text": "FAQ",
             "width": 21.6,
-            "height": 16
+            "height": 44
           },
           {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
-            "tag": "a",
-            "text": "Control panel",
-            "width": 93.6,
-            "height": 16
-          },
-          {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
-            "tag": "a",
-            "text": "Documentation",
-            "width": 93.6,
-            "height": 16
-          },
-          {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
-            "tag": "a",
-            "text": "Pricing",
-            "width": 50.4,
-            "height": 16
-          },
-          {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
-            "tag": "a",
-            "text": "Security",
-            "width": 57.6,
-            "height": 16
-          },
-          {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
-            "tag": "a",
-            "text": "Privacy",
-            "width": 50.4,
-            "height": 16
-          },
-          {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
+            "selector": "li > a.inline-flex.min-h-11.items-center",
             "tag": "a",
             "text": "Terms",
             "width": 36,
-            "height": 16
-          },
-          {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
-            "tag": "a",
-            "text": "Changelog",
-            "width": 64.8,
-            "height": 16
-          },
-          {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
-            "tag": "a",
-            "text": "Roadmap",
-            "width": 50.4,
-            "height": 16
-          },
-          {
-            "selector": "li > a.transition-colors.focus-visible:outline-2.rounded-xs",
-            "tag": "a",
-            "text": "Support",
-            "width": 50.4,
-            "height": 16
-          },
-          {
-            "selector": "li > a.inline-flex.items-center.gap-1",
-            "tag": "a",
-            "text": "GitHub repository",
-            "width": 138.4,
-            "height": 16
-          },
-          {
-            "selector": "li > a.inline-flex.items-center.gap-1",
-            "tag": "a",
-            "text": "Graphify",
-            "width": 73.6,
-            "height": 16
-          },
-          {
-            "selector": "li > a.inline-flex.items-center.gap-1",
-            "tag": "a",
-            "text": "Gemma 4 documentation",
-            "width": 167.2,
-            "height": 16
+            "height": 44
           }
         ],
         "inlineProse": [
@@ -1618,119 +1282,28 @@
             "tag": "a",
             "text": "Docs",
             "width": 31.9,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Control panel",
-            "width": 82.3,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "li > a",
             "tag": "a",
             "text": "Pricing",
             "width": 41.9,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Changelog",
-            "width": 67.4,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Roadmap",
-            "width": 59.3,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Security",
-            "width": 50.6,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Privacy",
-            "width": 44.9,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "li > a",
             "tag": "a",
             "text": "Terms",
             "width": 38.5,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Support",
-            "width": 50,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "li > a",
             "tag": "a",
             "text": "GitHub",
             "width": 43.7,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Releases",
-            "width": 55.4,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Report a bug",
-            "width": 80,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "License (Apache 2.0)",
-            "width": 103,
-            "height": 41.5
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "About Hush",
-            "width": 73,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Press kit",
-            "width": 52.1,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Contributing",
-            "width": 76.4,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "RSS: changelog",
-            "width": 97.4,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "p > a",
@@ -1804,119 +1377,28 @@
             "tag": "a",
             "text": "Docs",
             "width": 31.9,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Control panel",
-            "width": 82.3,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "li > a",
             "tag": "a",
             "text": "Pricing",
             "width": 41.9,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Changelog",
-            "width": 67.4,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Roadmap",
-            "width": 59.3,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Security",
-            "width": 50.6,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Privacy",
-            "width": 44.9,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "li > a",
             "tag": "a",
             "text": "Terms",
             "width": 38.5,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Support",
-            "width": 50,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "li > a",
             "tag": "a",
             "text": "GitHub",
             "width": 43.7,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Releases",
-            "width": 55.4,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Report a bug",
-            "width": 80,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "License (Apache 2.0)",
-            "width": 130.3,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "About Hush",
-            "width": 73,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Press kit",
-            "width": 52.1,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Contributing",
-            "width": 76.4,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "RSS: changelog",
-            "width": 97.4,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "p > a",
@@ -1990,119 +1472,28 @@
             "tag": "a",
             "text": "Docs",
             "width": 31.9,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Control panel",
-            "width": 82.3,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "li > a",
             "tag": "a",
             "text": "Pricing",
             "width": 41.9,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Changelog",
-            "width": 67.4,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Roadmap",
-            "width": 59.3,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Security",
-            "width": 50.6,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Privacy",
-            "width": 44.9,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "li > a",
             "tag": "a",
             "text": "Terms",
             "width": 38.5,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Support",
-            "width": 50,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "li > a",
             "tag": "a",
             "text": "GitHub",
             "width": 43.7,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Releases",
-            "width": 55.4,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Report a bug",
-            "width": 80,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "License (Apache 2.0)",
-            "width": 130.3,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "About Hush",
-            "width": 73,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Press kit",
-            "width": 52.1,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Contributing",
-            "width": 76.4,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "RSS: changelog",
-            "width": 97.4,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "p > a",
@@ -2183,119 +1574,28 @@
             "tag": "a",
             "text": "Docs",
             "width": 31.9,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Control panel",
-            "width": 82.3,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "li > a",
             "tag": "a",
             "text": "Pricing",
             "width": 41.9,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Changelog",
-            "width": 67.4,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Roadmap",
-            "width": 59.3,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Security",
-            "width": 50.6,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Privacy",
-            "width": 44.9,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "li > a",
             "tag": "a",
             "text": "Terms",
             "width": 38.5,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Support",
-            "width": 50,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "li > a",
             "tag": "a",
             "text": "GitHub",
             "width": 43.7,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Releases",
-            "width": 55.4,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Report a bug",
-            "width": 80,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "License (Apache 2.0)",
-            "width": 130.3,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "About Hush",
-            "width": 73,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Press kit",
-            "width": 52.1,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Contributing",
-            "width": 76.4,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "RSS: changelog",
-            "width": 97.4,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "p > a",
@@ -2618,13 +1918,6 @@
             "height": 27.2
           },
           {
-            "selector": "div > button.copy",
-            "tag": "button",
-            "text": "Copy",
-            "width": 51.8,
-            "height": 28.8
-          },
-          {
             "selector": "p > a",
             "tag": "a",
             "text": "Suggest a change to this page",
@@ -2636,119 +1929,28 @@
             "tag": "a",
             "text": "Docs",
             "width": 31.9,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Control panel",
-            "width": 82.3,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "li > a",
             "tag": "a",
             "text": "Pricing",
             "width": 41.9,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Changelog",
-            "width": 67.4,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Roadmap",
-            "width": 59.3,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Security",
-            "width": 50.6,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Privacy",
-            "width": 44.9,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "li > a",
             "tag": "a",
             "text": "Terms",
             "width": 38.5,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Support",
-            "width": 50,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "li > a",
             "tag": "a",
             "text": "GitHub",
             "width": 43.7,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Releases",
-            "width": 55.4,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Report a bug",
-            "width": 80,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "License (Apache 2.0)",
-            "width": 103,
-            "height": 41.5
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "About Hush",
-            "width": 73,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Press kit",
-            "width": 52.1,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Contributing",
-            "width": 76.4,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "RSS: changelog",
-            "width": 97.4,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "p > a",
@@ -2846,13 +2048,6 @@
             "height": 27.2
           },
           {
-            "selector": "div > button.copy",
-            "tag": "button",
-            "text": "Copy",
-            "width": 51.8,
-            "height": 28.8
-          },
-          {
             "selector": "p > a",
             "tag": "a",
             "text": "Suggest a change to this page",
@@ -2864,119 +2059,28 @@
             "tag": "a",
             "text": "Docs",
             "width": 31.9,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Control panel",
-            "width": 82.3,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "li > a",
             "tag": "a",
             "text": "Pricing",
             "width": 41.9,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Changelog",
-            "width": 67.4,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Roadmap",
-            "width": 59.3,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Security",
-            "width": 50.6,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Privacy",
-            "width": 44.9,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "li > a",
             "tag": "a",
             "text": "Terms",
             "width": 38.5,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Support",
-            "width": 50,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "li > a",
             "tag": "a",
             "text": "GitHub",
             "width": 43.7,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Releases",
-            "width": 55.4,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Report a bug",
-            "width": 80,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "License (Apache 2.0)",
-            "width": 130.3,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "About Hush",
-            "width": 73,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Press kit",
-            "width": 52.1,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Contributing",
-            "width": 76.4,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "RSS: changelog",
-            "width": 97.4,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "p > a",
@@ -3074,13 +2178,6 @@
             "height": 27.2
           },
           {
-            "selector": "div > button.copy",
-            "tag": "button",
-            "text": "Copy",
-            "width": 51.8,
-            "height": 28.8
-          },
-          {
             "selector": "p > a",
             "tag": "a",
             "text": "Suggest a change to this page",
@@ -3092,119 +2189,28 @@
             "tag": "a",
             "text": "Docs",
             "width": 31.9,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Control panel",
-            "width": 82.3,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "li > a",
             "tag": "a",
             "text": "Pricing",
             "width": 41.9,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Changelog",
-            "width": 67.4,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Roadmap",
-            "width": 59.3,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Security",
-            "width": 50.6,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Privacy",
-            "width": 44.9,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "li > a",
             "tag": "a",
             "text": "Terms",
             "width": 38.5,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Support",
-            "width": 50,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "li > a",
             "tag": "a",
             "text": "GitHub",
             "width": 43.7,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Releases",
-            "width": 55.4,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Report a bug",
-            "width": 80,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "License (Apache 2.0)",
-            "width": 130.3,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "About Hush",
-            "width": 73,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Press kit",
-            "width": 52.1,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Contributing",
-            "width": 76.4,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "RSS: changelog",
-            "width": 97.4,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "p > a",
@@ -3309,13 +2315,6 @@
             "height": 27.2
           },
           {
-            "selector": "div > button.copy",
-            "tag": "button",
-            "text": "Copy",
-            "width": 51.8,
-            "height": 28.8
-          },
-          {
             "selector": "p > a",
             "tag": "a",
             "text": "Suggest a change to this page",
@@ -3327,119 +2326,28 @@
             "tag": "a",
             "text": "Docs",
             "width": 31.9,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Control panel",
-            "width": 82.3,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "li > a",
             "tag": "a",
             "text": "Pricing",
             "width": 41.9,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Changelog",
-            "width": 67.4,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Roadmap",
-            "width": 59.3,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Security",
-            "width": 50.6,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Privacy",
-            "width": 44.9,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "li > a",
             "tag": "a",
             "text": "Terms",
             "width": 38.5,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Support",
-            "width": 50,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "li > a",
             "tag": "a",
             "text": "GitHub",
             "width": 43.7,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Releases",
-            "width": 55.4,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Report a bug",
-            "width": 80,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "License (Apache 2.0)",
-            "width": 130.3,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "About Hush",
-            "width": 73,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Press kit",
-            "width": 52.1,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Contributing",
-            "width": 76.4,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "RSS: changelog",
-            "width": 97.4,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "p > a",
@@ -3815,119 +2723,28 @@
             "tag": "a",
             "text": "Docs",
             "width": 31.9,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Control panel",
-            "width": 82.3,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "li > a",
             "tag": "a",
             "text": "Pricing",
             "width": 41.9,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Changelog",
-            "width": 67.4,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Roadmap",
-            "width": 59.3,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Security",
-            "width": 50.6,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Privacy",
-            "width": 44.9,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "li > a",
             "tag": "a",
             "text": "Terms",
             "width": 38.5,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Support",
-            "width": 50,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "li > a",
             "tag": "a",
             "text": "GitHub",
             "width": 43.7,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Releases",
-            "width": 55.4,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Report a bug",
-            "width": 80,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "License (Apache 2.0)",
-            "width": 103,
-            "height": 41.5
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "About Hush",
-            "width": 73,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Press kit",
-            "width": 52.1,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Contributing",
-            "width": 76.4,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "RSS: changelog",
-            "width": 97.4,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "p > a",
@@ -4029,119 +2846,28 @@
             "tag": "a",
             "text": "Docs",
             "width": 31.9,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Control panel",
-            "width": 82.3,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "li > a",
             "tag": "a",
             "text": "Pricing",
             "width": 41.9,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Changelog",
-            "width": 67.4,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Roadmap",
-            "width": 59.3,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Security",
-            "width": 50.6,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Privacy",
-            "width": 44.9,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "li > a",
             "tag": "a",
             "text": "Terms",
             "width": 38.5,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Support",
-            "width": 50,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "li > a",
             "tag": "a",
             "text": "GitHub",
             "width": 43.7,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Releases",
-            "width": 55.4,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Report a bug",
-            "width": 80,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "License (Apache 2.0)",
-            "width": 130.3,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "About Hush",
-            "width": 73,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Press kit",
-            "width": 52.1,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Contributing",
-            "width": 76.4,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "RSS: changelog",
-            "width": 97.4,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "p > a",
@@ -4250,119 +2976,28 @@
             "tag": "a",
             "text": "Docs",
             "width": 31.9,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Control panel",
-            "width": 82.3,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "li > a",
             "tag": "a",
             "text": "Pricing",
             "width": 41.9,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Changelog",
-            "width": 67.4,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Roadmap",
-            "width": 59.3,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Security",
-            "width": 50.6,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Privacy",
-            "width": 44.9,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "li > a",
             "tag": "a",
             "text": "Terms",
             "width": 38.5,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Support",
-            "width": 50,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "li > a",
             "tag": "a",
             "text": "GitHub",
             "width": 43.7,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Releases",
-            "width": 55.4,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Report a bug",
-            "width": 80,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "License (Apache 2.0)",
-            "width": 130.3,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "About Hush",
-            "width": 73,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Press kit",
-            "width": 52.1,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Contributing",
-            "width": 76.4,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "RSS: changelog",
-            "width": 97.4,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "p > a",
@@ -4471,119 +3106,28 @@
             "tag": "a",
             "text": "Docs",
             "width": 31.9,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Control panel",
-            "width": 82.3,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "li > a",
             "tag": "a",
             "text": "Pricing",
             "width": 41.9,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Changelog",
-            "width": 67.4,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Roadmap",
-            "width": 59.3,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Security",
-            "width": 50.6,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Privacy",
-            "width": 44.9,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "li > a",
             "tag": "a",
             "text": "Terms",
             "width": 38.5,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Support",
-            "width": 50,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "li > a",
             "tag": "a",
             "text": "GitHub",
             "width": 43.7,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Releases",
-            "width": 55.4,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Report a bug",
-            "width": 80,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "License (Apache 2.0)",
-            "width": 130.3,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "About Hush",
-            "width": 73,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Press kit",
-            "width": 52.1,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Contributing",
-            "width": 76.4,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "RSS: changelog",
-            "width": 97.4,
-            "height": 17
+            "height": 44
           },
           {
             "selector": "p > a",

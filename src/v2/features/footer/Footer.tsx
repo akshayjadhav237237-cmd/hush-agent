@@ -32,12 +32,12 @@ export const Footer: React.FC = () => {
             <h3 className="font-mono text-xs uppercase tracking-widest text-[var(--v2-muted)] mb-4">
               QUICK LINKS
             </h3>
-            <ul className="space-y-2.5">
+            <ul className="space-y-0 md:space-y-2.5">
               {COPY_V2.footer.quickLinks.map((link) => (
                 <li key={link.label}>
                   <a
                     href={link.href}
-                    className="text-[var(--v2-text)]/75 hover:text-[var(--v2-accent)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--v2-accent)] rounded-xs"
+                    className="inline-flex min-h-11 items-center md:min-h-0 text-[var(--v2-text)]/75 hover:text-[var(--v2-accent)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--v2-accent)] rounded-xs"
                   >
                     {link.label}
                   </a>
@@ -51,12 +51,12 @@ export const Footer: React.FC = () => {
             <h3 className="font-mono text-xs uppercase tracking-widest text-[var(--v2-muted)] mb-4">
               RESOURCES
             </h3>
-            <ul className="space-y-2.5">
+            <ul className="space-y-0 md:space-y-2.5">
               {COPY_V2.footer.resourceLinks.map((link) => (
                 <li key={link.label}>
                   <a
                     href={link.href}
-                    className="text-[var(--v2-text)]/75 hover:text-[var(--v2-accent)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--v2-accent)] rounded-xs"
+                    className="inline-flex min-h-11 items-center md:min-h-0 text-[var(--v2-text)]/75 hover:text-[var(--v2-accent)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--v2-accent)] rounded-xs"
                   >
                     {link.label}
                   </a>
@@ -70,14 +70,14 @@ export const Footer: React.FC = () => {
             <h3 className="font-mono text-xs uppercase tracking-widest text-[var(--v2-muted)] mb-4">
               PROJECT
             </h3>
-            <ul className="space-y-2.5">
+            <ul className="space-y-0 md:space-y-2.5">
               {COPY_V2.footer.projectLinks.map((link) => (
                 <li key={link.label}>
                   <a
                     href={link.href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[var(--v2-text)]/75 hover:text-[var(--v2-accent)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--v2-accent)] rounded-xs"
+                    className="inline-flex min-h-11 items-center gap-1 md:min-h-0 text-[var(--v2-text)]/75 hover:text-[var(--v2-accent)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--v2-accent)] rounded-xs"
                   >
                     <span>{link.label}</span>
                     <ArrowUpRight className="w-3 h-3 opacity-60" aria-hidden="true" />
