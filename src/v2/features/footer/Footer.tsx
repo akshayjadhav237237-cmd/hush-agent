@@ -37,7 +37,7 @@ export const Footer: React.FC = () => {
                 <li key={link.label}>
                   <a
                     href={link.href}
-                    className="inline-flex min-h-11 items-center md:min-h-0 text-[var(--v2-text)]/75 hover:text-[var(--v2-accent)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--v2-accent)] rounded-xs"
+                    className="inline-flex min-h-11 min-w-11 items-center md:min-h-0 md:min-w-0 text-[var(--v2-text)]/75 hover:text-[var(--v2-accent)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--v2-accent)] rounded-xs"
                   >
                     {link.label}
                   </a>
@@ -56,7 +56,7 @@ export const Footer: React.FC = () => {
                 <li key={link.label}>
                   <a
                     href={link.href}
-                    className="inline-flex min-h-11 items-center md:min-h-0 text-[var(--v2-text)]/75 hover:text-[var(--v2-accent)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--v2-accent)] rounded-xs"
+                    className="inline-flex min-h-11 min-w-11 items-center md:min-h-0 md:min-w-0 text-[var(--v2-text)]/75 hover:text-[var(--v2-accent)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--v2-accent)] rounded-xs"
                   >
                     {link.label}
                   </a>

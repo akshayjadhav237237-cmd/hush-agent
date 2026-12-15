@@ -129,13 +129,13 @@ export const Nav: React.FC = () => {
       {/* Black pill tab attached FLUSH to the top edge of the hero container, centered horizontally */}
       <nav
         aria-label="Main Navigation"
-        className="absolute top-0 left-1/2 -translate-x-1/2 z-40 w-auto max-w-max rounded-t-none rounded-b-[20px] sm:rounded-b-[22px] border-x border-b border-white/[0.1] bg-black px-4 sm:px-8 py-2 sm:py-2.5 flex items-center justify-center shadow-2xl"
+        className="absolute top-0 left-1/2 -translate-x-1/2 z-40 w-auto max-w-max rounded-t-none rounded-b-[20px] sm:rounded-b-[22px] border-x border-b border-white/[0.1] bg-black px-4 sm:px-8 py-1 sm:py-2.5 flex items-center justify-center shadow-2xl"
       >
         {/* Mobile brand mark (visible only on mobile) */}
         <a
           href="#hero"
           aria-label="Hush Home"
-          className="sm:hidden font-display font-extrabold text-[var(--v2-text)] tracking-tight text-sm mr-3 flex items-center gap-1 select-none focus-visible:outline-2 focus-visible:outline-[var(--v2-accent)] rounded-sm"
+          className="sm:hidden min-h-11 min-w-11 font-display font-extrabold text-[var(--v2-text)] tracking-tight text-sm mr-2 flex items-center justify-center gap-1 select-none focus-visible:outline-2 focus-visible:outline-[var(--v2-accent)] rounded-sm"
         >
           HUSH
           <span className="w-1.5 h-1.5 rounded-full bg-[var(--v2-accent)]" aria-hidden="true" />

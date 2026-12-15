@@ -154,8 +154,10 @@ tr:last-child td { border-bottom: 0; }
 .site-footer li { margin: 0.35rem 0; }
 .site-footer a { color: var(--muted); text-decoration: none; }
 @media (max-width: 699px) {
+  .brand { min-height: 44px; min-width: 44px; }
+  .edit-link a, .footer-note a { display: inline-flex; min-height: 44px; align-items: center; }
   .site-footer li { margin: 0; }
-  .site-footer li a { display: inline-flex; min-height: 44px; align-items: center; }
+  .site-footer li a { display: inline-flex; min-height: 44px; min-width: 44px; align-items: center; }
   .copy { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
   .code-block pre { padding-top: 3.35rem; }
 }

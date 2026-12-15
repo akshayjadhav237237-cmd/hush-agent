@@ -109,7 +109,7 @@ const Shell: React.FC<{ canSignOut: boolean; onSignedOut: () => void }> = ({ can
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           aria-label="Hush panel home"
-          className="mr-0.5 flex shrink-0 cursor-pointer items-center gap-1 font-display text-xs font-extrabold tracking-tight text-text sm:mr-3 sm:gap-1.5 sm:text-sm"
+          className="mr-0.5 flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-1 font-display text-xs font-extrabold tracking-tight text-text sm:mr-3 sm:min-h-0 sm:min-w-0 sm:gap-1.5 sm:text-sm"
         >
           HUSH
           <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
@@ -120,7 +120,7 @@ const Shell: React.FC<{ canSignOut: boolean; onSignedOut: () => void }> = ({ can
               key={t.id}
               onClick={() => setTab(t.id)}
               aria-current={tab === t.id ? 'page' : undefined}
-              className={`relative shrink-0 rounded-full px-1.5 py-1.5 text-[11px] transition-colors sm:px-3 sm:py-1 sm:text-sm ${tab === t.id ? 'font-medium text-white' : 'text-[#cfcfc8] hover:text-white'}`}
+              className={`relative min-h-11 shrink-0 rounded-full px-1.5 py-1.5 text-[11px] transition-colors sm:min-h-0 sm:px-3 sm:py-1 sm:text-sm ${tab === t.id ? 'font-medium text-white' : 'text-[#cfcfc8] hover:text-white'}`}
             >
               {t.label}
               {tab === t.id && <span className="absolute -bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-accent" aria-hidden="true" />}
@@ -152,7 +152,7 @@ const Shell: React.FC<{ canSignOut: boolean; onSignedOut: () => void }> = ({ can
               {offline ? 'Offline' : running ? 'Running' : 'Idle'}
             </span>
             {alerts.permission === 'default' && (
-              <button onClick={alerts.enable} className="text-sm text-text/75 underline underline-offset-2 transition-colors hover:text-accent">
+              <button onClick={alerts.enable} className="inline-flex min-h-11 items-center text-sm text-text/75 underline underline-offset-2 transition-colors hover:text-accent sm:min-h-0">
                 Alert me when Hush needs me
               </button>
             )}
@@ -160,7 +160,7 @@ const Shell: React.FC<{ canSignOut: boolean; onSignedOut: () => void }> = ({ can
               href={SITE_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-sm text-text/75 transition-colors hover:text-accent"
+              className="inline-flex min-h-11 items-center gap-1 text-sm text-text/75 transition-colors hover:text-accent sm:min-h-0"
             >
               Back to site <ArrowUpRight className="h-3.5 w-3.5 opacity-60" aria-hidden="true" />
             </a>
@@ -188,11 +188,11 @@ const Shell: React.FC<{ canSignOut: boolean; onSignedOut: () => void }> = ({ can
       <footer className="border-t border-border-subtle px-4 py-8 text-xs text-text-muted sm:px-6 lg:px-8">
         <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-3">
           <span className="font-mono">Hush{version ? ` v${version}` : ''}</span>
-          <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            <a className="hover:text-accent" href={DOCS_URL}>Docs</a>
-            <a className="hover:text-accent" href={SECURITY_URL}>Security</a>
-            <a className="hover:text-accent" href={PRIVACY_URL}>Privacy</a>
-            <a className="hover:text-accent" href={reportProblemUrl(version)} target="_blank" rel="noopener noreferrer">Report a problem</a>
+          <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:gap-x-5 sm:gap-y-2">
+            <a className="inline-flex min-h-11 min-w-11 items-center hover:text-accent sm:min-h-0 sm:min-w-0" href={DOCS_URL}>Docs</a>
+            <a className="inline-flex min-h-11 min-w-11 items-center hover:text-accent sm:min-h-0 sm:min-w-0" href={SECURITY_URL}>Security</a>
+            <a className="inline-flex min-h-11 min-w-11 items-center hover:text-accent sm:min-h-0 sm:min-w-0" href={PRIVACY_URL}>Privacy</a>
+            <a className="inline-flex min-h-11 items-center hover:text-accent sm:min-h-0" href={reportProblemUrl(version)} target="_blank" rel="noopener noreferrer">Report a problem</a>
             {canSignOut && (
               <button
                 className="underline underline-offset-2 hover:text-accent"

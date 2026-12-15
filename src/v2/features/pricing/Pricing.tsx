@@ -124,7 +124,7 @@ const WaitlistForm: React.FC = () => {
           href={EARLY_ACCESS}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-sm text-[var(--v2-muted)] underline underline-offset-4 hover:text-[var(--v2-text)] focus-visible:outline-2 focus-visible:outline-[var(--v2-accent)]"
+          className="inline-flex min-h-11 items-center sm:min-h-0 text-sm text-[var(--v2-muted)] underline underline-offset-4 hover:text-[var(--v2-text)] focus-visible:outline-2 focus-visible:outline-[var(--v2-accent)]"
         >
           or open a public note on GitHub
         </a>

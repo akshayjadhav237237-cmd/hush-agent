@@ -261,7 +261,7 @@ export const RunView: React.FC<{ status: Status | null; refresh: () => void }> =
                   role="radio"
                   aria-checked={mode === m.id}
                   onClick={() => chooseMode(m.id)}
-                  className={`rounded-full border px-4 py-1.5 text-sm transition disabled:opacity-40 ${
+                  className={`min-h-11 rounded-full border px-4 py-1.5 text-sm transition disabled:opacity-40 sm:min-h-0 ${
                     mode === m.id ? 'border-accent bg-accent font-medium text-accent-contrast' : 'border-white/15 text-text-muted hover:text-text'
                   }`}
                 >

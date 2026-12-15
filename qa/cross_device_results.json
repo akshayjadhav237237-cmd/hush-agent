@@ -1,6 +1,6 @@
 {
   "baseUrl": "http://localhost:4179",
-  "timestamp": "2026-12-15T07:33:22.730Z",
+  "timestamp": "2026-12-15T11:18:30.284Z",
   "pages": [
     "/",
     "/docs/",
@@ -42,22 +42,22 @@
       "phoneTapControlIssues": [
         {
           "width": 320,
-          "count": 5,
+          "count": 0,
           "inlineProseCount": 2
         },
         {
           "width": 360,
-          "count": 5,
+          "count": 0,
           "inlineProseCount": 2
         },
         {
           "width": 390,
-          "count": 5,
+          "count": 0,
           "inlineProseCount": 2
         },
         {
           "width": 430,
-          "count": 5,
+          "count": 0,
           "inlineProseCount": 2
         }
       ]
@@ -74,22 +74,22 @@
       "phoneTapControlIssues": [
         {
           "width": 320,
-          "count": 7,
+          "count": 0,
           "inlineProseCount": 3
         },
         {
           "width": 360,
-          "count": 7,
+          "count": 0,
           "inlineProseCount": 3
         },
         {
           "width": 390,
-          "count": 7,
+          "count": 0,
           "inlineProseCount": 4
         },
         {
           "width": 430,
-          "count": 7,
+          "count": 0,
           "inlineProseCount": 4
         }
       ]
@@ -106,22 +106,22 @@
       "phoneTapControlIssues": [
         {
           "width": 320,
-          "count": 7,
+          "count": 0,
           "inlineProseCount": 8
         },
         {
           "width": 360,
-          "count": 7,
+          "count": 0,
           "inlineProseCount": 8
         },
         {
           "width": 390,
-          "count": 7,
+          "count": 0,
           "inlineProseCount": 9
         },
         {
           "width": 430,
-          "count": 7,
+          "count": 0,
           "inlineProseCount": 9
         }
       ]
@@ -138,22 +138,22 @@
       "phoneTapControlIssues": [
         {
           "width": 320,
-          "count": 8,
+          "count": 1,
           "inlineProseCount": 5
         },
         {
           "width": 360,
-          "count": 9,
+          "count": 2,
           "inlineProseCount": 6
         },
         {
           "width": 390,
-          "count": 9,
+          "count": 2,
           "inlineProseCount": 6
         },
         {
           "width": 430,
-          "count": 9,
+          "count": 2,
           "inlineProseCount": 6
         }
       ]
@@ -170,22 +170,22 @@
       "phoneTapControlIssues": [
         {
           "width": 320,
-          "count": 19,
+          "count": 4,
           "inlineProseCount": 0
         },
         {
           "width": 360,
-          "count": 19,
+          "count": 4,
           "inlineProseCount": 0
         },
         {
           "width": 390,
-          "count": 19,
+          "count": 4,
           "inlineProseCount": 0
         },
         {
           "width": 430,
-          "count": 19,
+          "count": 4,
           "inlineProseCount": 0
         }
       ]
@@ -563,43 +563,7 @@
       "clippedCount": 0,
       "clipped": [],
       "tapTargets": {
-        "controls": [
-          {
-            "selector": "a[aria-label=\"Hush Home\"]",
-            "tag": "a",
-            "text": "HUSH",
-            "width": 45.8,
-            "height": 20
-          },
-          {
-            "selector": "div > a.text-sm.underline.underline-offset-4",
-            "tag": "a",
-            "text": "or open a public note on GitHub",
-            "width": 190.3,
-            "height": 20
-          },
-          {
-            "selector": "li > a.inline-flex.min-h-11.items-center",
-            "tag": "a",
-            "text": "Gates",
-            "width": 36,
-            "height": 44
-          },
-          {
-            "selector": "li > a.inline-flex.min-h-11.items-center",
-            "tag": "a",
-            "text": "FAQ",
-            "width": 21.6,
-            "height": 44
-          },
-          {
-            "selector": "li > a.inline-flex.min-h-11.items-center",
-            "tag": "a",
-            "text": "Terms",
-            "width": 36,
-            "height": 44
-          }
-        ],
+        "controls": [],
         "inlineProse": [
           {
             "selector": "p > a.underline.underline-offset-4",
@@ -641,43 +605,7 @@
       "clippedCount": 0,
       "clipped": [],
       "tapTargets": {
-        "controls": [
-          {
-            "selector": "a[aria-label=\"Hush Home\"]",
-            "tag": "a",
-            "text": "HUSH",
-            "width": 45.8,
-            "height": 20
-          },
-          {
-            "selector": "div > a.text-sm.underline.underline-offset-4",
-            "tag": "a",
-            "text": "or open a public note on GitHub",
-            "width": 190.3,
-            "height": 20
-          },
-          {
-            "selector": "li > a.inline-flex.min-h-11.items-center",
-            "tag": "a",
-            "text": "Gates",
-            "width": 36,
-            "height": 44
-          },
-          {
-            "selector": "li > a.inline-flex.min-h-11.items-center",
-            "tag": "a",
-            "text": "FAQ",
-            "width": 21.6,
-            "height": 44
-          },
-          {
-            "selector": "li > a.inline-flex.min-h-11.items-center",
-            "tag": "a",
-            "text": "Terms",
-            "width": 36,
-            "height": 44
-          }
-        ],
+        "controls": [],
         "inlineProse": [
           {
             "selector": "p > a.underline.underline-offset-4",
@@ -719,43 +647,7 @@
       "clippedCount": 0,
       "clipped": [],
       "tapTargets": {
-        "controls": [
-          {
-            "selector": "a[aria-label=\"Hush Home\"]",
-            "tag": "a",
-            "text": "HUSH",
-            "width": 45.8,
-            "height": 20
-          },
-          {
-            "selector": "div > a.text-sm.underline.underline-offset-4",
-            "tag": "a",
-            "text": "or open a public note on GitHub",
-            "width": 190.3,
-            "height": 20
-          },
-          {
-            "selector": "li > a.inline-flex.min-h-11.items-center",
-            "tag": "a",
-            "text": "Gates",
-            "width": 36,
-            "height": 44
-          },
-          {
-            "selector": "li > a.inline-flex.min-h-11.items-center",
-            "tag": "a",
-            "text": "FAQ",
-            "width": 21.6,
-            "height": 44
-          },
-          {
-            "selector": "li > a.inline-flex.min-h-11.items-center",
-            "tag": "a",
-            "text": "Terms",
-            "width": 36,
-            "height": 44
-          }
-        ],
+        "controls": [],
         "inlineProse": [
           {
             "selector": "p > a.underline.underline-offset-4",
@@ -797,43 +689,7 @@
       "clippedCount": 0,
       "clipped": [],
       "tapTargets": {
-        "controls": [
-          {
-            "selector": "a[aria-label=\"Hush Home\"]",
-            "tag": "a",
-            "text": "HUSH",
-            "width": 45.8,
-            "height": 20
-          },
-          {
-            "selector": "div > a.text-sm.underline.underline-offset-4",
-            "tag": "a",
-            "text": "or open a public note on GitHub",
-            "width": 190.3,
-            "height": 20
-          },
-          {
-            "selector": "li > a.inline-flex.min-h-11.items-center",
-            "tag": "a",
-            "text": "Gates",
-            "width": 36,
-            "height": 44
-          },
-          {
-            "selector": "li > a.inline-flex.min-h-11.items-center",
-            "tag": "a",
-            "text": "FAQ",
-            "width": 21.6,
-            "height": 44
-          },
-          {
-            "selector": "li > a.inline-flex.min-h-11.items-center",
-            "tag": "a",
-            "text": "Terms",
-            "width": 36,
-            "height": 44
-          }
-        ],
+        "controls": [],
         "inlineProse": [
           {
             "selector": "p > a.underline.underline-offset-4",
@@ -1262,57 +1118,7 @@
       "clippedCount": 0,
       "clipped": [],
       "tapTargets": {
-        "controls": [
-          {
-            "selector": "a[aria-label=\"Hush home\"]",
-            "tag": "a",
-            "text": "HUSH",
-            "width": 55.7,
-            "height": 27.2
-          },
-          {
-            "selector": "p > a",
-            "tag": "a",
-            "text": "Suggest a change to this page",
-            "width": 182.7,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Docs",
-            "width": 31.9,
-            "height": 44
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Pricing",
-            "width": 41.9,
-            "height": 44
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Terms",
-            "width": 38.5,
-            "height": 44
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "GitHub",
-            "width": 43.7,
-            "height": 44
-          },
-          {
-            "selector": "p > a",
-            "tag": "a",
-            "text": "known limitations",
-            "width": 94.8,
-            "height": 15
-          }
-        ],
+        "controls": [],
         "inlineProse": [
           {
             "selector": "p > a",
@@ -1357,57 +1163,7 @@
       "clippedCount": 0,
       "clipped": [],
       "tapTargets": {
-        "controls": [
-          {
-            "selector": "a[aria-label=\"Hush home\"]",
-            "tag": "a",
-            "text": "HUSH",
-            "width": 55.7,
-            "height": 27.2
-          },
-          {
-            "selector": "p > a",
-            "tag": "a",
-            "text": "Suggest a change to this page",
-            "width": 182.7,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Docs",
-            "width": 31.9,
-            "height": 44
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Pricing",
-            "width": 41.9,
-            "height": 44
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Terms",
-            "width": 38.5,
-            "height": 44
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "GitHub",
-            "width": 43.7,
-            "height": 44
-          },
-          {
-            "selector": "p > a",
-            "tag": "a",
-            "text": "known limitations",
-            "width": 94.8,
-            "height": 15
-          }
-        ],
+        "controls": [],
         "inlineProse": [
           {
             "selector": "p > a",
@@ -1452,57 +1208,7 @@
       "clippedCount": 0,
       "clipped": [],
       "tapTargets": {
-        "controls": [
-          {
-            "selector": "a[aria-label=\"Hush home\"]",
-            "tag": "a",
-            "text": "HUSH",
-            "width": 55.7,
-            "height": 27.2
-          },
-          {
-            "selector": "p > a",
-            "tag": "a",
-            "text": "Suggest a change to this page",
-            "width": 182.7,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Docs",
-            "width": 31.9,
-            "height": 44
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Pricing",
-            "width": 41.9,
-            "height": 44
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Terms",
-            "width": 38.5,
-            "height": 44
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "GitHub",
-            "width": 43.7,
-            "height": 44
-          },
-          {
-            "selector": "p > a",
-            "tag": "a",
-            "text": "known limitations",
-            "width": 94.8,
-            "height": 15
-          }
-        ],
+        "controls": [],
         "inlineProse": [
           {
             "selector": "p > a",
@@ -1554,57 +1260,7 @@
       "clippedCount": 0,
       "clipped": [],
       "tapTargets": {
-        "controls": [
-          {
-            "selector": "a[aria-label=\"Hush home\"]",
-            "tag": "a",
-            "text": "HUSH",
-            "width": 55.7,
-            "height": 27.2
-          },
-          {
-            "selector": "p > a",
-            "tag": "a",
-            "text": "Suggest a change to this page",
-            "width": 182.7,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Docs",
-            "width": 31.9,
-            "height": 44
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Pricing",
-            "width": 41.9,
-            "height": 44
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Terms",
-            "width": 38.5,
-            "height": 44
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "GitHub",
-            "width": 43.7,
-            "height": 44
-          },
-          {
-            "selector": "p > a",
-            "tag": "a",
-            "text": "known limitations",
-            "width": 94.8,
-            "height": 15
-          }
-        ],
+        "controls": [],
         "inlineProse": [
           {
             "selector": "p > a",
@@ -1909,57 +1565,7 @@
       "clippedCount": 0,
       "clipped": [],
       "tapTargets": {
-        "controls": [
-          {
-            "selector": "a[aria-label=\"Hush home\"]",
-            "tag": "a",
-            "text": "HUSH",
-            "width": 55.7,
-            "height": 27.2
-          },
-          {
-            "selector": "p > a",
-            "tag": "a",
-            "text": "Suggest a change to this page",
-            "width": 182.7,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Docs",
-            "width": 31.9,
-            "height": 44
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Pricing",
-            "width": 41.9,
-            "height": 44
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Terms",
-            "width": 38.5,
-            "height": 44
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "GitHub",
-            "width": 43.7,
-            "height": 44
-          },
-          {
-            "selector": "p > a",
-            "tag": "a",
-            "text": "known limitations",
-            "width": 94.8,
-            "height": 15
-          }
-        ],
+        "controls": [],
         "inlineProse": [
           {
             "selector": "li > a",
@@ -2039,57 +1645,7 @@
       "clippedCount": 0,
       "clipped": [],
       "tapTargets": {
-        "controls": [
-          {
-            "selector": "a[aria-label=\"Hush home\"]",
-            "tag": "a",
-            "text": "HUSH",
-            "width": 55.7,
-            "height": 27.2
-          },
-          {
-            "selector": "p > a",
-            "tag": "a",
-            "text": "Suggest a change to this page",
-            "width": 182.7,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Docs",
-            "width": 31.9,
-            "height": 44
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Pricing",
-            "width": 41.9,
-            "height": 44
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Terms",
-            "width": 38.5,
-            "height": 44
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "GitHub",
-            "width": 43.7,
-            "height": 44
-          },
-          {
-            "selector": "p > a",
-            "tag": "a",
-            "text": "known limitations",
-            "width": 94.8,
-            "height": 15
-          }
-        ],
+        "controls": [],
         "inlineProse": [
           {
             "selector": "li > a",
@@ -2169,57 +1725,7 @@
       "clippedCount": 0,
       "clipped": [],
       "tapTargets": {
-        "controls": [
-          {
-            "selector": "a[aria-label=\"Hush home\"]",
-            "tag": "a",
-            "text": "HUSH",
-            "width": 55.7,
-            "height": 27.2
-          },
-          {
-            "selector": "p > a",
-            "tag": "a",
-            "text": "Suggest a change to this page",
-            "width": 182.7,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Docs",
-            "width": 31.9,
-            "height": 44
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Pricing",
-            "width": 41.9,
-            "height": 44
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Terms",
-            "width": 38.5,
-            "height": 44
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "GitHub",
-            "width": 43.7,
-            "height": 44
-          },
-          {
-            "selector": "p > a",
-            "tag": "a",
-            "text": "known limitations",
-            "width": 94.8,
-            "height": 15
-          }
-        ],
+        "controls": [],
         "inlineProse": [
           {
             "selector": "li > a",
@@ -2306,57 +1812,7 @@
       "clippedCount": 0,
       "clipped": [],
       "tapTargets": {
-        "controls": [
-          {
-            "selector": "a[aria-label=\"Hush home\"]",
-            "tag": "a",
-            "text": "HUSH",
-            "width": 55.7,
-            "height": 27.2
-          },
-          {
-            "selector": "p > a",
-            "tag": "a",
-            "text": "Suggest a change to this page",
-            "width": 182.7,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Docs",
-            "width": 31.9,
-            "height": 44
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Pricing",
-            "width": 41.9,
-            "height": 44
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Terms",
-            "width": 38.5,
-            "height": 44
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "GitHub",
-            "width": 43.7,
-            "height": 44
-          },
-          {
-            "selector": "p > a",
-            "tag": "a",
-            "text": "known limitations",
-            "width": 94.8,
-            "height": 15
-          }
-        ],
+        "controls": [],
         "inlineProse": [
           {
             "selector": "li > a",
@@ -2698,60 +2154,11 @@
       "tapTargets": {
         "controls": [
           {
-            "selector": "a[aria-label=\"Hush home\"]",
-            "tag": "a",
-            "text": "HUSH",
-            "width": 55.7,
-            "height": 27.2
-          },
-          {
             "selector": "li > a",
             "tag": "a",
             "text": "Known limitations",
             "width": 120.3,
             "height": 20
-          },
-          {
-            "selector": "p > a",
-            "tag": "a",
-            "text": "Suggest a change to this page",
-            "width": 182.7,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Docs",
-            "width": 31.9,
-            "height": 44
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Pricing",
-            "width": 41.9,
-            "height": 44
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Terms",
-            "width": 38.5,
-            "height": 44
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "GitHub",
-            "width": 43.7,
-            "height": 44
-          },
-          {
-            "selector": "p > a",
-            "tag": "a",
-            "text": "known limitations",
-            "width": 94.8,
-            "height": 15
           }
         ],
         "inlineProse": [
@@ -2814,13 +2221,6 @@
       "tapTargets": {
         "controls": [
           {
-            "selector": "a[aria-label=\"Hush home\"]",
-            "tag": "a",
-            "text": "HUSH",
-            "width": 55.7,
-            "height": 27.2
-          },
-          {
             "selector": "li > a",
             "tag": "a",
             "text": "Security policy and operational hygiene",
@@ -2833,48 +2233,6 @@
             "text": "Known limitations",
             "width": 120.3,
             "height": 20
-          },
-          {
-            "selector": "p > a",
-            "tag": "a",
-            "text": "Suggest a change to this page",
-            "width": 182.7,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Docs",
-            "width": 31.9,
-            "height": 44
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Pricing",
-            "width": 41.9,
-            "height": 44
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Terms",
-            "width": 38.5,
-            "height": 44
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "GitHub",
-            "width": 43.7,
-            "height": 44
-          },
-          {
-            "selector": "p > a",
-            "tag": "a",
-            "text": "known limitations",
-            "width": 94.8,
-            "height": 15
           }
         ],
         "inlineProse": [
@@ -2944,13 +2302,6 @@
       "tapTargets": {
         "controls": [
           {
-            "selector": "a[aria-label=\"Hush home\"]",
-            "tag": "a",
-            "text": "HUSH",
-            "width": 55.7,
-            "height": 27.2
-          },
-          {
             "selector": "li > a",
             "tag": "a",
             "text": "Security policy and operational hygiene",
@@ -2963,48 +2314,6 @@
             "text": "Known limitations",
             "width": 120.3,
             "height": 20
-          },
-          {
-            "selector": "p > a",
-            "tag": "a",
-            "text": "Suggest a change to this page",
-            "width": 182.7,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Docs",
-            "width": 31.9,
-            "height": 44
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Pricing",
-            "width": 41.9,
-            "height": 44
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Terms",
-            "width": 38.5,
-            "height": 44
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "GitHub",
-            "width": 43.7,
-            "height": 44
-          },
-          {
-            "selector": "p > a",
-            "tag": "a",
-            "text": "known limitations",
-            "width": 94.8,
-            "height": 15
           }
         ],
         "inlineProse": [
@@ -3074,13 +2383,6 @@
       "tapTargets": {
         "controls": [
           {
-            "selector": "a[aria-label=\"Hush home\"]",
-            "tag": "a",
-            "text": "HUSH",
-            "width": 55.7,
-            "height": 27.2
-          },
-          {
             "selector": "li > a",
             "tag": "a",
             "text": "Security policy and operational hygiene",
@@ -3093,48 +2395,6 @@
             "text": "Known limitations",
             "width": 120.3,
             "height": 20
-          },
-          {
-            "selector": "p > a",
-            "tag": "a",
-            "text": "Suggest a change to this page",
-            "width": 182.7,
-            "height": 17
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Docs",
-            "width": 31.9,
-            "height": 44
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Pricing",
-            "width": 41.9,
-            "height": 44
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "Terms",
-            "width": 38.5,
-            "height": 44
-          },
-          {
-            "selector": "li > a",
-            "tag": "a",
-            "text": "GitHub",
-            "width": 43.7,
-            "height": 44
-          },
-          {
-            "selector": "p > a",
-            "tag": "a",
-            "text": "known limitations",
-            "width": 94.8,
-            "height": 15
           }
         ],
         "inlineProse": [
@@ -3457,102 +2717,25 @@
       "tapTargets": {
         "controls": [
           {
-            "selector": "button[aria-label=\"Hush panel home\"]",
-            "tag": "button",
-            "text": "HUSH",
-            "width": 41.8,
-            "height": 16
-          },
-          {
-            "selector": "div > button.relative.shrink-0.rounded-full",
+            "selector": "div > button.relative.min-h-11.shrink-0",
             "tag": "button",
             "text": "Setup",
             "width": 39.9,
-            "height": 28.5
+            "height": 44
           },
           {
-            "selector": "div > button.relative.shrink-0.rounded-full",
+            "selector": "div > button.relative.min-h-11.shrink-0",
             "tag": "button",
             "text": "Run",
             "width": 30.8,
-            "height": 28.5
+            "height": 44
           },
           {
-            "selector": "div > button.relative.shrink-0.rounded-full",
-            "tag": "button",
-            "text": "Pipeline",
-            "width": 48.6,
-            "height": 28.5
-          },
-          {
-            "selector": "div > button.relative.shrink-0.rounded-full",
-            "tag": "button",
-            "text": "History",
-            "width": 45.8,
-            "height": 28.5
-          },
-          {
-            "selector": "div > button.relative.shrink-0.rounded-full",
-            "tag": "button",
-            "text": "Settings",
-            "width": 50.8,
-            "height": 28.5
-          },
-          {
-            "selector": "div > button.relative.shrink-0.rounded-full",
+            "selector": "div > button.relative.min-h-11.shrink-0",
             "tag": "button",
             "text": "Help",
             "width": 33.8,
-            "height": 28.5
-          },
-          {
-            "selector": "div > button.text-sm.underline.underline-offset-2",
-            "tag": "button",
-            "text": "Alert me when Hush needs me",
-            "width": 140,
-            "height": 40
-          },
-          {
-            "selector": "div > a.inline-flex.items-center.gap-1",
-            "tag": "a",
-            "text": "Back to site",
-            "width": 66.4,
-            "height": 40
-          },
-          {
-            "selector": "div > button.rounded-full.border.px-4",
-            "tag": "button",
-            "text": "Demo",
-            "width": 70.8,
-            "height": 34
-          },
-          {
-            "selector": "div > button.rounded-full.border.px-4",
-            "tag": "button",
-            "text": "API only",
-            "width": 82.4,
-            "height": 34
-          },
-          {
-            "selector": "div > button.rounded-full.border.px-4",
-            "tag": "button",
-            "text": "Real, visible",
-            "width": 103.5,
-            "height": 34
-          },
-          {
-            "selector": "div > button.rounded-full.border.px-4",
-            "tag": "button",
-            "text": "Real, background",
-            "width": 138.1,
-            "height": 34
-          },
-          {
-            "selector": "div > button.group.inline-flex.items-center",
-            "tag": "button",
-            "text": "Start run",
-            "width": 119.7,
-            "height": 40
+            "height": 44
           },
           {
             "selector": "label > input",
@@ -3560,34 +2743,6 @@
             "text": "",
             "width": 13,
             "height": 13
-          },
-          {
-            "selector": "nav > a.hover:text-accent",
-            "tag": "a",
-            "text": "Docs",
-            "width": 26.5,
-            "height": 16
-          },
-          {
-            "selector": "nav > a.hover:text-accent",
-            "tag": "a",
-            "text": "Security",
-            "width": 42.2,
-            "height": 16
-          },
-          {
-            "selector": "nav > a.hover:text-accent",
-            "tag": "a",
-            "text": "Privacy",
-            "width": 37.4,
-            "height": 16
-          },
-          {
-            "selector": "nav > a.hover:text-accent",
-            "tag": "a",
-            "text": "Report a problem",
-            "width": 89.1,
-            "height": 16
           }
         ],
         "inlineProse": []
@@ -3614,102 +2769,25 @@
       "tapTargets": {
         "controls": [
           {
-            "selector": "button[aria-label=\"Hush panel home\"]",
-            "tag": "button",
-            "text": "HUSH",
-            "width": 41.8,
-            "height": 16
-          },
-          {
-            "selector": "div > button.relative.shrink-0.rounded-full",
+            "selector": "div > button.relative.min-h-11.shrink-0",
             "tag": "button",
             "text": "Setup",
             "width": 39.9,
-            "height": 28.5
+            "height": 44
           },
           {
-            "selector": "div > button.relative.shrink-0.rounded-full",
+            "selector": "div > button.relative.min-h-11.shrink-0",
             "tag": "button",
             "text": "Run",
             "width": 30.8,
-            "height": 28.5
+            "height": 44
           },
           {
-            "selector": "div > button.relative.shrink-0.rounded-full",
-            "tag": "button",
-            "text": "Pipeline",
-            "width": 48.6,
-            "height": 28.5
-          },
-          {
-            "selector": "div > button.relative.shrink-0.rounded-full",
-            "tag": "button",
-            "text": "History",
-            "width": 45.8,
-            "height": 28.5
-          },
-          {
-            "selector": "div > button.relative.shrink-0.rounded-full",
-            "tag": "button",
-            "text": "Settings",
-            "width": 50.8,
-            "height": 28.5
-          },
-          {
-            "selector": "div > button.relative.shrink-0.rounded-full",
+            "selector": "div > button.relative.min-h-11.shrink-0",
             "tag": "button",
             "text": "Help",
             "width": 33.8,
-            "height": 28.5
-          },
-          {
-            "selector": "div > button.text-sm.underline.underline-offset-2",
-            "tag": "button",
-            "text": "Alert me when Hush needs me",
-            "width": 167.1,
-            "height": 40
-          },
-          {
-            "selector": "div > a.inline-flex.items-center.gap-1",
-            "tag": "a",
-            "text": "Back to site",
-            "width": 79.3,
-            "height": 40
-          },
-          {
-            "selector": "div > button.rounded-full.border.px-4",
-            "tag": "button",
-            "text": "Demo",
-            "width": 70.8,
-            "height": 34
-          },
-          {
-            "selector": "div > button.rounded-full.border.px-4",
-            "tag": "button",
-            "text": "API only",
-            "width": 82.4,
-            "height": 34
-          },
-          {
-            "selector": "div > button.rounded-full.border.px-4",
-            "tag": "button",
-            "text": "Real, visible",
-            "width": 103.5,
-            "height": 34
-          },
-          {
-            "selector": "div > button.rounded-full.border.px-4",
-            "tag": "button",
-            "text": "Real, background",
-            "width": 138.1,
-            "height": 34
-          },
-          {
-            "selector": "div > button.group.inline-flex.items-center",
-            "tag": "button",
-            "text": "Start run",
-            "width": 119.7,
-            "height": 40
+            "height": 44
           },
           {
             "selector": "label > input",
@@ -3717,34 +2795,6 @@
             "text": "",
             "width": 13,
             "height": 13
-          },
-          {
-            "selector": "nav > a.hover:text-accent",
-            "tag": "a",
-            "text": "Docs",
-            "width": 26.5,
-            "height": 16
-          },
-          {
-            "selector": "nav > a.hover:text-accent",
-            "tag": "a",
-            "text": "Security",
-            "width": 42.2,
-            "height": 16
-          },
-          {
-            "selector": "nav > a.hover:text-accent",
-            "tag": "a",
-            "text": "Privacy",
-            "width": 37.4,
-            "height": 16
-          },
-          {
-            "selector": "nav > a.hover:text-accent",
-            "tag": "a",
-            "text": "Report a problem",
-            "width": 89.1,
-            "height": 16
           }
         ],
         "inlineProse": []
@@ -3771,102 +2821,25 @@
       "tapTargets": {
         "controls": [
           {
-            "selector": "button[aria-label=\"Hush panel home\"]",
-            "tag": "button",
-            "text": "HUSH",
-            "width": 41.8,
-            "height": 16
-          },
-          {
-            "selector": "div > button.relative.shrink-0.rounded-full",
+            "selector": "div > button.relative.min-h-11.shrink-0",
             "tag": "button",
             "text": "Setup",
             "width": 39.9,
-            "height": 28.5
+            "height": 44
           },
           {
-            "selector": "div > button.relative.shrink-0.rounded-full",
+            "selector": "div > button.relative.min-h-11.shrink-0",
             "tag": "button",
             "text": "Run",
             "width": 30.8,
-            "height": 28.5
+            "height": 44
           },
           {
-            "selector": "div > button.relative.shrink-0.rounded-full",
-            "tag": "button",
-            "text": "Pipeline",
-            "width": 48.6,
-            "height": 28.5
-          },
-          {
-            "selector": "div > button.relative.shrink-0.rounded-full",
-            "tag": "button",
-            "text": "History",
-            "width": 45.8,
-            "height": 28.5
-          },
-          {
-            "selector": "div > button.relative.shrink-0.rounded-full",
-            "tag": "button",
-            "text": "Settings",
-            "width": 50.8,
-            "height": 28.5
-          },
-          {
-            "selector": "div > button.relative.shrink-0.rounded-full",
+            "selector": "div > button.relative.min-h-11.shrink-0",
             "tag": "button",
             "text": "Help",
             "width": 33.8,
-            "height": 28.5
-          },
-          {
-            "selector": "div > button.text-sm.underline.underline-offset-2",
-            "tag": "button",
-            "text": "Alert me when Hush needs me",
-            "width": 184.6,
-            "height": 20
-          },
-          {
-            "selector": "div > a.inline-flex.items-center.gap-1",
-            "tag": "a",
-            "text": "Back to site",
-            "width": 87.6,
-            "height": 20
-          },
-          {
-            "selector": "div > button.rounded-full.border.px-4",
-            "tag": "button",
-            "text": "Demo",
-            "width": 70.8,
-            "height": 34
-          },
-          {
-            "selector": "div > button.rounded-full.border.px-4",
-            "tag": "button",
-            "text": "API only",
-            "width": 82.4,
-            "height": 34
-          },
-          {
-            "selector": "div > button.rounded-full.border.px-4",
-            "tag": "button",
-            "text": "Real, visible",
-            "width": 103.5,
-            "height": 34
-          },
-          {
-            "selector": "div > button.rounded-full.border.px-4",
-            "tag": "button",
-            "text": "Real, background",
-            "width": 138.1,
-            "height": 34
-          },
-          {
-            "selector": "div > button.group.inline-flex.items-center",
-            "tag": "button",
-            "text": "Start run",
-            "width": 119.7,
-            "height": 40
+            "height": 44
           },
           {
             "selector": "label > input",
@@ -3874,34 +2847,6 @@
             "text": "",
             "width": 13,
             "height": 13
-          },
-          {
-            "selector": "nav > a.hover:text-accent",
-            "tag": "a",
-            "text": "Docs",
-            "width": 26.5,
-            "height": 16
-          },
-          {
-            "selector": "nav > a.hover:text-accent",
-            "tag": "a",
-            "text": "Security",
-            "width": 42.2,
-            "height": 16
-          },
-          {
-            "selector": "nav > a.hover:text-accent",
-            "tag": "a",
-            "text": "Privacy",
-            "width": 37.4,
-            "height": 16
-          },
-          {
-            "selector": "nav > a.hover:text-accent",
-            "tag": "a",
-            "text": "Report a problem",
-            "width": 89.1,
-            "height": 16
           }
         ],
         "inlineProse": []
@@ -3928,102 +2873,25 @@
       "tapTargets": {
         "controls": [
           {
-            "selector": "button[aria-label=\"Hush panel home\"]",
-            "tag": "button",
-            "text": "HUSH",
-            "width": 41.8,
-            "height": 16
-          },
-          {
-            "selector": "div > button.relative.shrink-0.rounded-full",
+            "selector": "div > button.relative.min-h-11.shrink-0",
             "tag": "button",
             "text": "Setup",
             "width": 39.9,
-            "height": 28.5
+            "height": 44
           },
           {
-            "selector": "div > button.relative.shrink-0.rounded-full",
+            "selector": "div > button.relative.min-h-11.shrink-0",
             "tag": "button",
             "text": "Run",
             "width": 30.8,
-            "height": 28.5
+            "height": 44
           },
           {
-            "selector": "div > button.relative.shrink-0.rounded-full",
-            "tag": "button",
-            "text": "Pipeline",
-            "width": 48.6,
-            "height": 28.5
-          },
-          {
-            "selector": "div > button.relative.shrink-0.rounded-full",
-            "tag": "button",
-            "text": "History",
-            "width": 45.8,
-            "height": 28.5
-          },
-          {
-            "selector": "div > button.relative.shrink-0.rounded-full",
-            "tag": "button",
-            "text": "Settings",
-            "width": 50.8,
-            "height": 28.5
-          },
-          {
-            "selector": "div > button.relative.shrink-0.rounded-full",
+            "selector": "div > button.relative.min-h-11.shrink-0",
             "tag": "button",
             "text": "Help",
             "width": 33.8,
-            "height": 28.5
-          },
-          {
-            "selector": "div > button.text-sm.underline.underline-offset-2",
-            "tag": "button",
-            "text": "Alert me when Hush needs me",
-            "width": 184.6,
-            "height": 20
-          },
-          {
-            "selector": "div > a.inline-flex.items-center.gap-1",
-            "tag": "a",
-            "text": "Back to site",
-            "width": 87.6,
-            "height": 20
-          },
-          {
-            "selector": "div > button.rounded-full.border.px-4",
-            "tag": "button",
-            "text": "Demo",
-            "width": 70.8,
-            "height": 34
-          },
-          {
-            "selector": "div > button.rounded-full.border.px-4",
-            "tag": "button",
-            "text": "API only",
-            "width": 82.4,
-            "height": 34
-          },
-          {
-            "selector": "div > button.rounded-full.border.px-4",
-            "tag": "button",
-            "text": "Real, visible",
-            "width": 103.5,
-            "height": 34
-          },
-          {
-            "selector": "div > button.rounded-full.border.px-4",
-            "tag": "button",
-            "text": "Real, background",
-            "width": 138.1,
-            "height": 34
-          },
-          {
-            "selector": "div > button.group.inline-flex.items-center",
-            "tag": "button",
-            "text": "Start run",
-            "width": 119.7,
-            "height": 40
+            "height": 44
           },
           {
             "selector": "label > input",
@@ -4031,34 +2899,6 @@
             "text": "",
             "width": 13,
             "height": 13
-          },
-          {
-            "selector": "nav > a.hover:text-accent",
-            "tag": "a",
-            "text": "Docs",
-            "width": 26.5,
-            "height": 16
-          },
-          {
-            "selector": "nav > a.hover:text-accent",
-            "tag": "a",
-            "text": "Security",
-            "width": 42.2,
-            "height": 16
-          },
-          {
-            "selector": "nav > a.hover:text-accent",
-            "tag": "a",
-            "text": "Privacy",
-            "width": 37.4,
-            "height": 16
-          },
-          {
-            "selector": "nav > a.hover:text-accent",
-            "tag": "a",
-            "text": "Report a problem",
-            "width": 89.1,
-            "height": 16
           }
         ],
         "inlineProse": []
