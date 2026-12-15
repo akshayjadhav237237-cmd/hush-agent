@@ -49,12 +49,12 @@ python orchestrator.py --calibrate
 Interactively guides positioning over the chat prompt input and editor pane, saving exact raw physical pixel screen coordinates (`click_physical()`) to `config/calibration.json`.
 
 ### 4. Capability Self-Tests (`--selftest [STAGE]`)
-Tests individual real-desktop components step-by-step before running a full workflow (`basic`, `model`, `chrome`, `claude`, `gemini`, `antigravity`, `killtest [gate]`, `all`):
+Tests individual real-desktop components step-by-step before running a full workflow (`basic`, `model`, `browser` [alias `chrome`], `claude`, `gemini`, `antigravity`, `killtest [gate]`, `all`):
 ```powershell
 python orchestrator.py --selftest basic
 python orchestrator.py --selftest all
 ```
-Writes JSON evidence to `verification/selftest_{stamp}.json` and supports `KillSwitch` (`EXIT_KILL = 3`) and `FailSafeException` (`EXIT_FAILSAFE = 2`) cancellation inside `run_selftest(..., kill=...)`. Note that `--doctor`, `--doctor-ui`, `--calibrate`, `--login`, and `--selftest` are mutually exclusive diagnostic flags and cannot be combined with `--demo`, `--resume`, `--plan-only`, or `--account-switch`.
+Writes JSON evidence to `verification/selftest_{stamp}.json` and supports `KillSwitch` (`EXIT_KILL = 3`) and `FailSafeException` (`EXIT_FAILSAFE = 2`) cancellation inside `run_selftest(..., kill=...)`. Note that `--doctor`, `--doctor-ui`, `--calibrate`, `--login`, `--selftest`, `--import-profile`, and `--forget-browser-profile` are mutually exclusive diagnostic flags and cannot be combined with `--demo`, `--resume`, `--plan-only`, or `--account-switch`. Choose a browser via `--browser <chrome|brave|edge|chromium|auto>` or `HUSH_BROWSER` (`HUSH_BROWSER_PATH` for an explicit binary).
 
 ---
 
@@ -302,7 +302,11 @@ python orchestrator.py --model gemini-3.5-flash-lite --engine api "your idea"
 | Clicks land off-target at `125%` or `150%` DPI | Mixed-DPI window scaling or stale calibration | Run `python orchestrator.py --calibrate` after changing display scaling, or temporarily set `100%` scaling |
 | Multi-monitor coordinate offset / negative coordinates | Secondary display to the left/above primary (`x < 0` or `y < 0`) | Keep Chrome and Antigravity on the **primary display** |
 | Antigravity window not found / wrong focus | Changed Antigravity window title/layout or minimized/background UAC window | Keep Antigravity open and visible on the primary screen; check `agent/config/calibration.json` after UI updates *(needs the owner's real run)* |
-| Chrome profile locked / `SingletonLock` / CDP port `9222` in use | A leftover Chrome process is holding `%LOCALAPPDATA%\Hush\chrome-profile` | Close only the Hush Chrome window (never your personal Chrome) and retry `--selftest chrome` |
+| Browser profile locked / `SingletonLock` / CDP port `9222` in use | A leftover Hush browser process is holding `%LOCALAPPDATA%\Hush\<browser>-profile` (or a file is locked during `--import-profile`) | Close only the Hush browser window (never your personal Chrome/Brave) and retry `--selftest browser` (`--import-profile` retries locked files with shared-read access and logs skipped locked files without closing your daily browser) |
+| **Brave-specific:** welcome tabs on first run | Brave opens `brave://welcome` or promotional onboarding tabs on a clean profile | `--import-profile` disables welcome/first-run popups inside the copied Hush `Preferences` only; close extra welcome tabs once if opening manually |
+| **Brave-specific:** Claude or Gemini selectors miss under Shields | Brave Shields aggressive fingerprint/script blocking hides or alters web app elements (`claude.ai` / `gemini.google.com`) | In Hush's isolated Brave window only (`%LOCALAPPDATA%\Hush\brave-profile`), set Shields to **Down** or **Standard** for `claude.ai` and `gemini.google.com`, then re-run `--doctor-ui` |
+| **Brave-specific:** imported profile shows logged out | Windows DPAPI / cookie encryption key mismatch or OS profile binding caused copied cookies not to decrypt | Never attempt to decrypt cookies externally; run `python orchestrator.py --browser brave --login` to sign in directly in `%LOCALAPPDATA%\Hush\brave-profile` |
+| **Brave-specific:** window title differences | Brave titles end with ` - Brave` instead of ` - Google Chrome`, and Hush does not force Brave window-title matching | Use `--browser brave` / `HUSH_BROWSER=brave` so browser logs and readiness checks reference Brave properly; Hush connects over CDP (`127.0.0.1:9222`) rather than Chrome-only title text |
 | Claude / Gemini selector missing (`STALE`) | Live site DOM changed (`agent/config/selectors.json`) | Run `python orchestrator.py --doctor-ui` to report stale selectors *(do not edit selectors blindly — needs the owner's real run)* |
 | Usage-limit / quota banner inside Claude or Gemini | Service account hit message/time cap | Pause or let Hush's limit watcher wait (exit `3` with `Ctrl+Alt+K` if stopping early); avoid violating site terms |
 | `--doctor` / `--doctor-ui` note | `--doctor` briefly overwrites & restores clipboard (`_check_clipboard`) and probes the live Gemini API; `--doctor-ui` connects to Chrome CDP | Run these when you are not actively copying/pasting; see [DESKTOP_RUN_SHEET.md](DESKTOP_RUN_SHEET.md) |

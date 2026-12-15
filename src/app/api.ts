@@ -41,6 +41,9 @@ export interface Settings {
   provider: 'gemma' | 'openai';
   model: string;
   max_steps: number;
+  browser: 'auto' | 'chrome' | 'brave' | 'edge' | 'chromium';
+  browser_path: string;
+  import_profile: boolean;
   demo: boolean;
   demo_answer: string;
   demo_limit: boolean;
@@ -175,6 +178,16 @@ export const api = {
   readiness: () => call<Readiness>('GET', '/api/readiness'),
   testModel: () => call<{ ok: boolean; detail: string; hint: string; model?: string }>('POST', '/api/readiness/model'),
   startLogin: () => call<{ detail: string }>('POST', '/api/actions/login'),
+  importProfile: (browser?: Settings['browser'], browser_path?: string) =>
+    call<{
+      ok: boolean;
+      browser: string;
+      display_name: string;
+      source_profile: string | null;
+      copied_count: number;
+      skipped_files: string[];
+      detail: string;
+    }>('POST', '/api/actions/import-profile', { browser, browser_path }),
   doctor: () => call<{ exit_code: number; output: string }>('POST', '/api/doctor'),
   authStatus: () => call<AuthStatus>('GET', '/api/auth/status'),
   login: (token: string) => call<AuthStatus>('POST', '/api/auth/login', { token }),

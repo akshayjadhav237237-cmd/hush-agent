@@ -24,10 +24,11 @@ Verify `GEMINI_API_KEY` is already set **without printing it**:
 
 | # | Command | What it does | What "good" looks like | If it fails, paste back |
 | :-: | --- | --- | --- | --- |
-| 1 | `python orchestrator.py --selftest basic` | Checks interactive desktop, DPI/resolution, clipboard, screenshot, Chrome, Antigravity, Graphify, key presence | **8/8 PASS**, exit `0` | Console output + newest `verification/selftest_*.json` |
+| 0 | `python orchestrator.py --browser brave --import-profile` *(optional; Chrome is default, or set `HUSH_BROWSER=brave`)* | Copies login files (never passwords or cookie values) from your local browser profile to `%LOCALAPPDATA%\Hush\<browser>-profile` so you may already be signed in | Selected source profile folder name + no `logged out` errors | Output (or skip and use step 4 `--login`) |
+| 1 | `python orchestrator.py --selftest basic` | Checks interactive desktop, DPI/resolution, clipboard, screenshot, selected browser (`HUSH_BROWSER` / `--browser`), Antigravity, Graphify, key presence | **8/8 PASS**, exit `0` | Console output + newest `verification/selftest_*.json` |
 | 2 | `python orchestrator.py --selftest model` | Tests text, tool calls, and vision against the configured model (falls back on 503/404) | **3/3 PASS** (or `WARN` on 503 fallback), exit `0` | Output; retry with `--model gemini-3.5-flash-lite` |
-| 3 | `python orchestrator.py --selftest chrome` | Launches isolated Chrome on `127.0.0.1:9222` (`%LOCALAPPDATA%\Hush\chrome-profile`) and connects over CDP | All checks PASS, Chrome closes, exit `0` | Output (check no stale Chrome locks the profile) |
-| 4 | `python orchestrator.py --login` | Opens visible Chrome so **you** sign in (incl. 2FA/CAPTCHA) to Claude and Gemini | Both sites signed in; press Enter to close | Any login/profile-lock error |
+| 3 | `python orchestrator.py --selftest browser` *(alias: `chrome`)* | Launches the isolated browser on `127.0.0.1:9222` (`%LOCALAPPDATA%\Hush\<browser>-profile`) and connects over CDP | All checks PASS, browser closes, exit `0` | Output (check no stale Hush browser locks the profile) |
+| 4 | `python orchestrator.py --login` | Opens the visible isolated browser so **you** sign in (incl. 2FA/CAPTCHA) to Claude and Gemini | Both sites signed in; press Enter to close | Any login/profile-lock error |
 | 5 | `python orchestrator.py --selftest claude` | Verifies Claude DOM selectors and a round-trip prompt using saved login | PASS, exit `0` | Output + run `python orchestrator.py --doctor-ui` |
 | 6 | `python orchestrator.py --selftest gemini` | Verifies Gemini DOM selectors and a round-trip prompt using saved login | PASS, exit `0` | Output + run `python orchestrator.py --doctor-ui` |
 | 7 | `python orchestrator.py --calibrate` | Lets you hover over Antigravity's chat box & editor to save `config/calibration.json` | Writes physical pixel coords, exit `0` | Output + display scale (`100%`/`125%`/`150%`) & monitor count |

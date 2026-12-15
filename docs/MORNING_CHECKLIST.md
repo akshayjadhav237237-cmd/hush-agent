@@ -19,11 +19,11 @@ Short handover list for the owner, in plain order.
    - `lighthouserc.json`: keep assertions at `warn` until you are ready to treat simulated FCP/LCP misses as errors
 
 5. **Run the interactive desktop checks from a normal Start-menu PowerShell (`desktop=Default`, TEST accounts, inside `agent/`).**  
-   *(Keep `Ctrl+Alt+K` ready; moving the mouse to `(0, 0)` also aborts.)*
+   *(Optional: choose `chrome`, `brave`, `edge`, `chromium`, or `auto` with `--browser <name>` / `$env:HUSH_BROWSER="brave"`, and optionally copy your local session with `--import-profile`. Keep `Ctrl+Alt+K` ready; moving the mouse to `(0, 0)` also aborts.)*
    1. `python orchestrator.py --selftest basic` — expect **8/8** passing.
    2. `python orchestrator.py --selftest model` (retry with `--model gemma-4-31b-it` if the default hits HTTP 503).
-   3. `python orchestrator.py --selftest chrome`
-   4. `python orchestrator.py --login` — sign in manually (including any 2FA) with dedicated **test** accounts.
+   3. `python orchestrator.py --selftest browser` *(or `chrome`)*
+   4. `python orchestrator.py --login` *(or `--import-profile` first)* — ensure you are signed in with dedicated **test** accounts (manual 2FA/CAPTCHA if needed).
    5. `python orchestrator.py --selftest claude` and `python orchestrator.py --selftest gemini`
    6. `python orchestrator.py --calibrate`
    7. `python orchestrator.py --selftest antigravity`

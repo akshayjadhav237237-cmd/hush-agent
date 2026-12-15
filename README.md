@@ -253,7 +253,7 @@ python orchestrator.py --calibrate
 - Captures raw physical pixel coordinates after a 5-second countdown and serializes configuration to `config/calibration.json` (used via `click_physical()` only when `calibrated: true`).
 
 ### 4. Stage-by-Stage Capability Self-Test (`--selftest`)
-Runs opt-in checks for individual real-desktop components before a live workflow (`basic`, `model`, `chrome`, `claude`, `gemini`, `antigravity`, `killtest` [or `killtest gate`], or `all`):
+Runs opt-in checks for individual real-desktop components before a live workflow (`basic`, `model`, `browser` [alias `chrome`], `claude`, `gemini`, `antigravity`, `killtest` [or `killtest gate`], or `all`):
 ```bash
 python orchestrator.py --selftest basic
 python orchestrator.py --selftest all
@@ -268,16 +268,22 @@ python orchestrator.py --plan-only "Build an offline kanban board with SQLite"
 - Enables review of architecture and decomposition steps before committing compute or interacting with local workspaces.
 
 > [!NOTE]
-> Diagnostic flags (`--doctor`, `--doctor-ui`, `--calibrate`, `--login`, `--selftest`) are mutually exclusive and cannot be combined with `--demo`, `--resume`, `--plan-only`, or `--account-switch`.
+> Diagnostic flags (`--doctor`, `--doctor-ui`, `--calibrate`, `--login`, `--selftest`, `--import-profile`, `--forget-browser-profile`) are mutually exclusive and cannot be combined with `--demo`, `--resume`, `--plan-only`, or `--account-switch`. Select a Chromium browser with `--browser chrome|brave|edge|chromium|auto` or `HUSH_BROWSER` (plus optional `HUSH_BROWSER_PATH`).
 
 ---
 
-## 🌐 Dedicated Chrome Profile & First-Run Setup
+## 🌐 Dedicated Browser Profile & First-Run Setup
 
-To interact with Claude and Gemini safely, Hush uses a dedicated Chrome instance running on an isolated user profile connected via Chrome DevTools Protocol (CDP).
+To interact with Claude and Gemini safely, Hush uses a dedicated Chromium browser instance (`chrome` default, or `brave`, `edge`, `chromium`, `auto` via `--browser` / `HUSH_BROWSER`) running on an isolated user profile connected via Chrome DevTools Protocol (CDP): `%LOCALAPPDATA%\Hush\<browser>-profile`.
 
-### 1. Launch Dedicated Chrome in CDP Mode
-Run the following command in Command Prompt or PowerShell:
+### Option A: Copy your local browser login once (stays on this computer)
+```bash
+python orchestrator.py --browser brave --import-profile
+```
+This inspects only cookie host domains (`host_key`) in read-only mode to pick your profile with `claude.ai` and Google/Gemini, copies local session files into `%LOCALAPPDATA%\Hush\brave-profile` without closing your live browser (never reads cookie values or `Login Data`), and can be deleted anytime with `--forget-browser-profile`.
+
+### Option B: Launch Dedicated Browser in CDP Mode & Sign In Manually
+Or let Hush open the isolated profile directly (`python orchestrator.py --browser brave --login`), or launch on port `9222`:
 
 ```cmd
 chrome.exe ^
@@ -291,11 +297,11 @@ chrome.exe ^
 
 - `--remote-debugging-port=9222`: Opens the CDP interface for Playwright automation.
 - `--remote-debugging-address=127.0.0.1`: **Strict security control** binding the debugging port exclusively to localhost loopback.
-- `--user-data-dir=%LOCALAPPDATA%\Hush\chrome-profile`: Completely isolates session cookies and cache from your daily browsing profile, avoiding SQLite database locks (`SingletonLock`).
+- `--user-data-dir=%LOCALAPPDATA%\Hush\chrome-profile`: Completely isolates session cookies and cache from your daily browsing profile, avoiding SQLite database locks (`SingletonLock`) (replaced by `<browser>-profile` when using `brave`, `edge`, or `chromium`).
 - `--no-first-run` & `--no-default-browser-check`: Suppresses onboarding wizard dialogs.
 
-### 2. First-Run Login Instructions
-1. In the newly opened Chrome window, navigate to [claude.ai](https://claude.ai) and [gemini.google.com](https://gemini.google.com).
+### First-Run Manual Login Instructions
+1. In the newly opened dedicated browser window, navigate to [claude.ai](https://claude.ai) and [gemini.google.com](https://gemini.google.com).
 2. Manually log in with your personal credentials, completing any 2FA or CAPTCHA challenges.
 3. Once logged in, close the browser window.
 4. Your authenticated sessions remain saved in `%LOCALAPPDATA%\Hush\chrome-profile` and will be loaded automatically by Hush during live runs.

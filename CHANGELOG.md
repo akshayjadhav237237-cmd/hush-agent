@@ -5,6 +5,10 @@ and the project follows [Semantic Versioning](https://semver.org/) once it reach
 
 ## [Unreleased]
 
+### Added
+
+- **Multi-browser choice (`chrome`, `brave`, `edge`, `chromium`, `auto`) and local profile import:** Choose a Chromium-based browser via `--browser <name>` or `HUSH_BROWSER` (`flag > env > chrome`), or point to a binary with `HUSH_BROWSER_PATH`. Dedicated isolated Hush profiles stay under `%LOCALAPPDATA%\Hush\<browser>-profile`. Added `--import-profile` (and `HUSH_IMPORT_PROFILE=1`), which inspects only cookie `host_key` domains read-only to find the profile used for `claude.ai` and Google/Gemini and copies local login state (never passwords, cookies values, or caches) into the Hush profile without closing your browser, plus `--forget-browser-profile` and Control Panel Settings controls (`browser`, `browser_path`, `import_profile`, and `Import my browser login`).
+
 ### Fixed
 
 - A single stuck model request could hang a run forever with no output. Requests now time out after 90 s (`HUSH_MODEL_TIMEOUT_S`) and are retried as "model busy". `python -m unittest` is allowed in the API engine, as its playbook already told the model.

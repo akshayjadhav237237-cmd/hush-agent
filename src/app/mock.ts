@@ -25,7 +25,22 @@ const TAIL = `Attention rules:
    - Call finish when done.`;
 
 let pipeline: Pipeline = JSON.parse(JSON.stringify(DEFAULT));
-let settings: Settings = { provider: 'gemma', model: '', max_steps: 80, demo: true, demo_answer: '', demo_limit: false, background: false, engine: 'desktop', plan_only: false, log_text: false, use_pipeline: true };
+let settings: Settings = {
+  provider: 'gemma',
+  model: '',
+  max_steps: 80,
+  browser: 'chrome',
+  browser_path: '',
+  import_profile: false,
+  demo: true,
+  demo_answer: '',
+  demo_limit: false,
+  background: false,
+  engine: 'desktop',
+  plan_only: false,
+  log_text: false,
+  use_pipeline: true,
+};
 let loginDone = false;
 let secrets: Record<string, boolean> = { GEMINI_API_KEY: false, OPENAI_API_KEY: false, NTFY_TOPIC: false };
 
@@ -139,6 +154,9 @@ export function installMock(): void {
       if (typeof next.max_steps !== 'number' || !Number.isInteger(next.max_steps) || next.max_steps < 5 || next.max_steps > 200) {
         return err('max_steps must be an integer between 5 and 200.', 422);
       }
+      if (!['auto', 'chrome', 'brave', 'edge', 'chromium'].includes(String(next.browser || 'chrome'))) {
+        return err('browser must be one of: auto, chrome, brave, edge, chromium.', 422);
+      }
       settings = next;
       return json({ settings });
     }
@@ -220,6 +238,19 @@ export function installMock(): void {
     }
     if (path === '/readiness/model') return json({ ok: true, detail: 'ok', hint: '', model: 'gemma-4-26b-a4b-it (demo)' });
     if (path === '/actions/login') { loginDone = true; return json({ detail: 'Demo: pretending the sign-in window opened.' }); }
+    if (path === '/actions/import-profile') {
+      const b = String((body as { browser?: string } | undefined)?.browser || settings.browser || 'chrome');
+      loginDone = true;
+      return json({
+        ok: true,
+        browser: b,
+        display_name: b === 'brave' ? 'Brave' : b === 'edge' ? 'Microsoft Edge' : b === 'chromium' ? 'Chromium' : 'Google Chrome',
+        source_profile: 'Default',
+        copied_count: 6,
+        skipped_files: [],
+        detail: `Demo: pretending login state was copied locally for ${b} (stays on this computer).`,
+      });
+    }
     m = path.match(/^\/runs\/([\w-]+)\/artifacts(?:\/(\w+))?$/);
     if (m) {
       const samples: Record<string, string> = {
