@@ -1,4 +1,5 @@
 import React, { useRef, useState, useEffect } from 'react';
+import { useIsClient } from './useIsClient';
 import { useReducedMotion } from './useReducedMotion';
 
 export interface VideoBgProps {
@@ -35,7 +36,30 @@ export const VideoBg: React.FC<VideoBgProps> = ({
     }
   }, []);
 
-  const shouldShowVideo = !reducedMotion && !saveData;
+  // The pre-rendered page holds the poster only. The video is added once the browser is idle after hydration, so a
+  // visitor who prefers reduced motion or has Save-Data on never starts downloading it, and the video does not compete
+  // with hydration or the poster paint.
+  const isClient = useIsClient();
+  const [idleReady, setIdleReady] = useState(false);
+
+  useEffect(() => {
+    if (!isClient || reducedMotion || saveData) return;
+
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+
+    if (typeof win.requestIdleCallback === 'function') {
+      const id = win.requestIdleCallback(() => setIdleReady(true), { timeout: 1500 });
+      return () => win.cancelIdleCallback?.(id);
+    }
+
+    const timer = window.setTimeout(() => setIdleReady(true), 200);
+    return () => window.clearTimeout(timer);
+  }, [isClient, reducedMotion, saveData]);
+
+  const shouldShowVideo = isClient && idleReady && !reducedMotion && !saveData;
 
   // Autoplay with play() call in useEffect and retry on user interaction if blocked
   useEffect(() => {
@@ -145,9 +169,12 @@ export const VideoBg: React.FC<VideoBgProps> = ({
           className="absolute inset-0 w-full h-full object-cover object-center"
           aria-hidden="true"
         >
-          {/* MP4 first for universal compatibility, WebM second */}
-          <source src={mp4Src} type='video/mp4; codecs="avc1.42E01E"' />
+          {/*
+            WebM first. The browser takes the first source it can play, and for the hero the WebM is about 17 times smaller than
+            the MP4 (under 1 MB against 16 MB). Browsers that cannot play WebM skip it and use the MP4.
+          */}
           {webmSrc && <source src={webmSrc} type="video/webm" />}
+          <source src={mp4Src} type="video/mp4" />
         </video>
       )}
 

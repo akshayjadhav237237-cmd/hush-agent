@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 import time
@@ -14,6 +13,12 @@ from urllib.parse import urlparse
 
 from core.artifacts import save_artifact
 from core.audit import redact
+from core.browsers import (
+    BrowserError,
+    get_hush_profile_dir,
+    import_browser_profile,
+    resolve_browser,
+)
 from core.killswitch import (
     check_failsafe,
     interruptible_sleep,
@@ -24,7 +29,7 @@ from core.killswitch import (
 from core.notify import raise_if_denied_or_aborted
 from core.process_tracker import ProcessTracker
 
-DEFAULT_PROFILE_DIR = os.path.expandvars(r"%LOCALAPPDATA%\Hush\chrome-profile")
+DEFAULT_PROFILE_DIR = get_hush_profile_dir("chrome")
 DEFAULT_PORT = 9222
 SELECTORS_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config", "selectors.json")
 
@@ -40,30 +45,44 @@ def load_selectors() -> dict[str, Any]:
     return {}
 
 
-def find_chrome_binary() -> str | None:
-    override = os.getenv("HUSH_CHROME_PATH", "").strip()
-    if override and os.path.exists(override):
-        return override
-    """Locate Google Chrome executable on Windows."""
-    candidates = [
-        shutil.which("chrome"),
-        shutil.which("google-chrome"),
-        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
-        os.path.expandvars(r"%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe"),
-    ]
-    for cand in candidates:
-        if cand and os.path.exists(cand):
-            return cand
-    return None
+def find_chrome_binary(browser: str | None = None, exe_path: str | None = None) -> str | None:
+    """Locate configured Chromium browser executable via core.browsers."""
+    try:
+        return resolve_browser(browser, exe_path=exe_path, require_exe=False).exe_path
+    except BrowserError:
+        return None
+
+
+MAX_STALL_RELOADS = 4
+
+# How the DOM agent is told what to look for, per target name used in this driver.
+FIND_DESCRIPTIONS: dict[str, str] = {
+    "prompt input": "the main message box where the user types a prompt",
+    "send button": "the button that sends the typed message",
+    "deep research confirm button": "the 'Start research' button that starts the research plan",
+    "Deep Research option": "the 'Deep Research' entry in the open menu",
+    "composer menu button": "the '+' (add / upload / tools) button next to the message box that opens a menu",
+    "more tools item": "the 'More tools' entry in the open menu",
+}
+EDITABLE_TARGETS = frozenset({"prompt input"})
+DEEP_RESEARCH_MIN_WAIT_SECONDS = 2400
+
+
+def deep_research_wait_seconds() -> float:
+    """How long Deep Research may run before Hush falls back to the normal chat (HUSH_DEEP_RESEARCH_MAX_MINUTES)."""
+    try:
+        minutes = float(os.getenv("HUSH_DEEP_RESEARCH_MAX_MINUTES", "").strip() or DEEP_RESEARCH_MIN_WAIT_SECONDS / 60)
+    except ValueError:
+        minutes = DEEP_RESEARCH_MIN_WAIT_SECONDS / 60
+    return max(60.0, minutes * 60.0)
 
 
 class BrowserDriver:
-    """Manages dedicated Chrome process and Playwright CDP automation."""
+    """Manages dedicated Chromium browser process and Playwright CDP automation."""
 
     def __init__(
         self,
-        profile_dir: str = DEFAULT_PROFILE_DIR,
+        profile_dir: str | None = None,
         port: int = DEFAULT_PORT,
         ask_human: Callable[[str], str] | None = None,
         audit: Any | None = None,
@@ -75,11 +94,42 @@ class BrowserDriver:
         enforce_escalation: bool = True,
         background: bool = False,
         frame_dir: str | None = None,
+        browser: str | None = None,
+        browser_path: str | None = None,
+        import_profile: bool | None = None,
+        helper: Any | None = None,
+        fresh_session: bool | None = None,
+        quick_research: bool | None = None,
+        memory: Any | None = None,
     ) -> None:
+        self.helper = helper
+        # Selectors the DOM agent found on this machine (core.selector_memory); tried before asking the model.
+        self.memory = memory
+        # Quick test mode: skip Deep Research (which can take 20+ minutes) and use the normal Gemini chat.
+        self.quick_research = (
+            quick_research
+            if quick_research is not None
+            else os.getenv("HUSH_QUICK_RESEARCH", "").strip().lower() in ("1", "true", "on", "yes")
+        )
+        # A new run starts in a brand-new browser window and closes the tabs left from earlier runs.
+        self.fresh_session = (
+            fresh_session
+            if fresh_session is not None
+            else os.getenv("HUSH_FRESH_WINDOW", "").strip().lower() not in ("0", "false", "off", "no")
+        )
+        self._session_started = False
         self.background = background
         self.frame_dir = frame_dir
         self._last_frame_at = 0.0
-        self.profile_dir = profile_dir
+        self._browser_arg = browser
+        self.browser_path = browser_path
+        self.import_profile = import_profile
+        self._explicit_profile_dir = profile_dir is not None
+        info = resolve_browser(browser, exe_path=browser_path, require_exe=False)
+        self.browser_name = info.name
+        self.browser_display_name = info.display_name
+        self.user_data_dir = info.user_data_dir
+        self.profile_dir = profile_dir if profile_dir is not None else info.profile_dir
         self.port = port
         self.ask_human = ask_human
         self.audit = audit
@@ -100,6 +150,8 @@ class BrowserDriver:
         self._awaiting_reply: dict[str, bool] = {}
         self._completed_wait: dict[str, bool] = {}
         self._last_matched_selector: str | None = None
+        self._app_pages: dict[str, Any] = {}
+        self.last_wait_note: str | None = None
         if process_tracker is not None:
             self._tracker = process_tracker
             if kill is not None:
@@ -177,15 +229,48 @@ class BrowserDriver:
                 self.audit.log("browser_launch_aborted_kill")
             raise RuntimeError("Browser launch aborted by kill switch.")
 
-        chrome_exe = find_chrome_binary()
-        if not chrome_exe:
-            raise FileNotFoundError("Google Chrome executable not found on system.")
+        if self._browser_arg is None and not self.browser_path:
+            browser_exe = find_chrome_binary()
+        else:
+            info = resolve_browser(self._browser_arg, exe_path=self.browser_path, require_exe=False)
+            self.browser_name = info.name
+            self.browser_display_name = info.display_name
+            self.user_data_dir = info.user_data_dir
+            if not self._explicit_profile_dir:
+                self.profile_dir = info.profile_dir
+            browser_exe = info.exe_path
+
+        if not browser_exe:
+            raise FileNotFoundError(f"{self.browser_display_name} executable not found on system.")
+
+        from core.readiness import login_marker_path
+
+        want_import = (
+            self.import_profile is True
+            or (self.import_profile is None and os.getenv("HUSH_IMPORT_PROFILE", "").strip() == "1")
+        )
+        if want_import and not os.path.exists(login_marker_path(self.profile_dir)) and os.path.isdir(self.user_data_dir):
+            imp = import_browser_profile(
+                self.browser_name,
+                exe_path=self.browser_path,
+                source_user_data_dir=self.user_data_dir,
+                dest_profile_dir=self.profile_dir,
+            )
+            if self.audit:
+                self.audit.log(
+                    "browser_profile_import",
+                    browser=self.browser_name,
+                    ok=imp.ok,
+                    source_profile=imp.source_profile,
+                    copied=len(imp.copied_files),
+                    skipped=len(imp.skipped_files),
+                )
 
         os.makedirs(self.profile_dir, exist_ok=True)
 
-        # Launch Chrome bound strictly to 127.0.0.1
+        # Launch dedicated browser bound strictly to 127.0.0.1
         cmd = [
-            chrome_exe,
+            browser_exe,
             f"--user-data-dir={self.profile_dir}",
             f"--remote-debugging-port={self.port}",
             "--remote-debugging-address=127.0.0.1",
@@ -199,11 +284,10 @@ class BrowserDriver:
             "--disable-dev-shm-usage",
         ]
         if self.background:
-            # Real Chrome without a window: keeps working while you use the computer.
+            # Headless windowless mode: keeps working while you use the computer.
             cmd += ["--headless=new", "--window-size=1280,900", "--mute-audio", "--disable-gpu"]
-        # Chrome's sandbox stays ON for normal use. It is only disabled when Chrome cannot run with it:
-        # as root, or when HUSH_CHROME_NO_SANDBOX=1 is set explicitly (locked-down CI runners).
-        if (os.name != "nt" and os.geteuid() == 0) or os.getenv("HUSH_CHROME_NO_SANDBOX") == "1":
+        # Sandbox stays ON for normal use. Disabled only when root or HUSH_CHROME_NO_SANDBOX=1 (CI runners).
+        if (sys.platform != "win32" and os.geteuid() == 0) or os.getenv("HUSH_CHROME_NO_SANDBOX") == "1":
             cmd.append("--no-sandbox")
         cmd.append("about:blank")
         popen_kwargs: dict[str, Any] = {}
@@ -219,7 +303,7 @@ class BrowserDriver:
 
         try:
             self._proc = subprocess.Popen(cmd, **popen_kwargs)
-            self._tracker.track(self._proc, label="chrome", own_pgroup=own_pgroup)
+            self._tracker.track(self._proc, label=self.browser_name, own_pgroup=own_pgroup)
 
             _, aborted = self._sleep_chunked(1.5, chunk_seconds=0.25)
             if aborted or is_killed(self.kill):
@@ -236,7 +320,7 @@ class BrowserDriver:
             raise
 
     def _connect_cdp(self, attempts: int | None = None, delay: float = 0.5) -> Any:
-        """Connect to Chrome over CDP, waiting for it to start listening (slow starts are normal)."""
+        """Connect to browser over CDP, waiting for it to start listening (slow starts are normal)."""
         pw = self._playwright
         if pw is None:
             raise RuntimeError("Playwright is not started.")
@@ -249,7 +333,9 @@ class BrowserDriver:
         last_exc: Exception | None = None
         for _ in range(attempts):
             if self._proc is not None and self._proc.poll() is not None:
-                raise RuntimeError(f"Chrome exited during startup (code {self._proc.returncode}).")
+                raise RuntimeError(
+                    f"{self.browser_display_name} exited during startup (code {self._proc.returncode})."
+                )
             try:
                 return pw.chromium.connect_over_cdp(f"http://127.0.0.1:{self.port}")
             except Exception as exc:
@@ -257,7 +343,9 @@ class BrowserDriver:
                 _, aborted = self._sleep_chunked(delay, chunk_seconds=0.25)
                 if aborted or is_killed(self.kill):
                     raise RuntimeError("Browser startup aborted by kill switch.") from exc
-        raise RuntimeError(f"Chrome did not accept a debugging connection after {attempts * delay:.0f}s: {last_exc}")
+        raise RuntimeError(
+            f"{self.browser_display_name} did not accept a debugging connection after {attempts * delay:.0f}s: {last_exc}"
+        )
 
     def close(self, reason: str = "close") -> None:
         """Close browser CDP connection and terminate ONLY tracked dedicated process tree."""
@@ -319,17 +407,144 @@ class BrowserDriver:
             return True
         return parsed.path == target_path or parsed.path.startswith(target_path + "/")
 
+    def open_url(self, url: str, kill: Any | None = None) -> str:
+        """Open a link in the dedicated Hush browser (never in the person's own browser), reusing its tabs."""
+        for name, cfg in self.selectors.items():
+            if isinstance(cfg, dict) and self._url_matches_target(url, str(cfg.get("url", ""))):
+                self.navigate_app(name, kill=kill if kill is not None else self.kill)
+                return f"Opened {name.title()} in the Hush browser (reusing its tab)."
+        page = self.get_or_create_page(url)
+        if getattr(page, "url", None) != url:
+            page.goto(url)
+        return f"Opened {url} in the Hush browser."
+
+    @staticmethod
+    def _is_blank_tab(page_url: Any) -> bool:
+        """True for an empty or new-tab page that holds nothing worth keeping."""
+        low = page_url.strip().lower() if isinstance(page_url, str) else ""
+        return low in ("", "about:blank") or "newtab" in low or "new-tab" in low or low.startswith("chrome-search://")
+
+    @staticmethod
+    def _page_closed(page: Any) -> bool:
+        check = getattr(page, "is_closed", None)
+        try:
+            return callable(check) and check() is True
+        except Exception:
+            return True
+
     def get_or_create_page(self, url: str) -> Any:
-        """Find an existing tab matching URL origin/path or create a new page."""
+        """Find the tab for this site, reusing the one used before, or an empty tab, before opening a new one.
+
+        A second tab used to appear when the first one was busy or redirected, and the agent then looked at the
+        empty one and decided nothing was open. Now the remembered tab wins, an empty tab is reused rather than
+        adding another, and any stray empty tabs are closed.
+        """
         browser = self.ensure_browser()
         context = browser.contexts[0]
-        for p in context.pages:
-            if self._url_matches_target(getattr(p, "url", None), url):
-                p.bring_to_front()
-                return p
-        page = context.new_page()
-        page.goto(url)
-        return page
+        self._start_fresh_session(context)
+        pages = [p for p in context.pages if not self._page_closed(p)]
+
+        remembered = self._app_pages.get(url)
+        chosen: Any | None = None
+        if remembered is not None and any(p is remembered for p in pages):
+            if self._url_matches_target(getattr(remembered, "url", None), url):
+                chosen = remembered
+        if chosen is None:
+            chosen = next((p for p in pages if self._url_matches_target(getattr(p, "url", None), url)), None)
+        if chosen is not None:
+            chosen.bring_to_front()
+        else:
+            blank = next((p for p in pages if self._is_blank_tab(getattr(p, "url", None))), None)
+            if blank is not None:
+                chosen = blank
+                chosen.bring_to_front()
+            else:
+                chosen = context.new_page()
+            chosen.goto(url)
+
+        self._app_pages[url] = chosen
+        self._close_unused_tabs(context, keep=chosen)
+        return chosen
+
+    def _start_fresh_session(self, context: Any) -> None:
+        """Open a new browser window for this run, then close the tabs from earlier runs.
+
+        Only the dedicated Hush browser is touched. If the new window cannot be opened, nothing is closed, so the
+        browser is never left without a tab.
+        """
+        if self._session_started:
+            return
+        self._session_started = True
+        if not self.fresh_session:
+            return
+        old = [p for p in context.pages if not self._page_closed(p)]
+        fresh: Any | None = None
+        try:
+            if old:
+                before = list(old)
+                cdp = context.new_cdp_session(old[0])
+                cdp.send("Target.createTarget", {"url": "about:blank", "newWindow": True})
+                for _ in range(20):
+                    fresh = next(
+                        (p for p in context.pages if not self._page_closed(p) and all(p is not b for b in before)),
+                        None,
+                    )
+                    if fresh is not None:
+                        break
+                    # Playwright's sync API only sees the new tab while one of its own calls is running, so wait
+                    # with the page's wait_for_timeout (a plain sleep would never notice the new window).
+                    pump = getattr(old[0], "wait_for_timeout", None)
+                    if callable(pump):
+                        pump(200)
+                    else:
+                        self._sleep_fn()(0.2)
+            else:
+                fresh = context.new_page()
+        except Exception as exc:
+            if is_failsafe(exc):
+                raise
+            fresh = None
+        if self.audit:
+            self.audit.log("browser_fresh_session", opened=fresh is not None, closed_old=len(old) if fresh else 0)
+        if fresh is None:
+            return
+        print("  [browser] Opened a fresh window for this run; closing tabs left over from earlier runs.")
+        for p in old:
+            closer = getattr(p, "close", None)
+            if callable(closer):
+                try:
+                    closer()
+                except Exception as exc:
+                    if is_failsafe(exc):
+                        raise
+        try:
+            fresh.bring_to_front()
+        except Exception as exc:
+            if is_failsafe(exc):
+                raise
+
+    def _close_unused_tabs(self, context: Any, keep: Any) -> None:
+        """Close tabs of the Hush browser that nothing is using (not an app tab, not a sign-in popup)."""
+        in_use = [p for p in self._app_pages.values()] + [keep]
+        try:
+            pages = list(context.pages)
+        except Exception:
+            return
+        for p in pages:
+            if self._page_closed(p) or any(p is u for u in in_use):
+                continue
+            low = str(getattr(p, "url", "") or "").lower()
+            if any(marker in low for marker in ("accounts.google.com", "/login", "/signin", "oauth", "/auth")):
+                continue  # a sign-in window the person may be using
+            closer = getattr(p, "close", None)
+            if callable(closer):
+                try:
+                    closer()
+                    if self.audit:
+                        self.audit.log("browser_closed_unused_tab", url=redact(low, limit=80))
+                except Exception as exc:
+                    if is_failsafe(exc):
+                        raise
 
     def _is_logged_out(self, page: Any, app_cfg: dict[str, Any]) -> bool:
         """Return True if any logged-out indicator selector is visible or URL redirected to auth."""
@@ -418,7 +633,8 @@ class BrowserDriver:
 
             if self.ask_human and not prompted:
                 prompt = (
-                    f"Please log in to {app.title()} in the Hush Chrome browser window, then press Enter to continue..."
+                    f"Please log in to {app.title()} in the Hush {self.browser_display_name} browser window, "
+                    "then press Enter to continue..."
                 )
                 raise_if_denied_or_aborted(self.ask_human(prompt))
                 prompted = True
@@ -451,8 +667,14 @@ class BrowserDriver:
 
         return page
 
-    def _latest_reply_state(self, page: Any, app_cfg: dict[str, Any]) -> tuple[str, int | None]:
-        """Return (text, count) for the newest visible reply block."""
+    def _latest_reply_state(
+        self, page: Any, app_cfg: dict[str, Any], *, deep: bool = False
+    ) -> tuple[str, int | None]:
+        """Return (text, count) for the newest visible reply block (the Deep Research report first when ``deep``)."""
+        if deep:
+            report = self._deep_research_report(page, app_cfg)
+            if report:
+                return report, None
         best_count: int | None = None
         for sel in app_cfg.get("reply_text", []):
             try:
@@ -470,6 +692,30 @@ class BrowserDriver:
                 if is_failsafe(exc):
                     raise
         return "", best_count
+
+    def _deep_research_report(self, page: Any, app_cfg: dict[str, Any]) -> str:
+        """Text of the Deep Research report, which Gemini shows in a side panel rather than in the chat."""
+        for sel in app_cfg.get("deep_research_report", []):
+            try:
+                loc = page.locator(sel).last
+                if loc.is_visible(timeout=500):
+                    text = loc.inner_text()
+                    if isinstance(text, str) and text.strip():
+                        return text
+            except Exception as exc:
+                if is_failsafe(exc):
+                    raise
+        return ""
+
+    def _any_visible(self, page: Any, selectors: list[str]) -> bool:
+        for sel in selectors:
+            try:
+                if page.locator(sel).first.is_visible(timeout=300):
+                    return True
+            except Exception as exc:
+                if is_failsafe(exc):
+                    raise
+        return False
 
     def _latest_reply_text(self, page: Any, app_cfg: dict[str, Any]) -> str:
         """Return the text of the newest reply block, or an empty string."""
@@ -534,6 +780,49 @@ class BrowserDriver:
             self._last_matched_selector = ambiguous_sel
         return ambiguous_fallback
 
+    def _learned(self, app: str, target_name: str) -> list[str]:
+        """Selectors remembered for this target on this machine (empty without a memory)."""
+        if self.memory is None:
+            return []
+        try:
+            got = self.memory.get(app, target_name)
+        except Exception:
+            return []
+        return [s for s in got if isinstance(s, str)] if isinstance(got, list) else []
+
+    def _dom_find(
+        self, page: Any, app: str, target_name: str, *, require_enabled: bool, kill: Any | None
+    ) -> Any | None:
+        """Ask the DOM agent which element is ``target_name``; remember the selector that worked."""
+        finder = getattr(self.helper, "find", None)
+        if not callable(finder):
+            return None
+        description = FIND_DESCRIPTIONS.get(target_name, f"the {target_name}")
+        try:
+            found = finder(page, description, app=app, kill=kill, editable=target_name in EDITABLE_TARGETS)
+        except Exception as exc:
+            if is_failsafe(exc):
+                raise
+            return None
+        if found is None:
+            return None
+        if require_enabled:
+            try:
+                if not found.is_enabled(timeout=1000):
+                    return None
+            except Exception as exc:
+                if is_failsafe(exc):
+                    raise
+                return None
+        selector = getattr(self.helper, "last_found_selector", None)
+        if self.memory is not None and isinstance(selector, str):
+            try:
+                if self.memory.remember(app, target_name, selector) and self.audit:
+                    self.audit.log("selector_learned", app=app, target=target_name, selector=selector)
+            except Exception:
+                pass
+        return found
+
     def _locate_target_with_retry(
         self,
         page: Any,
@@ -543,8 +832,9 @@ class BrowserDriver:
         app: str,
         require_enabled: bool = False,
         kill: Any | None = None,
+        heal: bool = True,
     ) -> Any:
-        """Locate a UI target; if missing, take a fresh screenshot and retry ONCE, then fail closed."""
+        """Locate a UI target; if missing, retry once, let the screenshot helper try, then ask the person."""
         active_kill = kill if kill is not None else self.kill
         if is_killed(active_kill):
             raise RuntimeError(f"Locating {target_name} for {app} aborted by kill switch.")
@@ -552,6 +842,12 @@ class BrowserDriver:
         target = self._resolve_target(page, selectors, require_enabled=require_enabled, kill=active_kill)
         if target is not None:
             return target
+
+        learned = self._learned(app, target_name)
+        if learned:
+            target = self._resolve_target(page, learned, require_enabled=require_enabled, kill=active_kill)
+            if target is not None:
+                return target
 
         if is_killed(active_kill):
             raise RuntimeError(f"Locating {target_name} for {app} aborted by kill switch.")
@@ -575,6 +871,22 @@ class BrowserDriver:
 
         if self.audit:
             self.audit.log("browser_target_missing", app=app, target=target_name)
+        if heal and self.helper is not None:
+            target = self._dom_find(page, app, target_name, require_enabled=require_enabled, kill=active_kill)
+            if target is not None:
+                return target
+            self.helper.heal(
+                page,
+                f"Make the {target_name} on the {app.title()} page visible and usable "
+                "(open the menu or panel it is in, if needed). Do not change any setting unrelated to it.",
+                lambda: self._resolve_target(page, selectors, require_enabled=require_enabled, kill=active_kill)
+                is not None,
+                app=app,
+                kill=active_kill,
+            )
+            target = self._resolve_target(page, selectors, require_enabled=require_enabled, kill=active_kill)
+            if target is not None:
+                return target
         msg = f"Could not locate {target_name} for {app}. Please check the browser window."
         if self.ask_human is not None:
             raise_if_denied_or_aborted(self.ask_human(msg))
@@ -656,6 +968,10 @@ class BrowserDriver:
         active_mode = self._active_mode.get(app_key, "")
         default_timeout = 2400 if "deep" in active_mode else 600
         timeout = max(0.0, float(timeout_seconds if timeout_seconds is not None else default_timeout))
+        if "deep" in active_mode:
+            # Deep Research regularly runs 20+ minutes; never give up earlier than that, whatever was asked for.
+            timeout = max(timeout, deep_research_wait_seconds())
+        self.last_wait_note = None
         active_kill = kill if kill is not None else self.kill
         clock_fn = self._clock_fn()
 
@@ -690,6 +1006,14 @@ class BrowserDriver:
         stable_count = 0
         stable_since: float | None = None
         saw_stop = False
+        last_progress = start_time
+        last_confirm_click = float("-inf")
+        seen_text: str | None = None
+        seen_count: int | None = None
+        page_signature: int | None = None
+        next_signature_at = start_time
+        next_heartbeat_at = start_time + 120.0
+        reloads = 0
 
         while True:
             check_failsafe(self._pyautogui())
@@ -701,6 +1025,8 @@ class BrowserDriver:
             remaining = deadline - clock_fn()
             if remaining <= 1e-9:
                 break
+
+            now = clock_fn()
 
             # 1. Check if stop control is active
             stop_visible = False
@@ -720,20 +1046,56 @@ class BrowserDriver:
                 return False
 
             # 2. Extract current reply text and block count
-            current_text, current_count = self._latest_reply_state(page, app_cfg)
+            current_text, current_count = self._latest_reply_state(page, app_cfg, deep="deep" in active_mode)
             self.capture_frame(page, f"waiting for {app}", min_interval=3.0)
 
-            # 3. In Deep Research mode, do not resolve while plan confirmation button is visible
+            # Deep Research shows export buttons once the report is finished: that is a clear "done".
+            if (
+                "deep" in active_mode
+                and not stop_visible
+                and current_text
+                and self._any_visible(page, app_cfg.get("deep_research_done", []))
+            ):
+                self._awaiting_reply[app_key] = False
+                self._completed_wait[app_key] = True
+                return True
+
+            # Anything that moves counts as progress: the stop button, new reply text, or the page text changing.
+            if stop_visible or current_text != seen_text or current_count != seen_count:
+                last_progress = now
+                seen_text, seen_count = current_text, current_count
+            if now >= next_signature_at:
+                next_signature_at = now + 15.0
+                signature = self._page_signature(page)
+                if signature is not None and signature != page_signature:
+                    page_signature = signature
+                    last_progress = now
+
+            # 3. Deep Research: click the "Start research" plan button by itself, then keep waiting.
+            deep_on = "deep" in active_mode or (app_key == "gemini" and self._gemini_deep_research_active(page, app_cfg))
             confirm_visible = False
-            if "deep" in active_mode:
-                for sel in app_cfg.get("deep_research_confirm", []):
-                    try:
-                        if page.locator(sel).first.is_visible(timeout=500):
-                            confirm_visible = True
-                            break
-                    except Exception as exc:
-                        if is_failsafe(exc):
-                            raise
+            if deep_on:
+                confirm_btn = self._resolve_target(
+                    page, app_cfg.get("deep_research_confirm", []), require_enabled=True, kill=active_kill
+                )
+                if confirm_btn is not None:
+                    confirm_visible = True
+                    if now - last_confirm_click >= 8.0:
+                        last_confirm_click = now
+                        print("  [auto] Clicking the Start research button.")
+                        if self.audit:
+                            self.audit.log("browser_auto_confirm", app=app, what="start research")
+                        try:
+                            confirm_btn.click()
+                        except Exception as exc:
+                            if is_failsafe(exc):
+                                raise
+                        last_progress = now
+
+            baseline = self._baseline.get(app_key, "")
+            baseline_count = self._baseline_count.get(app_key)
+            count_increased = baseline_count is not None and current_count is not None and current_count > baseline_count
+            started = not baseline or current_text != baseline or count_increased or saw_stop
 
             if confirm_visible:
                 if current_text:
@@ -743,13 +1105,6 @@ class BrowserDriver:
                 stable_count = 0
                 stable_since = None
             else:
-                baseline = self._baseline.get(app_key, "")
-                baseline_count = self._baseline_count.get(app_key)
-                count_increased = (
-                    baseline_count is not None and current_count is not None and current_count > baseline_count
-                )
-                started = not baseline or current_text != baseline or count_increased or saw_stop
-                now = clock_fn()
                 if not stop_visible and current_text and started:
                     if current_text == last_text:
                         stable_count += 1
@@ -766,6 +1121,33 @@ class BrowserDriver:
                 else:
                     stable_count = 0
                     stable_since = None
+
+            # 4. A tab that has shown nothing new for a while is reloaded (Deep Research carries on server-side;
+            #    a reload also brings up a plan that was waiting for "Start research").
+            stall_limit = 300.0 if deep_on else (180.0 if not started else None)
+            if (
+                stall_limit is not None
+                and not stop_visible
+                and not confirm_visible
+                and now - last_progress >= stall_limit
+                and reloads < MAX_STALL_RELOADS
+            ):
+                reloads += 1
+                last_progress = now
+                print(f"  [auto] {app.title()} looks stuck; reloading the tab ({reloads}/{MAX_STALL_RELOADS}).")
+                if self.audit:
+                    self.audit.log("browser_stall_reload", app=app, attempt=reloads)
+                try:
+                    page.reload()
+                    page.wait_for_load_state("domcontentloaded", timeout=15000)
+                except Exception as exc:
+                    if is_failsafe(exc):
+                        raise
+                page = self.navigate_app(app, kill=active_kill)
+
+            if now >= next_heartbeat_at:
+                next_heartbeat_at = now + 120.0
+                print(f"  [waiting] {app.title()} is still working ({int((now - start_time) / 60)} min so far).")
 
             # Responsive chunked sleep (<= 1.0s) checking kill state and failsafe
             step_budget = min(1.0, deadline - clock_fn())
@@ -786,6 +1168,30 @@ class BrowserDriver:
                 self.audit.log("browser_wait_aborted_kill", app=app)
             return False
 
+        # Deep Research that never finished: carry on with the normal chat instead of asking the person.
+        if "deep" in active_mode:
+            report = self._deep_research_report(page, app_cfg)
+            if report.strip():
+                self.last_wait_note = (
+                    f"Deep Research had not clearly finished after {int(timeout / 60)} minutes; the report text that "
+                    "is on the page will be used. Call browser_get_reply now."
+                )
+                self._awaiting_reply[app_key] = False
+                self._completed_wait[app_key] = True
+                return True
+            self.quick_research = True
+            self._active_mode.pop(app_key, None)
+            self._reset_to_new_chat(page, app_cfg)
+            self.last_wait_note = (
+                f"Deep Research did not finish within {int(timeout / 60)} minutes, so Hush switched to the normal "
+                "Gemini chat (a new chat is open). Send the same prompt again with browser_send_artifact, then "
+                "browser_wait_done and browser_get_reply. Do not select Deep Research again."
+            )
+            print("  [auto] Deep Research took too long; switching to the normal Gemini chat.")
+            if self.audit:
+                self.audit.log("deep_research_fallback", app=app, minutes=int(timeout / 60))
+            return False
+
         # Timeout reached -> request operator attention
         if self.ask_human:
             reply = raise_if_denied_or_aborted(
@@ -795,6 +1201,18 @@ class BrowserDriver:
             )
             return reply.strip().lower() in ("y", "yes")
         return False
+
+    def _reset_to_new_chat(self, page: Any, app_cfg: dict[str, Any]) -> None:
+        """Open a fresh chat (which also turns Deep Research off) in the same tab."""
+        url = app_cfg.get("url")
+        if not isinstance(url, str) or not url:
+            return
+        try:
+            page.goto(url)
+            page.wait_for_load_state("domcontentloaded", timeout=15000)
+        except Exception as exc:
+            if is_failsafe(exc):
+                raise
 
     def get_reply(self, app: str, run_dir: str, artifact_name: str) -> tuple[str, str]:
         """Extract latest response text, store full reply as artifact, and log redacted preview."""
@@ -813,6 +1231,12 @@ class BrowserDriver:
             except Exception as exc:
                 if is_failsafe(exc):
                     raise
+
+        # A Deep Research report lives in a side panel; it is longer than the short chat note next to it.
+        if "deep" in self._active_mode.get(app.lower(), "") or app_cfg.get("deep_research_report"):
+            report = self._deep_research_report(page, app_cfg)
+            if len(report.strip()) > len(reply_text.strip()):
+                reply_text = report
 
         if not reply_text:
             raise RuntimeError(f"No reply text found in {app} window.")
@@ -840,6 +1264,17 @@ class BrowserDriver:
         page = self.navigate_app(app, kill=active_kill)
         app_cfg = self.selectors.get(app_key, {})
 
+        if app_key == "gemini" and self.quick_research and ("deep" in mode_low or "start" in mode_low):
+            self._active_mode.pop(app_key, None)
+            print("  [quick] Quick test mode: skipping Deep Research and using the normal Gemini chat.")
+            if self.audit:
+                self.audit.log("browser_quick_research", app=app, mode=mode)
+            return (
+                "Quick test mode: Deep Research was skipped on purpose and there is nothing to confirm. "
+                "Send the prompt in the normal Gemini chat with browser_send_artifact, then browser_wait_done "
+                "and browser_get_reply as usual."
+            )
+
         if app_key == "gemini" and ("start" in mode_low or "confirm" in mode_low):
             cur_text, cur_count = self._latest_reply_state(page, app_cfg)
             self._baseline[app_key] = cur_text
@@ -864,50 +1299,7 @@ class BrowserDriver:
             return "Confirmed Gemini Deep Research plan."
 
         if app_key == "gemini" and "deep" in mode_low:
-            mode_selectors = list(app_cfg.get("mode_selector", []))
-            mode_btn = self._locate_target_with_retry(
-                page,
-                mode_selectors,
-                target_name="mode selector",
-                app=app,
-                require_enabled=True,
-                kill=active_kill,
-            )
-            matched_sel = (self._last_matched_selector or "").lower()
-            mode_btn.click()
-            _, aborted = self._sleep_chunked(0.5, kill=active_kill, chunk_seconds=0.25)
-            if aborted or is_killed(active_kill):
-                raise RuntimeError(f"Mode selection for {app} aborted by kill switch.")
-
-            if "deep" not in matched_sel and "research" not in matched_sel:
-                option_selectors: list[str] = []
-                for cand in (
-                    list(app_cfg.get("mode_option", []))
-                    + [s for s in mode_selectors if "deep" in s.lower() or "research" in s.lower()]
-                    + [
-                        "[role='option']:has-text('Deep Research')",
-                        "[role='menuitem']:has-text('Deep Research')",
-                        "[role='menuitemradio']:has-text('Deep Research')",
-                        "button[aria-label*='Deep Research' i]",
-                        "[role='button'][aria-label*='Deep Research' i]",
-                        "button:has-text('Deep Research')",
-                    ]
-                ):
-                    if cand not in option_selectors:
-                        option_selectors.append(cand)
-
-                option_btn = self._locate_target_with_retry(
-                    page,
-                    option_selectors,
-                    target_name="Deep Research option",
-                    app=app,
-                    require_enabled=True,
-                    kill=active_kill,
-                )
-                option_btn.click()
-                _, aborted = self._sleep_chunked(0.5, kill=active_kill, chunk_seconds=0.25)
-                if aborted or is_killed(active_kill):
-                    raise RuntimeError(f"Mode selection for {app} aborted by kill switch.")
+            self._select_gemini_deep_research(page, app, app_cfg, active_kill)
 
             # Check for optional Deep Research confirmation modal
             confirm_btn = self._resolve_target(
@@ -937,13 +1329,189 @@ class BrowserDriver:
         raise ValueError(f"Unsupported mode '{mode}' for {app}.")
 
 
-def run_doctor_ui() -> int:
+    @staticmethod
+    def _page_signature(page: Any) -> int | None:
+        """A cheap fingerprint of the visible page text, or None when it cannot be read."""
+        try:
+            text = page.inner_text("body")
+        except Exception as exc:
+            if is_failsafe(exc):
+                raise
+            return None
+        return hash(text) if isinstance(text, str) else None
+
+    def _gemini_deep_research_active(self, page: Any, app_cfg: dict[str, Any]) -> bool:
+        """True if Gemini already shows Deep Research as switched on (its chip or the research placeholder)."""
+        selectors = list(app_cfg.get("deep_research_active", []))
+        if not selectors:
+            return False
+        return self._resolve_target(page, selectors) is not None
+
+    def _click_and_wait(self, target: Any, app: str, kill: Any | None, seconds: float = 0.6) -> None:
+        target.click()
+        _, aborted = self._sleep_chunked(seconds, kill=kill, chunk_seconds=0.25)
+        if aborted or is_killed(kill):
+            raise RuntimeError(f"Mode selection for {app} aborted by kill switch.")
+
+    def _resolve_waiting(
+        self, page: Any, selectors: list[str], kill: Any | None, seconds: float = 3.0
+    ) -> Any | None:
+        """Resolve a menu entry that is still animating open: look now, then every 0.4 s for up to ``seconds``."""
+        waited = 0.0
+        while True:
+            found = self._resolve_target(page, selectors, require_enabled=True, kill=kill)
+            if found is not None or waited >= seconds:
+                return found
+            _, aborted = self._sleep_chunked(0.4, kill=kill, chunk_seconds=0.2)
+            if aborted or is_killed(kill):
+                raise RuntimeError("Mode selection for gemini aborted by kill switch.")
+            waited += 0.4
+
+    def _wait_deep_research_active(self, page: Any, app_cfg: dict[str, Any], kill: Any | None) -> bool:
+        """After clicking the item, wait a few seconds for the chip. With no active-selectors configured, trust it."""
+        if not app_cfg.get("deep_research_active"):
+            return True
+        for _ in range(8):
+            if self._gemini_deep_research_active(page, app_cfg):
+                return True
+            _, aborted = self._sleep_chunked(0.4, kill=kill, chunk_seconds=0.2)
+            if aborted or is_killed(kill):
+                raise RuntimeError("Mode selection for gemini aborted by kill switch.")
+        return False
+
+    def _select_gemini_deep_research(self, page: Any, app: str, app_cfg: dict[str, Any], kill: Any | None) -> None:
+        """Switch Gemini to Deep Research by following the menu the page really shows.
+
+        Nothing here depends on where the message box is: the menu is found by its labels, so it works whether the
+        box is centred (new chat) or docked at the bottom (open conversation), and whether the menu opens above or
+        below it. Flow: message-box "+" button -> "More tools" (when the item is not listed directly) -> "Deep
+        Research". If a step cannot be found, a screenshot is sent to the model and, only if that fails too, the
+        person is asked.
+        """
+        if self._gemini_deep_research_active(page, app_cfg):
+            return
+
+        legacy = list(app_cfg.get("mode_selector", []))
+        item_selectors = (
+            list(app_cfg.get("deep_research_item", []))
+            + list(app_cfg.get("mode_option", []))
+            + [s for s in legacy if "deep" in s.lower() or "research" in s.lower()]
+        )
+        opener_selectors = list(app_cfg.get("composer_menu_button", [])) + [
+            s for s in legacy if "deep" not in s.lower() and "research" not in s.lower()
+        ]
+        more_selectors = list(app_cfg.get("more_tools_item", []))
+
+        def _note(text: str) -> None:
+            print(f"  [deep-research] {text}")
+
+        item_selectors += self._learned(app, "Deep Research option")
+        opener_selectors += self._learned(app, "composer menu button")
+        more_selectors += self._learned(app, "more tools item")
+
+        item = self._resolve_target(page, item_selectors, require_enabled=True, kill=kill)
+        if item is None and opener_selectors:
+            opener = self._resolve_target(page, opener_selectors, require_enabled=True, kill=kill)
+            if opener is None:
+                opener = self._dom_find(page, app, "composer menu button", require_enabled=True, kill=kill)
+            if opener is None:
+                _note("the + button was not found")
+            else:
+                _note(f"opening the + menu via {self._last_matched_selector}")
+                self._click_and_wait(opener, app, kill)
+                # Deep Research is listed directly in some layouts and under "More tools" in others; whichever
+                # shows up first once the menu has opened is used.
+                item = self._resolve_waiting(page, item_selectors, kill, seconds=1.2)
+                if item is None and more_selectors:
+                    more = self._resolve_waiting(page, more_selectors, kill)
+                    if more is None:
+                        more = self._dom_find(page, app, "more tools item", require_enabled=True, kill=kill)
+                    if more is None:
+                        _note("'More tools' was not found after opening the + menu")
+                    else:
+                        _note(f"opening 'More tools' via {self._last_matched_selector}")
+                        # A sub-menu often opens when the pointer rests on its entry, and a click then closes it
+                        # again. So hover first, click only if nothing opened, and click once more if that closed it.
+                        hover = getattr(more, "hover", None)
+                        if callable(hover):
+                            try:
+                                hover()
+                            except Exception as exc:
+                                if is_failsafe(exc):
+                                    raise
+                            item = self._resolve_waiting(page, item_selectors, kill, seconds=1.2)
+                        for _attempt in range(2):
+                            if item is not None:
+                                break
+                            self._click_and_wait(more, app, kill)
+                            item = self._resolve_waiting(page, item_selectors, kill, seconds=1.2)
+                        if item is None:
+                            item = self._dom_find(page, app, "Deep Research option", require_enabled=True, kill=kill)
+                        if item is None:
+                            _note("'Deep Research' was not found under 'More tools'")
+
+        goal = (
+            "Switch Gemini to Deep Research mode. In the message box, click the '+' button, open 'More tools' if "
+            "Deep Research is not listed, then click 'Deep Research'. It is on when a 'Deep Research' chip shows "
+            "in the message box and the placeholder reads 'What do you want to research?'. Do not send anything."
+        )
+
+        def _is_on() -> bool:
+            return self._gemini_deep_research_active(page, app_cfg)
+
+        if item is None:
+            if self.helper is not None and self.helper.heal(page, goal, _is_on, app=app, kill=kill):
+                return
+            item = self._locate_target_with_retry(
+                page,
+                item_selectors,
+                target_name="Deep Research option",
+                app=app,
+                require_enabled=True,
+                kill=kill,
+                heal=False,
+            )
+
+        self._click_and_wait(item, app, kill)
+        if self._wait_deep_research_active(page, app_cfg, kill):
+            return
+        if self.helper is not None and self.helper.heal(page, goal, _is_on, app=app, kill=kill):
+            return
+        msg = (
+            "Clicked Deep Research but Gemini did not switch it on (no Deep Research chip appeared). "
+            "Please check the browser window."
+        )
+        if self.audit:
+            self.audit.log("browser_target_missing", app=app, target="Deep Research active")
+        if self.ask_human is not None:
+            raise_if_denied_or_aborted(self.ask_human(msg))
+        raise RuntimeError(msg)
+
+
+def _instantiate_driver(**kwargs: Any) -> Any:
+    """Instantiate BrowserDriver while tolerating test mocks with narrower __init__ signatures."""
+    import inspect as _inspect
+
+    try:
+        sig = _inspect.signature(BrowserDriver)
+        params = sig.parameters
+        if any(p.kind == _inspect.Parameter.VAR_KEYWORD for p in params.values()):
+            filtered = kwargs
+        else:
+            filtered = {k: v for k, v in kwargs.items() if k in params}
+    except (TypeError, ValueError):
+        filtered = kwargs
+    return BrowserDriver(**filtered)
+
+
+def run_doctor_ui(browser: str | None = None, browser_path: str | None = None) -> int:
     """Test every selector in selectors.json live and report valid vs stale."""
     print("\n" + "=" * 80)
     print(" HUSH BROWSER UI SELECTOR DOCTOR (--doctor-ui)")
     print("=" * 80)
 
-    driver = BrowserDriver()
+    driver = _instantiate_driver(browser=browser, browser_path=browser_path)
+    disp = getattr(driver, "browser_display_name", "browser")
     selectors = load_selectors()
 
     total_selectors = 0
@@ -955,10 +1523,10 @@ def run_doctor_ui() -> int:
         except Exception as exc:
             if is_failsafe(exc):
                 raise
-            print(f"[FAIL] Could not launch Chrome or connect via CDP: {exc}")
+            print(f"[FAIL] Could not launch {disp} or connect via CDP: {exc}")
             return 1
 
-        print(f"Connected to dedicated Chrome on 127.0.0.1:{driver.port}")
+        print(f"Connected to dedicated {disp} on 127.0.0.1:{driver.port}")
         print(f"Profile: {driver.profile_dir}\n")
 
         for app, cfg in selectors.items():
@@ -1001,21 +1569,33 @@ def run_doctor_ui() -> int:
         driver.close()
 
 
-def run_login() -> int:
-    """Open a visible Chrome window so you can log in to Claude and Gemini once.
+def run_login(browser: str | None = None, browser_path: str | None = None) -> int:
+    """Open a visible browser window so you can log in to Claude and Gemini once.
 
     The login is stored in the dedicated Hush profile, which background (headless) runs then reuse.
     """
-    driver = BrowserDriver(ask_human=lambda msg: input(f"\n>>> {msg}\n    ") or "ok", background=False)
+    driver = _instantiate_driver(
+        ask_human=lambda msg: input(f"\n>>> {msg}\n    ") or "ok",
+        background=False,
+        browser=browser,
+        browser_path=browser_path,
+    )
     try:
+        disp = getattr(driver, "browser_display_name", "browser")
         for app in ("claude", "gemini"):
-            print(f"Opening {app.title()}...")
+            print(f"Opening {app.title()} in {disp}...")
             driver.navigate_app(app)
             print(f"  {app.title()}: logged in.")
         print("\nDone. Background runs can now use these logins.")
+        import inspect as _inspect
+
         from core.readiness import record_login
 
-        record_login(driver.profile_dir)
+        rec_params = _inspect.signature(record_login).parameters
+        if "source" in rec_params:
+            record_login(driver.profile_dir, source="manual", browser=driver.browser_name)
+        else:
+            record_login(driver.profile_dir)
         return 0
     except Exception as exc:
         print(f"Login check failed: {exc}")

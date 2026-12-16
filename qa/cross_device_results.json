@@ -1,0 +1,3165 @@
+{
+  "baseUrl": "http://localhost:4179",
+  "timestamp": "2026-12-15T11:18:30.284Z",
+  "pages": [
+    "/",
+    "/docs/",
+    "/docs/getting-started/",
+    "/security/",
+    "/app.html?demo=1"
+  ],
+  "widths": [
+    320,
+    360,
+    390,
+    430,
+    600,
+    768,
+    820,
+    1024,
+    1180,
+    1280,
+    1366,
+    1440,
+    1536,
+    1920,
+    2560
+  ],
+  "perPageSummary": [
+    {
+      "page": "landing",
+      "path": "/",
+      "widthsChecked": 15,
+      "overflowWidths": [],
+      "overlapWidths": [
+        "1280(1)",
+        "1366(1)",
+        "1440(1)"
+      ],
+      "realBoxOverlapWidths": [],
+      "clippedWidths": [],
+      "multiRowNavWidths": [],
+      "phoneTapControlIssues": [
+        {
+          "width": 320,
+          "count": 0,
+          "inlineProseCount": 2
+        },
+        {
+          "width": 360,
+          "count": 0,
+          "inlineProseCount": 2
+        },
+        {
+          "width": 390,
+          "count": 0,
+          "inlineProseCount": 2
+        },
+        {
+          "width": 430,
+          "count": 0,
+          "inlineProseCount": 2
+        }
+      ]
+    },
+    {
+      "page": "docs-index",
+      "path": "/docs/",
+      "widthsChecked": 15,
+      "overflowWidths": [],
+      "overlapWidths": [],
+      "realBoxOverlapWidths": [],
+      "clippedWidths": [],
+      "multiRowNavWidths": [],
+      "phoneTapControlIssues": [
+        {
+          "width": 320,
+          "count": 0,
+          "inlineProseCount": 3
+        },
+        {
+          "width": 360,
+          "count": 0,
+          "inlineProseCount": 3
+        },
+        {
+          "width": 390,
+          "count": 0,
+          "inlineProseCount": 4
+        },
+        {
+          "width": 430,
+          "count": 0,
+          "inlineProseCount": 4
+        }
+      ]
+    },
+    {
+      "page": "docs-getting-started",
+      "path": "/docs/getting-started/",
+      "widthsChecked": 15,
+      "overflowWidths": [],
+      "overlapWidths": [],
+      "realBoxOverlapWidths": [],
+      "clippedWidths": [],
+      "multiRowNavWidths": [],
+      "phoneTapControlIssues": [
+        {
+          "width": 320,
+          "count": 0,
+          "inlineProseCount": 8
+        },
+        {
+          "width": 360,
+          "count": 0,
+          "inlineProseCount": 8
+        },
+        {
+          "width": 390,
+          "count": 0,
+          "inlineProseCount": 9
+        },
+        {
+          "width": 430,
+          "count": 0,
+          "inlineProseCount": 9
+        }
+      ]
+    },
+    {
+      "page": "security",
+      "path": "/security/",
+      "widthsChecked": 15,
+      "overflowWidths": [],
+      "overlapWidths": [],
+      "realBoxOverlapWidths": [],
+      "clippedWidths": [],
+      "multiRowNavWidths": [],
+      "phoneTapControlIssues": [
+        {
+          "width": 320,
+          "count": 1,
+          "inlineProseCount": 5
+        },
+        {
+          "width": 360,
+          "count": 2,
+          "inlineProseCount": 6
+        },
+        {
+          "width": 390,
+          "count": 2,
+          "inlineProseCount": 6
+        },
+        {
+          "width": 430,
+          "count": 2,
+          "inlineProseCount": 6
+        }
+      ]
+    },
+    {
+      "page": "dashboard",
+      "path": "/app.html?demo=1",
+      "widthsChecked": 15,
+      "overflowWidths": [],
+      "overlapWidths": [],
+      "realBoxOverlapWidths": [],
+      "clippedWidths": [],
+      "multiRowNavWidths": [],
+      "phoneTapControlIssues": [
+        {
+          "width": 320,
+          "count": 4,
+          "inlineProseCount": 0
+        },
+        {
+          "width": 360,
+          "count": 4,
+          "inlineProseCount": 0
+        },
+        {
+          "width": 390,
+          "count": 4,
+          "inlineProseCount": 0
+        },
+        {
+          "width": 430,
+          "count": 4,
+          "inlineProseCount": 0
+        }
+      ]
+    }
+  ],
+  "mobileMenus": [
+    {
+      "page": "/",
+      "kind": "dialog",
+      "menuFound": true,
+      "triggerSize": {
+        "w": 44,
+        "h": 44
+      },
+      "opened": true,
+      "expandedAfterOpen": "true",
+      "initialFocus": {
+        "tag": "button",
+        "label": "Close navigation menu",
+        "inDialog": true
+      },
+      "focusableCount": 7,
+      "escapedFocus": false,
+      "wrappedForward": true,
+      "wrappedBackward": true,
+      "afterShiftTab": {
+        "tag": "a",
+        "label": "GitHub",
+        "inDialog": true
+      },
+      "closedOnEscape": true,
+      "expandedAfterClose": "false",
+      "focusRestored": true,
+      "tabTrace": [
+        {
+          "tag": "a",
+          "label": "How it works01",
+          "inDialog": true
+        },
+        {
+          "tag": "a",
+          "label": "Gates02",
+          "inDialog": true
+        },
+        {
+          "tag": "a",
+          "label": "FAQ03",
+          "inDialog": true
+        },
+        {
+          "tag": "a",
+          "label": "Docs04",
+          "inDialog": true
+        },
+        {
+          "tag": "a",
+          "label": "Control panel05",
+          "inDialog": true
+        },
+        {
+          "tag": "a",
+          "label": "GitHub",
+          "inDialog": true
+        },
+        {
+          "tag": "button",
+          "label": "Close navigation menu",
+          "inDialog": true
+        },
+        {
+          "tag": "a",
+          "label": "How it works01",
+          "inDialog": true
+        },
+        {
+          "tag": "a",
+          "label": "Gates02",
+          "inDialog": true
+        }
+      ]
+    },
+    {
+      "page": "/docs/",
+      "kind": "details",
+      "menuFound": true,
+      "triggerSize": {
+        "w": 44,
+        "h": 44
+      },
+      "opened": true,
+      "navVisible": true,
+      "focusableCount": 7,
+      "escapedFocus": false,
+      "closedOnEscape": true,
+      "focusRestored": true,
+      "tabTrace": [
+        {
+          "tag": "a",
+          "text": "Docs",
+          "inMenu": true
+        },
+        {
+          "tag": "a",
+          "text": "Pricing",
+          "inMenu": true
+        },
+        {
+          "tag": "a",
+          "text": "Security",
+          "inMenu": true
+        },
+        {
+          "tag": "a",
+          "text": "Changelog",
+          "inMenu": true
+        },
+        {
+          "tag": "a",
+          "text": "Roadmap",
+          "inMenu": true
+        },
+        {
+          "tag": "a",
+          "text": "Control panel",
+          "inMenu": true
+        },
+        {
+          "tag": "a",
+          "text": "GitHub",
+          "inMenu": true
+        },
+        {
+          "tag": "summary",
+          "text": "",
+          "inMenu": true
+        },
+        {
+          "tag": "a",
+          "text": "Docs",
+          "inMenu": true
+        }
+      ]
+    },
+    {
+      "page": "/docs/getting-started/",
+      "kind": "details",
+      "menuFound": true,
+      "triggerSize": {
+        "w": 44,
+        "h": 44
+      },
+      "opened": true,
+      "navVisible": true,
+      "focusableCount": 7,
+      "escapedFocus": false,
+      "closedOnEscape": true,
+      "focusRestored": true,
+      "tabTrace": [
+        {
+          "tag": "a",
+          "text": "Docs",
+          "inMenu": true
+        },
+        {
+          "tag": "a",
+          "text": "Pricing",
+          "inMenu": true
+        },
+        {
+          "tag": "a",
+          "text": "Security",
+          "inMenu": true
+        },
+        {
+          "tag": "a",
+          "text": "Changelog",
+          "inMenu": true
+        },
+        {
+          "tag": "a",
+          "text": "Roadmap",
+          "inMenu": true
+        },
+        {
+          "tag": "a",
+          "text": "Control panel",
+          "inMenu": true
+        },
+        {
+          "tag": "a",
+          "text": "GitHub",
+          "inMenu": true
+        },
+        {
+          "tag": "summary",
+          "text": "",
+          "inMenu": true
+        },
+        {
+          "tag": "a",
+          "text": "Docs",
+          "inMenu": true
+        }
+      ]
+    },
+    {
+      "page": "/security/",
+      "kind": "details",
+      "menuFound": true,
+      "triggerSize": {
+        "w": 44,
+        "h": 44
+      },
+      "opened": true,
+      "navVisible": true,
+      "focusableCount": 7,
+      "escapedFocus": false,
+      "closedOnEscape": true,
+      "focusRestored": true,
+      "tabTrace": [
+        {
+          "tag": "a",
+          "text": "Docs",
+          "inMenu": true
+        },
+        {
+          "tag": "a",
+          "text": "Pricing",
+          "inMenu": true
+        },
+        {
+          "tag": "a",
+          "text": "Security",
+          "inMenu": true
+        },
+        {
+          "tag": "a",
+          "text": "Changelog",
+          "inMenu": true
+        },
+        {
+          "tag": "a",
+          "text": "Roadmap",
+          "inMenu": true
+        },
+        {
+          "tag": "a",
+          "text": "Control panel",
+          "inMenu": true
+        },
+        {
+          "tag": "a",
+          "text": "GitHub",
+          "inMenu": true
+        },
+        {
+          "tag": "summary",
+          "text": "",
+          "inMenu": true
+        },
+        {
+          "tag": "a",
+          "text": "Docs",
+          "inMenu": true
+        }
+      ]
+    }
+  ],
+  "reducedMotion": [
+    {
+      "page": "landing",
+      "path": "/",
+      "viewport": "390x844",
+      "prefersReducedMotion": true,
+      "videoCount": 0,
+      "videos": [],
+      "posterImgs": [
+        {
+          "src": "./v2/media/hero-poster.webp",
+          "alt": "Hush autonomous desktop orchestrator hero video",
+          "loading": "eager",
+          "complete": true,
+          "naturalWidth": 1924,
+          "naturalHeight": 1076
+        }
+      ],
+      "htmlScrollBehavior": "auto",
+      "videoRequests": []
+    },
+    {
+      "page": "landing",
+      "path": "/",
+      "viewport": "1280x720",
+      "prefersReducedMotion": true,
+      "videoCount": 0,
+      "videos": [],
+      "posterImgs": [
+        {
+          "src": "./v2/media/hero-poster.webp",
+          "alt": "Hush autonomous desktop orchestrator hero video",
+          "loading": "eager",
+          "complete": true,
+          "naturalWidth": 1924,
+          "naturalHeight": 1076
+        }
+      ],
+      "htmlScrollBehavior": "auto",
+      "videoRequests": []
+    },
+    {
+      "page": "docs-index",
+      "path": "/docs/",
+      "viewport": "390x844",
+      "prefersReducedMotion": true,
+      "videoCount": 0,
+      "videos": [],
+      "posterImgs": [],
+      "htmlScrollBehavior": "auto",
+      "videoRequests": []
+    },
+    {
+      "page": "docs-index",
+      "path": "/docs/",
+      "viewport": "1280x720",
+      "prefersReducedMotion": true,
+      "videoCount": 0,
+      "videos": [],
+      "posterImgs": [],
+      "htmlScrollBehavior": "auto",
+      "videoRequests": []
+    },
+    {
+      "page": "dashboard",
+      "path": "/app.html?demo=1",
+      "viewport": "390x844",
+      "prefersReducedMotion": true,
+      "videoCount": 0,
+      "videos": [],
+      "posterImgs": [],
+      "htmlScrollBehavior": "auto",
+      "videoRequests": []
+    },
+    {
+      "page": "dashboard",
+      "path": "/app.html?demo=1",
+      "viewport": "1280x720",
+      "prefersReducedMotion": true,
+      "videoCount": 0,
+      "videos": [],
+      "posterImgs": [],
+      "htmlScrollBehavior": "auto",
+      "videoRequests": []
+    }
+  ],
+  "errors": {
+    "consoleErrors": [],
+    "pageErrors": [],
+    "httpErrors": [],
+    "failedRequests": []
+  },
+  "shotsTaken": [],
+  "matrix": [
+    {
+      "page": "landing",
+      "path": "/",
+      "status": 200,
+      "width": 320,
+      "height": 720,
+      "scrollY": 0,
+      "docScrollW": 320,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": [
+          {
+            "selector": "p > a.underline.underline-offset-4",
+            "tag": "a",
+            "text": "Read the pricing page",
+            "width": 131.1,
+            "height": 17
+          },
+          {
+            "selector": "p > a.underline.underline-offset-4",
+            "tag": "a",
+            "text": "privacy page",
+            "width": 66,
+            "height": 15
+          }
+        ]
+      },
+      "heroCheck": {
+        "h1OverlapsP": false,
+        "h1OverlapsCta": false,
+        "pOverlapsCta": false
+      },
+      "navItemCount": 1,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "landing",
+      "path": "/",
+      "status": 200,
+      "width": 360,
+      "height": 740,
+      "scrollY": 0,
+      "docScrollW": 360,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": [
+          {
+            "selector": "p > a.underline.underline-offset-4",
+            "tag": "a",
+            "text": "Read the pricing page",
+            "width": 213.9,
+            "height": 39.8
+          },
+          {
+            "selector": "p > a.underline.underline-offset-4",
+            "tag": "a",
+            "text": "privacy page",
+            "width": 66,
+            "height": 15
+          }
+        ]
+      },
+      "heroCheck": {
+        "h1OverlapsP": false,
+        "h1OverlapsCta": false,
+        "pOverlapsCta": false
+      },
+      "navItemCount": 1,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "landing",
+      "path": "/",
+      "status": 200,
+      "width": 390,
+      "height": 844,
+      "scrollY": 0,
+      "docScrollW": 390,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": [
+          {
+            "selector": "p > a.underline.underline-offset-4",
+            "tag": "a",
+            "text": "Read the pricing page",
+            "width": 131.1,
+            "height": 17
+          },
+          {
+            "selector": "p > a.underline.underline-offset-4",
+            "tag": "a",
+            "text": "privacy page",
+            "width": 66,
+            "height": 15
+          }
+        ]
+      },
+      "heroCheck": {
+        "h1OverlapsP": false,
+        "h1OverlapsCta": false,
+        "pOverlapsCta": false
+      },
+      "navItemCount": 1,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "landing",
+      "path": "/",
+      "status": 200,
+      "width": 430,
+      "height": 880,
+      "scrollY": 0,
+      "docScrollW": 430,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": [
+          {
+            "selector": "p > a.underline.underline-offset-4",
+            "tag": "a",
+            "text": "Read the pricing page",
+            "width": 131.1,
+            "height": 17
+          },
+          {
+            "selector": "p > a.underline.underline-offset-4",
+            "tag": "a",
+            "text": "privacy page",
+            "width": 66,
+            "height": 15
+          }
+        ]
+      },
+      "heroCheck": {
+        "h1OverlapsP": false,
+        "h1OverlapsCta": false,
+        "pOverlapsCta": false
+      },
+      "navItemCount": 1,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "landing",
+      "path": "/",
+      "status": 200,
+      "width": 600,
+      "height": 800,
+      "scrollY": 0,
+      "docScrollW": 600,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": {
+        "h1OverlapsP": false,
+        "h1OverlapsCta": false,
+        "pOverlapsCta": false
+      },
+      "navItemCount": 1,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "landing",
+      "path": "/",
+      "status": 200,
+      "width": 768,
+      "height": 900,
+      "scrollY": 0,
+      "docScrollW": 768,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": {
+        "h1OverlapsP": false,
+        "h1OverlapsCta": false,
+        "pOverlapsCta": false
+      },
+      "navItemCount": 6,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "landing",
+      "path": "/",
+      "status": 200,
+      "width": 820,
+      "height": 900,
+      "scrollY": 0,
+      "docScrollW": 820,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": {
+        "h1OverlapsP": false,
+        "h1OverlapsCta": false,
+        "pOverlapsCta": false
+      },
+      "navItemCount": 6,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "landing",
+      "path": "/",
+      "status": 200,
+      "width": 1024,
+      "height": 768,
+      "scrollY": 0,
+      "docScrollW": 1024,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": {
+        "h1OverlapsP": false,
+        "h1OverlapsCta": false,
+        "pOverlapsCta": false
+      },
+      "navItemCount": 6,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "landing",
+      "path": "/",
+      "status": 200,
+      "width": 1180,
+      "height": 820,
+      "scrollY": 0,
+      "docScrollW": 1180,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": {
+        "h1OverlapsP": false,
+        "h1OverlapsCta": false,
+        "pOverlapsCta": false
+      },
+      "navItemCount": 6,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "landing",
+      "path": "/",
+      "status": 200,
+      "width": 1280,
+      "height": 720,
+      "scrollY": 0,
+      "docScrollW": 1280,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 1,
+      "overlaps": [
+        {
+          "a": {
+            "selector": "div > h1.font-normal.flex.items-start",
+            "text": "HUSH",
+            "rect": {
+              "l": 95,
+              "t": 332,
+              "r": 872,
+              "b": 690
+            },
+            "fontSize": 310,
+            "lineHeight": "248px"
+          },
+          "b": {
+            "selector": "a > span",
+            "text": "See how it works",
+            "rect": {
+              "l": 691,
+              "t": 323,
+              "r": 824,
+              "b": 340
+            },
+            "fontSize": 18,
+            "lineHeight": "28px"
+          },
+          "overlapW": 133.2,
+          "overlapH": 8,
+          "elementBoxesOverlap": false
+        }
+      ],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": {
+        "h1OverlapsP": false,
+        "h1OverlapsCta": false,
+        "pOverlapsCta": false
+      },
+      "navItemCount": 6,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "landing",
+      "path": "/",
+      "status": 200,
+      "width": 1366,
+      "height": 768,
+      "scrollY": 0,
+      "docScrollW": 1366,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 1,
+      "overlaps": [
+        {
+          "a": {
+            "selector": "div > h1.font-normal.flex.items-start",
+            "text": "HUSH",
+            "rect": {
+              "l": 95,
+              "t": 380,
+              "r": 872,
+              "b": 738
+            },
+            "fontSize": 310,
+            "lineHeight": "248px"
+          },
+          "b": {
+            "selector": "a > span",
+            "text": "See how it works",
+            "rect": {
+              "l": 777,
+              "t": 371,
+              "r": 910,
+              "b": 388
+            },
+            "fontSize": 18,
+            "lineHeight": "28px"
+          },
+          "overlapW": 95.1,
+          "overlapH": 8,
+          "elementBoxesOverlap": false
+        }
+      ],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": {
+        "h1OverlapsP": false,
+        "h1OverlapsCta": false,
+        "pOverlapsCta": false
+      },
+      "navItemCount": 6,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "landing",
+      "path": "/",
+      "status": 200,
+      "width": 1440,
+      "height": 900,
+      "scrollY": 0,
+      "docScrollW": 1440,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 1,
+      "overlaps": [
+        {
+          "a": {
+            "selector": "div > h1.font-normal.flex.items-start",
+            "text": "HUSH",
+            "rect": {
+              "l": 95,
+              "t": 512,
+              "r": 872,
+              "b": 870
+            },
+            "fontSize": 310,
+            "lineHeight": "248px"
+          },
+          "b": {
+            "selector": "a > span",
+            "text": "See how it works",
+            "rect": {
+              "l": 851,
+              "t": 503,
+              "r": 984,
+              "b": 520
+            },
+            "fontSize": 18,
+            "lineHeight": "28px"
+          },
+          "overlapW": 21.1,
+          "overlapH": 8,
+          "elementBoxesOverlap": false
+        }
+      ],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": {
+        "h1OverlapsP": false,
+        "h1OverlapsCta": false,
+        "pOverlapsCta": false
+      },
+      "navItemCount": 6,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "landing",
+      "path": "/",
+      "status": 200,
+      "width": 1536,
+      "height": 864,
+      "scrollY": 0,
+      "docScrollW": 1536,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": {
+        "h1OverlapsP": false,
+        "h1OverlapsCta": false,
+        "pOverlapsCta": false
+      },
+      "navItemCount": 6,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "landing",
+      "path": "/",
+      "status": 200,
+      "width": 1920,
+      "height": 1080,
+      "scrollY": 0,
+      "docScrollW": 1920,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": {
+        "h1OverlapsP": false,
+        "h1OverlapsCta": false,
+        "pOverlapsCta": false
+      },
+      "navItemCount": 6,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "landing",
+      "path": "/",
+      "status": 200,
+      "width": 2560,
+      "height": 1440,
+      "scrollY": 0,
+      "docScrollW": 2560,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": {
+        "h1OverlapsP": false,
+        "h1OverlapsCta": false,
+        "pOverlapsCta": false
+      },
+      "navItemCount": 6,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-index",
+      "path": "/docs/",
+      "status": 200,
+      "width": 320,
+      "height": 720,
+      "scrollY": 0,
+      "docScrollW": 320,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": [
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Getting started",
+            "width": 103.4,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Your first run",
+            "width": 87,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "tell us",
+            "width": 39.5,
+            "height": 20
+          }
+        ]
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-index",
+      "path": "/docs/",
+      "status": 200,
+      "width": 360,
+      "height": 740,
+      "scrollY": 0,
+      "docScrollW": 360,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": [
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Getting started",
+            "width": 103.4,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Known limitations",
+            "width": 120.3,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "tell us",
+            "width": 39.5,
+            "height": 20
+          }
+        ]
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-index",
+      "path": "/docs/",
+      "status": 200,
+      "width": 390,
+      "height": 844,
+      "scrollY": 0,
+      "docScrollW": 390,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": [
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Getting started",
+            "width": 103.4,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Your first run",
+            "width": 87,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Known limitations",
+            "width": 120.3,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "tell us",
+            "width": 39.5,
+            "height": 20
+          }
+        ]
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-index",
+      "path": "/docs/",
+      "status": 200,
+      "width": 430,
+      "height": 880,
+      "scrollY": 0,
+      "docScrollW": 430,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": [
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Getting started",
+            "width": 103.4,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Your first run",
+            "width": 87,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Known limitations",
+            "width": 120.3,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "tell us",
+            "width": 39.5,
+            "height": 20
+          }
+        ]
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-index",
+      "path": "/docs/",
+      "status": 200,
+      "width": 600,
+      "height": 800,
+      "scrollY": 0,
+      "docScrollW": 600,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-index",
+      "path": "/docs/",
+      "status": 200,
+      "width": 768,
+      "height": 900,
+      "scrollY": 0,
+      "docScrollW": 768,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-index",
+      "path": "/docs/",
+      "status": 200,
+      "width": 820,
+      "height": 900,
+      "scrollY": 0,
+      "docScrollW": 820,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-index",
+      "path": "/docs/",
+      "status": 200,
+      "width": 1024,
+      "height": 768,
+      "scrollY": 0,
+      "docScrollW": 1024,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-index",
+      "path": "/docs/",
+      "status": 200,
+      "width": 1180,
+      "height": 820,
+      "scrollY": 0,
+      "docScrollW": 1180,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-index",
+      "path": "/docs/",
+      "status": 200,
+      "width": 1280,
+      "height": 720,
+      "scrollY": 0,
+      "docScrollW": 1280,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-index",
+      "path": "/docs/",
+      "status": 200,
+      "width": 1366,
+      "height": 768,
+      "scrollY": 0,
+      "docScrollW": 1366,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-index",
+      "path": "/docs/",
+      "status": 200,
+      "width": 1440,
+      "height": 900,
+      "scrollY": 0,
+      "docScrollW": 1440,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-index",
+      "path": "/docs/",
+      "status": 200,
+      "width": 1536,
+      "height": 864,
+      "scrollY": 0,
+      "docScrollW": 1536,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-index",
+      "path": "/docs/",
+      "status": 200,
+      "width": 1920,
+      "height": 1080,
+      "scrollY": 0,
+      "docScrollW": 1920,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-index",
+      "path": "/docs/",
+      "status": 200,
+      "width": 2560,
+      "height": 1440,
+      "scrollY": 0,
+      "docScrollW": 2560,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-getting-started",
+      "path": "/docs/getting-started/",
+      "status": 200,
+      "width": 320,
+      "height": 720,
+      "scrollY": 0,
+      "docScrollW": 320,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": [
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "https://aistudio.google.com/apikey",
+            "width": 236.7,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Privacy",
+            "width": 49.2,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Python 3.10 or newer",
+            "width": 142.2,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "releases page",
+            "width": 95.6,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Self-hosting",
+            "width": 83,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "http://127.0.0.1:8765/",
+            "width": 138.1,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Your first run",
+            "width": 87,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Troubleshooting guide",
+            "width": 153,
+            "height": 20
+          }
+        ]
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-getting-started",
+      "path": "/docs/getting-started/",
+      "status": 200,
+      "width": 360,
+      "height": 740,
+      "scrollY": 0,
+      "docScrollW": 360,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": [
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "https://aistudio.google.com/apikey",
+            "width": 236.7,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Privacy",
+            "width": 49.2,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Python 3.10 or newer",
+            "width": 142.2,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Self-hosting",
+            "width": 83,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "http://127.0.0.1:8765/",
+            "width": 138.1,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Your first run",
+            "width": 87,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Troubleshooting guide",
+            "width": 153,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "ask for help",
+            "width": 79.3,
+            "height": 20
+          }
+        ]
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-getting-started",
+      "path": "/docs/getting-started/",
+      "status": 200,
+      "width": 390,
+      "height": 844,
+      "scrollY": 0,
+      "docScrollW": 390,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": [
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "https://aistudio.google.com/apikey",
+            "width": 236.7,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Privacy",
+            "width": 49.2,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Python 3.10 or newer",
+            "width": 142.2,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "releases page",
+            "width": 95.6,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Self-hosting",
+            "width": 83,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "http://127.0.0.1:8765/",
+            "width": 138.1,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "The desktop engine guide",
+            "width": 178.3,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Troubleshooting guide",
+            "width": 153,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "ask for help",
+            "width": 79.3,
+            "height": 20
+          }
+        ]
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-getting-started",
+      "path": "/docs/getting-started/",
+      "status": 200,
+      "width": 430,
+      "height": 880,
+      "scrollY": 0,
+      "docScrollW": 430,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": [
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "https://aistudio.google.com/apikey",
+            "width": 236.7,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Privacy",
+            "width": 49.2,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Python 3.10 or newer",
+            "width": 142.2,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "releases page",
+            "width": 95.6,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "Self-hosting",
+            "width": 83,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "http://127.0.0.1:8765/",
+            "width": 138.1,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "The desktop engine guide",
+            "width": 178.3,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Troubleshooting guide",
+            "width": 153,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "ask for help",
+            "width": 79.3,
+            "height": 20
+          }
+        ]
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-getting-started",
+      "path": "/docs/getting-started/",
+      "status": 200,
+      "width": 600,
+      "height": 800,
+      "scrollY": 0,
+      "docScrollW": 600,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-getting-started",
+      "path": "/docs/getting-started/",
+      "status": 200,
+      "width": 768,
+      "height": 900,
+      "scrollY": 0,
+      "docScrollW": 768,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-getting-started",
+      "path": "/docs/getting-started/",
+      "status": 200,
+      "width": 820,
+      "height": 900,
+      "scrollY": 0,
+      "docScrollW": 820,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-getting-started",
+      "path": "/docs/getting-started/",
+      "status": 200,
+      "width": 1024,
+      "height": 768,
+      "scrollY": 0,
+      "docScrollW": 1024,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-getting-started",
+      "path": "/docs/getting-started/",
+      "status": 200,
+      "width": 1180,
+      "height": 820,
+      "scrollY": 0,
+      "docScrollW": 1180,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-getting-started",
+      "path": "/docs/getting-started/",
+      "status": 200,
+      "width": 1280,
+      "height": 720,
+      "scrollY": 0,
+      "docScrollW": 1280,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-getting-started",
+      "path": "/docs/getting-started/",
+      "status": 200,
+      "width": 1366,
+      "height": 768,
+      "scrollY": 0,
+      "docScrollW": 1366,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-getting-started",
+      "path": "/docs/getting-started/",
+      "status": 200,
+      "width": 1440,
+      "height": 900,
+      "scrollY": 0,
+      "docScrollW": 1440,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-getting-started",
+      "path": "/docs/getting-started/",
+      "status": 200,
+      "width": 1536,
+      "height": 864,
+      "scrollY": 0,
+      "docScrollW": 1536,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-getting-started",
+      "path": "/docs/getting-started/",
+      "status": 200,
+      "width": 1920,
+      "height": 1080,
+      "scrollY": 0,
+      "docScrollW": 1920,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "docs-getting-started",
+      "path": "/docs/getting-started/",
+      "status": 200,
+      "width": 2560,
+      "height": 1440,
+      "scrollY": 0,
+      "docScrollW": 2560,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "security",
+      "path": "/security/",
+      "status": 200,
+      "width": 320,
+      "height": 720,
+      "scrollY": 0,
+      "docScrollW": 320,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Known limitations",
+            "width": 120.3,
+            "height": 20
+          }
+        ],
+        "inlineProse": [
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "private security advisory",
+            "width": 167.3,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "SECURITY.md",
+            "width": 98.4,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Protect your server",
+            "width": 131,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Threat model",
+            "width": 91.3,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Security questionnaire answers",
+            "width": 214.2,
+            "height": 20
+          }
+        ]
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "security",
+      "path": "/security/",
+      "status": 200,
+      "width": 360,
+      "height": 740,
+      "scrollY": 0,
+      "docScrollW": 360,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Security policy and operational hygiene",
+            "width": 267.7,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Known limitations",
+            "width": 120.3,
+            "height": 20
+          }
+        ],
+        "inlineProse": [
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "private security advisory",
+            "width": 167.3,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "SECURITY.md",
+            "width": 98.4,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "/.well-known/security.txt",
+            "width": 167.7,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Protect your server",
+            "width": 131,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Threat model",
+            "width": 91.3,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Security questionnaire answers",
+            "width": 214.2,
+            "height": 20
+          }
+        ]
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "security",
+      "path": "/security/",
+      "status": 200,
+      "width": 390,
+      "height": 844,
+      "scrollY": 0,
+      "docScrollW": 390,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Security policy and operational hygiene",
+            "width": 267.7,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Known limitations",
+            "width": 120.3,
+            "height": 20
+          }
+        ],
+        "inlineProse": [
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "private security advisory",
+            "width": 167.3,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "SECURITY.md",
+            "width": 98.4,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "/.well-known/security.txt",
+            "width": 167.7,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Protect your server",
+            "width": 131,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Threat model",
+            "width": 91.3,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Security questionnaire answers",
+            "width": 214.2,
+            "height": 20
+          }
+        ]
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "security",
+      "path": "/security/",
+      "status": 200,
+      "width": 430,
+      "height": 880,
+      "scrollY": 0,
+      "docScrollW": 430,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Security policy and operational hygiene",
+            "width": 267.7,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Known limitations",
+            "width": 120.3,
+            "height": 20
+          }
+        ],
+        "inlineProse": [
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "private security advisory",
+            "width": 167.3,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "SECURITY.md",
+            "width": 98.4,
+            "height": 20
+          },
+          {
+            "selector": "p > a",
+            "tag": "a",
+            "text": "/.well-known/security.txt",
+            "width": 167.7,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Protect your server",
+            "width": 131,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Threat model",
+            "width": 91.3,
+            "height": 20
+          },
+          {
+            "selector": "li > a",
+            "tag": "a",
+            "text": "Security questionnaire answers",
+            "width": 214.2,
+            "height": 20
+          }
+        ]
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "security",
+      "path": "/security/",
+      "status": 200,
+      "width": 600,
+      "height": 800,
+      "scrollY": 0,
+      "docScrollW": 600,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "security",
+      "path": "/security/",
+      "status": 200,
+      "width": 768,
+      "height": 900,
+      "scrollY": 0,
+      "docScrollW": 768,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "security",
+      "path": "/security/",
+      "status": 200,
+      "width": 820,
+      "height": 900,
+      "scrollY": 0,
+      "docScrollW": 820,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 0,
+      "navRowCount": 0,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "security",
+      "path": "/security/",
+      "status": 200,
+      "width": 1024,
+      "height": 768,
+      "scrollY": 0,
+      "docScrollW": 1024,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "security",
+      "path": "/security/",
+      "status": 200,
+      "width": 1180,
+      "height": 820,
+      "scrollY": 0,
+      "docScrollW": 1180,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "security",
+      "path": "/security/",
+      "status": 200,
+      "width": 1280,
+      "height": 720,
+      "scrollY": 0,
+      "docScrollW": 1280,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "security",
+      "path": "/security/",
+      "status": 200,
+      "width": 1366,
+      "height": 768,
+      "scrollY": 0,
+      "docScrollW": 1366,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "security",
+      "path": "/security/",
+      "status": 200,
+      "width": 1440,
+      "height": 900,
+      "scrollY": 0,
+      "docScrollW": 1440,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "security",
+      "path": "/security/",
+      "status": 200,
+      "width": 1536,
+      "height": 864,
+      "scrollY": 0,
+      "docScrollW": 1536,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "security",
+      "path": "/security/",
+      "status": 200,
+      "width": 1920,
+      "height": 1080,
+      "scrollY": 0,
+      "docScrollW": 1920,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "security",
+      "path": "/security/",
+      "status": 200,
+      "width": 2560,
+      "height": 1440,
+      "scrollY": 0,
+      "docScrollW": 2560,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 5,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "dashboard",
+      "path": "/app.html?demo=1",
+      "status": 200,
+      "width": 320,
+      "height": 720,
+      "scrollY": 0,
+      "docScrollW": 320,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [
+          {
+            "selector": "div > button.relative.min-h-11.shrink-0",
+            "tag": "button",
+            "text": "Setup",
+            "width": 39.9,
+            "height": 44
+          },
+          {
+            "selector": "div > button.relative.min-h-11.shrink-0",
+            "tag": "button",
+            "text": "Run",
+            "width": 30.8,
+            "height": 44
+          },
+          {
+            "selector": "div > button.relative.min-h-11.shrink-0",
+            "tag": "button",
+            "text": "Help",
+            "width": 33.8,
+            "height": 44
+          },
+          {
+            "selector": "label > input",
+            "tag": "input",
+            "text": "",
+            "width": 13,
+            "height": 13
+          }
+        ],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 7,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "dashboard",
+      "path": "/app.html?demo=1",
+      "status": 200,
+      "width": 360,
+      "height": 740,
+      "scrollY": 0,
+      "docScrollW": 360,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [
+          {
+            "selector": "div > button.relative.min-h-11.shrink-0",
+            "tag": "button",
+            "text": "Setup",
+            "width": 39.9,
+            "height": 44
+          },
+          {
+            "selector": "div > button.relative.min-h-11.shrink-0",
+            "tag": "button",
+            "text": "Run",
+            "width": 30.8,
+            "height": 44
+          },
+          {
+            "selector": "div > button.relative.min-h-11.shrink-0",
+            "tag": "button",
+            "text": "Help",
+            "width": 33.8,
+            "height": 44
+          },
+          {
+            "selector": "label > input",
+            "tag": "input",
+            "text": "",
+            "width": 13,
+            "height": 13
+          }
+        ],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 7,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "dashboard",
+      "path": "/app.html?demo=1",
+      "status": 200,
+      "width": 390,
+      "height": 844,
+      "scrollY": 0,
+      "docScrollW": 390,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [
+          {
+            "selector": "div > button.relative.min-h-11.shrink-0",
+            "tag": "button",
+            "text": "Setup",
+            "width": 39.9,
+            "height": 44
+          },
+          {
+            "selector": "div > button.relative.min-h-11.shrink-0",
+            "tag": "button",
+            "text": "Run",
+            "width": 30.8,
+            "height": 44
+          },
+          {
+            "selector": "div > button.relative.min-h-11.shrink-0",
+            "tag": "button",
+            "text": "Help",
+            "width": 33.8,
+            "height": 44
+          },
+          {
+            "selector": "label > input",
+            "tag": "input",
+            "text": "",
+            "width": 13,
+            "height": 13
+          }
+        ],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 7,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "dashboard",
+      "path": "/app.html?demo=1",
+      "status": 200,
+      "width": 430,
+      "height": 880,
+      "scrollY": 0,
+      "docScrollW": 430,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [
+          {
+            "selector": "div > button.relative.min-h-11.shrink-0",
+            "tag": "button",
+            "text": "Setup",
+            "width": 39.9,
+            "height": 44
+          },
+          {
+            "selector": "div > button.relative.min-h-11.shrink-0",
+            "tag": "button",
+            "text": "Run",
+            "width": 30.8,
+            "height": 44
+          },
+          {
+            "selector": "div > button.relative.min-h-11.shrink-0",
+            "tag": "button",
+            "text": "Help",
+            "width": 33.8,
+            "height": 44
+          },
+          {
+            "selector": "label > input",
+            "tag": "input",
+            "text": "",
+            "width": 13,
+            "height": 13
+          }
+        ],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 7,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "dashboard",
+      "path": "/app.html?demo=1",
+      "status": 200,
+      "width": 600,
+      "height": 800,
+      "scrollY": 0,
+      "docScrollW": 600,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 7,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "dashboard",
+      "path": "/app.html?demo=1",
+      "status": 200,
+      "width": 768,
+      "height": 900,
+      "scrollY": 0,
+      "docScrollW": 768,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 7,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "dashboard",
+      "path": "/app.html?demo=1",
+      "status": 200,
+      "width": 820,
+      "height": 900,
+      "scrollY": 0,
+      "docScrollW": 820,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 7,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "dashboard",
+      "path": "/app.html?demo=1",
+      "status": 200,
+      "width": 1024,
+      "height": 768,
+      "scrollY": 0,
+      "docScrollW": 1024,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 7,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "dashboard",
+      "path": "/app.html?demo=1",
+      "status": 200,
+      "width": 1180,
+      "height": 820,
+      "scrollY": 0,
+      "docScrollW": 1180,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 7,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "dashboard",
+      "path": "/app.html?demo=1",
+      "status": 200,
+      "width": 1280,
+      "height": 720,
+      "scrollY": 0,
+      "docScrollW": 1280,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 7,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "dashboard",
+      "path": "/app.html?demo=1",
+      "status": 200,
+      "width": 1366,
+      "height": 768,
+      "scrollY": 0,
+      "docScrollW": 1366,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 7,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "dashboard",
+      "path": "/app.html?demo=1",
+      "status": 200,
+      "width": 1440,
+      "height": 900,
+      "scrollY": 0,
+      "docScrollW": 1440,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 7,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "dashboard",
+      "path": "/app.html?demo=1",
+      "status": 200,
+      "width": 1536,
+      "height": 864,
+      "scrollY": 0,
+      "docScrollW": 1536,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 7,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "dashboard",
+      "path": "/app.html?demo=1",
+      "status": 200,
+      "width": 1920,
+      "height": 1080,
+      "scrollY": 0,
+      "docScrollW": 1920,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 7,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    },
+    {
+      "page": "dashboard",
+      "path": "/app.html?demo=1",
+      "status": 200,
+      "width": 2560,
+      "height": 1440,
+      "scrollY": 0,
+      "docScrollW": 2560,
+      "hasHorizontalOverflow": false,
+      "overflowOffenders": [],
+      "overlapCount": 0,
+      "overlaps": [],
+      "clippedCount": 0,
+      "clipped": [],
+      "tapTargets": {
+        "controls": [],
+        "inlineProse": []
+      },
+      "heroCheck": null,
+      "navItemCount": 7,
+      "navRowCount": 1,
+      "navCenterSpreadPx": 0
+    }
+  ]
+}

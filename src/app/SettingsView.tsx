@@ -28,6 +28,8 @@ export const SettingsView: React.FC<{ locked: boolean }> = ({ locked }) => {
   const [have, setHave] = useState<Record<string, boolean>>({});
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  const [importMsg, setImportMsg] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  const [importing, setImporting] = useState(false);
   const [doctor, setDoctor] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -86,11 +88,66 @@ export const SettingsView: React.FC<{ locked: boolean }> = ({ locked }) => {
               </select>
             </Field>
             <Field label="Model override" hint="Empty = provider default.">
-              <input className={inputCls} value={s.model} onChange={(e) => set('model', e.target.value)} placeholder="gemma-4-26b-a4b-it" />
+              <input className={inputCls} value={s.model} onChange={(e) => set('model', e.target.value)} placeholder="gemini-3.5-flash-lite" />
             </Field>
             <Field label={`Step limit: ${s.max_steps}`} hint="Hard ceiling on loop steps before Hush stops.">
               <input type="range" min={5} max={maxStepsLimit} value={s.max_steps} onChange={(e) => set('max_steps', Number(e.target.value))} className="w-full accent-[#dedbc8]" />
             </Field>
+          </div>
+        </Card>
+        <Card title="Browser">
+          <div className="space-y-3">
+            <Field label="Browser" hint="Chromium-based browser used for Claude and Gemini.">
+              <select
+                className={`${inputCls} min-h-11`}
+                value={s.browser ?? 'chrome'}
+                onChange={(e) => set('browser', e.target.value as Settings['browser'])}
+              >
+                <option value="chrome">Google Chrome (default)</option>
+                <option value="brave">Brave</option>
+                <option value="edge">Microsoft Edge</option>
+                <option value="chromium">Chromium</option>
+                <option value="auto">Auto (Brave, Chrome, Edge, Chromium)</option>
+              </select>
+            </Field>
+            <Field label="Browser executable path (optional)" hint="Leave empty to auto-detect from standard install folders or PATH.">
+              <input
+                className={`${inputCls} min-h-11`}
+                value={s.browser_path ?? ''}
+                onChange={(e) => set('browser_path', e.target.value)}
+                placeholder="C:\\Program Files\\BraveSoftware\\Brave-Browser\\Application\\brave.exe"
+              />
+            </Field>
+            <Row
+              label="Auto-import login on first run"
+              hint="If Hush's own profile is empty, copy Claude/Gemini session files locally once."
+              checked={Boolean(s.import_profile)}
+              onChange={(v) => set('import_profile', v)}
+            />
+            <div className="pt-1">
+              <Button
+                disabled={locked || importing}
+                onClick={async () => {
+                  setImporting(true);
+                  setImportMsg(null);
+                  try {
+                    const saved = await api.saveSettings(s);
+                    setS(saved.settings);
+                    const res = await api.importProfile(saved.settings.browser, saved.settings.browser_path);
+                    setImportMsg({ tone: res.ok ? 'ok' : 'error', text: res.detail });
+                  } catch (e) {
+                    setImportMsg({ tone: 'error', text: (e as Error).message });
+                  }
+                  setImporting(false);
+                }}
+              >
+                {importing ? 'Importing…' : 'Import my browser login'}
+              </Button>
+              <p className="mt-2 text-xs text-text-muted">
+                Creates an isolated Hush copy on your disk and never touches passwords or your everyday browser. Everything stays on this computer and is never uploaded.
+              </p>
+              {importMsg && <div className="mt-2"><Notice tone={importMsg.tone}>{importMsg.text}</Notice></div>}
+            </div>
           </div>
         </Card>
       </div>

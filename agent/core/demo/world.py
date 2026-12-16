@@ -236,8 +236,19 @@ class DemoWorld:
         return f"Pressed {keys}"
 
     def click(self, x: int, y: int) -> str:
-        """Emulate mouse click, triggering buttons in hit boxes."""
-        if (400 <= x <= 700 and 400 <= y <= 700) or (100 <= x <= 300 and 100 <= y <= 200):
+        """Emulate mouse click, triggering buttons in rendered or legacy hit boxes."""
+        in_f2_button = False
+        try:
+            from core.demo.screens import button_hitboxes
+
+            for label, (x1, y1, x2, y2) in button_hitboxes().items():
+                low = label.lower()
+                if ("[f2]" in low or "copy" in low) and x1 <= x <= x2 and y1 <= y <= y2:
+                    in_f2_button = True
+                    break
+        except ImportError:
+            pass
+        if in_f2_button or (400 <= x <= 700 and 400 <= y <= 700) or (100 <= x <= 300 and 100 <= y <= 200):
             self.clipboard = self._get_current_reply()
             return f"Clicked ({x}, {y}): copied reply to clipboard"
         return f"Clicked ({x}, {y})"

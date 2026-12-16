@@ -217,7 +217,7 @@ def test_main_provider_routing_default_gemma(
         )
         assert code == EXIT_OK
         mock_client_cls.assert_called_once()
-        assert mock_client_cls.call_args[0][0] == "gemma-4-26b-a4b-it"
+        assert mock_client_cls.call_args[0][0] == "gemini-3.5-flash-lite"
         mock_loop.assert_called_once()
         ctx = mock_loop.call_args[0][0]
         # Inspect audit.jsonl for run_start event
@@ -227,10 +227,10 @@ def test_main_provider_routing_default_gemma(
             first_event = f.readline()
             assert '"event": "run_start"' in first_event
             assert '"provider": "gemma"' in first_event
-            assert '"model": "gemma-4-26b-a4b-it"' in first_event
+            assert '"model": "gemini-3.5-flash-lite"' in first_event
 
     captured = capsys.readouterr()
-    assert "PROVIDER: gemma / gemma-4-26b-a4b-it" in captured.out
+    assert "PROVIDER: gemma / gemini-3.5-flash-lite" in captured.out
 
 
 def test_main_provider_routing_openai(

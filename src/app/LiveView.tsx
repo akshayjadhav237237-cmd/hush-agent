@@ -70,16 +70,17 @@ export function describe(tool: string, args: Record<string, unknown>): string {
   }
 }
 
-export const LiveView: React.FC<{ runId: string | null; events: AuditEvent[]; running: boolean }> = ({
+export const LiveView: React.FC<{ runId: string | null; events: AuditEvent[]; running: boolean; hasFrame?: boolean }> = ({
   runId,
   events,
   running,
+  hasFrame = false,
 }) => {
   const [meta, setMeta] = useState<FrameMeta | null>(null);
 
   useEffect(() => {
     setMeta(null);
-    if (!runId) return;
+    if (!runId || !hasFrame) return;
     let stop = false;
     const tick = () =>
       fetch(`/api/runs/${runId}/frame.json`)
@@ -97,7 +98,7 @@ export const LiveView: React.FC<{ runId: string | null; events: AuditEvent[]; ru
       stop = true;
       clearInterval(t);
     };
-  }, [runId, running]);
+  }, [runId, running, hasFrame]);
 
   const { stage, now } = useMemo(() => {
     let stageIdx = -1;

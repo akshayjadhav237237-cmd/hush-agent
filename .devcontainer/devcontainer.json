@@ -1,0 +1,23 @@
+{
+  "name": "Hush",
+  "image": "mcr.microsoft.com/devcontainers/python:1-3.12-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": { "version": "22" }
+  },
+  "forwardPorts": [8765, 5173],
+  "portsAttributes": {
+    "8765": { "label": "Hush control server" },
+    "5173": { "label": "Dashboard (Vite)" }
+  },
+  "postCreateCommand": "pip install -r agent/requirements-api.txt -r agent/requirements-dev.txt && npm ci",
+  "customizations": {
+    "vscode": {
+      "extensions": ["ms-python.python", "charliermarsh.ruff", "dbaeumer.vscode-eslint", "bradlc.vscode-tailwindcss"],
+      "settings": {
+        "python.defaultInterpreterPath": "/usr/local/bin/python",
+        "editor.formatOnSave": true
+      }
+    }
+  },
+  "remoteEnv": { "HUSH_HOST": "0.0.0.0", "HUSH_ACCESS_TOKEN": "dev-only-change-me" }
+}

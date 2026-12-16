@@ -4,7 +4,7 @@ Run one stage at a time so a failure points at exactly one thing:
 
     basic        display scaling, clipboard, screenshot, installed tools, API key
     model        Gemma/Gemini text, tool-call and image understanding
-    chrome       launch the dedicated Chrome and connect over CDP
+    browser      launch the selected browser (chrome/brave/edge/chromium) and connect over CDP (alias: chrome)
     claude       log in, send a prompt, read the reply
     gemini       log in, send a prompt, read the reply
     antigravity  open a scratch folder, send a prompt, see a file appear
@@ -54,7 +54,7 @@ from core.killswitch import (
 )
 
 PASS, WARN, FAIL, SKIP = "PASS", "WARN", "FAIL", "SKIP"
-STAGES = ("basic", "model", "chrome", "claude", "gemini", "antigravity")
+STAGES = ("basic", "model", "browser", "claude", "gemini", "antigravity")
 DEFAULT_KILLTEST_TIMEOUT_SECONDS: float = 60.0
 KILLTEST_GATE_SAMPLE_TEXT: str = (
     "Killtest diagnostic prompt with trigger word password — nothing will be sent or executed."
@@ -194,20 +194,38 @@ def check_screenshot(kill: Any | None = None) -> Result:
         return Result("screenshot", FAIL, detail, hint)
 
 
-def check_tools() -> list[Result]:
+def check_tools(browser: str | None = None) -> list[Result]:
     from core.antigravity_driver import find_antigravity_exe
     from core.browser_driver import find_chrome_binary
+    from core.browsers import BrowserError, resolve_browser
 
-    chrome = find_chrome_binary()
+    if browser is None and not os.getenv("HUSH_BROWSER", "").strip() and not os.getenv("HUSH_BROWSER_PATH", "").strip():
+        exe = find_chrome_binary()
+        browser_res = Result(
+            "chrome installed",
+            PASS if exe else FAIL,
+            exe or "not found",
+            "" if exe else "Install Google Chrome.",
+        )
+    else:
+        try:
+            binfo = resolve_browser(browser, require_exe=False)
+            label = f"{binfo.name} installed"
+            exe = binfo.exe_path
+            detail = (f"{exe} ({binfo.display_name})" if binfo.auto_selected and exe else (exe or "not found"))
+            hint = "" if exe else f"Install {binfo.display_name} or set HUSH_BROWSER_PATH."
+            browser_res = Result(label, PASS if exe else FAIL, detail, hint)
+        except BrowserError as exc:
+            browser_res = Result(
+                "browser installed",
+                FAIL,
+                str(exc),
+                "Set --browser or HUSH_BROWSER to chrome, brave, edge, chromium, or auto.",
+            )
     ag = find_antigravity_exe()
     gr = find_graphify()
     return [
-        Result(
-            "chrome installed",
-            PASS if chrome else FAIL,
-            chrome or "not found",
-            "" if chrome else "Install Google Chrome.",
-        ),
+        browser_res,
         Result(
             "antigravity installed",
             PASS if ag else FAIL,
@@ -244,14 +262,15 @@ def check_interactive_desktop() -> Result:
     )
 
 
-def basic(kill: Any | None = None) -> list[Result]:
+def basic(kill: Any | None = None, *, browser: str | None = None) -> list[Result]:
     results: list[Result] = []
+    tools_fn: Callable[[], Any] = (lambda: check_tools(browser=browser)) if browser is not None else check_tools
     checks: list[Callable[[], Any]] = [
         check_interactive_desktop,
         check_display,
         check_clipboard,
         lambda: check_screenshot(kill=kill),
-        check_tools,
+        tools_fn,
         check_api_key,
     ]
     for fn in checks:
@@ -292,6 +311,54 @@ def _generate_retrying(
                 delay *= 2
                 continue
             raise
+
+
+def _run_model_capability_check(
+    client: Any,
+    *,
+    label: str,
+    working: str,
+    candidates: list[str],
+    contents: Any,
+    config: Any = None,
+    api_key: str,
+    sleep: Callable[[float], None],
+    evaluate: Callable[[Any, bool], Result],
+) -> tuple[Result, str]:
+    """Run a tool-call or vision probe, warning on transient 5xx and trying fallback models."""
+    order = [working] + [name for name in candidates if name != working]
+    primary_info: Any | None = None
+    for idx, model_name in enumerate(order):
+        try:
+            resp = _generate_retrying(
+                client,
+                model=model_name,
+                contents=contents,
+                config=config,
+                api_key=api_key,
+                sleep=sleep,
+            )
+            return evaluate(resp, model_name != working), model_name
+        except Exception as exc:
+            info = classify_gemini_exception(exc, model=model_name, api_key=api_key)
+            if primary_info is None:
+                primary_info = info
+            if info.retryable and idx + 1 < len(order):
+                continue
+            break
+    if primary_info is None:
+        return Result(label, FAIL, "model check finished without a result"), working
+    return (
+        Result(
+            label,
+            primary_info.status,
+            primary_info.detail,
+            primary_info.hint,
+            status_code=primary_info.status_code,
+            classification=primary_info.classification,
+        ),
+        working,
+    )
 
 
 def check_model(
@@ -374,116 +441,146 @@ def check_model(
     if not working:
         return out
 
-    try:
-        resp = _generate_retrying(
-            client,
-            model=working,
-            contents="Call the echo tool with text 'hello'.",
-            config=types.GenerateContentConfig(tools=[echo]),
-            api_key=api_key,
-            sleep=sleep,
-        )
+    def _eval_tools(resp: Any, used_fallback: bool) -> Result:
         cands = resp.candidates or []
         parts = (cands[0].content.parts or []) if cands and cands[0].content else []
         calls = [p.function_call for p in parts if getattr(p, "function_call", None)]
-        out.append(
-            Result(
-                "model tool calls",
-                PASS if calls else FAIL,
-                "function call returned" if calls else "no function call",
-                "" if calls else "This model may not support tool calling; set GEMMA_MODEL to one that does.",
-                status_code=200,
-                classification="ok" if calls else "empty_response",
-            )
-        )
-    except Exception as exc:
-        info = classify_gemini_exception(exc, model=working, api_key=api_key)
-        out.append(
-            Result(
-                "model tool calls",
-                FAIL,
-                info.detail,
-                info.hint,
-                status_code=info.status_code,
-                classification=info.classification,
-            )
+        detail = "function call returned" if calls else "no function call"
+        if calls and used_fallback:
+            detail += " (via fallback model)"
+        return Result(
+            "model tool calls",
+            PASS if calls else FAIL,
+            detail,
+            "" if calls else "This model may not support tool calling; set GEMMA_MODEL to one that does.",
+            status_code=200,
+            classification="ok" if calls else "empty_response",
         )
 
-    try:
-        resp = _generate_retrying(
-            client,
-            model=working,
-            contents=cast(
-                Any,
-                [
-                    types.Part.from_bytes(data=red.getvalue(), mime_type="image/png"),
-                    "What single colour fills this image? Answer with one word.",
-                ],
-            ),
-            api_key=api_key,
-            sleep=sleep,
-        )
+    tool_result, working = _run_model_capability_check(
+        client,
+        label="model tool calls",
+        working=working,
+        candidates=candidates,
+        contents="Call the echo tool with text 'hello'.",
+        config=types.GenerateContentConfig(tools=[echo]),
+        api_key=api_key,
+        sleep=sleep,
+        evaluate=_eval_tools,
+    )
+    out.append(tool_result)
+
+    def _eval_vision(resp: Any, used_fallback: bool) -> Result:
         text = (resp.text or "").strip().lower()
-        out.append(
-            Result(
-                "model vision",
-                PASS if "red" in text else FAIL,
-                f"answered: {redact(text, limit=40)!r}",
-                "" if "red" in text else "Model may not accept images; Hush needs vision.",
-                status_code=200,
-                classification="ok" if "red" in text else "unexpected_response",
-            )
+        detail = f"answered: {redact(text, limit=40)!r}"
+        if "red" in text and used_fallback:
+            detail += " (via fallback model)"
+        return Result(
+            "model vision",
+            PASS if "red" in text else FAIL,
+            detail,
+            "" if "red" in text else "Model may not accept images; Hush needs vision.",
+            status_code=200,
+            classification="ok" if "red" in text else "unexpected_response",
         )
-    except Exception as exc:
-        info = classify_gemini_exception(exc, model=working, api_key=api_key)
-        out.append(
-            Result(
-                "model vision",
-                FAIL,
-                info.detail,
-                info.hint,
-                status_code=info.status_code,
-                classification=info.classification,
-            )
-        )
+
+    vision_result, working = _run_model_capability_check(
+        client,
+        label="model vision",
+        working=working,
+        candidates=candidates,
+        contents=cast(
+            Any,
+            [
+                types.Part.from_bytes(data=red.getvalue(), mime_type="image/png"),
+                "What single colour fills this image? Answer with one word.",
+            ],
+        ),
+        api_key=api_key,
+        sleep=sleep,
+        evaluate=_eval_vision,
+    )
+    out.append(vision_result)
     return out
 
 
 # --- browser -----------------------------------------------------------------
-def _driver(kill: Any | None = None) -> Any:
+def _screen_helper(kill: Any | None) -> Any | None:
+    """A screenshot helper when a Gemini key is set (so a missing button is fixed before the person is asked)."""
+    try:
+        from core.constants import get_configured_model, get_fallback_model
+        from core.dom_agent import DomAgent, build_advisor
+
+        advisor = build_advisor(get_configured_model("gemma", None), get_fallback_model())
+        return DomAgent(advisor, kill=kill) if advisor is not None else None
+    except Exception:
+        return None
+
+
+def _driver(kill: Any | None = None, *, browser: str | None = None) -> Any:
     from core.browser_driver import BrowserDriver
+    from core.selector_memory import SelectorMemory
 
-    return BrowserDriver(ask_human=_ask, kill=kill)
+    helper = _screen_helper(kill)
+    if browser is not None:
+        return BrowserDriver(ask_human=_ask, kill=kill, browser=browser, helper=helper, memory=SelectorMemory())
+    return BrowserDriver(ask_human=_ask, kill=kill, helper=helper, memory=SelectorMemory())
 
 
-def check_chrome(kill: Any | None = None) -> list[Result]:
+def _driver_for(kill: Any | None, browser: str | None) -> Any:
+    if browser is None:
+        return _call_with_kill(_driver, kill=kill)
+    try:
+        params = inspect.signature(_driver).parameters
+        if "browser" in params or any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()):
+            return _call_with_kill(_driver, kill=kill, browser=browser)
+    except (TypeError, ValueError):
+        pass
+    return _call_with_kill(_driver, kill=kill)
+
+
+def check_browser(kill: Any | None = None, *, browser: str | None = None) -> list[Result]:
+    from core.browsers import BrowserError, resolve_browser
+
+    try:
+        binfo = resolve_browser(browser, require_exe=False)
+        label = "chrome CDP" if binfo.name == "chrome" else f"{binfo.name} CDP"
+        bname_display = binfo.display_name
+    except BrowserError as exc:
+        return [Result("browser CDP", FAIL, redact(str(exc), limit=200), "Set a supported browser: chrome, brave, edge, chromium, or auto.")]
+
     if is_killed(kill):
-        return [Result("chrome CDP", FAIL, "aborted by kill switch")]
-    d = _call_with_kill(_driver, kill=kill)
+        return [Result(label, FAIL, "aborted by kill switch")]
+    d = _driver_for(kill, browser)
     try:
         d.ensure_browser()
         if is_killed(kill):
-            return [Result("chrome CDP", FAIL, "aborted by kill switch")]
-        return [Result("chrome CDP", PASS, f"connected on port {d.port}, profile {d.profile_dir}")]
+            return [Result(label, FAIL, "aborted by kill switch")]
+        return [Result(label, PASS, f"connected ({bname_display}) on port {d.port}, profile {d.profile_dir}")]
     except Exception as exc:
         if is_failsafe(exc):
             raise
         return [
             Result(
-                "chrome CDP",
+                label,
                 FAIL,
                 redact(str(exc), limit=200),
-                "Close all Chrome windows using that profile, then retry. Make sure Playwright is installed.",
+                f"Close all {bname_display} windows using that profile, then retry. Make sure Playwright is installed.",
             )
         ]
     finally:
         d.close()
 
 
-def _check_chat(app: str, kill: Any | None = None) -> list[Result]:
+def check_chrome(kill: Any | None = None, *, browser: str | None = None) -> list[Result]:
+    """Backwards-compatible alias for check_browser."""
+    return check_browser(kill=kill, browser=browser)
+
+
+def _check_chat(app: str, kill: Any | None = None, *, browser: str | None = None) -> list[Result]:
     if is_killed(kill):
         return [Result(f"{app} chat", FAIL, "aborted by kill switch")]
-    d = _call_with_kill(_driver, kill=kill)
+    d = _driver_for(kill, browser)
     try:
         d.navigate_app(app)
         if is_killed(kill):
@@ -512,12 +609,37 @@ def _check_chat(app: str, kill: Any | None = None) -> list[Result]:
         d.close()
 
 
-def check_claude(kill: Any | None = None) -> list[Result]:
-    return _check_chat("claude", kill=kill)
+def check_claude(kill: Any | None = None, *, browser: str | None = None) -> list[Result]:
+    return _check_chat("claude", kill=kill, browser=browser)
 
 
-def check_gemini(kill: Any | None = None) -> list[Result]:
-    return _check_chat("gemini", kill=kill)
+def _check_gemini_mode(kill: Any | None = None, *, browser: str | None = None) -> list[Result]:
+    """Switch Gemini to Deep Research (nothing is sent), the step the real pipeline needs."""
+    if is_killed(kill):
+        return [Result("gemini deep research", FAIL, "aborted by kill switch")]
+    d = _driver_for(kill, browser)
+    try:
+        d.select_mode("gemini", "Deep Research")
+        return [Result("gemini deep research", PASS, "Deep Research mode switched on")]
+    except Exception as exc:
+        if is_failsafe(exc):
+            raise
+        return [
+            Result(
+                "gemini deep research",
+                FAIL,
+                redact(str(exc), limit=200),
+                "Run: python orchestrator.py --doctor-ui   (shows which gemini selectors are stale)",
+            )
+        ]
+    finally:
+        d.close()
+
+
+def check_gemini(kill: Any | None = None, *, browser: str | None = None) -> list[Result]:
+    results = _check_chat("gemini", kill=kill, browser=browser)
+    results.extend(_check_gemini_mode(kill=kill, browser=browser))
+    return results
 
 
 # --- antigravity -------------------------------------------------------------
@@ -535,20 +657,37 @@ def check_antigravity(kill: Any | None = None) -> list[Result]:
     try:
         make_dpi_aware()
         desk = _call_with_kill(DesktopTools, kill=kill)
-        ag = _call_with_kill(AntigravityDriver, desk, ask_human=_ask, kill=kill)
+        ag_extra: dict[str, Any] = {}
+        helper = _screen_helper(kill)
+        if helper is not None and "vision" in inspect.signature(AntigravityDriver).parameters:
+            from core.desktop_vision import DesktopVision
+
+            ag_extra["vision"] = DesktopVision(helper.advisor)
+        ag = _call_with_kill(AntigravityDriver, desk, ask_human=_ask, kill=kill, **ag_extra)
         if is_killed(kill):
             return [Result("antigravity prompt", FAIL, "aborted by kill switch")]
         ag.open_workspace(folder)
         if is_killed(kill):
             return [Result("antigravity prompt", FAIL, "aborted by kill switch")]
-        _ask("Antigravity should now be open. Sign in if asked, and make sure the agent chat panel is visible.")
+        # The Hub (Antigravity 2.x) is already signed in and the driver has just opened the project itself, and its
+        # maximised window would hide this prompt anyway, so nobody is asked to press Enter there.
+        if getattr(ag, "hub_mode", False) is not True:
+            _ask("Antigravity should now be open. Sign in if asked, and make sure the agent chat panel is visible.")
         if is_killed(kill):
             return [Result("antigravity prompt", FAIL, "aborted by kill switch")]
         ag.submit_prompt("Create a file named hello.txt in this folder containing exactly: hi")
-        ag.wait_completion(folder, stable_seconds=15, timeout_seconds=240)
+        hello = os.path.join(folder, "hello.txt")
+        print("    Prompt sent. Waiting up to 4 minutes for Antigravity to create hello.txt ...")
+        ag.wait_completion(
+            folder,
+            stable_seconds=15,
+            timeout_seconds=240,
+            done_when=lambda: os.path.isfile(hello),
+            ask_on_timeout=False,
+        )
         if is_killed(kill):
             return [Result("antigravity prompt", FAIL, "aborted by kill switch")]
-        made = os.path.isfile(os.path.join(folder, "hello.txt"))
+        made = os.path.isfile(hello)
         return [
             Result(
                 "antigravity prompt",
@@ -914,6 +1053,7 @@ def check_killtest_gate(
 RUNNERS: dict[str, Callable[..., list[Result]]] = {
     "basic": basic,
     "model": check_model,
+    "browser": check_browser,
     "chrome": check_chrome,
     "claude": check_claude,
     "gemini": check_gemini,
@@ -929,6 +1069,7 @@ def run_selftest(
     kill: Any | None = None,
     *,
     model_name: str | None = None,
+    browser: str | None = None,
 ) -> int:
     """Run the requested stage(s), print results, save JSON evidence. Returns 0 if nothing failed."""
     if stage != "all" and stage not in RUNNERS:
@@ -959,6 +1100,8 @@ def run_selftest(
                 sig_params = inspect.signature(runner_fn).parameters
                 if model_name and "model_name" in sig_params:
                     extra_kw["model_name"] = model_name
+                if browser and "browser" in sig_params:
+                    extra_kw["browser"] = browser
                 if "_meta" in sig_params:
                     extra_kw["_meta"] = killtest_meta
             except (TypeError, ValueError):

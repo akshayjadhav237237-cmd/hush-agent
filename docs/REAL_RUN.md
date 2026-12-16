@@ -28,7 +28,7 @@ Hush drives Claude and Gemini through a dedicated Chrome window (Playwright over
    ```powershell
    set GEMINI_API_KEY=your_key
    ```
-   Defaults remain **`gemma` / `gemma-4-26b-a4b-it`** (`FALLBACK_MODEL`: `gemma-4-31b-it`; OpenAI default: `gpt-4o`). You can override provider/model at runtime without editing code using CLI flags (`--provider gemma|openai`, `--model MODEL_NAME`, including `python orchestrator.py --doctor --model <name>`) or environment variables:
+   Defaults are now **`gemma` / `gemini-3.5-flash-lite`** (`FALLBACK_MODEL`: `gemma-4-26b-a4b-it`; the runs recorded below used the earlier Gemma default unless noted; OpenAI default: `gpt-4o`). You can override provider/model at runtime without editing code using CLI flags (`--provider gemma|openai`, `--model MODEL_NAME`, including `python orchestrator.py --doctor --model <name>`) or environment variables:
    - `GEMMA_MODEL` (active Gemma/Gemini model override; e.g., `set GEMMA_MODEL=gemini-3.5-flash-lite`)
    - `GEMMA_FALLBACK_MODEL` (fallback model checked in `--selftest model`)
    - `OPENAI_MODEL` (active OpenAI model when `--provider openai` is selected)
@@ -133,3 +133,53 @@ python orchestrator.py --background "A single-page to-do app"
 Besides the screen-loop and repeating-action detectors, a progress guard watches for a model that keeps answering
 without acting, a tool that keeps failing, and long stretches with no new artifact or file change. It asks you for
 help a few times, then stops the run with **exit code 8 (stuck)** instead of burning every step.
+
+## Measured runs (2026-12-14)
+
+**2 live runs attempted, not a benchmark.** Both ran unattended from `agent/` with `--engine api --max-steps 40` and a `360 s` per-run harness timeout (`GEMINI_API_KEY` read from the environment only). Both triggered sticky fallback from `gemma-4-26b-a4b-it` to `gemma-4-31b-it` and hit repeated HTTP `429` / `503` quota and high-demand responses, so the remaining 6 planned API-engine ideas and the keyed `--demo` run were stopped immediately under the 429 stop rule.
+
+| # | Idea | Run ID | Models (fallback?) | Exit / Status | Events / Tool calls | Tokens (in / out) | HTTP 429 / 503 retries | Generated files & README | Own tests (run manually) | Failure class / notes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | `a small CLI todo app in Python with tests` | `20261214-180736` | `gemma-4-26b-a4b-it` → `gemma-4-31b-it` (yes) | Timed out (`360 s`) | `61` events / `10` calls | `29,970` / `2,134` | `5` / `13` (18 retries total) | `PLAN.md`, `README.md`, `tasks.json`, `todo.py`, `todo_test.py` (`README.md` matches features) | **`7 passed in 0.03s`** (`pytest -q`) | Rate limit / 503 demand; `0` blocked commands |
+| 2 | `a static portfolio page in HTML and CSS` | `20261214-181337` | `gemma-4-26b-a4b-it` → `gemma-4-31b-it` (yes) | Timed out (`360 s`) | `54` events / `7` calls | `26,201` / `3,399` | `11` / `13` (24 retries total) | `PLAN.md`, `README.md`, `index.html`, `style.css` (`README.md` matches features) | n/a (no tests requested) | Rate limit / 503 demand; `0` blocked commands |
+| 3–8, demo | Remaining 6 ideas + `--demo` | — | — | Not run | — | — | — | — | — | Stopped cleanly after 2 consecutive runs hit repeated HTTP `429` errors |
+
+Additional minor engine finding observed during an accidental invalid-key probe (HTTP `401 UNAUTHENTICATED`, aborted cleanly with exit `5`): `ModelClient` still tried the fallback model (`gemma-4-26b-a4b-it` → `gemma-4-31b-it`) on a key-level `401` error before giving up. *(Fixed in `7d6cdd7`.)*
+
+### Background round follow-up (2026-12-15)
+
+**2 completed attempts + 1 halted partial attempt, not a benchmark** (total `4` timed-out attempts + `1` halted across overnight & background rounds; stopped after repeated HTTP `429`/`503` responses).
+
+| # | Idea | Run ID | Models (fallback?) | Exit / Status | Events / Tool calls | Tokens (in / out) | HTTP 429 / 503 retries | Generated files & README | Own tests (run manually) | Failure class / notes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 3 | `a markdown-to-HTML converter script in Python with tests` | `20261215-072518` | `gemma-4-26b-a4b-it` (no) | Timed out (`300 s`) | `31` / `6` | `23,886` / `2,911` | `1` / `5` | `PLAN.md`, `converter.py`, `test_converter.py` (no `README.md`) | **`7 passed in 0.15s`** (`pytest -q`) | Rate limit / 503 demand; `0` blocked commands |
+| 4 | `a unit converter CLI in Python with tests` | `20261215-073020` | `gemma-4-26b-a4b-it` (no) | Timed out (`300 s`) | `33` / `6` | `17,526` / `2,669` | `1` / `7` | `PLAN.md`, `converter.py`, `tests/test_converter.py` (no `README.md`) | **`1 failed, 4 passed in 1.28s`** (`pytest -q`) | Rate limit / 503 + model quality (`1` failing test) + tool-rule mismatch (`python -m unittest` blocked by `command_safety.py`) |
+| 5 | `a text-adventure game in Python with tests` | `20261215-073552` | `gemma-4-26b-a4b-it` (no) | Halted cleanly | `2` / `0` | `0` / `0` | `0` / `1` | None | n/a | Stopped immediately under the 429/quota stop rule |
+| 6–8 | Remaining 3 ideas | — | — | Not run | — | — | — | — | — | Stopped under the 429/quota stop rule |
+
+### Remaining runs (2026-12-15, T3)
+
+**6 runs in this round (5 on `--model gemini-3.5-flash-lite`, 1 on default `gemma-4-26b-a4b-it`; 11 measured runs across all rounds — small sample, not a benchmark).** Executed unattended from `agent/` with `--engine api --max-steps 40` and `GEMINI_API_KEY` from the environment only. All 5 `gemini-3.5-flash-lite` runs finished with exit `0`; `a CLI tip calculator in Python with tests` on default `gemma-4-26b-a4b-it` timed out at the `180 s` harness cap while awaiting its first model response/retry.
+
+| # | Idea | Run ID | Model (fallback?) | Exit / Wall time | Events / Tool calls | Tokens (in / out) | HTTP 429 / 503 retries | Generated files & README | Own tests (run manually) | Failure class / notes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 6 | `a unit converter CLI in Python with tests` | `20261215-105816` | `gemini-3.5-flash-lite` (no) | Exit `0` / `98.9 s` | `86` / `20` | `117,236` / `6,711` | `2` / `4` | `PLAN.md`, `README.md`, `run.py`, `unit_converter/*`, `tests/*` (`README.md` matches files) | **`12 passed in 0.03s`** (`pytest -q`) | Expected security blocks on `python -m unit_converter.cli` and bare `python`; agent adapted via `run.py` + `unittest` |
+| 7 | `a text-adventure game` | `20261215-110010` | `gemini-3.5-flash-lite` (no) | Exit `0` / `52.0 s` | `38` / `9` | `70,329` / `13,748` | `0` / `2` | `PLAN.md`, `README.md`, `index.html`, `style.css`, `game.js` (`README.md` matches files) | n/a (HTML/JS; no tests requested) | None (`0` blocked commands) |
+| 8 | `a CSV summariser with tests` | `20261215-110110` | `gemini-3.5-flash-lite` (no) | Exit `0` / `46.2 s` | `53` / `13` | `97,877` / `13,546` | `0` / `1` | `PLAN.md`, `README.md`, `csv_summariser.py`, `test_csv_summariser.py`, `index.html`, `app.js`, `style.css` (`README.md` matches files) | **`3 passed in 0.02s`** (`pytest -q`) | None (`0` blocked commands) |
+| 9 | `a stdlib-only HTTP server with tests` | `20261215-110204` | `gemini-3.5-flash-lite` (no) | Exit `0` / `214.2 s` | `144` / `34` | `745,329` / `18,260` | `6` / `2` | `PLAN.md`, `README.md`, `server.py`, `app.py`, `test_server.py`, `public/index.html` (`README.md` matches files) | **`6 passed in 0.89s`** (`pytest -q`) | None (`0` blocked commands; 8 retries handled cleanly) |
+| 10 | `a plain HTML/JS to-do page` | `20261215-110548` | `gemini-3.5-flash-lite` (no) | Exit `0` / `85.5 s` | `38` / `8` | `45,786` / `10,767` | `0` / `6` | `PLAN.md`, `README.md`, `index.html`, `app.js`, `script.css` (`README.md` matches files) | n/a (HTML/JS; no tests requested) | None (`0` blocked commands; 6 retries handled cleanly) |
+| 11 | `a CLI tip calculator in Python with tests` | `20261215-110721` | `gemma-4-26b-a4b-it` (no — stalled on primary) | Timed out (`180.0 s` harness cap) | `1` / `0` | `0` / `0` | `0` / `0` (before kill) | None | n/a | Rate limit / 503 stall: default Gemma hung on initial model request/retry loop until 180 s timeout |
+
+### Timeout fix & 504 retry verification (2026-12-15, `57817ef` → `1bf6e87`)
+
+**3 live runs on default Gemma (`14` measured runs across all rounds — small sample, not a benchmark).** Verified `HUSH_MODEL_TIMEOUT_S` (default `90 s`, then forced `20 s`) on `a CLI tip calculator in Python with tests` with `--engine api --max-steps 40` and `GEMINI_API_KEY` from the environment only. Run 13 (`HUSH_MODEL_TIMEOUT_S=20`) exposed an engine gap: Google GenAI enforces `HttpOptions.timeout` server-side and returns `504 DEADLINE_EXCEEDED`, which was not yet in `core/retry.py`; `1bf6e87` added `504`, `DEADLINE_EXCEEDED`, and `timed out` to retryable conditions (`19/19` passing in `test_b1_model_errors.py` + `test_retry.py`), and Run 14 then retried 6 separate `504` timeouts cleanly and finished with exit `0`.
+
+| # | Idea | Run ID | Timeout (`HUSH_MODEL_TIMEOUT_S`) | Models (fallback?) | Exit / Wall time | Events / Tool calls | Tokens (in / out) | Retries (`429`/`503`/`504`) | Generated files & README | Own tests (run manually) | Failure class / notes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 12 | `a CLI tip calculator in Python with tests` | `20261215-132321` | `90 s` (default, `57817ef`) | `gemma-4-26b-a4b-it` → `gemma-4-31b-it` (yes) | Exit `0` / `562.7 s` | `64` / `13` | `33,752` / `2,070` | `0` / `11` / `0` (fell back on 1st `504`) | `PLAN.md`, `README.md`, `cli.py`, `tip_calculator.py`, `tests/test_tip_calculator.py` (`README.md` matches files) | **`8 passed in 0.05s`** (`pytest -q`) | Handled 11x `503` `[busy]` retries and `504` fallback cleanly; `0` blocked commands |
+| 13 | `a CLI tip calculator in Python with tests` | `20261215-133256` | `20 s` (pre-fix, `57817ef`) | `gemma-4-26b-a4b-it` → `gemma-4-31b-it` (yes) | Escalated `gate` at `144.7 s`; harness kill `300.1 s` | `16` / `0` | `0` / `0` | `0` / `9` / `0` | None | n/a | Engine bug found: `504 DEADLINE_EXCEEDED` on fallback was treated as non-retryable and escalated immediately (`[!] ATTENTION NEEDED ... Press Enter to retry or advise`); fixed in `1bf6e87` |
+| 14 | `a CLI tip calculator in Python with tests` | `20261215-133933` | `20 s` (post-fix, `1bf6e87`) | `gemma-4-26b-a4b-it` (no fallback) | Exit `0` / `320.4 s` | `44` / `8` | `19,632` / `1,693` | `1` / `5` / `6` | `PLAN.md`, `README.md`, `tip_calculator.py`, `test_tip_calculator.py` (`README.md` matches files) | **`8 passed in 0.05s`** (`pytest -q`) | Fixed: `6` separate `504 DEADLINE_EXCEEDED` timeouts triggered `[busy] The model is busy; waiting...` retries cleanly and finished exit `0` |
+
+### Desktop run (Brave) status (2026-12-15)
+
+- **Status:** **not run** — after dispatching the 60 s notice/toast on commit `b8d3de5`, `core.desktop_session.get_desktop_session()` reported `interactive=False` (`session=6, SESSIONNAME=Console, desktop=exebox-2VWBVMM7JCFPSEWD7CJNSNHGZZ`). Per the non-interactive desktop guard, `--import-profile`, `--selftest`, `--calibrate`, and the live Brave desktop build were not attempted from this isolated session. Owner must run them from a Start-menu PowerShell (`desktop=Default`) per [DESKTOP_RUN_SHEET.md](DESKTOP_RUN_SHEET.md).

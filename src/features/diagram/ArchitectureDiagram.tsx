@@ -107,11 +107,12 @@ strip_old_images(contents, keep=KEEP_SCREENSHOTS)`,
     responsibilities: [
       'Loads multimodal context with system prompt, tool schemas, and screenshot buffer.',
       'Performs generation with candidate extraction and token usage extraction.',
-      'Provides automatic fallback from Google Gemma 4 to OpenAI GPT-4o if specified.',
+      'Falls back automatically from Gemini 3.5 Flash-Lite to Google Gemma 4 (26B) when the default model is busy.',
       'Implements exponential backoff with jitter on API rate limit responses.'
     ],
     keyConstants: [
-      { label: 'DEFAULT_MODEL', value: 'gemma-4-26b-a4b-it' },
+      { label: 'DEFAULT_MODEL', value: 'gemini-3.5-flash-lite' },
+      { label: 'FALLBACK_MODEL', value: 'gemma-4-26b-a4b-it' },
       { label: 'OPENAI_MODEL', value: 'gpt-4o' },
       { label: 'MAX_STEPS_DEFAULT', value: '80 steps' },
       { label: 'CLIENT_TIMEOUT', value: '90 seconds' }
@@ -123,7 +124,7 @@ strip_old_images(contents, keep=KEEP_SCREENSHOTS)`,
     ],
     samplePayload: {
       provider: 'gemma',
-      model: 'gemma-4-26b-a4b-it',
+      model: 'gemini-3.5-flash-lite',
       step: 14,
       thought: 'Identified search bar at (640, 360). Dispatching click event to focus input.',
       function_call: {

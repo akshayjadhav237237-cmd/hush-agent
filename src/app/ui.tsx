@@ -32,7 +32,7 @@ export const Button: React.FC<BtnProps> = ({ tone = 'ghost', className = '', chi
     return (
       <button
         {...p}
-        className={`group inline-flex items-center gap-3 rounded-full bg-text py-1.5 pl-5 pr-1.5 text-sm font-medium text-black transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40 ${className}`}
+        className={`group inline-flex min-h-11 items-center gap-3 rounded-full bg-text py-1.5 pl-5 pr-1.5 text-sm font-medium text-black transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-0 ${className}`}
       >
         {children}
         <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-black text-white transition-transform group-hover:translate-x-0.5">
@@ -48,7 +48,7 @@ export const Button: React.FC<BtnProps> = ({ tone = 'ghost', className = '', chi
   return (
     <button
       {...p}
-      className={`rounded-full px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${tones[tone]} ${className}`}
+      className={`min-h-11 rounded-full px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-0 ${tones[tone]} ${className}`}
     >
       {children}
     </button>

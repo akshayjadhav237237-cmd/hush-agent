@@ -1,0 +1,35 @@
+# Run Hush's control panel and the API engine in a container.
+#
+#   1. cp .env.example .env
+#   2. edit .env: set HUSH_ACCESS_TOKEN (and GEMINI_API_KEY, or paste it in Settings later)
+#   3. docker compose up --build
+#   4. open http://localhost:8765 and sign in with your access token
+#
+# Runs, settings and built projects are kept in the "hush-data" volume.
+
+services:
+  hush:
+    build: .
+    image: hush:local
+    ports:
+      # Only this computer can reach it. To share it on your network, change to "8765:8765"
+      # and keep a long HUSH_ACCESS_TOKEN. Put it behind HTTPS before exposing it to the internet.
+      - "127.0.0.1:8765:8765"
+    environment:
+      HUSH_ACCESS_TOKEN: ${HUSH_ACCESS_TOKEN:?Set HUSH_ACCESS_TOKEN in .env (see .env.example)}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      HUSH_ALLOWED_HOSTS: ${HUSH_ALLOWED_HOSTS:-}
+      HUSH_TRUST_PROXY: ${HUSH_TRUST_PROXY:-}
+    volumes:
+      - hush-data:/data
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  hush-data:

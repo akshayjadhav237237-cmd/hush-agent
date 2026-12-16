@@ -1,0 +1,11 @@
+{
+  "name": "Hush",
+  "short_name": "Hush",
+  "description": "Builds quietly. Speaks only when it must.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "browser",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "icons": [{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

@@ -71,6 +71,41 @@ export const PipelineView: React.FC<{ locked: boolean }> = ({ locked }) => {
           title="Stages"
           right={
             <div className="flex gap-2">
+              <Button
+                onClick={() => {
+                  const blob = new Blob([JSON.stringify(pipe, null, 2)], { type: 'application/json' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = 'hush-pipeline.json';
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }}
+              >
+                Export
+              </Button>
+              <label className="cursor-pointer rounded-full border border-white/15 bg-white/5 px-4 py-2 text-sm font-medium text-text transition hover:bg-white/10 focus-within:outline focus-within:outline-2 focus-within:outline-accent">
+                Import
+                <input
+                  type="file"
+                  accept="application/json,.json"
+                  className="sr-only"
+                  aria-label="Import a pipeline file"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    if (!file) return;
+                    try {
+                      const imported = JSON.parse(await file.text()) as Pipeline;
+                      await api.previewPipeline(imported); // the server validates it before we accept it
+                      setPipe(imported);
+                      setMsg({ tone: 'ok', text: 'Imported. Review it, then press Save to use it.' });
+                    } catch (err) {
+                      setMsg({ tone: 'error', text: `That file is not a valid pipeline: ${(err as Error).message}` });
+                    }
+                  }}
+                />
+              </label>
               <Button onClick={() => fallback && setPipe(fallback)}>Reset to default</Button>
               <Button tone="primary" disabled={!dirty} onClick={save}>Save</Button>
             </div>

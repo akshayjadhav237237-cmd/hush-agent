@@ -25,26 +25,20 @@ def parse_profiles(env_value: str | None = None) -> list[str]:
     return [p.strip() for p in env_value.split(",") if p.strip()]
 
 
-def find_chrome(chrome_path: str | None = None) -> str | None:
-    """Locate the Chrome executable on the system."""
+def find_chrome(chrome_path: str | None = None, browser: str | None = None) -> str | None:
+    """Locate the configured browser executable via core.browsers."""
+    from core.browsers import BrowserError, resolve_browser
+
     if chrome_path and os.path.exists(chrome_path):
         return chrome_path
-    env_chrome = os.getenv("CHROME_PATH")
-    if env_chrome and os.path.exists(env_chrome):
-        return env_chrome
-    candidates = [
-        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
-        os.path.expanduser(r"~\AppData\Local\Google\Chrome\Application\chrome.exe"),
-    ]
-    for path in candidates:
-        if os.path.exists(path):
-            return path
-    return None
+    try:
+        return resolve_browser(browser, require_exe=False).exe_path
+    except BrowserError:
+        return None
 
 
 class AccountSwitcher:
-    """Manages switching between Chrome profiles with rate limits and terms confirmation."""
+    """Manages switching between Chromium browser profiles with rate limits and terms confirmation."""
 
     def __init__(
         self,
@@ -54,9 +48,11 @@ class AccountSwitcher:
         clock: Callable[[], float] = time.monotonic,
         audit: Any | None = None,
         clear_clipboard: Callable[[], None] | None = None,
+        browser: str | None = None,
     ) -> None:
         self.profiles: list[str] = list(profiles)
         self.chrome_path: str | None = chrome_path
+        self.browser: str | None = browser
         self.popen: Callable[..., Any] = popen or subprocess.Popen
         self.clock: Callable[[], float] = clock
         self.audit: Any | None = audit
@@ -115,9 +111,17 @@ class AccountSwitcher:
         next_idx = (self.current_idx + 1) % len(self.profiles)
         next_profile = self.profiles[next_idx]
         url = "https://claude.ai/new" if app_low == "claude" else "https://gemini.google.com/app"
-        exe = find_chrome(self.chrome_path)
+        exe = find_chrome(self.chrome_path) if self.browser is None else find_chrome(self.chrome_path, browser=self.browser)
         if not exe:
-            return "Chrome executable not found. Configure CHROME_PATH."
+            from core.browsers import BROWSER_DISPLAY_NAMES, BrowserError, resolve_browser
+
+            try:
+                bname = resolve_browser(self.browser, require_exe=False).name
+            except BrowserError:
+                bname = "chrome"
+            if bname == "chrome":
+                return "Chrome executable not found. Configure CHROME_PATH."
+            return f"{BROWSER_DISPLAY_NAMES.get(bname, bname)} executable not found. Configure HUSH_BROWSER_PATH."
         # Clear clipboard to prevent credential carryover across profiles (I-010)
         if self.clear_clipboard is not None:
             self.clear_clipboard()

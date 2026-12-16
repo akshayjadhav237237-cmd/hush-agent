@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" role="img" aria-label="Hush">
+  <title>Hush</title>
+  <rect width="32" height="32" rx="8" fill="#000000" />
+  <path d="M16 6v20M6 16h20M8.93 8.93l14.14 14.14M8.93 23.07L23.07 8.93" stroke="#2EF27A" stroke-width="3" stroke-linecap="round" />
+</svg>

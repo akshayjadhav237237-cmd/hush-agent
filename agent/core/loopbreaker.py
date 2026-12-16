@@ -71,6 +71,8 @@ class LoopBreaker:
         self.wait_count: int = 0
         self.cycle_count: int = 0
         self.history: deque[int] = deque(maxlen=6)
+        # How many alerts were handled without asking the person; survives reset(), cleared on real progress.
+        self.auto_recoveries: int = 0
 
     def reset(self) -> None:
         """Reset internal counters and last seen image hash."""

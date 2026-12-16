@@ -356,13 +356,13 @@ def test_model_and_provider_env_overrides_and_doctor_probe_line(
         monkeypatch.delenv(var, raising=False)
 
     assert constants.DEFAULT_PROVIDER == "gemma"
-    assert constants.DEFAULT_MODEL == "gemma-4-26b-a4b-it"
+    assert constants.DEFAULT_MODEL == "gemini-3.5-flash-lite"
     assert constants.get_configured_provider() == "gemma"
-    assert constants.get_configured_model() == "gemma-4-26b-a4b-it"
+    assert constants.get_configured_model() == "gemini-3.5-flash-lite"
 
     # Runtime env override for Gemma model
-    monkeypatch.setenv("GEMMA_MODEL", "gemini-3.5-flash-lite")
-    assert constants.get_configured_model("gemma") == "gemini-3.5-flash-lite"
+    monkeypatch.setenv("GEMMA_MODEL", "gemma-4-31b-it")
+    assert constants.get_configured_model("gemma") == "gemma-4-31b-it"
 
     seen_models: list[str] = []
     fake_key = _runtime_fake_key()

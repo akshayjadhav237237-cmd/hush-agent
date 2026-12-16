@@ -405,7 +405,7 @@ def test_browser_select_mode_missing_target_fails_closed_after_screenshot_retry(
     }
     driver.navigate_app = MagicMock(return_value=page)  # type: ignore[method-assign]
 
-    with pytest.raises(RuntimeError, match="Could not locate mode selector"):
+    with pytest.raises(RuntimeError, match="Could not locate Deep Research option"):
         driver.select_mode("gemini", "Deep Research")
 
     assert page.screenshots == 1

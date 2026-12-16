@@ -3,8 +3,11 @@
 import os
 
 AGENT_DIR: str = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-RUNS_DIR: str = os.path.join(AGENT_DIR, "runs")
-WORKSPACE_DIR: str = os.path.join(AGENT_DIR, "workspace")
+# Where the program's code lives (above) is separate from where its data lives. By default both are the agent/ folder.
+# Set HUSH_HOME to keep runs, settings and the workspace somewhere else, for example a Docker volume mounted at /data.
+DATA_DIR: str = os.path.abspath(os.getenv("HUSH_HOME", "").strip() or AGENT_DIR)
+RUNS_DIR: str = os.path.join(DATA_DIR, "runs")
+WORKSPACE_DIR: str = os.path.join(DATA_DIR, "workspace")
 
 EXIT_OK: int = 0
 EXIT_ERROR: int = 1
@@ -17,8 +20,8 @@ EXIT_NO_INTERACTIVE_DESKTOP: int = 6
 EXIT_KILLTEST_TIMEOUT: int = 7
 
 DEFAULT_PROVIDER: str = "gemma"
-DEFAULT_MODEL: str = os.getenv("GEMMA_MODEL", "gemma-4-26b-a4b-it")
-FALLBACK_MODEL: str = os.getenv("GEMMA_FALLBACK_MODEL", "gemma-4-31b-it")
+DEFAULT_MODEL: str = os.getenv("GEMMA_MODEL", "gemini-3.5-flash-lite")
+FALLBACK_MODEL: str = os.getenv("GEMMA_FALLBACK_MODEL", "gemma-4-26b-a4b-it")
 OPENAI_MODEL: str = os.getenv("OPENAI_MODEL", "gpt-4o")
 PROVIDERS: tuple[str, ...] = ("gemma", "openai")
 MAX_STEPS_DEFAULT: int = 80

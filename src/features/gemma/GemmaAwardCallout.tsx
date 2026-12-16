@@ -74,7 +74,7 @@ export const GemmaAwardCallout: React.FC = () => {
               Cloud Execution via Gemini API
             </h4>
             <p className="text-xs text-text-muted leading-relaxed">
-              In the current build, Gemma 4 is called through the Gemini API (<code className="font-mono text-accent">gemma-4-26b-a4b-it</code>). Running the same loop on a local runtime such as Ollama is a possible next step and has not been verified.
+              In the current build, Gemma 4 is called through the Gemini API (<code className="font-mono text-accent">gemma-4-26b-a4b-it</code>) as the automatic fallback; the default model is <code className="font-mono text-accent">gemini-3.5-flash-lite</code>, and <code className="font-mono text-accent">--model gemma-4-26b-a4b-it</code> runs Gemma as the main orchestrator. Running the same loop on a local runtime such as Ollama is a possible next step and has not been verified.
             </p>
           </div>
         </div>

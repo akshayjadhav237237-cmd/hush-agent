@@ -1,0 +1,61 @@
+name: Bug report
+description: Something did not work as described
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. **Please do not paste API keys.** In the dashboard, open **Help**, press **Copy diagnostics**
+        and paste the result below. It contains no secrets, and you can read it first.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Settings and choose the API engine
+        2. Start a run with the idea "..."
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: engine
+    attributes:
+      label: Engine
+      options:
+        - API engine
+        - Desktop engine (visible)
+        - Desktop engine (background)
+        - Demo mode
+        - Not sure
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Hush version
+      description: Shown at the bottom of the dashboard.
+      placeholder: "0.9.0"
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: Windows 11 23H2
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: Paste the output of Help, then Copy diagnostics.
+      render: json
+  - type: textarea
+    id: report
+    attributes:
+      label: Run report (optional)
+      description: The contents of `runs/<id>/REPORT.md`. Check it for private information first.
+      render: markdown

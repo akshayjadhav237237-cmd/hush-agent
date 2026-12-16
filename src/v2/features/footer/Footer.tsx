@@ -15,7 +15,7 @@ export const Footer: React.FC = () => {
     <footer id="footer" className="w-full border-t border-[var(--v2-line)] bg-[var(--v2-bg)] py-16 sm:py-20 text-xs font-mono">
       <Container>
         {/* Main Footer Grid */}
-        <div className={`grid grid-cols-1 ${hasBuiltFor ? 'md:grid-cols-4 lg:grid-cols-5' : 'md:grid-cols-3 lg:grid-cols-4'} gap-10 sm:gap-12 mb-16`}>
+        <div className={`grid grid-cols-1 ${hasBuiltFor ? 'md:grid-cols-5 lg:grid-cols-6' : 'md:grid-cols-4 lg:grid-cols-5'} gap-10 sm:gap-12 mb-16`}>
           {/* Brand Col */}
           <div className="lg:col-span-2">
             <div className="flex items-center gap-2 font-mono font-bold text-2xl text-[var(--v2-text)] tracking-tight mb-3">
@@ -29,15 +29,34 @@ export const Footer: React.FC = () => {
 
           {/* Quick Links Col */}
           <div>
-            <h4 className="font-mono text-xs uppercase tracking-widest text-[var(--v2-muted)] mb-4">
+            <h3 className="font-mono text-xs uppercase tracking-widest text-[var(--v2-muted)] mb-4">
               QUICK LINKS
-            </h4>
-            <ul className="space-y-2.5">
+            </h3>
+            <ul className="space-y-0 md:space-y-2.5">
               {COPY_V2.footer.quickLinks.map((link) => (
                 <li key={link.label}>
                   <a
                     href={link.href}
-                    className="text-[var(--v2-text)]/75 hover:text-[var(--v2-accent)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--v2-accent)] rounded-xs"
+                    className="inline-flex min-h-11 min-w-11 items-center md:min-h-0 md:min-w-0 text-[var(--v2-text)]/75 hover:text-[var(--v2-accent)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--v2-accent)] rounded-xs"
+                  >
+                    {link.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Resources Col: docs and the trust pages, all on this site */}
+          <div>
+            <h3 className="font-mono text-xs uppercase tracking-widest text-[var(--v2-muted)] mb-4">
+              RESOURCES
+            </h3>
+            <ul className="space-y-0 md:space-y-2.5">
+              {COPY_V2.footer.resourceLinks.map((link) => (
+                <li key={link.label}>
+                  <a
+                    href={link.href}
+                    className="inline-flex min-h-11 min-w-11 items-center md:min-h-0 md:min-w-0 text-[var(--v2-text)]/75 hover:text-[var(--v2-accent)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--v2-accent)] rounded-xs"
                   >
                     {link.label}
                   </a>
@@ -48,17 +67,17 @@ export const Footer: React.FC = () => {
 
           {/* Project Col */}
           <div>
-            <h4 className="font-mono text-xs uppercase tracking-widest text-[var(--v2-muted)] mb-4">
+            <h3 className="font-mono text-xs uppercase tracking-widest text-[var(--v2-muted)] mb-4">
               PROJECT
-            </h4>
-            <ul className="space-y-2.5">
+            </h3>
+            <ul className="space-y-0 md:space-y-2.5">
               {COPY_V2.footer.projectLinks.map((link) => (
                 <li key={link.label}>
                   <a
                     href={link.href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[var(--v2-text)]/75 hover:text-[var(--v2-accent)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--v2-accent)] rounded-xs"
+                    className="inline-flex min-h-11 items-center gap-1 md:min-h-0 text-[var(--v2-text)]/75 hover:text-[var(--v2-accent)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--v2-accent)] rounded-xs"
                   >
                     <span>{link.label}</span>
                     <ArrowUpRight className="w-3 h-3 opacity-60" aria-hidden="true" />
@@ -71,9 +90,9 @@ export const Footer: React.FC = () => {
           {/* Built For Col (rendered only if not TODO) */}
           {hasBuiltFor && (
             <div>
-              <h4 className="font-mono text-xs uppercase tracking-widest text-[var(--v2-muted)] mb-4">
+              <h3 className="font-mono text-xs uppercase tracking-widest text-[var(--v2-muted)] mb-4">
                 BUILT FOR
-              </h4>
+              </h3>
               <ul className="space-y-2.5">
                 <li>
                   <a

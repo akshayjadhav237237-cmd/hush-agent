@@ -48,7 +48,8 @@
       "button[aria-label*='Sign in' i]",
       "a:has-text('Sign in')",
       "button:has-text('Sign in')",
-      "a[href*='accounts.google.com']"
+      "a[href*='accounts.google.com/ServiceLogin' i]",
+      "a[href*='accounts.google.com/signin' i]"
     ],
     "prompt_box": [
       "[role='textbox'][aria-label*='prompt' i]",
@@ -67,7 +68,9 @@
       "button[aria-label*='Stop generating' i]",
       "button[aria-label*='Stop' i]",
       "[role='button'][aria-label*='Stop' i]",
-      "button:has-text('Stop')"
+      "button:has-text('Stop')",
+      "button[aria-label*='Stop research' i]",
+      "button:has-text('Stop research')"
     ],
     "reply_text": [
       ".model-response-text",
@@ -75,18 +78,63 @@
       ".response-container-content"
     ],
     "mode_selector": [
+      "[role='menuitem']:has-text('Deep Research')",
       "button[aria-label*='Deep Research' i]",
       "[role='button'][aria-label*='Deep Research' i]",
-      "button[aria-label*='Model selector' i]",
-      "[role='combobox'][aria-label*='Model' i]",
       "[role='option']:has-text('Deep Research')",
       "button:has-text('Deep Research')"
+    ],
+    "composer_menu_button": [
+      "button[aria-label*='Open upload file menu' i]",
+      "button[aria-label*='upload' i][aria-haspopup]",
+      "button[aria-label*='Add files' i]",
+      "button[aria-label*='Add to chat' i]",
+      "button[aria-label='Add' i]",
+      "button[aria-label*='Tools' i]",
+      "button[aria-label*='Attach' i]",
+      "button[aria-haspopup='menu'][aria-label*='add' i]"
+    ],
+    "more_tools_item": [
+      "[role='menuitem']:has-text('More tools')",
+      "[role='button']:has-text('More tools')",
+      "button:has-text('More tools')",
+      "[mat-menu-item]:has-text('More tools')",
+      "[role^='menuitem']:has-text('More tools')",
+      "text=More tools"
+    ],
+    "deep_research_item": [
+      "[role='menuitem']:has-text('Deep Research')",
+      "[role='menuitemradio']:has-text('Deep Research')",
+      "[role='menuitemcheckbox']:has-text('Deep Research')",
+      "[mat-menu-item]:has-text('Deep Research')",
+      "[role='option']:has-text('Deep Research')",
+      "[role^='menuitem']:has-text('Deep Research')"
+    ],
+    "deep_research_active": [
+      "[data-placeholder*='research' i]",
+      "[aria-placeholder*='research' i]",
+      "[placeholder*='research' i]",
+      "button[aria-label*='Deselect Deep Research' i]",
+      "button[aria-label*='Remove Deep Research' i]",
+      "[aria-pressed='true'][aria-label*='Deep Research' i]"
     ],
     "deep_research_confirm": [
       "button[aria-label*='Start research' i]",
       "[role='button'][aria-label*='Start research' i]",
       "button:has-text('Start research')",
       "button:has-text('Confirm')"
+    ],
+    "deep_research_report": [
+      "deep-research-immersive-panel",
+      "immersive-panel .markdown",
+      "[data-test-id*='immersive' i] .markdown",
+      "[class*='immersive' i] [class*='markdown' i]"
+    ],
+    "deep_research_done": [
+      "button:has-text('Export to Docs')",
+      "button[aria-label*='Export to Docs' i]",
+      "button:has-text('Share & export')",
+      "button[aria-label*='Share & export' i]"
     ]
   }
 }

@@ -41,7 +41,7 @@ jobs:
         run: bandit -q -r core server -ll
       - name: Dependency audit
         working-directory: agent
-        run: pip-audit -r requirements.txt
+        run: pip-audit -r requirements.txt -r requirements-api.txt
       - name: Run pytest with coverage
         working-directory: agent
         run: |

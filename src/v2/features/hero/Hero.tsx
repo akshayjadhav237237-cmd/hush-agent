@@ -44,11 +44,11 @@ export const Hero: React.FC = () => {
           aria-hidden="true"
         />
 
-        {/* Bottom-Left Wordmark & Bottom-Right Area */}
+        {/* Wordmark and text. Below 1536px wide they stack (text above the wordmark) so they can never overlap; from 1536px they sit side by side. */}
         <div className="relative z-20 w-full h-full flex flex-col justify-end px-6 sm:px-10 lg:px-16 pb-8 sm:pb-12 pt-28">
           
           {/* Bottom-Left Wordmark */}
-          <div className="absolute bottom-[2vw] left-[4vw] z-20 flex items-start select-none">
+          <div className="relative order-2 z-20 mt-8 flex items-start select-none pointer-events-none 2xl:absolute 2xl:bottom-[2vw] 2xl:left-[4vw] 2xl:mt-0">
             <h1 
               style={{ fontFamily: 'var(--font-display)' }}
               className="font-normal text-[26vw] sm:text-[25vw] md:text-[24vw] lg:text-[22vw] xl:text-[310px] tracking-[-0.04em] leading-[0.8] text-[#E4E2D0] flex items-start"
@@ -64,10 +64,10 @@ export const Hero: React.FC = () => {
           </div>
 
           {/* Bottom-Right Area */}
-          <div className="absolute bottom-[3vw] right-[4vw] z-20 max-w-[520px] flex flex-col items-start gap-5 ml-auto text-left">
+          <div className="relative order-1 z-20 max-w-[520px] flex flex-col items-start gap-5 text-left sm:ml-auto 2xl:absolute 2xl:bottom-[3vw] 2xl:right-[4vw]">
             <p 
               style={{ fontFamily: 'var(--font-body)' }}
-              className="text-base sm:text-[19px] font-light leading-[1.3] text-[#E4E2D0]/85 max-w-[520px]"
+              className="text-base sm:text-[19px] font-light leading-[1.3] text-[#E4E2D0]/90 max-w-[520px] [text-shadow:0_1px_14px_rgba(0,0,0,0.6)]"
             >
               {COPY_V2.hero.paragraph}
             </p>

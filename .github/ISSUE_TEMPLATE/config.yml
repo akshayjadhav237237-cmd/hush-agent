@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security problem
+    url: https://github.com/akshayjadhav237237-cmd/hush-agent/security/advisories/new
+    about: Report vulnerabilities privately. Please do not open a public issue.
+  - name: Read the guides first
+    url: https://akshayjadhav237237-cmd.github.io/hush-agent/docs/
+    about: Getting started, tutorials, troubleshooting and the FAQ.

@@ -9,21 +9,10 @@
       name="description"
       content="Control panel for Hush to start or resume runs, edit pipeline stages, verify audit-chain history, and manage settings."
     />
+    <meta name="theme-color" content="#000000" />
+    <!-- The site address below is rewritten at build time (tools/build-pages.mjs) when SITE_URL is set. No script is needed. -->
     <link rel="canonical" href="https://akshayjadhav237237-cmd.github.io/hush-agent/app.html" />
-    <script>
-      (function () {
-        try {
-          if (window.location.hostname && !window.location.hostname.includes('github.io')) {
-            var c = document.querySelector('link[rel="canonical"]');
-            if (c) c.setAttribute('href', window.location.origin + window.location.pathname);
-            var og = document.querySelector('meta[property="og:url"]');
-            if (og) og.setAttribute('content', window.location.origin + window.location.pathname);
-            var tw = document.querySelector('meta[name="twitter:url"]');
-            if (tw) tw.setAttribute('content', window.location.origin + window.location.pathname);
-          }
-        } catch (_) {}
-      })();
-    </script>
+    <link rel="manifest" href="./manifest.webmanifest" />
 
     <link
       rel="icon"
@@ -53,6 +42,12 @@
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <div style="max-width: 40rem; margin: 4rem auto; padding: 0 1rem; line-height: 1.6; font-family: system-ui, sans-serif">
+        <h1>Hush control panel</h1>
+        <p>The control panel needs JavaScript to run. Turn it on, or read the <a href="./docs/">documentation</a>, which works without it.</p>
+      </div>
+    </noscript>
     <script type="module" src="/src/app/main.tsx"></script>
   </body>
 </html>

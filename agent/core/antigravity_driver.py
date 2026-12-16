@@ -27,7 +27,27 @@ CALIBRATION_PATH = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config", "calibration.json"
 )
 
+# Antigravity Hub (v2.x) layout: positions as fractions of the screen for a maximised window, measured on a
+# 1920x1080 display. Override per machine with "hub_project_selector" / "hub_new_project" ({"x":..,"y":..}) in
+# config/calibration.json.
+HUB_PROJECT_SELECTOR_FRACTION: tuple[float, float] = (0.471, 0.793)
+HUB_NEW_PROJECT_FRACTION: tuple[float, float] = (0.475, 0.707)
+HUB_AGENT_INPUT_FRACTION: tuple[float, float] = (0.581, 0.841)
+ANTIGRAVITY_MODES: tuple[str, ...] = ("auto", "hub", "ide")
+
 DEFAULT_ANTIGRAVITY_PATH = os.path.expandvars(r"%LOCALAPPDATA%\Programs\antigravity\Antigravity.exe")
+
+
+def save_calibration_entries(entries: dict[str, Any]) -> None:
+    """Merge entries into config/calibration.json (never raises: positions are a speed-up)."""
+    try:
+        data = load_calibration()
+        data.update(entries)
+        os.makedirs(os.path.dirname(CALIBRATION_PATH), exist_ok=True)
+        with open(CALIBRATION_PATH, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2)
+    except (OSError, TypeError, ValueError):
+        pass
 
 
 def load_calibration() -> dict[str, Any]:
@@ -44,6 +64,12 @@ def load_calibration() -> dict[str, Any]:
         "agent_input": {"hotkey": "ctrl+l", "calibrated": False},
         "editor_area": {"calibrated": False},
     }
+
+
+def antigravity_mode() -> str:
+    """HUSH_ANTIGRAVITY_MODE: auto (detect from the window title), hub (Antigravity 2.x Hub app) or ide."""
+    mode = os.getenv("HUSH_ANTIGRAVITY_MODE", "auto").strip().lower()
+    return mode if mode in ANTIGRAVITY_MODES else "auto"
 
 
 def find_antigravity_exe() -> str | None:
@@ -75,7 +101,10 @@ class AntigravityDriver:
         enforce_escalation: bool = True,
         background: bool = False,
         locator: Callable[..., Any] | None = None,
+        vision: Any | None = None,
     ) -> None:
+        # Screenshot fallback (core.desktop_vision.DesktopVision) for Hub buttons that are not where expected.
+        self.vision = vision
         self.background = background
         self._locator = locator
         self.last_locate_strategy: str | None = None
@@ -93,6 +122,8 @@ class AntigravityDriver:
         self._proc: subprocess.Popen[Any] | None = None
         self._workspace_dir: str | None = None
         self._workspace_name: str | None = None
+        self._last_focus_title: str | None = None
+        self.hub_mode: bool = antigravity_mode() == "hub"
         if process_tracker is not None:
             self._tracker = process_tracker
             if self.kill is not None:
@@ -154,10 +185,13 @@ class AntigravityDriver:
         if not isinstance(focus_result, str) or not focus_result.startswith("Focused window:"):
             return False
         title = focus_result[len("Focused window:") :].strip().lower()
+        self._last_focus_title = title
         if "antigravity" not in title:
             return False
         if self._workspace_name and self._workspace_name.lower() not in title:
-            return False
+            # Newer Antigravity builds title the window just "Antigravity" (no folder name). Accept that bare
+            # title, but never a window that names another project ("other-project - Antigravity").
+            return title == "antigravity"
         return True
 
     def _try_focus_target_window(self) -> bool:
@@ -231,7 +265,253 @@ class AntigravityDriver:
                 self.audit.log("antigravity_open_aborted_kill", folder=folder)
             return f"Aborted opening {folder} in Antigravity (kill switch triggered)."
         self._try_focus_target_window()
+        if self._detect_hub():
+            self.hub_mode = True
+            if self.audit:
+                self.audit.log("antigravity_hub_mode", folder=folder)
+            if not self._hub_open_project(self._workspace_dir or folder, kill=active_kill):
+                return f"Aborted opening {folder} in Antigravity (kill switch triggered)."
+            return f"Opened {folder} as an Antigravity Hub project."
         return f"Opened {folder} in Antigravity (new window)."
+
+    def _detect_hub(self) -> bool:
+        """True for the Antigravity Hub app, which ignores a folder argument and titles its window just 'Antigravity'."""
+        mode = antigravity_mode()
+        if mode == "ide":
+            return False
+        if mode == "hub":
+            return True
+        title = self._last_focus_title
+        return bool(title) and title == "antigravity" and bool(self._workspace_name)
+
+    def _screen_point(self, key: str, fraction: tuple[float, float]) -> tuple[int, int]:
+        """Calibrated pixel position for a Hub control, else the default fraction of the screen size."""
+        entry = self.calibration.get(key, {})
+        x, y = entry.get("x"), entry.get("y")
+        if isinstance(x, (int, float)) and isinstance(y, (int, float)) and x > 0 and y > 0:
+            return int(x), int(y)
+        width, height = 1920, 1080
+        pya = self._pyautogui()
+        size_fn = getattr(pya, "size", None)
+        if callable(size_fn):
+            try:
+                size = size_fn()
+                width, height = int(size[0]), int(size[1])
+            except Exception as exc:
+                if is_failsafe(exc):
+                    raise
+        return int(width * fraction[0]), int(height * fraction[1])
+
+    def _find_windows(self, needle: str, *, exact: bool = False) -> list[Any]:
+        """Windows whose title contains (or, with exact, equals) needle; needs pygetwindow."""
+        gw = getattr(self.desktop, "gw", None)
+        if gw is None:
+            raise RuntimeError(
+                "Cannot control windows (pygetwindow unavailable), so Hush will not drive the Antigravity Hub blindly."
+            )
+        wins = list(gw.getWindowsWithTitle(needle))
+        if exact:
+            wins = [w for w in wins if str(getattr(w, "title", "")).strip().lower() == needle.lower()]
+        return wins
+
+    def _wait_for_window(self, needle: str, *, present: bool, timeout: float, kill: Any | None) -> bool:
+        """Poll until a window with needle in its title exists (present) or is gone; False on timeout or kill."""
+        waited = 0.0
+        while True:
+            if bool(self._find_windows(needle)) == present:
+                return True
+            if waited >= timeout:
+                return False
+            slept, aborted = self._sleep_chunked(0.5, kill=kill)
+            if aborted:
+                return False
+            waited += max(slept, 0.5)
+
+    def _hub_open_project(self, folder: str, kill: Any | None = None) -> bool:
+        """Add folder as a project in the Antigravity Hub: project selector > New Project > folder dialog.
+
+        The Hub has no command line for this, so the clicks are the only way. Every step is checked: the window
+        is restored and maximised first, and the folder path is only pasted once the 'Open workspace' dialog
+        exists, so keystrokes can never land in another window. Returns False if the kill switch fired and raises
+        RuntimeError with a plain message if the Hub does not behave as expected.
+        """
+        active_kill = kill if kill is not None else self.kill
+        click = getattr(self.desktop, "click_physical", self.desktop.click)
+
+        def checkpoint() -> bool:
+            check_failsafe(self._pyautogui())
+            return not is_killed(active_kill)
+
+        def pause(seconds: float) -> bool:
+            _, aborted = self._sleep_chunked(seconds, kill=active_kill)
+            return not aborted
+
+        if not checkpoint():
+            return False
+        hubs = self._find_windows("Antigravity", exact=True)
+        if not hubs:
+            raise RuntimeError("The Antigravity Hub window was not found. Open Antigravity and retry.")
+        hub = hubs[0]
+        if getattr(hub, "isMinimized", False):
+            hub.restore()
+        hub.activate()
+        if not pause(0.6):
+            return False
+        hub.maximize()
+        if not pause(1.0):
+            return False
+        hub.activate()
+        if not pause(0.4):
+            return False
+        if not getattr(hub, "isMaximized", False):
+            raise RuntimeError(
+                "Could not maximise the Antigravity window, so its buttons are not where Hush expects. "
+                "Maximise it by hand and retry."
+            )
+        if self.audit:
+            self.audit.log("antigravity_hub_step", step="maximised")
+
+        for name, key, fraction in (
+            ("project_selector", "hub_project_selector", HUB_PROJECT_SELECTOR_FRACTION),
+            ("new_project", "hub_new_project", HUB_NEW_PROJECT_FRACTION),
+        ):
+            if not checkpoint():
+                return False
+            click(*self._screen_point(key, fraction))
+            if self.audit:
+                self.audit.log("antigravity_hub_step", step=name)
+            if not pause(1.0 if name == "project_selector" else 0.5):
+                return False
+
+        if not checkpoint():
+            return False
+        if not self._wait_for_window("Open workspace", present=True, timeout=8.0, kill=active_kill):
+            if is_killed(active_kill):
+                return False
+            if self._hub_vision_retry(hub, click, active_kill):
+                pass
+            elif is_killed(active_kill):
+                return False
+            else:
+                raise RuntimeError(
+                    "Antigravity's 'Open workspace' folder dialog did not appear after clicking New Project. "
+                    "Nothing was typed. Set hub_project_selector and hub_new_project in config/calibration.json."
+                )
+        dialogs = self._find_windows("Open workspace")
+        dialogs[0].activate()
+        if not pause(0.8):
+            return False
+        if not checkpoint():
+            return False
+        self.desktop.paste_any(os.path.abspath(folder), press_enter=True)
+        if self.audit:
+            self.audit.log("antigravity_hub_step", step="folder_dialog")
+        # In a Windows folder picker the first Enter after a typed path usually navigates INTO that folder. A second
+        # Enter with the box now empty selects the current folder. Only send it if the dialog is still open.
+        if not self._wait_for_window("Open workspace", present=False, timeout=3.0, kill=active_kill):
+            if is_killed(active_kill):
+                return False
+            for dialog in self._find_windows("Open workspace"):
+                dialog.activate()
+            if not pause(0.5) or not checkpoint():
+                return False
+            self.desktop.press_keys("enter")
+            if self.audit:
+                self.audit.log("antigravity_hub_step", step="folder_dialog_confirm")
+            if not self._wait_for_window("Open workspace", present=False, timeout=10.0, kill=active_kill):
+                if is_killed(active_kill):
+                    return False
+                raise RuntimeError(
+                    "The 'Open workspace' dialog is still open after entering the folder. Select the folder by hand."
+                )
+        if not pause(2.0):
+            return False
+        hub.activate()
+        return pause(0.5)
+
+    def _hub_vision_retry(self, hub: Any, click: Callable[[int, int], Any], kill: Any | None) -> bool:
+        """The fixed positions missed: find the project selector and New Project on a screenshot instead.
+
+        Each click must land inside the Hub window, nothing is typed, and the found positions are saved to
+        config/calibration.json only once the folder dialog really opened.
+        """
+        if self.vision is None:
+            return False
+        print("  [self-help] The Hub buttons were not where expected; looking for them on a screenshot.")
+        try:
+            self.desktop.press_keys("esc")  # close a half-open dropdown first
+        except Exception as exc:
+            if is_failsafe(exc):
+                raise
+        _, aborted = self._sleep_chunked(0.6, kill=kill)
+        if aborted:
+            return False
+        steps = (
+            (
+                "hub_project_selector",
+                "the project selector near the chat box (it shows the current project name or 'No Project' and "
+                "opens a list of projects)",
+            ),
+            ("hub_new_project", "the 'New Project' entry in the open project list"),
+        )
+        found: dict[str, tuple[int, int]] = {}
+        for key, description in steps:
+            check_failsafe(self._pyautogui())
+            if is_killed(kill):
+                return False
+            try:
+                png = self.desktop.screenshot_png()
+            except Exception as exc:
+                if is_failsafe(exc):
+                    raise
+                return False
+            point = self.vision.locate(png, description)
+            if point is None:
+                return False
+            width, height = self._screen_size()
+            x, y = int(point[0] * width), int(point[1] * height)
+            if not self._inside_window(hub, x, y):
+                if self.audit:
+                    self.audit.log("antigravity_vision_refused", step=key, x=x, y=y)
+                return False
+            click(x, y)
+            found[key] = (x, y)
+            if self.audit:
+                self.audit.log("antigravity_hub_step", step=f"{key}_by_vision", x=x, y=y)
+            _, aborted = self._sleep_chunked(1.0, kill=kill)
+            if aborted:
+                return False
+        if not self._wait_for_window("Open workspace", present=True, timeout=8.0, kill=kill):
+            return False
+        for key, (x, y) in found.items():
+            self.calibration[key] = {"x": x, "y": y}
+        save_calibration_entries({key: {"x": x, "y": y} for key, (x, y) in found.items()})
+        print("  [self-help] Found them; saved the positions so the next run clicks them directly.")
+        return True
+
+    def _screen_size(self) -> tuple[int, int]:
+        size = getattr(self.desktop, "_screen_size", None)
+        if isinstance(size, tuple) and len(size) == 2 and all(isinstance(v, int) and v > 0 for v in size):
+            return size
+        pya = self._pyautogui()
+        size_fn = getattr(pya, "size", None)
+        if callable(size_fn):
+            try:
+                got = size_fn()
+                return int(got[0]), int(got[1])
+            except Exception as exc:
+                if is_failsafe(exc):
+                    raise
+        return 1920, 1080
+
+    @staticmethod
+    def _inside_window(win: Any, x: int, y: int) -> bool:
+        try:
+            left, top = int(win.left), int(win.top)
+            right, bottom = left + int(win.width), top + int(win.height)
+        except (AttributeError, TypeError, ValueError):
+            return True  # no geometry known: the click is still limited to the found control
+        return left <= x < right and top <= y < bottom
 
     def close(self, reason: str = "close") -> None:
         """Terminate ONLY tracked Antigravity processes spawned by this driver."""
@@ -306,14 +586,22 @@ class AntigravityDriver:
         cal = self.calibration.get("agent_input", {})
         hotkey = cal.get("hotkey", "ctrl+l")
 
-        # Use keyboard shortcut on the verified Antigravity window.
-        self.desktop.press_keys(hotkey)
-        _, aborted = self._sleep_chunked(0.5, kill=active_kill)
-        if aborted:
-            return False
+        # Use keyboard shortcut on the verified Antigravity window. The Hub has no such shortcut: it is a
+        # click on the chat box.
+        if not self.hub_mode:
+            self.desktop.press_keys(hotkey)
+            _, aborted = self._sleep_chunked(0.5, kill=active_kill)
+            if aborted:
+                return False
 
         # Find the chat input from the real UI (UI Automation, then YOLO); never from fixed coordinates.
         click = getattr(self.desktop, "click_physical", self.desktop.click)
+        if self.hub_mode:
+            # The Hub's chat box is at a fixed place on its home screen; UI Automation sees a web page there.
+            self.last_locate_strategy = "hub-position"
+            click(*self._screen_point("agent_input", HUB_AGENT_INPUT_FRACTION))
+            _, aborted = self._sleep_chunked(0.3, kill=active_kill)
+            return not aborted
         found = self._locate_input()
         if found is not None:
             box, strategy = found
@@ -405,8 +693,16 @@ class AntigravityDriver:
         stable_seconds: int = 10,
         timeout_seconds: int = 600,
         kill: Any | None = None,
+        *,
+        done_when: Callable[[], bool] | None = None,
+        ask_on_timeout: bool = True,
     ) -> bool:
-        """Wait until code generation finishes (no filesystem updates for stable_seconds)."""
+        """Wait until code generation finishes (no filesystem updates for stable_seconds).
+
+        An empty folder never counts as finished: the agent is still thinking until its first file appears.
+        done_when ends the wait as soon as it returns True; ask_on_timeout=False returns False at the timeout
+        instead of asking the human whether the build finished.
+        """
         active_kill = kill if kill is not None else self.kill
         clock_fn = self._clock_fn()
         sleep_fn = self._sleep_fn()
@@ -443,9 +739,14 @@ class AntigravityDriver:
                     self.audit.log("antigravity_wait_aborted_kill", project_dir=project_dir)
                 return False
 
+            if done_when is not None and done_when():
+                return True
             current_mtime = self._latest_mtime(project_dir)
             now = clock_fn()
-            if current_mtime == last_mtime:
+            if current_mtime <= 0.0:
+                last_mtime = current_mtime
+                stable_since = now
+            elif current_mtime == last_mtime:
                 if now - stable_since >= stable_req:
                     return True
             else:
@@ -457,7 +758,7 @@ class AntigravityDriver:
                 self.audit.log("antigravity_wait_aborted_kill", project_dir=project_dir)
             return False
 
-        if self.ask_human:
+        if self.ask_human and ask_on_timeout:
             reply = raise_if_denied_or_aborted(
                 self.ask_human(
                     "Antigravity build has been running for 10 minutes. Has it finished generating code? [y/N]: "

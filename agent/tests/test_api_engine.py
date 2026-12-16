@@ -143,7 +143,11 @@ def test_model_can_ask_the_human_and_use_the_answer(runs_dir, monkeypatch):
     monkeypatch.setattr(Notifier, "ask_human", lambda self, m: "Human replied: use blue")
     code, _ = run_main(
         ["--engine", "api", "an app"],
-        [call("notify_human", message="Which colour?"), call("finish", summary="Used blue.")],
+        [
+            call("notify_human", message="Which colour?"),
+            call("write_file", path="index.html", content="<h1 style='color:blue'>Hi</h1>"),
+            call("finish", summary="Used blue."),
+        ],
     )
     assert code == EXIT_OK
 
@@ -247,3 +251,44 @@ def test_api_runs_show_their_own_project_folder(tmp_path, monkeypatch):
 
     monkeypatch.delenv("PROJECT_DIR", raising=False)
     assert project_view.project_dir_for(str(tmp_path / "run"), "api") == str(tmp_path / "run" / "project")
+
+
+def test_finish_is_refused_for_empty_projects_and_broken_links_but_never_forever(tmp_path):
+    project = tmp_path / "p"
+    project.mkdir()
+    check = ae.make_finish_validator(str(project), max_rejections=2)
+    ok, why = check(None, {})
+    assert not ok and "empty" in why
+    (project / "index.html").write_text(
+        '<link href="style.css" rel="stylesheet"><script src="app.js"></script><script src="https://cdn.example/x.js"></script>'
+        '<a href="#top">top</a><img src="data:image/png;base64,AAAA">'
+    )
+    ok, why = check(None, {})
+    assert not ok and "style.css" in why and "app.js" in why and "cdn.example" not in why and "#top" not in why
+    ok, _ = check(None, {})  # third try: allowed through, so the agent can never be stuck here
+    assert ok
+
+
+def test_finish_accepted_when_links_resolve(tmp_path):
+    project = tmp_path / "p"
+    (project / "js").mkdir(parents=True)
+    (project / "js" / "app.js").write_text("1")
+    (project / "index.html").write_text('<script src="js/app.js"></script><script src="/js/app.js"></script>')
+    assert ae.make_finish_validator(str(project))(None, {}) == (True, "")
+    assert ae.missing_local_references(str(project)) == []
+
+
+def test_run_refuses_early_finish_then_accepts_after_fix(runs_dir):
+    code, model = run_main(
+        ["--engine", "api", "a page"],
+        [
+            call("write_file", path="index.html", content='<script src="app.js"></script>'),
+            call("finish", summary="done too early"),
+            call("write_file", path="app.js", content="console.log(1)"),
+            call("finish", summary="now it works"),
+        ],
+    )
+    assert code == EXIT_OK and model.calls == 4
+    run = next(runs_dir.iterdir())
+    events = [json.loads(line) for line in (run / "audit.jsonl").read_text().splitlines()]
+    assert any(e["event"] == "finish_rejected" for e in events)

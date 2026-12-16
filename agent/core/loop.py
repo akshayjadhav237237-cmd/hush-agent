@@ -24,7 +24,7 @@ from core.killswitch import is_failsafe
 from core.loopbreaker import action_kind, dhash
 from core.model_client import ModelUnavailable
 from core.notify import HumanGateHalt, is_aborted_reply, is_denied_or_aborted
-from core.progress_guard import ProgressGuard, Verdict, project_signature
+from core.progress_guard import PROGRESS_TOOLS, ProgressGuard, Verdict, is_failure, project_signature
 from core.retry import is_non_retryable_error, is_retryable_error
 from core.vision import png_part, strip_old_images
 
@@ -108,7 +108,6 @@ def _infer_phase(tool_name: str, tool_args: dict[str, Any]) -> str | None:
         "antigravity_wait_done",
         "snapshot_project",
         "run_cmd",
-        "paste_text",
         "graph_build",
         "graph_update",
         "graph_report",
@@ -117,6 +116,26 @@ def _infer_phase(tool_name: str, tool_args: dict[str, Any]) -> str | None:
         "graph_path",
     ):
         return "build"
+
+    if tool_name == "paste_text":
+        text_low = str(tool_args.get("text") or "").lower()
+        if (
+            "plan" in artifact_name
+            or "build prompt" in text_low
+            or "research report" in text_low
+            or "plan" in text_low
+        ):
+            return "plan"
+        if (
+            "claude_bootstrap" in artifact_name
+            or "research_prompt" in artifact_name
+            or "bootstrap" in text_low
+            or "research" in text_low
+        ):
+            return "research"
+        if "build" in artifact_name or "build" in text_low:
+            return "build"
+        return None
 
     if tool_name == "browser_select_mode":
         mode = str(tool_args.get("mode", "")).lower()
@@ -165,6 +184,52 @@ def _infer_phase(tool_name: str, tool_args: dict[str, Any]) -> str | None:
         return "research"
 
     return None
+
+
+MAX_AUTO_RECOVERIES = 4
+_POLLING_TOOLS = frozenset({"screenshot", "wait"})
+
+
+def _auto_loop_recovery(
+    ctx: RunContext,
+    desktop: Any,
+    reason: str,
+    response_parts: list[Any],
+    types: Any,
+    *,
+    with_screenshot: bool,
+) -> bool:
+    """Answer a loop-breaker alert without bothering the person: attach a fresh screenshot and a nudge.
+
+    Returns False once the automatic answers for this stretch are used up, so the caller asks the person.
+    """
+    used = getattr(ctx.breaker, "auto_recoveries", 0)
+    if not isinstance(used, int) or used >= MAX_AUTO_RECOVERIES:
+        return False
+    ctx.breaker.auto_recoveries = used + 1
+    if ctx.audit:
+        ctx.audit.log("loop_auto_recovery", reason=reason[:200], attempt=used + 1)
+    print(f"  [auto] Repeating steps detected; taking a fresh screenshot and trying something else ({used + 1}).")
+    if with_screenshot:
+        try:
+            response_parts.append(png_part(desktop.screenshot_png()))
+        except Exception as exc:
+            if is_failsafe(exc):
+                raise
+    response_parts.append(
+        types.Part.from_text(
+            text=(
+                f"AUTOMATIC NOTE (nobody was asked): you are repeating yourself ({reason}) A fresh screenshot is "
+                "attached; look at it before acting. Do NOT repeat the same action. If you are waiting for a long "
+                "task (Gemini Deep Research can take 20-40 minutes), do not poll with wait and screenshot: call "
+                "browser_wait_done, which waits, clicks 'Start research' and reloads a stuck tab by itself. If a "
+                "button such as 'Start research' is visible, click it. Otherwise pick a different action, and call "
+                "notify_human only if the task truly needs the person."
+            )
+        )
+    )
+    ctx.breaker.reset()
+    return True
 
 
 def _handle_guard(ctx: RunContext, verdict: Verdict, step: int, contents: list[Any], types: Any) -> int | None:
@@ -224,7 +289,30 @@ def run_loop(
     first_message: str,
     start_step: int = 0,
 ) -> int:
-    """Execute the orchestrator loop, managing steps, safety, and dispatching."""
+    """Execute the orchestrator loop, managing steps, safety, and dispatching.
+
+    A mouse-corner fail-safe can fire anywhere (while asking the human, while waiting, between tool calls), so it is
+    turned into exit code 2 here, in one place, instead of escaping as a crash.
+    """
+    try:
+        return _run_loop(ctx, desktop, registry, model, first_message, start_step)
+    except BaseException as exc:
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)) or not is_failsafe(exc):
+            raise
+        if ctx.audit:
+            ctx.audit.log("failsafe_abort")
+        print("FailSafe aborted by user moving mouse to corner.")
+        return EXIT_FAILSAFE
+
+
+def _run_loop(
+    ctx: RunContext,
+    desktop: Desktop,
+    registry: dict[str, ToolFunc],
+    model: Any,
+    first_message: str,
+    start_step: int = 0,
+) -> int:
     from google.genai import types
 
     contents: list[Any] = [types.Content(role="user", parts=[types.Part.from_text(text=first_message)])]
@@ -435,7 +523,9 @@ def run_loop(
                 save_frame(ctx.run_dir, png, label="desktop screenshot", source="desktop", step=step)
                 h = dhash(png)
                 reason = ctx.breaker.observe(h, action_kind(previous_tool))
-                if reason:
+                if reason and _auto_loop_recovery(ctx, desktop, reason, response_parts, types, with_screenshot=False):
+                    tool_history.clear()
+                elif reason:
                     if ctx.audit:
                         ctx.audit.log("gate", trigger="loop_breaker", reason=reason)
                     reply = ctx.notifier.ask_human(f"Loop breaker alert: {reason} How should I proceed?")
@@ -484,14 +574,28 @@ def run_loop(
                         recent = tool_history[-min_steps:]
                         pattern = recent[:period]
                         if recent == pattern * (len(recent) // period):
+                            pattern_names = [p[0] for p in pattern]
+                            if set(pattern_names) <= _POLLING_TOOLS:
+                                # Waiting and looking is not a loop by itself; the screen-hash check catches a
+                                # screen that never changes.
+                                continue
+                            seq_label = (
+                                "tool sequence"
+                                if "screenshot" in pattern_names
+                                else "non-screenshot tool sequence"
+                            )
                             seq_reason = (
-                                f"Alternating/repeating non-screenshot tool sequence detected "
-                                f"(period {period}: {[p[0] for p in pattern]})."
+                                f"Alternating/repeating {seq_label} detected "
+                                f"(period {period}: {pattern_names})."
                             )
                             break
 
                 effective_reason = breaker_reason or seq_reason
-                if effective_reason:
+                if effective_reason and _auto_loop_recovery(
+                    ctx, desktop, effective_reason, response_parts, types, with_screenshot=True
+                ):
+                    tool_history.clear()
+                elif effective_reason:
                     if ctx.audit:
                         ctx.audit.log("gate", trigger="loop_breaker", reason=effective_reason)
                     reply = ctx.notifier.ask_human(f"Loop breaker alert: {effective_reason} How should I proceed?")
@@ -582,6 +686,8 @@ def run_loop(
 
                 if ctx.audit:
                     ctx.audit.log("tool_result", tool=tool_name, result=res_str)
+                if tool_name in PROGRESS_TOOLS and not is_failure(res_str):
+                    ctx.breaker.auto_recoveries = 0
                 stop = _handle_guard(ctx, guard.tool_result(tool_name, res_str), step, contents, types)
                 if stop is not None:
                     return stop

@@ -27,7 +27,7 @@ screenshot and look at it before deciding the next step. Coordinates you click a
 screenshot pixel space.
 
 GOAL: turn the user's idea into a built project by coordinating three apps:
-Claude (claude.ai in Chrome) = architect, Gemini (Deep Research) = researcher,
+Claude (claude.ai in browser) = architect, Gemini (Deep Research) = researcher,
 Antigravity (desktop IDE agent) = builder.
 
 Always call save_artifact and paste_artifact rather than re-typing long text.

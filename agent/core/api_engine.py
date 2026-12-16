@@ -14,7 +14,7 @@ from __future__ import annotations
 import os
 from typing import TYPE_CHECKING, Any
 
-from core.command_safety import BLOCKED_PATH_NAMES
+from core.command_safety import BLOCKED_PATH_NAMES, WINDOWS_RESERVED_DEVICE_NAMES
 from core.shell_tool import make_run_cmd
 
 if TYPE_CHECKING:
@@ -43,6 +43,12 @@ HOW TO WORK
    the project has them. Fix what is wrong.
 5. Write README.md explaining how to run it.
 6. Call finish with a short summary of what you built and any choices you made.
+
+run_cmd rules (a command that breaks them is refused, and repeating it wastes your steps):
+ - Only these programs run: git, npm, node, python, pip, dir, type, echo, mkdir, cd. Use `python`, never `python3`.
+ - Run tests with `python -m unittest` or `python -m pytest` (only if the project already has it), or with `node`.
+ - `pip install`, `git push`, curl and wget are blocked. Chaining (&&, ;, |) and redirects (>) are blocked: one
+   command per call. Do not depend on packages that are not already installed; prefer the standard library.
 
 Attention rules:
  - Keep going silently whenever progress is possible.
@@ -110,12 +116,25 @@ class NullDesktop:
 
 def resolve_in_project(project_dir: str, rel: str) -> str | None:
     """Absolute path of ``rel`` inside the project, or None if it escapes or names something sensitive."""
-    rel = (rel or ".").strip().replace("\\", "/")
-    if not rel or rel.startswith(("/", "~")) or (len(rel) > 1 and rel[1] == ":") or "\x00" in rel:
+    from core.command_safety import normalize_text
+
+    rel = normalize_text(rel or ".").strip().replace("\\", "/")
+    if not rel or rel.startswith(("/", "~")) or ":" in rel or "\x00" in rel:
         return None
     parts = [p for p in rel.split("/") if p not in ("", ".")]
-    if ".." in parts or any(p.lower() in BLOCKED_PATH_NAMES or p.lower().startswith(".env") for p in parts):
-        return None
+    for p in parts:
+        p_stripped = p.rstrip(". ")
+        p_stem = p.split(".", 1)[0].rstrip(" ")
+        p_low = p_stripped.lower()
+        if (
+            p == ".."
+            or p_low == ".."
+            or WINDOWS_RESERVED_DEVICE_NAMES.match(p_stripped)
+            or WINDOWS_RESERVED_DEVICE_NAMES.match(p_stem)
+        ):
+            return None
+        if any(name.lower() in p_low for name in BLOCKED_PATH_NAMES):
+            return None
     root = os.path.realpath(project_dir)
     target = os.path.realpath(os.path.join(root, *parts))
     try:
@@ -128,6 +147,56 @@ def resolve_in_project(project_dir: str, rel: str) -> str | None:
 
 def _count_files(root: str) -> int:
     return sum(len(files) for _, _, files in os.walk(root))
+
+
+_LOCAL_REF = __import__("re").compile(r"""(?:src|href)\s*=\s*["']([^"'#?]+)["']""", __import__("re").I)
+
+
+def missing_local_references(project_dir: str, max_files: int = 60) -> list[str]:
+    """Local files that HTML pages point to (scripts, styles, images, pages) but that do not exist."""
+    missing: list[str] = []
+    seen = 0
+    for current, dirs, names in os.walk(project_dir):
+        dirs[:] = [d for d in dirs if d not in {"node_modules", ".git"}]
+        for name in names:
+            if not name.lower().endswith((".html", ".htm")):
+                continue
+            seen += 1
+            if seen > max_files:
+                return missing
+            page = os.path.join(current, name)
+            try:
+                with open(page, encoding="utf-8", errors="replace") as f:
+                    html = f.read(MAX_READ_CHARS * 4)
+            except OSError:
+                continue
+            for ref in _LOCAL_REF.findall(html):
+                ref = ref.strip()
+                if ref.startswith(("http:", "https:", "//", "data:", "mailto:", "tel:", "javascript:")) or not ref:
+                    continue
+                base = project_dir if ref.startswith("/") else current
+                if not os.path.exists(os.path.normpath(os.path.join(base, ref.lstrip("/")))):
+                    rel_page = os.path.relpath(page, project_dir).replace("\\", "/")
+                    missing.append(f"{rel_page} refers to {ref}")
+    return missing
+
+
+def make_finish_validator(project_dir: str, max_rejections: int = 2) -> Callable[..., tuple[bool, str]]:
+    """Refuse ``finish`` for an empty project or broken file links, but only a couple of times (never a loop)."""
+    rejections = {"n": 0}
+
+    def validator(_ctx: Any, _args: dict[str, Any]) -> tuple[bool, str]:
+        problems: list[str] = []
+        if _count_files(project_dir) == 0:
+            problems.append("the project folder is empty; write the files first")
+        else:
+            problems += [f"{m} but that file does not exist" for m in missing_local_references(project_dir)[:8]]
+        if not problems or rejections["n"] >= max_rejections:
+            return True, ""
+        rejections["n"] += 1
+        return False, "; ".join(problems) + ". Fix this, then call finish again."
+
+    return validator
 
 
 def build_api_registry(ctx: RunContext) -> dict[str, Callable[..., str]]:
@@ -192,7 +261,7 @@ def run_api_engine(args: Any, provider: str, model_name: str, model_factory: Any
     """Run (or resume) a build with the API engine. Returns the process exit code."""
     from core.audit import AuditLog, generate_genesis_seed
     from core.checkpoint import RunState, latest_run, load_checkpoint, new_run_id, save_checkpoint
-    from core.constants import EXIT_ERROR, RUNS_DIR
+    from core.constants import EXIT_ERROR, RUNS_DIR, get_fallback_model
     from core.killswitch import KillSwitch
     from core.loop import run_loop
     from core.loopbreaker import LoopBreaker
@@ -250,7 +319,7 @@ def run_api_engine(args: Any, provider: str, model_name: str, model_factory: Any
     else:
         from core.model_client import ModelClient
 
-        model = ModelClient(model_name, tools, audit=audit)
+        model = ModelClient(model_name, tools, audit=audit, fallback_model=get_fallback_model())
 
     kill = KillSwitch()
     if not kill.start():
@@ -264,12 +333,13 @@ def run_api_engine(args: Any, provider: str, model_name: str, model_factory: Any
             audit=audit,
             kill=kill,
             breaker=LoopBreaker(),
-            notifier=Notifier(topic=os.getenv("NTFY_TOPIC"), audit=audit, kill=kill),
+            notifier=Notifier(topic=os.getenv("NTFY_TOPIC"), audit=audit, kill=kill, pyautogui=False),
             switcher=None,
             state=state,
             max_steps=args.max_steps,
             log_text=args.log_text,
         )
+        ctx.finish_validator = make_finish_validator(project_dir)  # type: ignore[attr-defined]
         exit_code = int(
             run_loop(ctx, NullDesktop(), build_api_registry(ctx), model, first_message, start_step=state.step)
         )

@@ -159,6 +159,7 @@ def _check_python_invocation(tokens: list[str], clean_tokens: list[str]) -> str 
         if len(clean_tokens) < 3 or clean_tokens[2].lower() not in (
             "pytest",
             "py_compile",
+            "unittest",
         ):
             mod = clean_tokens[2] if len(clean_tokens) > 2 else ""
             return f"BLOCKED: python -m module '{mod}' is disallowed"
@@ -178,18 +179,27 @@ def _check_python_invocation(tokens: list[str], clean_tokens: list[str]) -> str 
 
 def check_command(command: str, project_dir: str) -> str | None:
     """Check a command against allowlists and security confinement rules."""
-    # 1. Empty or whitespace-only command
+    # 1. Empty or whitespace-only command, or embedded null byte
     if not command or not command.strip():
         return "BLOCKED: empty command"
+    if "\x00" in command:
+        return "BLOCKED: null byte in command is disallowed"
 
-    # 2. Blocked substrings (case-insensitive check)
-    cmd_lower = command.lower()
+    # 2. Normalize Unicode before blocked-substring checks so fullwidth/homoglyph
+    #    metacharacters (e.g. \uff06\uff06 -> &&) cannot slip past and reach npm.CMD.
+    norm_cmd = normalize_text(command)
+    cmd_variants = (command.lower(), norm_cmd.lower())
     for pattern in BLOCKED_SUBSTRINGS:
-        if pattern.lower() in cmd_lower:
+        if pattern == "git -c":
+            # Match lowercase -c config overrides only so `git -C <dir>` can be path-checked below.
+            if re.search(r"(?i:git) -c", command) or re.search(r"(?i:git) -c", norm_cmd):
+                return f"BLOCKED: contains disallowed pattern '{pattern}'"
+            continue
+        pat_lower = pattern.lower()
+        if any(pat_lower in variant for variant in cmd_variants):
             return f"BLOCKED: contains disallowed pattern '{pattern}'"
 
-    # 3. Normalize Unicode and tokenize with shlex
-    norm_cmd = normalize_text(command)
+    # 3. Tokenize normalized command with shlex
     try:
         tokens = shlex.split(norm_cmd, posix=False)
     except Exception:
@@ -207,17 +217,20 @@ def check_command(command: str, project_dir: str) -> str | None:
     clean_tokens = [strip_quotes(t) for t in tokens]
 
     # 5. Specific binary restrictions
+    git_subcmd_idx: int | None = None
     if base_binary == "git":
         # Block -c and --config-env at token level in any spacing, tab, or quoting form
         for t in clean_tokens[1:]:
             tl = t.lower()
             if t == "-c" or t.startswith(("-c=", "-c")) or tl == "--config-env" or tl.startswith("--config-env"):
                 return "BLOCKED: git -c or --config-env configuration override is disallowed"
+            if tl.startswith(("--exec-path", "--upload-pack", "--receive-pack")):
+                return "BLOCKED: git option that runs another program is disallowed"
 
         # Find subcommand
         subcmd = None
         skip_next = False
-        for t in clean_tokens[1:]:
+        for idx, t in enumerate(clean_tokens[1:], start=1):
             if skip_next:
                 skip_next = False
                 continue
@@ -227,6 +240,7 @@ def check_command(command: str, project_dir: str) -> str | None:
                     skip_next = True
                 continue
             subcmd = t.lower()
+            git_subcmd_idx = idx
             break
 
         if not subcmd:
@@ -237,20 +251,26 @@ def check_command(command: str, project_dir: str) -> str | None:
 
         if subcmd not in SAFE_GIT_SUBCOMMANDS:
             return f"BLOCKED: git subcommand '{subcmd}' is disallowed"
+        if subcmd == "diff" and any(t.lower() == "--ext-diff" for t in clean_tokens[1:]):
+            return "BLOCKED: git diff --ext-diff is disallowed"
 
     if base_binary == "pip":
         for t in clean_tokens[1:]:
             tl = t.lower()
-            if tl in ("install", "uninstall"):
+            if tl in ("install", "uninstall", "download", "wheel"):
                 return f"BLOCKED: pip '{tl}' is disallowed"
 
     if base_binary == "npm":
-        for t in clean_tokens[1:]:
-            tl = t.lower()
+        low_args = [t.lower() for t in clean_tokens[1:]]
+        for tl in low_args:
             if tl in ("-g", "--global", "--location=global") or tl.startswith(
                 ("-g=", "--global=", "--location=global")
             ):
                 return "BLOCKED: global npm installation is disallowed"
+            if tl == "--script-shell" or tl.startswith("--script-shell="):
+                return "BLOCKED: npm --script-shell is disallowed"
+        if low_args and low_args[0] in ("config", "c") and "set" in low_args[1:]:
+            return "BLOCKED: npm config set is disallowed"
 
     if base_binary == "node":
         for t in clean_tokens[1:]:
@@ -277,10 +297,11 @@ def check_command(command: str, project_dir: str) -> str | None:
         if re.search(r"(?:^|[\\/])[a-zA-Z0-9_]{1,6}~\d", clean_token):
             return f"BLOCKED: 8.3 short filename '{token}' is disallowed"
 
-        # Windows DOS reserved device names
+        # Windows DOS reserved device names (including "CON .txt" with spaces before the dot)
         parts = re.split(r"[\\/]", clean_token)
         for part in parts:
-            if WINDOWS_RESERVED_DEVICE_NAMES.match(part):
+            stem = part.split(".", 1)[0].rstrip(" ")
+            if WINDOWS_RESERVED_DEVICE_NAMES.match(part.rstrip(". ")) or WINDOWS_RESERVED_DEVICE_NAMES.match(stem):
                 return f"BLOCKED: Windows reserved device name '{token}' is disallowed"
 
         # Sensitive file names check (stripping quotes and trailing dots/spaces)
@@ -295,8 +316,10 @@ def check_command(command: str, project_dir: str) -> str | None:
         else:
             path_token = clean_token
 
-        # Skip Windows-style switch flags like /w, /b, /s, /?, etc.
-        if token.startswith("/") and re.match(r"^/[a-zA-Z\?]$", token):
+        # Skip Windows-style switch flags like /w, /b, /s, /? ONLY for `dir`,
+        # which runs natively and ignores `/` switches. For other binaries a
+        # token like `/a` is an absolute POSIX path and must be path-checked.
+        if base_binary == "dir" and token.startswith("/") and re.match(r"^/[a-zA-Z\?]$", token):
             continue
 
         # Trailing dots and spaces check
@@ -310,6 +333,14 @@ def check_command(command: str, project_dir: str) -> str | None:
             or path_token.startswith(("~", "%", "$"))
             or path_token == ".."  # noqa: S105 - a path-looking token, not a credential
         )
+        if not looks_like_path and i != git_subcmd_idx and path_token and not path_token.startswith("-"):
+            # Bare single-segment names that already exist on disk (e.g. NTFS junctions or symlinks)
+            # must still be resolved and checked against project_dir.
+            try:
+                if os.path.lexists(os.path.join(project_dir, path_token)):
+                    looks_like_path = True
+            except (OSError, ValueError):
+                pass
         if not looks_like_path:
             continue
 

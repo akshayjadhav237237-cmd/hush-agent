@@ -14,9 +14,9 @@ import os
 import re
 from typing import Any
 
-from core.constants import AGENT_DIR
+from core.constants import AGENT_DIR, DATA_DIR
 
-PIPELINE_PATH: str = os.path.join(AGENT_DIR, "config", "pipeline.json")
+PIPELINE_PATH: str = os.path.join(DATA_DIR, "config", "pipeline.json")
 PIPELINE_DEFAULT_PATH: str = os.path.join(AGENT_DIR, "config", "pipeline.default.json")
 
 MAX_STAGES: int = 20
@@ -51,10 +51,11 @@ DEFAULT_PIPELINE: dict[str, Any] = {
             "Deep research",
             "gemini",
             'browser_select_mode(app="gemini", mode="Deep Research"), then '
-            'browser_send_artifact(app="gemini", artifact_name="research_prompt"). If Gemini shows a '
-            "research plan with a Start research button, take a screenshot and click it. Then "
-            'browser_wait_done(app="gemini", timeout_seconds=1800) and '
-            'browser_get_reply(app="gemini", artifact_name="research_report"). If browser_get_reply '
+            'browser_send_artifact(app="gemini", artifact_name="research_prompt"). Then '
+            'browser_wait_done(app="gemini", timeout_seconds=2700) and '
+            'browser_get_reply(app="gemini", artifact_name="research_report"). Deep Research can take 20-40 '
+            "minutes: do NOT poll with wait or screenshot. browser_wait_done clicks the Start research button "
+            "itself, reloads a stuck tab, and keeps waiting. If browser_get_reply "
             "fails (Deep Research reports often render in a side panel), take a screenshot, click "
             'the copy button, call read_clipboard, then save_artifact("research_report").',
             "Open Gemini Deep Research: open_url https://gemini.google.com/app (take a "
@@ -125,13 +126,13 @@ screenshot and look at it before deciding the next step. Coordinates you click a
 screenshot pixel space.
 
 GOAL: turn the user's idea into a built project by coordinating three apps:
-Claude (claude.ai in Chrome) = architect, Gemini (Deep Research) = researcher,
+Claude (claude.ai in browser) = architect, Gemini (Deep Research) = researcher,
 Antigravity (desktop IDE agent) = builder.
 
 Always call save_artifact and paste_artifact rather than re-typing long text."""
 
 
-_REAL_NOTE = """Claude and Gemini run in a dedicated Chrome window and are driven with the browser_* tools
+_REAL_NOTE = """Claude and Gemini run in a dedicated Chromium browser window and are driven with the browser_* tools
 (never by clicking). Antigravity is driven with the antigravity_* tools. Use screenshot to verify the
 screen when something looks wrong. Artifact names you may use: research_prompt, research_report,
 claude_bootstrap, build_prompt_1..9, build_report_1..9."""

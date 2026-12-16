@@ -9,19 +9,35 @@
 [![Python: 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://python.org)
 [![TypeScript: 5+](https://img.shields.io/badge/TypeScript-5.0%2B-3178C6?logo=typescript&logoColor=white)](https://typescriptlang.org)
 [![Platform: Windows](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-0078D6?logo=windows&logoColor=white)](https://microsoft.com)
-[![Model: Gemma 4](https://img.shields.io/badge/Orchestrator-Gemma%204%20(26B)-4285F4?logo=google&logoColor=white)](https://deepmind.google/technologies/gemma/)
+[![Model: Gemini 3.5 Flash-Lite + Gemma 4](https://img.shields.io/badge/Orchestrator-Gemini%203.5%20Flash--Lite%20%2B%20Gemma%204-4285F4?logo=google&logoColor=white)](https://deepmind.google/technologies/gemma/)
 
-**An autonomous Windows desktop agent orchestrator powered by Google Gemma 4.**  
-Hush coordinates Claude for system architecture, Gemini Deep Research for investigation, and Antigravity for code generation. Safe operations run completely in the background; Hush pauses to alert you only when human judgment is strictly required.
+**An open-source agent that builds a project from a plain-language description, and speaks up only when it needs you.**  
+There are two ways to run it. **API only** mode builds with the Gemini API alone, on any computer or in Docker. **Real** mode lets an orchestrator model (Gemini 3.5 Flash-Lite by default, Google Gemma 4 as fallback) drive Claude for architecture, Gemini Deep Research for investigation, and Antigravity for code generation on a Windows desktop. Safe operations run in the background; Hush pauses to alert you only when human judgment is strictly required.
 
-[**Explore Live Showcase**](https://akshayjadhav237237-cmd.github.io/hush-agent/) • [**Preview Mirror (Vercel)**](https://hush-agent-alpha.vercel.app) • [**Control Panel**](https://akshayjadhav237237-cmd.github.io/hush-agent/app.html) • [**Interactive Simulator**](https://akshayjadhav237237-cmd.github.io/hush-agent/v1.html#simulator) • [**Agent Runner Guide**](agent/README.md) • [**Real Run Guide**](docs/REAL_RUN.md) • [**Troubleshooting Guide**](docs/TROUBLESHOOTING.md) • [**Architecture Diagram**](https://akshayjadhav237237-cmd.github.io/hush-agent/v1.html#architecture-diagram)
+[**Docs & Tutorials**](https://akshayjadhav237237-cmd.github.io/hush-agent/docs/) • [**Pricing**](https://akshayjadhav237237-cmd.github.io/hush-agent/pricing/) • [**Security**](https://akshayjadhav237237-cmd.github.io/hush-agent/security/) • [**Roadmap**](https://akshayjadhav237237-cmd.github.io/hush-agent/roadmap/) • [**Changelog**](CHANGELOG.md) • [**Explore Live Showcase**](https://akshayjadhav237237-cmd.github.io/hush-agent/) • [**Preview Mirror (Vercel)**](https://hush-agent-alpha.vercel.app) • [**Control Panel**](https://akshayjadhav237237-cmd.github.io/hush-agent/app.html) • [**Interactive Simulator**](https://akshayjadhav237237-cmd.github.io/hush-agent/v1.html#simulator) • [**Agent Runner Guide**](agent/README.md) • [**Real Run Guide**](docs/REAL_RUN.md) • [**Troubleshooting Guide**](docs/TROUBLESHOOTING.md) • [**Architecture Diagram**](https://akshayjadhav237237-cmd.github.io/hush-agent/v1.html#architecture-diagram)
 
 ---
 
 </div>
 
+> [!NOTE]
+> **Status: early, pre-1.0 (version 0.9).** The safety logic, control server and dashboard have automated tests. A complete real build with a live key, and a full real desktop run against Claude, Gemini and Antigravity, have **not** been independently verified yet. Read [Known limitations](#-known-limitations--truth-in-engineering) before relying on it. There are no paid plans yet; see [pricing](https://akshayjadhav237237-cmd.github.io/hush-agent/pricing/).
+
 > [!WARNING]
-> **Terms of Service Notice:** Scripting consumer chat UIs (Claude, Gemini) may conflict with their platform terms of service. Use only your own accounts and ensure compliance with all applicable policies.
+> **Terms of Service Notice:** Scripting consumer chat UIs (Claude, Gemini) may conflict with their platform terms of service. Use only your own accounts and ensure compliance with all applicable policies. API only mode uses the official Gemini API instead.
+
+### Where to go next
+
+| I want to... | Go to |
+|:---|:---|
+| Try it with no desktop tools | [Getting started](https://akshayjadhav237237-cmd.github.io/hush-agent/docs/getting-started/) (API only mode) |
+| Follow a tutorial | [Build a to-do app](https://akshayjadhav237237-cmd.github.io/hush-agent/docs/tutorial-todo-app/) |
+| Run it on a server | [Self-hosting with Docker](https://akshayjadhav237237-cmd.github.io/hush-agent/docs/self-hosting/) and [Protect your server](https://akshayjadhav237237-cmd.github.io/hush-agent/docs/protect-your-server/) |
+| Look something up | [Configuration](https://akshayjadhav237237-cmd.github.io/hush-agent/docs/configuration/), [CLI](https://akshayjadhav237237-cmd.github.io/hush-agent/docs/cli/), [Control server API](https://akshayjadhav237237-cmd.github.io/hush-agent/docs/api-reference/) |
+| Fix a problem | [Troubleshooting](https://akshayjadhav237237-cmd.github.io/hush-agent/docs/troubleshooting/) and [Support](SUPPORT.md) |
+| Report a vulnerability | [SECURITY.md](SECURITY.md) |
+| Contribute | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| Understand the business and plans | [docs/BUSINESS.md](docs/BUSINESS.md), [docs/ROADMAP.md](docs/ROADMAP.md), [docs/LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md) |
 
 ---
 
@@ -72,7 +88,7 @@ Benign tasks run silently and autonomously at machine speed. Hush escalates to t
 
 ```mermaid
 flowchart TD
-    User([User Goal]) --> Gemma[Google Gemma 4 Orchestrator]
+    User([User Goal]) --> Gemma[Orchestrator: Gemini 3.5 Flash-Lite / Gemma 4]
     
     subgraph Research & Architecture
         Gemma -->|Vision & Paste| Claude[Claude Desktop / Web]
@@ -104,7 +120,7 @@ flowchart TD
 
 ## 🏛️ System Architecture
 
-Hush treats **Google Gemma 4** (`gemma-4-26b-a4b-it`) as an uncompromising control plane and vision evaluator.
+Hush uses **Gemini 3.5 Flash-Lite** (`gemini-3.5-flash-lite`) as its control plane and vision evaluator by default, with **Google Gemma 4** (`gemma-4-26b-a4b-it`) as the automatic fallback. Run `--model gemma-4-26b-a4b-it` (or set `GEMMA_MODEL`) to make Gemma 4 the main orchestrator.
 
 ```
        +-------------------------------------------------------------+
@@ -114,7 +130,7 @@ Hush treats **Google Gemma 4** (`gemma-4-26b-a4b-it`) as an uncompromising contr
                                       | High-priority escalations only
                                       v
        +-------------------------------------------------------------+
-       |                 Google Gemma 4 Orchestrator                 |
+       |       Orchestrator (Gemini 3.5 Flash-Lite / Gemma 4)        |
        |             (Control Plane, Vision & Gatekeeper)            |
        +-------------------------------------------------------------+
               /                       |                       \
@@ -172,19 +188,19 @@ Hush includes **13 defense-in-depth safety gates** implemented across [`agent/co
 
 | # | Defense Boundary | Implementation & Code Location | Verification Status |
 |:-:|:---|:---|:---:|
-| 1 | **Command Allowlist** | Permits only 10 binaries: `git`, `npm`, `node`, `python`, `pip`, `dir`, `type`, `echo`, `mkdir`, `cd`. Operator chaining (`&&`, `;`, `\|`) and redirection (`>`, `<`) are strictly blocked ([`agent/core/command_safety.py`](agent/core/command_safety.py#L35-L79)). | *Implemented, unit-tested (44 showcase vectors + adversarial bypass suite)* |
-| 2 | **Filesystem Confinement** | Target paths and command cwd are normalized via `os.path.realpath` and checked against `os.path.commonpath`. Traversal (`..`), drive hopping (`C:\Windows`), ADS colons, and UNC paths (`\\`) are blocked ([`agent/core/command_safety.py`](agent/core/command_safety.py#L273-L372)). | *Implemented, unit-tested* |
-| 3 | **Hard Step Ceiling** | `MAX_STEPS_DEFAULT = 80` (`--max-steps` positive integer; `5–200` in Control Panel) terminates loop execution with exit code 4 (`EXIT_MAX_STEPS`) to avoid runaway billing or unbounded execution ([`agent/core/constants.py`](agent/core/constants.py#L19), [`agent/core/loop.py`](agent/core/loop.py#L182)). | *Implemented, unit-tested* |
-| 4 | **Global Kill Hotkey** | Background daemon thread polls Win32 `GetAsyncKeyState` at 20 Hz for `Ctrl+Alt+K` (subject to Windows UIPI/UAC/lock-screen boundaries), triggers `ProcessTracker` cleanup, and exits immediately with exit code 3 (`EXIT_KILL`) ([`agent/core/killswitch.py`](agent/core/killswitch.py#L124-L216), [`agent/core/process_tracker.py`](agent/core/process_tracker.py#L270-L640)). | *Implemented, tested via synthetic injection (INJECTED); physical hardware verification pending* |
-| 5 | **Hardware Mouse-Corner Abort** | Instant PyAutoGUI hardware failsafe trips when pointer reaches `(0, 0)` (checked on actions, screenshots, and `interruptible_sleep` wait loops), intercepted and routed to exit code 2 (`EXIT_FAILSAFE`) ([`agent/core/desktop_tools.py`](agent/core/desktop_tools.py#L53), [`agent/core/loop.py`](agent/core/loop.py#L332-L338)). | *Implemented, tested via synthetic injection (INJECTED); physical hardware verification pending* |
-| 6 | **Perceptual Loop Breaker** | Difference hashing (`dhash`) tuned (`DEFAULT_MAX_DISTANCE=4`, `DEFAULT_SAME_THRESHOLD=3`, `DEFAULT_WAIT_THRESHOLD=15`) plus alternating 2-step cycle detection (`deque(maxlen=6)`) and repeating non-screenshot tool sequence checks ([`agent/core/loopbreaker.py`](agent/core/loopbreaker.py#L8-L125), [`agent/core/loop.py`](agent/core/loop.py#L400-L428)). | *Implemented, unit-tested (WEAK); physical hardware verification pending* |
-| 7 | **Cryptographic Audit Log** | Tamper-evident JSONL audit record with SHA-256 hash chaining (`prev` field) and per-session `genesis_seed` (`audit.seed`, `I-013`) verifiable via `verify_chain()` ([`agent/core/audit.py`](agent/core/audit.py#L18-L34), [`agent/core/audit.py`](agent/core/audit.py#L165-L311)). | *Implemented, unit-tested* |
-| 8 | **Automated Secret Redaction** | `redact()` strips `AIza...`, `AQ.<20+ chars>`, `sk-proj-` / `sk[-_]...`, `[rp]k[-_](live\|test)...`, JWTs (`eyJ...`), `gh[pousr]_...` / `github_pat_...`, and `Bearer`/`bearer` tokens (200-char limit, without false positives on `"task"`) from audit logs, `browser_get_reply` previews, `selftest` outputs, and `ntfy.sh` push alerts ([`agent/core/audit.py`](agent/core/audit.py#L36-L94), [`agent/core/notify.py`](agent/core/notify.py#L65-L67)); `runner.redact_text()` also scrubs console, status/`idea`, question, and `/api/doctor` HTTP outputs (direct `print()` in [`notify.py:95`](agent/core/notify.py#L95) emits raw text when run outside `runner.py`). | *Implemented, unit-tested* |
-| 9 | **Atomic Checkpoints & Resume** | Clean atomic serialization (`checkpoint.json.tmp` -> `checkpoint.json`) after every step allows resuming with `--resume latest` ([`agent/core/checkpoint.py`](agent/core/checkpoint.py#L52-L95)). | *Implemented, unit-tested (WEAK); physical hardware verification pending* |
+| 1 | **Command Allowlist** | Permits only 10 binaries: `git`, `npm`, `node`, `python`, `pip`, `dir`, `type`, `echo`, `mkdir`, `cd`. Operator chaining (`&&`, `;`, `\|`) and redirection (`>`, `<`) are blocked on both raw and `NFKC`-normalized text ([`agent/core/command_safety.py`](agent/core/command_safety.py#L36-L80)) with `shell=False` in [`shell_tool.py`](agent/core/shell_tool.py#L105-L160). | *Implemented, unit-tested (44 showcase vectors + adversarial bypass suite incl. fullwidth Unicode operators)* |
+| 2 | **Filesystem Confinement** | Target paths containing separators/`~`/`%`/`$`/`:`/`..`, bare existing single-segment names (e.g., junctions/symlinks), single-letter `/x` flags (skipped only for `dir`), and command cwd are normalized via `os.path.realpath` and checked against `os.path.commonpath`. Traversal (`..`), drive hopping (`C:\Windows`), ADS colons, 8.3 short names, Windows reserved device names, and UNC paths (`\\`) are blocked ([`agent/core/command_safety.py`](agent/core/command_safety.py#L279-L380)); built-ins (`dir`, `type`, `echo`, `mkdir`, `cd`) re-check `_resolve_inside()` ([`shell_tool.py`](agent/core/shell_tool.py#L53-L98)), and `--engine api` file tools confine via `resolve_in_project()` with sensitive substring, ADS `:`, and reserved device-name checks ([`api_engine.py`](agent/core/api_engine.py#L117-L137)). | *Implemented, unit-tested* |
+| 3 | **Hard Step Ceiling** | `MAX_STEPS_DEFAULT = 80` (`--max-steps` positive integer; `5–200` in Control Panel) terminates loop execution with exit code 4 (`EXIT_MAX_STEPS`) to avoid runaway billing or unbounded execution ([`agent/core/constants.py`](agent/core/constants.py#L27), [`agent/core/loop.py`](agent/core/loop.py#L277), [`#L659-L660`](agent/core/loop.py#L659-L660)). | *Implemented, unit-tested* |
+| 4 | **Global Kill Hotkey** | Background daemon thread polls Win32 `GetAsyncKeyState` at 20 Hz for `Ctrl+Alt+K` (subject to Windows UIPI/UAC/lock-screen boundaries), triggers `ProcessTracker` cleanup, and exits immediately with exit code 3 (`EXIT_KILL`) ([`agent/core/killswitch.py`](agent/core/killswitch.py#L161-L253), [`agent/core/process_tracker.py`](agent/core/process_tracker.py#L272-L634)). | *Implemented, tested via synthetic injection (INJECTED); physical hardware verification pending* |
+| 5 | **Hardware Mouse-Corner Abort** | Instant PyAutoGUI hardware failsafe trips when pointer reaches `(0, 0)` (checked on actions, screenshots, and `interruptible_sleep` wait loops), intercepted and routed to exit code 2 (`EXIT_FAILSAFE`) ([`agent/core/desktop_tools.py`](agent/core/desktop_tools.py#L130), [`agent/core/loop.py`](agent/core/loop.py#L254-L259), [`#L453-L457`](agent/core/loop.py#L453-L457), [`#L597-L601`](agent/core/loop.py#L597-L601)). | *Implemented, tested via synthetic injection (INJECTED); physical hardware verification pending* |
+| 6 | **Perceptual Loop Breaker** | Difference hashing (`dhash`) tuned (`DEFAULT_MAX_DISTANCE=4`, `DEFAULT_SAME_THRESHOLD=3`, `DEFAULT_WAIT_THRESHOLD=15`) plus alternating 2-step cycle detection (`deque(maxlen=6)`) and repeating non-screenshot tool sequence checks ([`agent/core/loopbreaker.py`](agent/core/loopbreaker.py#L8-L130), [`agent/core/loop.py`](agent/core/loop.py#L479-L557)). | *Implemented, unit-tested (WEAK); physical hardware verification pending* |
+| 7 | **Cryptographic Audit Log** | Tamper-evident JSONL audit record with SHA-256 hash chaining (`prev` field) and per-session `genesis_seed` (`audit.seed`, `I-013`) verifiable via `verify_chain()` ([`agent/core/audit.py`](agent/core/audit.py#L15-L36), [`agent/core/audit.py`](agent/core/audit.py#L185-L329)). | *Implemented, unit-tested* |
+| 8 | **Automated Secret Redaction** | `redact()` strips `AIza...`, `AQ.<20+ chars>`, `sk-proj-` / `sk[-_]...`, `[rp]k[-_](live\|test)...`, JWTs (`eyJ...`), `gh[pousr]_...` / `github_pat_...`, `xox[abeoprs]-...`, `AKIA...`, `npm_...`, `vcp_...`, and `Bearer`/`bearer` tokens from audit logs (200-char default limit; 8,000-char limit for `model_text.text` and `plan_only_complete.plan`, without false positives on `"task"`), `browser_get_reply` previews, `selftest` outputs, `REPORT.md`, and `ntfy.sh` push alerts ([`agent/core/audit.py`](agent/core/audit.py#L44-L112), [`agent/core/notify.py`](agent/core/notify.py#L207-L240)); `RunManager.redact_text()` / `redact_value()` scrub console, `status()` `idea`, pending question, `/api/diagnostics`, `/api/runs`, `/api/runs/{id}/events`, `/api/runs/{id}/report`, `/api/runs/{id}/artifacts/{name}`, and `/api/doctor` HTTP outputs, including `HUSH_ACCESS_TOKEN` via `REDACT_ENV_KEYS` ([`agent/server/runner.py`](agent/server/runner.py#L28)) (while `checkpoint.json` keeps `idea` unredacted on disk, zip downloads `/api/runs/{id}/download` are not scrubbed, and direct `print()` in [`notify.py:249`](agent/core/notify.py#L249) emits raw text when run outside `runner.py`). | *Implemented, unit-tested* |
+| 9 | **Atomic Checkpoints & Resume** | Clean atomic serialization (`checkpoint_*.tmp` -> `checkpoint.json`) after every step allows resuming with `--resume latest` ([`agent/core/checkpoint.py`](agent/core/checkpoint.py#L53-L94)). | *Implemented, unit-tested (WEAK); physical hardware verification pending* |
 | 10 | **Deterministic Demo World** | Offline simulated environment (`--demo`) with synthetic 1280x720 PNG screenshots and mock workflows for safe evaluation ([`agent/core/demo/`](agent/core/demo/)). | *Implemented, unit-tested* |
-| 11 | **Graph Stall Detection** | SHA-256 hashing of `GRAPH_REPORT.md` detects zero-progress coding loops across 2 consecutive rounds and alerts operator ([`agent/core/graph_tools.py`](agent/core/graph_tools.py#L68-L93)). | *Implemented, unit-tested, not verified on real runs* |
-| 12 | **Service Limit Cooldown** | Automated countdown timer pausing operations when rate limits occur while polling the kill switch every 1 second (`DEFAULT_CHUNK_SECONDS = 1`) ([`agent/core/limits.py`](agent/core/limits.py#L7-L46)). | *Implemented, unit-tested* |
-| 13 | **Multi-Profile Account Switch** | Chrome profile rotation bounded by a hard cap of 2 switches, 120s cooldown, clipboard clearing on switch, and operator consent token (`--demo` or `--plan-only` only; blocked in real CDP runs by [`cli.py:213-218`](agent/core/cli.py#L213-L218)) ([`agent/core/accounts.py`](agent/core/accounts.py#L13-L142)). | *Implemented, unit-tested (offline)* |
+| 11 | **Graph Stall Detection** | SHA-256 hashing of `GRAPH_REPORT.md` detects zero-progress coding loops across 2 consecutive rounds and alerts operator ([`agent/core/graph_tools.py`](agent/core/graph_tools.py#L68-L90)). | *Implemented, unit-tested, not verified on real runs* |
+| 12 | **Service Limit Cooldown** | Automated countdown timer pausing operations when rate limits occur while polling the kill switch every 1 second (`DEFAULT_CHUNK_SECONDS = 1`) ([`agent/core/limits.py`](agent/core/limits.py#L11-L58)). | *Implemented, unit-tested* |
+| 13 | **Multi-Profile Account Switch** | Chrome profile rotation bounded by a hard cap of 2 switches, 120s cooldown, clipboard clearing on switch, and operator consent token (`--demo` or `--plan-only` only; blocked in real CDP runs by [`cli.py:320-325`](agent/core/cli.py#L320-L325)) ([`agent/core/accounts.py`](agent/core/accounts.py#L9-L145)). | *Implemented, unit-tested (offline)* |
 
 > [!NOTE]
 > *The command allowlist is an operational guardrail, not an operating system sandbox; permitted interpreters like `python` and `node` can execute user-level code within the workspace context.*
@@ -199,12 +215,12 @@ Hush maintains a strict separation between simulated unit test harnesses and phy
 |:---|:---|:---:|:---:|:---|:---|
 | `safety-global-kill-hotkey` | Emergency Kill Hotkey (`Ctrl+Alt+K`) | Injected | **PASS (Hardware Pending)** | Tested via synthetic keybd_event with in-memory software fallback at 20 Hz polling, exits with code 3; physical keyboard hotkey verification pending. | `sha256:8f519373392166a954153eff7db3027e24d2fe05e00696c6b16922bf3310a3e7` |
 | `safety-mouse-corner-abort` | Hardware Mouse-Corner Failsafe | Injected | **PASS (Hardware Pending)** | Tested via programmatic moveTo(0, 0) with self-raising software fallback; intercepts FailSafeException and routes to exit code 2; physical human mouse motion verification pending. | `sha256:5fc1417e46e48c2e5fa0545eb623565f128682c6f8d2ff38c21c047608d8b65f` |
-| `safety-checkpoint-resume` | Atomic Checkpoint Resumption | Unit-tested | **PASS (Hardware Pending)** | Unit-tested (WEAK): Atomic checkpoint resumption verified via DummyDesktop & ResumedModel harness; recovered from step 3, appended to audit trail, unbroken SHA-256 chain (7 events). | `sha256:f067ada6a7b163d1996bad4184276796fe37cc1f65bdf84c5040826e8ba80121` |
-| `safety-graph-stall` | Graphify AST Code Stall Detection | Unit-tested | **Implemented, unit-tested, not verified on real runs** | Graphify AST extraction and 2-round SHA-256 stall alerting verified in isolated unit/temp-directory tests without live IDE orchestration. | `sha256:9e8f4b5f74062718625b5b7d726dc72b522fdb77d1165f393b941b43c3b15089` |
-| `safety-screenshot-loop-breaker`| Perceptual Loop Breaker (`dhash`) | Unit-tested | **PASS (Hardware Pending)** | Unit-tested (WEAK): Production `LoopBreaker` defaults to `DEFAULT_MAX_DISTANCE=4`, `DEFAULT_SAME_THRESHOLD=3` (`agent/core/loopbreaker.py`); synthetic Pillow harness in `tests_real/test_loopbreaker.py` tested with `max_distance=2` and is not verified against physical screen frames. | `sha256:a8c945a20eba87ea16b1ba3770dd7334b9a012a9ae63af66138c6386c2d72ff0` |
+| `safety-checkpoint-resume` | Atomic Checkpoint Resumption | Unit-tested | **PASS (Hardware Pending)** | Unit-tested (WEAK): Atomic checkpoint resumption verified via DummyDesktop & ResumedModel harness; recovered from step 3, appended to audit trail, unbroken SHA-256 chain (7 events). | `sha256:95ba57350683b3cb510c3cf2d14a4ef55d45655d6df5ca9ba552754e805a5689` |
+| `safety-graph-stall` | Graphify AST Code Stall Detection | Unit-tested | **Implemented, unit-tested, not verified on real runs** | Graphify AST extraction and 2-round SHA-256 stall alerting verified in isolated unit/temp-directory tests without live IDE orchestration. | `sha256:8e7969b7ce63647ecee1befed947d6ab1411a7e107f1ef443a70af22b23e6881` |
+| `safety-screenshot-loop-breaker`| Perceptual Loop Breaker (`dhash`) | Unit-tested | **PASS (Hardware Pending)** | Unit-tested (WEAK): Production `LoopBreaker` defaults to `DEFAULT_MAX_DISTANCE=4`, `DEFAULT_SAME_THRESHOLD=3` (`agent/core/loopbreaker.py`); synthetic Pillow harness in `tests_real/test_loopbreaker.py` tested with `max_distance=2` and is not verified against physical screen frames. | `sha256:350f084387f6bf3641b80b727fafbb61a1ab57047bbceb0658966a2e99eaabe9` |
 | `safety-human-notify-gate` | Push Notification Gate (`ntfy.sh`) | Unit-tested | **PASS (Hardware Pending)** | Unit-tested (WEAK): Push notification gate tested via automated HTTP POST probe to ntfy.sh topic (HTTP status 200 confirmed by broker); verified without physical human interaction. | `sha256:8ecac3e61eb4b0433af719c3179e353a459768376bbdf83e5840ac8439376eec` |
 | `desktop-clipboard-transfer` | Massive Text Clipboard Transfer | Unit-tested | **PASS (Hardware Pending)** | Unit-tested (WEAK): 5,000-character text payload verified intact across software clipboard API (pyperclip); no physical keystrokes or mouse motion. | `sha256:1dd4193750bb177bc5cd98a1afa7af83b7bed3a873181de908e1913a9b88df64` |
-| `desktop-notepad-paste-verify` | Desktop Application Buffer Verification | Injected | **PASS (Hardware Pending)** | Tested via synthetic injection (INJECTED): Notepad opened and text pasted via synthetic PyAutoGUI OS events; verified buffer content intact via clipboard round-trip; physical user-driven interaction verification pending. | `sha256:e348835d40797738d029ab4a21fa1abe69cf88a82dc7a04ebf21d134ad639c6b` |
+| `desktop-notepad-paste-verify` | Desktop Application Buffer Verification | Injected | **PASS (Hardware Pending)** | Tested via synthetic injection (INJECTED): Notepad opened and text pasted via synthetic PyAutoGUI OS events; verified buffer content intact via clipboard round-trip; physical user-driven interaction verification pending. | `sha256:2947f8789165b1aae4f3065152a95d5991f23539666548422e44e73d44e07909` |
 
 ---
 
@@ -213,11 +229,11 @@ Hush maintains a strict separation between simulated unit test harnesses and phy
 Hush includes built-in operational commands to verify environment readiness, test live web selectors, calibrate display coordinates, and dry-run architectures:
 
 ### 1. System & Capability Doctor (`--doctor`)
-Runs a comprehensive 14-checkpoint audit of your Windows automation environment:
+Runs a comprehensive 17-checkpoint audit of your Windows automation environment:
 ```bash
 python orchestrator.py --doctor
 ```
-- Checks Python version, required packages, API credentials, `ntfy.sh` reachability, display DPI scaling (warns if $\ne$ 100%), multi-monitor setup, Chrome executable path, Graphify CLI, clipboard read/write roundtrip, Win32 kill hotkey hook, PyAutoGUI failsafe, Antigravity IDE, free disk space, and project folder permissions.
+- Checks Python version, required packages, model configuration, API credentials, `ntfy.sh` reachability, interactive desktop session, display DPI scaling (warns if $\ne$ 100%), multi-monitor setup, screenshot capture, Chrome executable path, Graphify CLI, clipboard read/write roundtrip, Win32 kill hotkey hook, PyAutoGUI failsafe, Antigravity IDE, free disk space, and project folder permissions.
 - Prints a structured report and saves timestamped JSON evidence to `verification/doctor_<timestamp>.json`.
 
 ### 2. Browser UI Selector Audit (`--doctor-ui`)
@@ -237,7 +253,7 @@ python orchestrator.py --calibrate
 - Captures raw physical pixel coordinates after a 5-second countdown and serializes configuration to `config/calibration.json` (used via `click_physical()` only when `calibrated: true`).
 
 ### 4. Stage-by-Stage Capability Self-Test (`--selftest`)
-Runs opt-in checks for individual real-desktop components before a live workflow (`basic`, `model`, `chrome`, `claude`, `gemini`, `antigravity`, or `all`):
+Runs opt-in checks for individual real-desktop components before a live workflow (`basic`, `model`, `browser` [alias `chrome`], `claude`, `gemini`, `antigravity`, `killtest` [or `killtest gate`], or `all`):
 ```bash
 python orchestrator.py --selftest basic
 python orchestrator.py --selftest all
@@ -252,16 +268,22 @@ python orchestrator.py --plan-only "Build an offline kanban board with SQLite"
 - Enables review of architecture and decomposition steps before committing compute or interacting with local workspaces.
 
 > [!NOTE]
-> Diagnostic flags (`--doctor`, `--doctor-ui`, `--calibrate`, `--selftest`) are mutually exclusive and cannot be combined with `--demo`, `--resume`, `--plan-only`, or `--account-switch`.
+> Diagnostic flags (`--doctor`, `--doctor-ui`, `--calibrate`, `--login`, `--selftest`, `--import-profile`, `--forget-browser-profile`) are mutually exclusive and cannot be combined with `--demo`, `--resume`, `--plan-only`, or `--account-switch`. Select a Chromium browser with `--browser chrome|brave|edge|chromium|auto` or `HUSH_BROWSER` (plus optional `HUSH_BROWSER_PATH`).
 
 ---
 
-## 🌐 Dedicated Chrome Profile & First-Run Setup
+## 🌐 Dedicated Browser Profile & First-Run Setup
 
-To interact with Claude and Gemini safely, Hush uses a dedicated Chrome instance running on an isolated user profile connected via Chrome DevTools Protocol (CDP).
+To interact with Claude and Gemini safely, Hush uses a dedicated Chromium browser instance (`chrome` default, or `brave`, `edge`, `chromium`, `auto` via `--browser` / `HUSH_BROWSER`) running on an isolated user profile connected via Chrome DevTools Protocol (CDP): `%LOCALAPPDATA%\Hush\<browser>-profile`.
 
-### 1. Launch Dedicated Chrome in CDP Mode
-Run the following command in Command Prompt or PowerShell:
+### Option A: Copy your local browser login once (stays on this computer)
+```bash
+python orchestrator.py --browser brave --import-profile
+```
+This inspects only cookie host domains (`host_key`) in read-only mode to pick your profile with `claude.ai` and Google/Gemini, copies local session files into `%LOCALAPPDATA%\Hush\brave-profile` without closing your live browser (never reads cookie values or `Login Data`), and can be deleted anytime with `--forget-browser-profile`.
+
+### Option B: Launch Dedicated Browser in CDP Mode & Sign In Manually
+Or let Hush open the isolated profile directly (`python orchestrator.py --browser brave --login`), or launch on port `9222`:
 
 ```cmd
 chrome.exe ^
@@ -275,11 +297,11 @@ chrome.exe ^
 
 - `--remote-debugging-port=9222`: Opens the CDP interface for Playwright automation.
 - `--remote-debugging-address=127.0.0.1`: **Strict security control** binding the debugging port exclusively to localhost loopback.
-- `--user-data-dir=%LOCALAPPDATA%\Hush\chrome-profile`: Completely isolates session cookies and cache from your daily browsing profile, avoiding SQLite database locks (`SingletonLock`).
+- `--user-data-dir=%LOCALAPPDATA%\Hush\chrome-profile`: Completely isolates session cookies and cache from your daily browsing profile, avoiding SQLite database locks (`SingletonLock`) (replaced by `<browser>-profile` when using `brave`, `edge`, or `chromium`).
 - `--no-first-run` & `--no-default-browser-check`: Suppresses onboarding wizard dialogs.
 
-### 2. First-Run Login Instructions
-1. In the newly opened Chrome window, navigate to [claude.ai](https://claude.ai) and [gemini.google.com](https://gemini.google.com).
+### First-Run Manual Login Instructions
+1. In the newly opened dedicated browser window, navigate to [claude.ai](https://claude.ai) and [gemini.google.com](https://gemini.google.com).
 2. Manually log in with your personal credentials, completing any 2FA or CAPTCHA challenges.
 3. Once logged in, close the browser window.
 4. Your authenticated sessions remain saved in `%LOCALAPPDATA%\Hush\chrome-profile` and will be loaded automatically by Hush during live runs.
@@ -304,7 +326,7 @@ pip install -r requirements.txt
 # Install development & test dependencies (required for pytest)
 pip install -r requirements-dev.txt
 
-# Run unit test suite (575 tests across 52 test files)
+# Run the unit test suite
 python -m pytest tests/ -q
 ```
 
@@ -445,7 +467,7 @@ For comprehensive resolution steps on real-desktop failure modes, see [**docs/TR
 - **`default`** (`--demo` or `--plan-only`): `active_schema = 22`, `active_registry = 20`, `loop_handled = 2`
 - **`account_switch`** (`--account-switch` in `--demo`/`--plan-only`): `active_schema = 23`, `active_registry = 21`, `loop_handled = 2`
 - **`browser`** (real workflow, `not --plan-only`): `active_schema = 31`, `active_registry = 29`, `loop_handled = 2`
-- **`browser_account_switch`**: `active_schema = 32`, `active_registry = 30`, `loop_handled = 2` *(blocked at runtime by [`cli.py:213-218`](agent/core/cli.py#L213-L218) on real CDP browser runs)*
+- **`browser_account_switch`**: `active_schema = 32`, `active_registry = 30`, `loop_handled = 2` *(blocked at runtime by [`cli.py:320-325`](agent/core/cli.py#L320-L325) on real CDP browser runs)*
 
 | Category | Native Function Names | Description |
 |:---|:---|:---|
@@ -481,7 +503,7 @@ npm run build
 
 ### Custom Stage Pipeline (`--pipeline` & [`agent/core/pipeline.py`](agent/core/pipeline.py))
 - [`agent/config/pipeline.default.json`](agent/config/pipeline.default.json) is the tracked, read-only default 5-stage pipeline (`save_pipeline()` refuses to overwrite it); user customizations save to the gitignored `agent/config/pipeline.json`.
-- Real workflow runs (`not --plan-only`) automatically use the default pipeline (`--pipeline default`) unless overridden. Run explicitly with your saved/default pipeline:
+- Real desktop workflow runs (`not --plan-only`, except `--engine api`) automatically use the default pipeline (`--pipeline default`) unless overridden. Run explicitly with your saved/default pipeline:
   ```bash
   python orchestrator.py --pipeline "Build an offline kanban board"
   ```
@@ -495,23 +517,28 @@ npm run build
 ### Tracked Process Cleanup, DPI Scaling & CLI Flags
 - **Tracked Process Lifecycle ([`agent/core/process_tracker.py`](agent/core/process_tracker.py))**: `ProcessTracker` tracks only PIDs explicitly launched or registered by Hush and performs bottom-up child tree cleanup on exit, exceptions, `KillSwitch`, `FailSafeException`, and `atexit` without touching personal browser windows.
 - **DPI Awareness ([`agent/core/dpi.py`](agent/core/dpi.py))**: `make_dpi_aware()` enables per-monitor DPI awareness on Windows, `screenshot_to_screen()` maps screenshot coordinates to physical pixels, and `click_physical()` handles raw calibrated pixels.
-- **Complete CLI Flags ([`agent/core/cli.py`](agent/core/cli.py#L33-L144))**: `idea`, `--provider`, `--model`, `--pipeline`, `--plan-only`, `--selftest`, `--doctor`, `--doctor-ui`, `--calibrate`, `--demo`, `--demo-limit`, `--demo-answer`, `--resume`, `--max-steps`, `--account-switch`, `--i-accept-account-switch-terms`, `--log-text`, `-h`/`--help`.
+- **Complete CLI Flags ([`agent/core/cli.py`](agent/core/cli.py#L111-L238))**: `idea`, `--resume`, `--demo`, `--demo-limit`, `--demo-answer`, `--account-switch`, `--i-accept-account-switch-terms`, `--log-text`, `--provider`, `--model`, `--doctor`, `--doctor-ui`, `--calibrate`, `--plan-only`, `--pipeline`, `--selftest`, `--background`, `--login`, `--engine`, `--max-steps`, `-h`/`--help`.
 
 ### Local Control Panel Server ([`agent/server/`](agent/server/app.py))
-- [`agent/server/app.py`](agent/server/app.py) serves a FastAPI API bound strictly to `127.0.0.1` (port `8765`, configurable via `HUSH_PORT`) with `local_only` middleware blocking non-loopback `Host`/`Origin` headers (`403`).
-- [`agent/server/runner.py`](agent/server/runner.py) manages a single supervised `orchestrator.py` subprocess (`RunManager`), enforces a single server step ceiling `MAX_STEPS_LIMIT = 200` (`MIN_STEPS_LIMIT = 5`, exposed in `GET /api/settings`, validated in `PUT /api/settings`, and read dynamically by the Settings slider in [`src/app/SettingsView.tsx`](src/app/SettingsView.tsx)), whitelists settings (`agent/config/settings.json`), validates run IDs (`^[0-9]{8}-[0-9]{6}$`), stores secrets only in server memory, scrubs active secrets and token patterns from console, status/`idea`, pending question, and `/api/doctor` HTTP outputs via `runner.redact_text()` (while direct `print()` in [`agent/core/notify.py:95`](agent/core/notify.py#L95) emits raw text when run outside `runner.py`), and relays operator replies from the UI prompt card to subprocess `stdin`.
+- [`agent/server/app.py`](agent/server/app.py) serves a FastAPI API bound to `127.0.0.1` by default (port `8765`, configurable via `HUSH_PORT`) with `local_only` middleware blocking foreign `Host`/`Origin` headers (`403`; extra names go in `HUSH_ALLOWED_HOSTS`). Setting `HUSH_HOST` to any other address **requires** `HUSH_ACCESS_TOKEN` (16+ characters) or the server refuses to start. With a token set, the API needs a session cookie or `Authorization: Bearer`, sign-in and state-changing endpoints are rate limited, and requests with `Content-Length` over 512 KB are refused. See [`agent/server/security.py`](agent/server/security.py), the [docs](https://akshayjadhav237237-cmd.github.io/hush-agent/docs/protect-your-server/) and `.env.example`.
+- **Docker:** [`Dockerfile`](Dockerfile) and [`docker-compose.yml`](docker-compose.yml) run the control panel and the API engine as an unprivileged user with a read-only root filesystem and a data volume. The desktop engine is not part of the image. Written, not yet verified outside the development team.
+- **Portable Windows bundle and installer script:** [`tools/make_portable.py`](tools/make_portable.py) and [`packaging/hush.iss`](packaging/hush.iss). Experimental and not code-signed.
+- [`agent/server/runner.py`](agent/server/runner.py) manages a single supervised `orchestrator.py` subprocess (`RunManager`), enforces a single server step ceiling `MAX_STEPS_LIMIT = 200` (`MIN_STEPS_LIMIT = 5`, exposed in `GET /api/settings`, validated in `PUT /api/settings`, and read dynamically by the Settings slider in [`src/app/SettingsView.tsx`](src/app/SettingsView.tsx)), whitelists settings (`agent/config/settings.json`), validates run IDs (`^[0-9]{8}-[0-9]{6}$`), stores secrets only in server memory, scrubs active secrets (including `HUSH_ACCESS_TOKEN` via `REDACT_ENV_KEYS`, kept out of `SECRET_KEYS` because `SECRET_KEYS` is passed to runs and editable in Settings) and token patterns from console, `status()` `idea`, pending question, `/api/diagnostics`, `/api/runs`, `/api/runs/{run_id}/events`, `/api/runs/{run_id}/report`, `/api/runs/{run_id}/artifacts/{name}`, and `/api/doctor` HTTP outputs via `RunManager.redact_text()` / `redact_value()` (while `checkpoint.json` keeps `idea` unredacted on disk, `/api/runs/{run_id}/download` zips raw project files, and direct `print()` in [`agent/core/notify.py:249`](agent/core/notify.py#L249) emits raw text when run outside `runner.py`), and relays operator replies from the UI prompt card to subprocess `stdin`.
 - **Simulated Hosted/In-Browser Backend:** Static deployments (such as GitHub Pages) and `?demo=1` views use [`src/app/mock.ts`](src/app/mock.ts), which simulates `/api/*` endpoints entirely in the browser.
 
 ### Model Fallback & Process Exit Codes
-- **Fallback Model (`FALLBACK_MODEL`):** [`agent/core/constants.py`](agent/core/constants.py#L16) defines `FALLBACK_MODEL = os.getenv("GEMMA_FALLBACK_MODEL", "gemma-4-31b-it")` and [`agent/core/model_client.py`](agent/core/model_client.py#L75) supports `fallback_model` (unit-tested in `agent/tests/test_reliability.py`), **but [`agent/core/cli.py:447`](agent/core/cli.py#L447) does not wire `fallback_model=FALLBACK_MODEL` into `ModelClient(...)`**, so CLI runs do not automatically fall back on primary model failure.
-- **Exact Exit Codes ([`agent/core/constants.py`](agent/core/constants.py#L8-L16) & [`agent/core/cli.py`](agent/core/cli.py#L21-L39)):** `0` (`EXIT_OK` / alias `EXIT_SUCCESS`), `1` (`EXIT_ERROR`), `2` (`EXIT_FAILSAFE`), `3` (`EXIT_KILL`), `4` (`EXIT_MAX_STEPS`), `5` (`EXIT_MODEL_FAILURE` / alias `EXIT_HUMAN_TIMEOUT`), `6` (`EXIT_NO_INTERACTIVE_DESKTOP`), `7` (`EXIT_KILLTEST_TIMEOUT`).
+- **Fallback Model (`FALLBACK_MODEL`):** [`agent/core/constants.py`](agent/core/constants.py#L24) defines `FALLBACK_MODEL = os.getenv("GEMMA_FALLBACK_MODEL", "gemma-4-26b-a4b-it")` (resolved by `get_fallback_model()` at [`#L50-L52`](agent/core/constants.py#L50-L52)) and [`agent/core/model_client.py`](agent/core/model_client.py#L77) supports `fallback_model`. Both [`agent/core/cli.py:600`](agent/core/cli.py#L600) and [`agent/core/api_engine.py:314`](agent/core/api_engine.py#L314) pass `fallback_model=get_fallback_model()` into `ModelClient(...)`; after the fallback answers once, it is tried first for the rest of the run ([`model_client.py:162`](agent/core/model_client.py#L162)).
+- **Exact Exit Codes ([`agent/core/constants.py`](agent/core/constants.py#L12-L20) & [`#L69`](agent/core/constants.py#L69), [`agent/core/cli.py`](agent/core/cli.py#L25-L31)):** `0` (`EXIT_OK` / alias `EXIT_SUCCESS`), `1` (`EXIT_ERROR`), `2` (`EXIT_FAILSAFE`), `3` (`EXIT_KILL`), `4` (`EXIT_MAX_STEPS`), `5` (`EXIT_MODEL_FAILURE` / alias `EXIT_HUMAN_TIMEOUT`), `6` (`EXIT_NO_INTERACTIVE_DESKTOP`), `7` (`EXIT_KILLTEST_TIMEOUT`), `8` (`EXIT_STUCK`).
 
 ---
 
 ## ⚖️ Known Limitations & Truth in Engineering
 
 - **Real Workflow Has No Human-Run Evidence Yet**: End-to-end physical execution of the browser-driven real workflow on Windows has not yet been verified by a human operator; all current verification comes from offline unit tests, mocked e2e runs, and synthetic/injected checks. Run your first real workflow supervised using test accounts (see [**docs/REAL_RUN.md**](docs/REAL_RUN.md)).
-- **Windows Platform Target**: Physical automation drivers require Windows 10/11 APIs (simulated demo mode and unit test suites run cross-platform on Linux/macOS).
+- **API Engine Has No Independent Real-Build Evidence Yet**: It is tested with a stand-in model; one live run generated files and 12 passing tests before hitting a `FailSafeException` crash (subsequently fixed in [`api_engine.py:328`](agent/core/api_engine.py#L328) and [`loop.py:254-259`](agent/core/loop.py#L254-L259), live re-run pending). A complete real build with a live key has not been independently verified end to end yet.
+- **Docker Compose and Installer Are Unverified Locally**: The portable Windows bundle (`tools/make_portable.py`) was smoke-tested locally (requires host Python 3.10+ and `pip install`); Docker Compose and the Inno Setup installer have not been built and tested locally on clean machines (see [`docs/VERIFICATION_REPORT.md`](docs/VERIFICATION_REPORT.md)). The installer is not code-signed.
+- **Legal Pages Are Drafts**: The privacy policy and terms on the website have not been reviewed by a lawyer.
+- **Windows Platform Target**: Physical automation drivers require Windows 10/11 APIs (simulated demo mode, the API engine and unit test suites run cross-platform on Linux/macOS).
 - **Physical Coordinate Calibration**: Display scaling and non-standard taskbar layouts may still benefit from `100%` display scaling or raw coordinate calibration via `python orchestrator.py --calibrate`.
 - **Cloud Vision Transmission**: Desktop screenshots are transmitted to the configured model API endpoint (Google Gemini or OpenAI).
 - **Interactive Platform Terms**: Scripting consumer chat UIs (Claude, Gemini) can conflict with platform terms of service and risk account restrictions. Use dedicated test accounts you own and ensure compliance with all applicable policies.

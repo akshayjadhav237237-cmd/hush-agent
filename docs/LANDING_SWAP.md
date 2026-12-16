@@ -32,7 +32,7 @@ export default defineConfig({
 ---
 
 ## 2. Build & Pages Path Verification
-1. Run local build and typecheck:
+1. Run local build and typecheck (pass `SITE_URL=http://localhost:4173` when previewing generated `/docs/` pages locally under `vite preview`; default `npm run build` omits `SITE_URL` and emits `<base href="/hush-agent/...">`):
    ```bash
    npm run build
    npx tsc --noEmit

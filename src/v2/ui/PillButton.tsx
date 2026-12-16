@@ -8,6 +8,9 @@ interface PillButtonProps {
   className?: string;
   target?: string;
   rel?: string;
+  /** Only for the button form (no href). Use "submit" inside a form. */
+  type?: 'button' | 'submit';
+  disabled?: boolean;
 }
 
 export const PillButton: React.FC<PillButtonProps> = ({
@@ -17,6 +20,8 @@ export const PillButton: React.FC<PillButtonProps> = ({
   className = '',
   target,
   rel,
+  type = 'button',
+  disabled = false,
 }) => {
   const content = (
     <>
@@ -38,7 +43,12 @@ export const PillButton: React.FC<PillButtonProps> = ({
   }
 
   return (
-    <button type="button" onClick={onClick} className={baseClasses}>
+    <button
+      type={type}
+      onClick={onClick}
+      disabled={disabled}
+      className={`${baseClasses} disabled:cursor-not-allowed disabled:opacity-60`}
+    >
       {content}
     </button>
   );

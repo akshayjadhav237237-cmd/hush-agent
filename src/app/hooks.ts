@@ -71,7 +71,7 @@ const LABELS: Record<string, string> = {
   limit: 'Usage limit',
   switch: 'Account switch',
   checkpoint: 'Checkpoint',
-  retry: 'Retry',
+  retry: 'Model busy, waiting',
   kill: 'Killed',
   failsafe_abort: 'Failsafe abort',
   finish: 'Finished',
@@ -105,6 +105,10 @@ export function eventDetail(e: AuditEvent): string {
       return s(f.summary);
     case 'human_note':
       return s(f.text);
+    case 'retry': {
+      const wait = f.total_wait !== undefined ? ` (total ${s(f.total_wait)}s)` : '';
+      return `The model is busy, waiting ${s(f.delay)}s${wait} before retrying ${s(f.model)}.`;
+    }
     case 'checkpoint':
       return `step ${s(f.step)}`;
     default:

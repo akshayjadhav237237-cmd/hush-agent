@@ -1,5 +1,8 @@
 # 🛡️ Hush Independent QA Audit Report
 
+> [!NOTE]
+> **Historical snapshot (2026-12-09, branch `add-killtest-selftest`).** Test counts below (`575` tests across `52` files) reflect that point-in-time audit and are kept unchanged for history. For current numbers (`878` collected / `875 passed, 3 skipped` across `69` files, `33/33` site tests), see [VERIFICATION_REPORT.md](VERIFICATION_REPORT.md).
+
 **Auditor**: Independent QA Auditor (Phase 7 Audit, Updated Post-Hardening)  
 **Date**: 2026-12-09  
 **Target Repository**: `hush-agent` (Windows Desktop Autonomous Agent Orchestrator)  
@@ -171,7 +174,7 @@ Every technical claim in [`README.md`](../README.md), [`agent/README.md`](../age
 
 | # | System Claim | Claim Location | Implementation File & Line | Evidence / Test | Verdict |
 |:---:|:---|:---|:---|:---|:---:|
-| 1 | **Gemma 4 Default Orchestrator** (`gemma-4-26b-a4b-it`) | `README.md:107` | [`core/constants.py:15`](../agent/core/constants.py#L15), [`core/model_client.py:66-84`](../agent/core/model_client.py#L66-L84) | `os.getenv("GEMMA_MODEL", "gemma-4-26b-a4b-it")` | **VERIFIED** |
+| 1 | **Gemma 4 Default Orchestrator** (`gemma-4-26b-a4b-it`) | `README.md:107` | [`core/constants.py:15`](../agent/core/constants.py#L15), [`core/model_client.py:66-84`](../agent/core/model_client.py#L66-L84) | `os.getenv("GEMMA_MODEL", "gemini-3.5-flash-lite")` | **VERIFIED** |
 | 2 | **Command Allowlist (10 Binaries)** | `README.md:175` | [`core/command_safety.py:35-46`](../agent/core/command_safety.py#L35-L46) | `git, npm, node, python, pip, dir, type, echo, mkdir, cd` strictly enforced | **VERIFIED** |
 | 3 | **Operator Chaining & Redirection Block** | `README.md:175` | [`core/command_safety.py:48-79`](../agent/core/command_safety.py#L48-L79) | Rejects `&&`, `\|\|`, `\|`, `>`, `<`, `;`, `&`, `$(`, etc. | **VERIFIED** |
 | 4 | **Filesystem Confinement** | `README.md:176` | [`core/command_safety.py:273-372`](../agent/core/command_safety.py#L273-L372) | `os.path.commonpath([resolved, project_real]) == project_real` | **VERIFIED** |

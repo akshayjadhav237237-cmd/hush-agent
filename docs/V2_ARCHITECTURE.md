@@ -58,6 +58,17 @@ Hush v2 is now the primary landing page (`index.html`), replacing the original v
 ### QA Subagent Q (`qa/*`, `docs/QA_V2.md`)
 - Playwright-driven automated visual regression, responsiveness (360px, 768px, 1280px, 1920px), accessibility, contrast, and performance audit.
 
+## Pre-rendering (`tools/prerender.mjs`, `src/v2/entry-server.tsx`)
+
+The built landing page (`dist/index.html`) already contains the hero and manifesto as HTML. `npm run build` does it in three steps: `vite build` (the page), `vite build --ssr src/v2/entry-server.tsx --outDir .prerender` (a server copy of the same code), then `node tools/prerender.mjs`, which renders `<App />` to a string, puts it inside `<div id="root">`, moves React's image preload hint into `<head>`, and removes `.prerender/`. `src/v2/main.tsx` hydrates when the container is not empty and draws from scratch otherwise (`vite dev`).
+
+Rules for code under `src/v2/` so the server and the first browser render produce the same markup:
+
+- Do not read `window`, `document`, `navigator` or the visitor's preferences while rendering. Use an effect, or `useIsClient()` (`src/v2/ui/useIsClient.ts`), which is false on the server and during hydration.
+- `useReducedMotion()` returns false for the first render and the real value straight after.
+- Anything heavy or optional (the hero video, the lazy sections in `App.tsx`) renders a placeholder until `useIsClient()` is true. Do not put a `Suspense` boundary around something that suspends during the server render; the build rejects the markers it leaves behind.
+- Media paths use `./` (see `src/v2/data/media.ts`), so the page works under any address.
+
 ## Data Flow & Adapters
 All claims and statistics are resolved at build time via `src/v2/data/adapters.ts`:
 1. `stats()`: Extracts `TEST_COUNT` via dynamic eager glob (`import.meta.glob('/src/data/testcount.ts')`), policy gate count from `ATTENTION_GATES.length`, and coordinated engines count.
@@ -80,6 +91,6 @@ Tokens are strictly scoped to `.v2` in `src/v2/styles/v2.css`:
 - Diff Del (`--v2-diff-del` / `--v2-diff-del-bg`): `#FF6B6B` on `#170909`
 
 ## Control Panel Entrypoint (`app.html` & `src/app/`)
-- `app.html` mounts `src/app/main.tsx` (`ControlApp.tsx`) with four tabs: **Run**, **Pipeline** (`agent/config/pipeline.json`, where `deep_research` runs before `build_spec` and `validate_pipeline()` rejects dependency-violating configs with `PipelineValidationError`), **History** (audit verification & resume), and **Settings** (modes, provider/model, step slider bounded dynamically by `max_steps_limit` = `MAX_STEPS_LIMIT = 200` from `GET /api/settings`, memory-only secrets, and `--doctor`).
-- When connected locally to `python -m server.app` (`127.0.0.1:8765`, or proxied via Vite `/api` during `npm run dev`), `src/app/api.ts` communicates with the real `agent/server` FastAPI backend, where `runner.redact_text()` scrubs active secrets and token patterns from console, status/`idea`, question, and `/api/doctor` HTTP outputs.
+- `app.html` mounts `src/app/main.tsx` (`ControlApp.tsx`) with six tabs: **Setup**, **Run**, **Pipeline** (`agent/config/pipeline.json`, where `deep_research` runs before `build_spec` and `validate_pipeline()` rejects dependency-violating configs with `PipelineValidationError`), **History** (insights, audit verification & resume), **Settings** (modes, provider/model, step slider bounded dynamically by `max_steps_limit` = `MAX_STEPS_LIMIT = 200` from `GET /api/settings`, memory-only secrets, and `--doctor`), and **Help** (quick start, shortcuts, version/update check, and diagnostics bundle).
+- When connected locally to `python -m server.app` (`127.0.0.1:8765`, or proxied via Vite `/api` during `npm run dev`), `src/app/api.ts` communicates with the real `agent/server` FastAPI backend, where `runner.redact_text()` / `redact_value()` scrub active secrets (including `HUSH_ACCESS_TOKEN` via `REDACT_ENV_KEYS`) and token patterns from console, status/`idea`, question, `/api/runs`, `/api/runs/{run_id}/events`, `/api/runs/{run_id}/report`, `/api/runs/{run_id}/artifacts/{name}`, `/api/diagnostics`, and `/api/doctor` HTTP outputs.
 - When hosted statically (e.g. GitHub Pages) or opened with `?demo=1`, `src/app/main.tsx` installs `src/app/mock.ts` — an **in-browser simulated backend** (no real subprocesses, no real desktop actions, and simulated `/api/doctor` output).

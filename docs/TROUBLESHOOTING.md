@@ -13,13 +13,16 @@ Validates OS prerequisites, credentials, display scaling, hooks, and local tools
 ```powershell
 python orchestrator.py --doctor
 ```
-This inspects 14 system checkpoints:
+This inspects 17 system checkpoints:
 - **Python Version**: Confirms Python $\ge$ 3.10.
 - **Required Packages**: Verifies 10 core libraries (`google-genai`, `pyautogui`, `pyperclip`, `pygetwindow`, `requests`, `pillow`, `openai`, `playwright`, `pywinauto`, `psutil`).
-- **Gemini API Credentials**: Checks `GEMINI_API_KEY` validity and live response from Gemma 4 (`gemma-4-26b-a4b-it`).
+- **Model Configuration**: Reports the active `provider` and `model` selected for probing.
+- **Gemini API Credentials**: Checks `GEMINI_API_KEY` validity and live response from the configured Gemma/Gemini model (default `gemini-3.5-flash-lite`).
 - **Push Notifications (ntfy.sh)**: Tests connectivity to configured `NTFY_TOPIC`.
+- **Interactive Desktop**: Verifies that Hush is running on an active interactive `Default` desktop (not an isolated `exebox-...` or disconnected session).
 - **Display Resolution & DPI Scaling**: Detects active screen resolution and warns if DPI scaling is not 100%.
 - **Monitor Configuration**: Identifies multi-monitor setups that may cause coordinate offsets.
+- **Screenshot Capture**: Tests live desktop screen capture via `BitBlt` / Pillow.
 - **Google Chrome & Profiles**: Locates `chrome.exe` and enumerates user data profiles.
 - **Graphify Code Knowledge Graph**: Checks `graphify` CLI availability on PATH or via `uv tool list`.
 - **Clipboard Round-Trip**: Performs atomic write, read, and restore verification using `pyperclip`.
@@ -46,12 +49,12 @@ python orchestrator.py --calibrate
 Interactively guides positioning over the chat prompt input and editor pane, saving exact raw physical pixel screen coordinates (`click_physical()`) to `config/calibration.json`.
 
 ### 4. Capability Self-Tests (`--selftest [STAGE]`)
-Tests individual real-desktop components step-by-step before running a full workflow (`basic`, `model`, `chrome`, `claude`, `gemini`, `antigravity`, `all`):
+Tests individual real-desktop components step-by-step before running a full workflow (`basic`, `model`, `browser` [alias `chrome`], `claude`, `gemini`, `antigravity`, `killtest [gate]`, `all`):
 ```powershell
 python orchestrator.py --selftest basic
 python orchestrator.py --selftest all
 ```
-Writes JSON evidence to `verification/selftest_{stamp}.json` and supports `KillSwitch` (`EXIT_KILL = 3`) and `FailSafeException` (`EXIT_FAILSAFE = 2`) cancellation inside `run_selftest(..., kill=...)`. Note that `--doctor`, `--doctor-ui`, `--calibrate`, and `--selftest` are mutually exclusive diagnostic flags and cannot be combined with `--demo`, `--resume`, `--plan-only`, or `--account-switch`.
+Writes JSON evidence to `verification/selftest_{stamp}.json` and supports `KillSwitch` (`EXIT_KILL = 3`) and `FailSafeException` (`EXIT_FAILSAFE = 2`) cancellation inside `run_selftest(..., kill=...)`. Note that `--doctor`, `--doctor-ui`, `--calibrate`, `--login`, `--selftest`, `--import-profile`, and `--forget-browser-profile` are mutually exclusive diagnostic flags and cannot be combined with `--demo`, `--resume`, `--plan-only`, or `--account-switch`. Choose a browser via `--browser <chrome|brave|edge|chromium|auto>` or `HUSH_BROWSER` (`HUSH_BROWSER_PATH` for an explicit binary).
 
 ---
 
@@ -60,7 +63,7 @@ Writes JSON evidence to `verification/selftest_{stamp}.json` and supports `KillS
 ### 1. PyAutoGUI Failsafe Trips at `(0, 0)` in Background / Headless Sessions
 
 #### The Issue
-Hush enables hardware failsafes by default (`pyautogui.FAILSAFE = True` in [`agent/core/desktop_tools.py`](../agent/core/desktop_tools.py#L53)). When the mouse cursor reaches the extreme top-left corner `(0, 0)`, PyAutoGUI immediately raises `pyautogui.FailSafeException`, which Hush catches via `is_failsafe()` to abort execution with exit code `2` (`EXIT_FAILSAFE`).
+Hush enables hardware failsafes by default (`pyautogui.FAILSAFE = True` in [`agent/core/desktop_tools.py`](../agent/core/desktop_tools.py#L130)). When the mouse cursor reaches the extreme top-left corner `(0, 0)`, PyAutoGUI immediately raises `pyautogui.FailSafeException`, which Hush catches via `is_failsafe()` to abort execution with exit code `2` (`EXIT_FAILSAFE`).
 
 In background automation, remote desktop (RDP) sessions, virtual machines, or right after screen unlocking, Windows frequently parks or initializes the mouse pointer at coordinate `(0, 0)`. When Hush attempts to paste text, click, or switch windows, PyAutoGUI evaluates the cursor coordinate, sees `(0, 0)`, and immediately trips an accidental failsafe abort.
 
@@ -210,14 +213,14 @@ Operator Solves Challenge in Browser & Hits Enter
 Reload Page, Verify Active Session, & Resume Silently
 ```
 
-1. **Automatic Detection**: [`agent/core/browser_driver.py`](../agent/core/browser_driver.py#L274-L370) (`_is_logged_out()` and `navigate_app()`) continuously monitors `config/selectors.json` for `login_indicators`, cross-origin auth redirects, and `/login` or `/signin` paths.
+1. **Automatic Detection**: [`agent/core/browser_driver.py`](../agent/core/browser_driver.py#L334) (`_is_logged_out()` and `navigate_app()`) continuously monitors `config/selectors.json` for `login_indicators`, cross-origin auth redirects, and `/login` or `/signin` paths.
 2. **Execution Halt**: Rather than retrying or guessing coordinates, the driver halts turn progression and calls `ask_human`:
    ```
    "Please log in to Claude in the Hush Chrome browser window, then press Enter to continue..."
    ```
 3. **Multi-Channel Alert**: Hush prints the prompt to the active console and sends an immediate push notification to your phone via `ntfy.sh` (if `NTFY_TOPIC` is configured).
 4. **Clean Resume**: The operator brings the dedicated Chrome window into focus, completes the login/CAPTCHA manually, and presses Enter in the console. Hush reloads the page (`page.reload()`), redirects back to the app URL if still on an auth origin, verifies that prompt inputs are available, and resumes execution seamlessly (up to `login_timeout_seconds=300.0`).
-5. **Missing UI Target Fail-Closed (`_locate_target_with_retry`)**: If a prompt box, send button, or mode control is not found in `browser_driver.py` ([`agent/core/browser_driver.py#L461-L511`](../agent/core/browser_driver.py#L461-L511)), Hush captures a fresh screenshot, retries once, and if still missing logs `browser_target_missing`, alerts the operator via `ask_human`, and raises `RuntimeError` instead of clicking blindly. Similarly, [`agent/core/antigravity_driver.py#L194-L225`](../agent/core/antigravity_driver.py#L194-L225) verifies the focused window title (`_is_target_window_focused`), retries once after a screenshot, and fails closed if Antigravity cannot be focused.
+5. **Missing UI Target Fail-Closed (`_locate_target_with_retry`)**: If a prompt box, send button, or mode control is not found in `browser_driver.py` ([`agent/core/browser_driver.py#L537`](../agent/core/browser_driver.py#L537)), Hush captures a fresh screenshot, retries once, and if still missing logs `browser_target_missing`, alerts the operator via `ask_human`, and raises `RuntimeError` instead of clicking blindly. Similarly, [`agent/core/antigravity_driver.py#L152`](../agent/core/antigravity_driver.py#L152) verifies the focused window title (`_is_target_window_focused`), retries once after a screenshot, and fails closed if Antigravity cannot be focused.
 
 ---
 
@@ -244,7 +247,7 @@ If the agent needs to be stopped immediately at any point:
 
 ### Process Exit Codes Reference
 
-All orchestrator termination paths map to exit codes defined in [`agent/core/constants.py`](../agent/core/constants.py#L8-L13) and aliases exposed in [`agent/core/cli.py`](../agent/core/cli.py#L19-L29):
+All orchestrator termination paths map to exit codes defined in [`agent/core/constants.py`](../agent/core/constants.py#L12-L20) (and [`#L69`](../agent/core/constants.py#L69)) and aliases exposed in [`agent/core/cli.py`](../agent/core/cli.py#L25-L31):
 
 | Exit Code | `constants.py` Name | `cli.py` Alias | Description |
 |:---:|:---|:---|:---|
@@ -253,7 +256,10 @@ All orchestrator termination paths map to exit codes defined in [`agent/core/con
 | `2` | `EXIT_FAILSAFE` | `EXIT_FAILSAFE` | Top-left mouse corner slam `(0, 0)` failsafe abort. |
 | `3` | `EXIT_KILL` | `EXIT_KILL` | Emergency kill switch hotkey (`Ctrl+Alt+K`). |
 | `4` | `EXIT_MAX_STEPS` | `EXIT_MAX_STEPS` | Max step budget exceeded (`MAX_STEPS_DEFAULT = 80`). |
-| `5` | `EXIT_MODEL_FAILURE` | `EXIT_HUMAN_TIMEOUT` | Unrecoverable model generation failure after retries/escalation. |
+| `5` | `EXIT_MODEL_FAILURE` | `EXIT_HUMAN_TIMEOUT` | Unrecoverable model generation failure after retries/escalation, or human gate timeout/EOF. |
+| `6` | `EXIT_NO_INTERACTIVE_DESKTOP` | `EXIT_NO_INTERACTIVE_DESKTOP` | Real desktop mode, `--calibrate`, or browser/Antigravity/`killtest` self-test refused outside an interactive `Default` desktop. |
+| `7` | `EXIT_KILLTEST_TIMEOUT` | `EXIT_KILLTEST_TIMEOUT` | `--selftest killtest` timed out without observing kill hotkey or corner failsafe. |
+| `8` | `EXIT_STUCK` | — | Progress guard halted a run that kept idling, failing, or stalling. |
 
 ---
 
@@ -261,9 +267,66 @@ All orchestrator termination paths map to exit codes defined in [`agent/core/con
 
 - **"Can't reach the Hush control server" on localhost:** Start the FastAPI server from `agent/`: `python -m server.app` (binds `127.0.0.1:8765`, overridable with `HUSH_PORT`). In Vite dev mode (`npm run dev`), requests to `/api/*` proxy to `http://127.0.0.1:8765`.
 - **Static / Hosted Preview (`[ DEMO ]` banner):** When opening `app.html` on GitHub Pages or with `?demo=1`, `src/app/main.tsx` intentionally activates `src/app/mock.ts` — an in-browser simulated backend with scripted events and fake doctor output. Use `python -m server.app` locally for real runs.
-- **HTTP `403 forbidden host` or `forbidden origin`:** `agent/server/app.py` restricts `Host` and `Origin` headers to `127.0.0.1`, `localhost`, and `::1`. Access the dashboard only through a loopback URL.
+- **HTTP `403 forbidden host` or `forbidden origin`:** `agent/server/app.py` restricts `Host` and `Origin` headers to `127.0.0.1`, `localhost`, `::1`, and any extra names listed in `HUSH_ALLOWED_HOSTS`. Access the dashboard only through a loopback or explicitly allowed host URL.
 - **API keys missing after server restart:** Credentials saved in the Control Panel Settings tab (`PUT /api/secrets`) are stored in server memory only and are never written to disk; re-enter them after restarting `server.app` or export `GEMINI_API_KEY` / `OPENAI_API_KEY` / `NTFY_TOPIC` in your terminal environment.
 - **Custom `--pipeline` rejected (`PipelineError` / `PipelineValidationError`):** Ensure `stages` is non-empty (`<= 20` stages), at least one stage has `enabled: true`, stage `id` values are unique and contain only letters/digits/`_`/`-` (`<= 64` chars), `agent` is one of `claude`, `gemini`, `antigravity`, `graphify`, `hush`, `instructions` is non-empty (`<= 4000` chars), `max_build_rounds` is an integer from `1` to `10`, and every artifact read by an enabled stage (`paste_artifact`/`load_artifact`/`browser_send_artifact`/`antigravity_send_artifact` or declared `reads`/`inputs`/`requires`) is produced by an earlier enabled stage (e.g., `deep_research` must remain enabled before `build_spec`). Note that `agent/config/pipeline.default.json` is the tracked read-only default and `save_pipeline()` writes user overrides to gitignored `agent/config/pipeline.json`.
 - **`--account-switch` rejected in real mode:** `agent/core/cli.py` blocks `--account-switch` on real CDP browser workflows (`EXIT_ERROR = 1`) because `AccountSwitcher` opens personal Chrome profiles rather than the isolated `%LOCALAPPDATA%\Hush\chrome-profile` CDP window. Use `--account-switch` only with `--demo` or `--plan-only`.
 - **Settings `max_steps` rejected with HTTP `422`:** `agent/server/runner.py` enforces `MIN_STEPS_LIMIT = 5` and `MAX_STEPS_LIMIT = 200` (exposed via `GET /api/settings` and used dynamically by the Settings UI slider in `src/app/SettingsView.tsx`).
 
+---
+
+## ⚡ Model Busy / Switching Models & Real-Desktop Failure Checklist
+
+### Default Model Busy (HTTP 503 / 429) or Retired Model (HTTP 404)
+
+Model selection precedence in [`agent/core/constants.py`](../agent/core/constants.py#L40-L52) is:
+`--model` flag → `GEMMA_MODEL` → `HUSH_MODEL` → default `gemini-3.5-flash-lite` (fallback: `GEMMA_FALLBACK_MODEL` → `gemma-4-26b-a4b-it`).
+
+Each model request has a 90 s timeout (`HUSH_MODEL_TIMEOUT_S` to change it). A timed-out request is retried like a 503 and shows "the model is busy, waiting"; before this limit existed, one stuck request could hang a run with no output.
+
+If the default model is busy (HTTP `503 UNAVAILABLE` / `429 RESOURCE_EXHAUSTED`), switch per run:
+
+```powershell
+python orchestrator.py --model gemini-3.5-flash-lite --engine api "your idea"
+```
+
+- Auth/request errors (`401`, `403`, `400`) fail fast without calling the fallback model.
+- `404 NOT_FOUND` on the primary model tries the fallback model once.
+- Retries honour `Retry-After` (capped at `30 s` per wait, `120 s` total per call) with jitter and print `"the model is busy, waiting"`.
+
+### Windows 11 Desktop Run Failure Modes (`selftest.py` & `antigravity_driver.py`)
+
+| Symptom | Cause | Fix / Status |
+| --- | --- | --- |
+| `Interactive Desktop` FAIL (`exebox-...`) / exit `6` | Running inside an IDE, agent, or sandbox terminal instead of `Default` desktop | Close terminal and open PowerShell from Start menu / `Win+R` |
+| Clicks land off-target at `125%` or `150%` DPI | Mixed-DPI window scaling or stale calibration | Run `python orchestrator.py --calibrate` after changing display scaling, or temporarily set `100%` scaling |
+| Multi-monitor coordinate offset / negative coordinates | Secondary display to the left/above primary (`x < 0` or `y < 0`) | Keep Chrome and Antigravity on the **primary display** |
+| Antigravity window not found / wrong focus | Changed Antigravity window title/layout or minimized/background UAC window | Keep Antigravity open and visible on the primary screen; check `agent/config/calibration.json` after UI updates *(needs the owner's real run)* |
+| Browser profile locked / `SingletonLock` / CDP port `9222` in use | A leftover Hush browser process is holding `%LOCALAPPDATA%\Hush\<browser>-profile` (or a file is locked during `--import-profile`) | Close only the Hush browser window (never your personal Chrome/Brave) and retry `--selftest browser` (`--import-profile` retries locked files with shared-read access and logs skipped locked files without closing your daily browser) |
+| **Brave-specific:** welcome tabs on first run | Brave opens `brave://welcome` or promotional onboarding tabs on a clean profile | `--import-profile` disables welcome/first-run popups inside the copied Hush `Preferences` only; close extra welcome tabs once if opening manually |
+| **Brave-specific:** Claude or Gemini selectors miss under Shields | Brave Shields aggressive fingerprint/script blocking hides or alters web app elements (`claude.ai` / `gemini.google.com`) | In Hush's isolated Brave window only (`%LOCALAPPDATA%\Hush\brave-profile`), set Shields to **Down** or **Standard** for `claude.ai` and `gemini.google.com`, then re-run `--doctor-ui` |
+| **Brave-specific:** imported profile shows logged out | Windows DPAPI / cookie encryption key mismatch or OS profile binding caused copied cookies not to decrypt | Never attempt to decrypt cookies externally; run `python orchestrator.py --browser brave --login` to sign in directly in `%LOCALAPPDATA%\Hush\brave-profile` |
+| **Brave-specific:** window title differences | Brave titles end with ` - Brave` instead of ` - Google Chrome`, and Hush does not force Brave window-title matching | Use `--browser brave` / `HUSH_BROWSER=brave` so browser logs and readiness checks reference Brave properly; Hush connects over CDP (`127.0.0.1:9222`) rather than Chrome-only title text |
+| Claude / Gemini selector missing (`STALE`) | Live site DOM changed (`agent/config/selectors.json`) | Run `python orchestrator.py --doctor-ui` to report stale selectors *(do not edit selectors blindly — needs the owner's real run)* |
+| Usage-limit / quota banner inside Claude or Gemini | Service account hit message/time cap | Pause or let Hush's limit watcher wait (exit `3` with `Ctrl+Alt+K` if stopping early); avoid violating site terms |
+| `--doctor` / `--doctor-ui` note | `--doctor` briefly overwrites & restores clipboard (`_check_clipboard`) and probes the live Gemini API; `--doctor-ui` connects to Chrome CDP | Run these when you are not actively copying/pasting; see [DESKTOP_RUN_SHEET.md](DESKTOP_RUN_SHEET.md) |
+
+
+
+## Antigravity Hub (2.x) layout
+
+The newer Antigravity app opens on a chat home screen with a project selector and has no code-editor pane. Hush detects it from the window title ("Antigravity", no folder name) or from `HUSH_ANTIGRAVITY_MODE=hub` (`ide` forces the old layout). It adds its project folder through the selector (New Project, then the Windows folder dialog), so each run leaves a project entry in the Hub's list; delete old ones there. The window is maximised first. If a click lands in the wrong place on your screen, set `hub_project_selector`, `hub_new_project` and `agent_input` (`{"x": .., "y": ..}` in pixels) in `agent/config/calibration.json`. If the folder dialog does not open, Hush first looks for the two buttons on a screenshot (`[self-help]` lines, `antigravity_hub_step ..._by_vision` in the audit log) and saves the positions that worked to that file.
+
+## Screenshot self-help and Gemini Deep Research
+
+If Hush cannot find a button in Claude or Gemini it first asks the model to look at a screenshot of the browser page and click its way there (look for `[self-help]` lines in the terminal and `self_heal_*` events in the audit log), and only then asks you. It is on whenever `GEMINI_API_KEY` is set; switch it off with `--no-self-heal` or `HUSH_SELF_HEAL=0`.
+
+Gemini Deep Research is reached through the message box's `+` menu (`More tools` > `Deep Research`). The selectors for each step are `composer_menu_button`, `more_tools_item`, `deep_research_item` and `deep_research_active` in `agent/config/selectors.json`; run `python orchestrator.py --doctor-ui` to see which are stale after a Gemini redesign, and `python orchestrator.py --browser brave --selftest gemini` to check the whole flow.
+
+## Long Deep Research runs and stuck tabs
+
+Deep Research can take 20-40 minutes. `browser_wait_done` handles that on its own: it clicks **Start research** when the plan appears, prints `[waiting]` lines, and reloads the Gemini tab (up to 4 times) if nothing on the page changes for 5 minutes. If Hush repeats itself, it first answers the loop-breaker alert itself (a fresh screenshot plus a nudge, `[auto]` lines in the terminal and `loop_auto_recovery` in the audit log) and only asks you after 4 automatic answers without progress. Links opened by the agent (`open_url`) go to the Hush browser, never to your own browser.
+
+## Preflight check
+
+Run `python orchestrator.py --preflight` from `agent\` before a long run. Each line is `[PASS]`, `[WARN]` (the run can go ahead) or `[FAIL]` (fix it first, the line says how). A real Windows run does the same local checks by itself and stops before touching anything if one fails; add `--skip-preflight` to go ahead anyway.

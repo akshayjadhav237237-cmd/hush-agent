@@ -18,6 +18,7 @@ from core.constants import (
     RUNS_DIR,
     get_configured_model,
     get_configured_provider,
+    get_fallback_model,
     resolve_project_dir,
 )
 
@@ -31,6 +32,7 @@ EXIT_KILLTEST_TIMEOUT: int = getattr(_constants, "EXIT_KILLTEST_TIMEOUT", 7)
 SELFTEST_STAGES: tuple[str, ...] = (
     "basic",
     "model",
+    "browser",
     "chrome",
     "claude",
     "gemini",
@@ -64,6 +66,25 @@ def _require_interactive_desktop(test_mode: bool = False) -> int | None:
         return None
     print(f"Error: {non_interactive_desktop_hint(info.desktop_name)}")
     return EXIT_NO_INTERACTIVE_DESKTOP
+
+
+def _api_key_missing(provider: str) -> bool:
+    """Print the fixed error and return True when the chosen provider has no API key set."""
+    if provider == "openai" and not os.getenv("OPENAI_API_KEY"):
+        print(
+            "Error: OPENAI_API_KEY environment variable is required "
+            "(even in --demo mode, which simulates the desktop environment while querying the model). "
+            "Please set OPENAI_API_KEY and retry."
+        )
+        return True
+    if provider == "gemma" and not os.getenv("GEMINI_API_KEY"):
+        print(
+            "Error: GEMINI_API_KEY environment variable is required "
+            "(even in --demo mode, which simulates the desktop environment while querying the model). "
+            "Please set GEMINI_API_KEY and retry."
+        )
+        return True
+    return False
 
 
 def _run_diagnostic_with_kill(action_name: str, fn: Callable[[Any], int]) -> int:
@@ -153,6 +174,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Model name to use for orchestration (defaults to provider default; env: GEMMA_MODEL / OPENAI_MODEL / HUSH_MODEL).",
     )
     parser.add_argument(
+        "--preflight",
+        action="store_true",
+        help="Check in a few seconds that everything a real run needs is ready (key, model, browser, login, "
+        "Antigravity, disk), each with a fix. Real runs also do the quick local part automatically.",
+    )
+    parser.add_argument(
+        "--skip-preflight",
+        action="store_true",
+        help="Do not run the automatic readiness check at the start of a real run.",
+    )
+    parser.add_argument(
         "--doctor",
         action="store_true",
         help="Run environment and capability diagnostics for real desktop automation.",
@@ -160,7 +192,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--doctor-ui",
         action="store_true",
-        help="Test Claude and Gemini web selectors live in Chrome over CDP.",
+        help="Test Claude and Gemini web selectors live in the selected browser over CDP.",
     )
     parser.add_argument(
         "--calibrate",
@@ -189,7 +221,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         metavar="STAGE",
         help=(
             "Run opt-in desktop capability self-tests by stage "
-            "(basic, model, chrome, claude, gemini, antigravity, killtest [gate], or all; default: basic)."
+            "(basic, model, browser, chrome, claude, gemini, antigravity, killtest [gate], or all; default: basic)."
         ),
     )
     parser.add_argument(
@@ -198,9 +230,42 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Run Claude and Gemini in a hidden (headless) browser and minimize Antigravity so you can keep working.",
     )
     parser.add_argument(
+        "--quick-research",
+        action="store_true",
+        help=(
+            "Test mode: skip Gemini Deep Research (it can take 20+ minutes) and ask the same prompt in the "
+            "normal Gemini chat, so the later steps can be tried quickly. Same as HUSH_QUICK_RESEARCH=1."
+        ),
+    )
+    parser.add_argument(
+        "--no-self-heal",
+        action="store_true",
+        help=(
+            "Do not let the DOM agent ask the model (page structure, then a screenshot) when a button or menu "
+            "cannot be found; Hush then asks you instead. Same as HUSH_SELF_HEAL=0."
+        ),
+    )
+    parser.add_argument(
         "--login",
         action="store_true",
-        help="Open a visible Chrome window to log in to Claude and Gemini once (needed before --background).",
+        help="Open a visible browser window to log in to Claude and Gemini once (needed before --background).",
+    )
+    parser.add_argument(
+        "--browser",
+        type=str,
+        default=None,
+        metavar="NAME",
+        help="Browser for Claude and Gemini automation: chrome (default), brave, edge, chromium, or auto (env: HUSH_BROWSER).",
+    )
+    parser.add_argument(
+        "--import-profile",
+        action="store_true",
+        help="Copy Claude and Gemini login cookies/storage from your local browser into Hush's isolated profile copy.",
+    )
+    parser.add_argument(
+        "--forget-browser-profile",
+        action="store_true",
+        help="Delete Hush's local profile copy for the selected browser (never touches your everyday browser profile).",
     )
     parser.add_argument(
         "--engine",
@@ -263,9 +328,12 @@ def main(
         name
         for name, active in (
             ("--doctor", bool(getattr(args, "doctor", False))),
+            ("--preflight", bool(getattr(args, "preflight", False))),
             ("--doctor-ui", bool(getattr(args, "doctor_ui", False))),
             ("--calibrate", bool(getattr(args, "calibrate", False))),
             ("--login", bool(getattr(args, "login", False))),
+            ("--import-profile", bool(getattr(args, "import_profile", False))),
+            ("--forget-browser-profile", bool(getattr(args, "forget_browser_profile", False))),
             ("--selftest", selftest_stage is not None),
         )
         if active
@@ -305,6 +373,77 @@ def main(
         return EXIT_ERROR
 
     model_name = get_configured_model(provider, getattr(args, "model", None))
+    browser_arg: str | None = getattr(args, "browser", None)
+    need_browser_exe = (
+        bool(getattr(args, "doctor_ui", False))
+        or bool(getattr(args, "login", False))
+        or selftest_stage in ("browser", "chrome", "claude", "gemini", "all")
+    )
+
+    if (
+        browser_arg is not None
+        or os.getenv("HUSH_BROWSER", "").strip()
+        or os.getenv("HUSH_BROWSER_PATH", "").strip()
+        or need_browser_exe
+    ):
+        from core.browsers import BrowserError, resolve_browser
+
+        try:
+            binfo = resolve_browser(
+                browser_arg,
+                require_exe=(need_browser_exe and desktop_factory is None and not args.demo),
+            )
+            if binfo.auto_selected and binfo.exe_path:
+                print(f"BROWSER: auto -> {binfo.display_name} ({binfo.exe_path})")
+        except BrowserError as exc:
+            print(f"Error: {exc}")
+            return EXIT_ERROR
+
+    if getattr(args, "forget_browser_profile", False):
+        from core.browsers import BrowserError, forget_browser_profile, resolve_browser
+
+        try:
+            target_info = resolve_browser(browser_arg, require_exe=False)
+            deleted = forget_browser_profile(target_info.name)
+            if deleted:
+                print(f"Deleted Hush local profile for {target_info.display_name}: {target_info.profile_dir}")
+            else:
+                print(f"No Hush local profile found for {target_info.display_name}: {target_info.profile_dir}")
+            return EXIT_SUCCESS
+        except (BrowserError, ValueError, OSError) as exc:
+            print(f"Error: {exc}")
+            return EXIT_ERROR
+
+    if getattr(args, "import_profile", False):
+        from core.browsers import BrowserError, import_browser_profile
+
+        try:
+            imp = import_browser_profile(browser_arg, log=print)
+        except BrowserError as exc:
+            print(f"Error: {exc}")
+            return EXIT_ERROR
+        if not imp.ok:
+            print(f"Error: {imp.error or 'Profile import failed.'}")
+            return EXIT_ERROR
+        print(
+            f"Imported {imp.display_name} profile '{imp.source_profile}' -> {imp.dest_profile_dir} "
+            f"({len(imp.copied_files)} file(s) copied, {len(imp.skipped_files)} skipped; stays on this computer)."
+        )
+        if imp.skipped_files:
+            print("Skipped locked/unreadable files: " + ", ".join(imp.skipped_files[:10]))
+        return EXIT_SUCCESS
+
+    if getattr(args, "preflight", False):
+        from core.preflight import print_preflight, run_preflight
+
+        result = run_preflight(
+            browser=browser_arg,
+            project_dir=resolve_project_dir("real", ""),
+            model_name=model_name,
+            check_model=provider == "gemma",
+        )
+        print_preflight(result)
+        return EXIT_SUCCESS if result.ok else EXIT_ERROR
 
     if getattr(args, "doctor", False):
         from core.doctor import run_doctor
@@ -321,6 +460,8 @@ def main(
                 doc_kwargs["provider"] = provider
             if "model_name" in doc_params:
                 doc_kwargs["model_name"] = model_name
+            if "browser" in doc_params and browser_arg is not None:
+                doc_kwargs["browser"] = browser_arg
         except (TypeError, ValueError):
             pass
         code, _ = run_doctor(project_dir, **doc_kwargs)
@@ -331,12 +472,24 @@ def main(
         from core.dpi import make_dpi_aware
 
         print(f"DISPLAY: {make_dpi_aware()}")
-        return int(run_doctor_ui())
+        ui_kwargs: dict[str, Any] = {}
+        try:
+            if "browser" in inspect.signature(run_doctor_ui).parameters and browser_arg is not None:
+                ui_kwargs["browser"] = browser_arg
+        except (TypeError, ValueError):
+            pass
+        return int(run_doctor_ui(**ui_kwargs))
 
     if getattr(args, "login", False):
         from core.browser_driver import run_login
 
-        return int(run_login())
+        login_kwargs: dict[str, Any] = {}
+        try:
+            if "browser" in inspect.signature(run_login).parameters and browser_arg is not None:
+                login_kwargs["browser"] = browser_arg
+        except (TypeError, ValueError):
+            pass
+        return int(run_login(**login_kwargs))
 
     if getattr(args, "calibrate", False):
         blocked = _require_interactive_desktop(test_mode=test_mode)
@@ -363,8 +516,11 @@ def main(
         print(f"DISPLAY: {make_dpi_aware()}")
         st_kwargs: dict[str, Any] = {}
         try:
-            if "model_name" in inspect.signature(run_selftest).parameters and getattr(args, "model", None):
+            st_params = inspect.signature(run_selftest).parameters
+            if "model_name" in st_params and getattr(args, "model", None):
                 st_kwargs["model_name"] = model_name
+            if "browser" in st_params and browser_arg is not None:
+                st_kwargs["browser"] = browser_arg
         except (TypeError, ValueError):
             pass
         return _run_diagnostic_with_kill("self-test", lambda k: run_selftest(selftest_stage, kill=k, **st_kwargs))
@@ -380,6 +536,21 @@ def main(
         blocked = _require_interactive_desktop(test_mode=test_mode)
         if blocked is not None:
             return blocked
+        # Before taking over the desktop, make sure nothing obvious is missing (local checks only, ~1 second).
+        if (
+            os.name == "nt"
+            and desktop_factory is None
+            and not test_mode
+            and not getattr(args, "skip_preflight", False)
+            and not args.resume
+        ):
+            from core.preflight import print_preflight, run_preflight
+
+            pre = run_preflight(browser=browser_arg, project_dir=resolve_project_dir("real", ""))
+            if not pre.ok:
+                print_preflight(pre)
+                print("Fix the items above (or pass --skip-preflight), then start again.")
+                return EXIT_ERROR
 
     if mode == "real":
         from core.dpi import make_dpi_aware
@@ -437,6 +608,11 @@ def main(
                 print("Error: Please provide a project idea or use --resume.")
                 return EXIT_ERROR
 
+        # Check the key before anything is written, so a missing key does not leave an empty run folder behind.
+        if model_factory is None:
+            if _api_key_missing(provider):
+                return EXIT_ERROR
+
         from core.audit import AuditLog, generate_genesis_seed
         from core.checkpoint import RunState, new_run_id, save_checkpoint
         from core.prompts import build_first_message
@@ -468,22 +644,8 @@ def main(
 
     # Pre-check API keys before initialization when model_factory is not provided
     if model_factory is None:
-        if provider == "openai":
-            if not os.getenv("OPENAI_API_KEY"):
-                print(
-                    "Error: OPENAI_API_KEY environment variable is required "
-                    "(even in --demo mode, which simulates the desktop environment "
-                    "while querying the model). Please set OPENAI_API_KEY and retry."
-                )
-                return EXIT_ERROR
-        elif provider == "gemma":
-            if not os.getenv("GEMINI_API_KEY"):
-                print(
-                    "Error: GEMINI_API_KEY environment variable is required "
-                    "(even in --demo mode, which simulates the desktop environment "
-                    "while querying the model). Please set GEMINI_API_KEY and retry."
-                )
-                return EXIT_ERROR
+        if _api_key_missing(provider):
+            return EXIT_ERROR
 
     # Kill Switch
     from core.killswitch import KillSwitch
@@ -516,12 +678,13 @@ def main(
         breaker = LoopBreaker()
 
         # Notifier
-        from core.notify import Notifier
+        from core.notify import Notifier, is_scripted_demo_question
 
         auto_answer = args.demo_answer if args.demo else None
         notifier = Notifier(
             topic=os.getenv("NTFY_TOPIC"),
             auto_answer=auto_answer,
+            auto_answer_filter=is_scripted_demo_question if auto_answer is not None else None,
             audit=audit,
             kill=kill,
         )
@@ -532,7 +695,7 @@ def main(
             from core.accounts import AccountSwitcher, parse_profiles
 
             profiles = parse_profiles(os.getenv("HUSH_CHROME_PROFILES"))
-            switcher = AccountSwitcher(profiles, audit=audit)
+            switcher = AccountSwitcher(profiles, audit=audit, browser=browser_arg)
             confirmed = switcher.confirm(accepted_flag=args.i_accept_account_switch_terms)
             if not confirmed:
                 print("Account switching terms declined.")
@@ -585,7 +748,7 @@ def main(
             from core.model_client import ModelClient
 
             try:
-                model = ModelClient(model_name, tools, audit=audit)
+                model = ModelClient(model_name, tools, audit=audit, fallback_model=get_fallback_model())
             except ValueError:
                 print(
                     "Error: GEMINI_API_KEY environment variable is required "
@@ -621,13 +784,24 @@ def main(
 
             from core.antigravity_driver import AntigravityDriver
             from core.browser_driver import BrowserDriver
+            from core.dom_agent import DomAgent, build_advisor
+            from core.selector_memory import SelectorMemory
 
+            if getattr(args, "quick_research", False):
+                os.environ["HUSH_QUICK_RESEARCH"] = "1"
+            if getattr(args, "no_self_heal", False):
+                os.environ["HUSH_SELF_HEAL"] = "0"
+            advisor = build_advisor(model_name, get_fallback_model()) if provider == "gemma" else None
+            screen_helper = DomAgent(advisor, audit=audit, kill=kill) if advisor is not None else None
             ctx.browser = BrowserDriver(
                 ask_human=notifier.ask_human,
                 audit=audit,
                 kill=kill,
                 background=bool(getattr(args, "background", False)),
                 frame_dir=run_dir,
+                browser=browser_arg,
+                helper=screen_helper,
+                memory=SelectorMemory(),
             )
             ag_kwargs: dict[str, Any] = {
                 "ask_human": notifier.ask_human,
@@ -640,6 +814,10 @@ def main(
                     ag_kwargs["kill"] = kill
                 if "background" in sig.parameters or takes_any:
                     ag_kwargs["background"] = bool(getattr(args, "background", False))
+                if ("vision" in sig.parameters or takes_any) and advisor is not None:
+                    from core.desktop_vision import DesktopVision
+
+                    ag_kwargs["vision"] = DesktopVision(advisor, audit=audit)
             except (ValueError, TypeError):
                 ag_kwargs["kill"] = kill
             ctx.antigravity = AntigravityDriver(desktop, **ag_kwargs)

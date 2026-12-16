@@ -15,6 +15,11 @@ from typing import Any
 INITIAL_PREV_HASH: str = "0" * 64
 GENESIS_HASH: str = INITIAL_PREV_HASH
 DEFAULT_REDACT_LIMIT: int = 200
+LONG_TEXT_REDACT_LIMIT: int = 8000
+LONG_TEXT_FIELDS: dict[str, frozenset[str]] = {
+    "model_text": frozenset({"text"}),
+    "plan_only_complete": frozenset({"plan"}),
+}
 
 
 def generate_genesis_seed() -> str:
@@ -47,6 +52,10 @@ SECRET_PATTERNS: list[str] = [
     r"(?<![A-Za-z0-9])[rp]k[-_](?:live|test)[-_][A-Za-z0-9_-]{16,}",
     r"(?<![A-Za-z0-9])gh[pousr]_[A-Za-z0-9_-]{20,}",
     r"(?<![A-Za-z0-9])github_pat_[A-Za-z0-9_-]{20,}",
+    r"(?<![A-Za-z0-9])xox[abeoprs]-[A-Za-z0-9-]{10,}",
+    r"(?<![A-Za-z0-9])AKIA[0-9A-Z]{16}(?![A-Za-z0-9])",
+    r"(?<![A-Za-z0-9])npm_[A-Za-z0-9]{20,}",
+    r"(?<![A-Za-z0-9])vcp_[A-Za-z0-9]{20,}",
 ]
 
 EVENTS: frozenset[str] = frozenset(
@@ -104,11 +113,13 @@ def redact(text: str, limit: int = DEFAULT_REDACT_LIMIT) -> str:
 
 
 def _mask_value(val: Any) -> Any:
-    """Mask text content with its length and sha256 prefix."""
+    """Mask text content with its length and sha256 prefix (after pattern redaction)."""
     if isinstance(val, str):
+        # Redact known secret patterns before computing the short audit fingerprint.
+        redacted = redact(val, limit=-1)
         return {
             "len": len(val),
-            "sha256": hashlib.sha256(val.encode("utf-8")).hexdigest()[:12],
+            "sha256": hashlib.sha256(redacted.encode("utf-8")).hexdigest()[:12],
         }
     if isinstance(val, dict):
         return {k: _mask_value(v) for k, v in val.items()}
@@ -119,16 +130,16 @@ def _mask_value(val: Any) -> Any:
     return val
 
 
-def _redact_value(val: Any) -> Any:
+def _redact_value(val: Any, limit: int = DEFAULT_REDACT_LIMIT) -> Any:
     """Recursively redact strings and truncate to limit."""
     if isinstance(val, str):
-        return redact(val, limit=DEFAULT_REDACT_LIMIT)
+        return redact(val, limit=limit)
     if isinstance(val, dict):
-        return {k: _redact_value(v) for k, v in val.items()}
+        return {k: _redact_value(v, limit=limit) for k, v in val.items()}
     if isinstance(val, list):
-        return [_redact_value(v) for v in val]
+        return [_redact_value(v, limit=limit) for v in val]
     if isinstance(val, tuple):
-        return tuple(_redact_value(v) for v in val)
+        return tuple(_redact_value(v, limit=limit) for v in val)
     return val
 
 
@@ -143,7 +154,7 @@ def _sanitize_fields(event: str, fields: dict[str, Any], log_text: bool) -> dict
 
     is_suppressed_context = False
     if not log_text:
-        if event != "browser_get_reply" and _is_suppressed_tool(event):
+        if _is_suppressed_tool(event):
             is_suppressed_context = True
         else:
             for id_key in TOOL_IDENTIFIER_KEYS:
@@ -151,20 +162,23 @@ def _sanitize_fields(event: str, fields: dict[str, Any], log_text: bool) -> dict
                     is_suppressed_context = True
                     break
 
+    long_keys = LONG_TEXT_FIELDS.get(event, frozenset())
+    safe_unmasked_keys = {"status", "call_id", "tool_call_id", "app", "artifact", "chars"}
+    if event == "browser_get_reply":
+        # browser_driver.get_reply logs a pre-redacted <=200-char preview; keep preview redacted
+        # as a string while masking any raw text/payload fields when log_text=False.
+        safe_unmasked_keys = safe_unmasked_keys | {"preview"}
     for k, v in fields.items():
         if not log_text:
             if _is_suppressed_tool(k):
                 sanitized[k] = _mask_value(v)
                 continue
-            if (
-                is_suppressed_context
-                and k not in TOOL_IDENTIFIER_KEYS
-                and k not in {"status", "call_id", "tool_call_id"}
-            ):
+            if is_suppressed_context and k not in TOOL_IDENTIFIER_KEYS and k not in safe_unmasked_keys:
                 sanitized[k] = _mask_value(v)
                 continue
 
-        sanitized[k] = _redact_value(v)
+        field_limit = LONG_TEXT_REDACT_LIMIT if k in long_keys and isinstance(v, str) else DEFAULT_REDACT_LIMIT
+        sanitized[k] = _redact_value(v, limit=field_limit)
 
     return sanitized
 

@@ -6,7 +6,9 @@ import { bentoCards } from '@/v2/data/adapters';
 import { Check, ArrowUpRight } from 'lucide-react';
 import { useReducedMotion } from '@/v2/ui/useReducedMotion';
 
-const base = import.meta.env.BASE_URL || './';
+// The server copy used for pre-rendering is built with an absolute base, but the page uses relative paths so it works
+// under any address (a sub-path on GitHub Pages, the Vercel root, a local folder).
+const base = import.meta.env.SSR ? './' : import.meta.env.BASE_URL || './';
 const prefix = base.endsWith('/') ? base : `${base}/`;
 
 const BENTO_IMAGES: Record<string, string> = {
@@ -47,9 +49,9 @@ export const Bento: React.FC = () => {
     return () => observer.disconnect();
   }, []);
 
-  // Guarantee continuous video autoplay
+  // Guarantee continuous video autoplay. The video is only mounted once the grid scrolls into view (see below).
   useEffect(() => {
-    if (reducedMotion) return;
+    if (reducedMotion || !isInView) return;
 
     const video = videoRef.current;
     if (!video) return;
@@ -79,7 +81,7 @@ export const Bento: React.FC = () => {
     return () => {
       events.forEach((ev) => window.removeEventListener(ev, handleInteraction));
     };
-  }, [reducedMotion]);
+  }, [reducedMotion, isInView]);
 
   return (
     <div className="w-full py-16 sm:py-24">
@@ -113,6 +115,18 @@ export const Bento: React.FC = () => {
                 <img
                   src={BENTO_MEDIA.poster}
                   alt={COPY_V2.bento.tile1.caption}
+                  loading="lazy"
+                  decoding="async"
+                  className="absolute inset-0 w-full h-full object-cover z-0 pointer-events-none"
+                />
+              ) : !isInView ? (
+                // The tile is invisible until it scrolls into view, so the video is not downloaded before then.
+                <img
+                  src={BENTO_MEDIA.poster}
+                  alt=""
+                  aria-hidden="true"
+                  loading="lazy"
+                  decoding="async"
                   className="absolute inset-0 w-full h-full object-cover z-0 pointer-events-none"
                 />
               ) : (

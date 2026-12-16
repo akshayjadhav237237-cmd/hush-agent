@@ -15,14 +15,17 @@ qa/secret_scan_results.json
 .env.*
 .env.local
 .env*
+!.env.example
 
 # Virtual environments
 .venv/
 venv/
 
-# Agent runs and workspaces
+# Agent runs, workspaces, and browser profiles
 agent/runs/
 agent/workspace/
+*-profile/
+agent/*-profile/
 
 # Verification & Audit screenshots
 verification/shots/
@@ -41,3 +44,14 @@ htmlcov/
 .ruff_cache/
 .mypy_cache/
 agent/.deps-installed
+
+# Lighthouse reports, packaging output, local Docker data
+lhci_reports/
+.lighthouseci/
+build/
+release/
+.hush-data/
+
+# Server copy of the landing page, made and removed again by `npm run build`
+.prerender/
+verification/remaining_tests_*.log

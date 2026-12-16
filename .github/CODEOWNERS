@@ -1,0 +1,10 @@
+# Every change is reviewed by the maintainer. Add teammates here as the team grows.
+*                      @akshayjadhav237237-cmd
+
+# Security-sensitive code always needs an explicit owner review.
+/agent/core/command_safety.py   @akshayjadhav237237-cmd
+/agent/core/shell_tool.py       @akshayjadhav237237-cmd
+/agent/core/audit.py            @akshayjadhav237237-cmd
+/agent/server/                  @akshayjadhav237237-cmd
+/.github/                       @akshayjadhav237237-cmd
+/SECURITY.md                    @akshayjadhav237237-cmd

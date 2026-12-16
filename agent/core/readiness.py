@@ -27,19 +27,39 @@ class Check:
     required: bool = True
 
 
-def login_marker_path(profile_dir: str | None = None) -> str:
-    from core.browser_driver import DEFAULT_PROFILE_DIR
+def login_marker_path(profile_dir: str | None = None, browser: str | None = None) -> str:
+    if profile_dir:
+        base_dir = profile_dir
+    else:
+        from core.browsers import BrowserError, resolve_browser
 
-    return os.path.join(profile_dir or DEFAULT_PROFILE_DIR, "hush-login.json")
+        try:
+            base_dir = resolve_browser(browser, require_exe=False).profile_dir
+        except BrowserError:
+            from core.browser_driver import DEFAULT_PROFILE_DIR
+
+            base_dir = DEFAULT_PROFILE_DIR
+    return os.path.join(base_dir, "hush-login.json")
 
 
-def record_login(profile_dir: str | None = None) -> None:
-    """Remember that the user finished the one-time sign-in (written by ``--login``)."""
-    path = login_marker_path(profile_dir)
+def record_login(
+    profile_dir: str | None = None,
+    *,
+    source: str = "manual",
+    browser: str | None = None,
+    source_profile: str | None = None,
+) -> None:
+    """Remember that the user finished sign-in or profile import locally."""
+    path = login_marker_path(profile_dir, browser=browser)
+    payload: dict[str, Any] = {"time": time.time(), "apps": ["claude", "gemini"], "source": source}
+    if browser:
+        payload["browser"] = browser
+    if source_profile:
+        payload["source_profile"] = source_profile
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:
-            json.dump({"time": time.time(), "apps": ["claude", "gemini"]}, f)
+            json.dump(payload, f)
     except OSError:
         pass
 
@@ -48,9 +68,16 @@ def _login_check(profile_dir: str | None) -> Check:
     path = login_marker_path(profile_dir)
     try:
         with open(path, encoding="utf-8") as f:
-            when = float(json.load(f).get("time", 0))
+            meta = json.load(f)
+        when = float(meta.get("time", 0))
+        source = str(meta.get("source", "manual") or "manual")
+        src_folder = str(meta.get("source_profile", "") or "")
         age_days = max(0, int((time.time() - when) / 86400))
         stamp = time.strftime("%d %b %Y", time.localtime(when))
+        if source == "import":
+            folder_note = f" from '{src_folder}'" if src_folder else ""
+            note = f"Imported{folder_note} on {stamp} (stays on this computer). Run --selftest claude / gemini to confirm."
+            return Check("login", "Signed in to Claude and Gemini", PASS, note, "", "login")
         note = f"Signed in on {stamp}" + (f" ({age_days} days ago)" if age_days else " (today)")
         if age_days > 30:
             return Check(
@@ -68,17 +95,22 @@ def _login_check(profile_dir: str | None) -> Check:
             "Signed in to Claude and Gemini",
             FAIL,
             "Not done yet.",
-            "Press the button, then sign in to both sites in the window that opens.",
+            "Press the button, then sign in to both sites (or import an existing browser login in Settings).",
             "login",
         )
 
 
 def collect(
-    secrets: dict[str, str] | None = None, profile_dir: str | None = None, engine: str = "desktop"
+    secrets: dict[str, str] | None = None,
+    profile_dir: str | None = None,
+    engine: str = "desktop",
+    *,
+    browser: str | None = None,
+    browser_path: str | None = None,
 ) -> list[Check]:
     """Run every quick readiness check."""
     from core.antigravity_driver import find_antigravity_exe
-    from core.browser_driver import find_chrome_binary
+    from core.browsers import BrowserError, resolve_browser
     from core.desktop_session import get_desktop_session
     from core.graphify_locator import find_graphify
 
@@ -106,17 +138,31 @@ def collect(
             "" if have_pw else "Run: pip install -r requirements.txt",
         )
     )
-    chrome = find_chrome_binary()
+    resolved_profile = profile_dir
+    try:
+        binfo = resolve_browser(browser, exe_path=browser_path, require_exe=False)
+        browser_title = binfo.display_name
+        browser_exe = binfo.exe_path
+        if resolved_profile is None:
+            resolved_profile = binfo.profile_dir
+        auto_note = f"auto -> {binfo.display_name}" if binfo.auto_selected else binfo.name
+        browser_detail = f"{browser_exe} ({auto_note}; profile: {resolved_profile})" if browser_exe else "Not found."
+        browser_fix = "" if browser_exe else f"Install {browser_title} or set its executable path in Settings."
+    except BrowserError as exc:
+        browser_title = "Browser"
+        browser_exe = None
+        browser_detail = str(exc)
+        browser_fix = "Choose chrome, brave, edge, chromium, or auto."
     checks.append(
         Check(
             "chrome",
-            "Google Chrome",
-            PASS if chrome else FAIL,
-            chrome or "Not found.",
-            "" if chrome else "Install Google Chrome from google.com/chrome.",
+            browser_title,
+            PASS if browser_exe else FAIL,
+            browser_detail,
+            browser_fix,
         )
     )
-    checks.append(_login_check(profile_dir))
+    checks.append(_login_check(resolved_profile))
     ag = find_antigravity_exe()
     checks.append(
         Check(
