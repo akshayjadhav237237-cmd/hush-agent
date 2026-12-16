@@ -444,14 +444,14 @@ def test_model_and_provider_env_overrides_and_doctor_probe_line(
 
     doc_code, doc_payload = doc_mod.run_doctor(str(tmp_path), verification_dir=str(tmp_path / "ver"))
     assert doc_code == 0
-    assert seen_models == ["gemini-3.5-flash-lite"]
+    assert seen_models == ["gemma-4-31b-it"]
     assert doc_payload["provider"] == "gemma"
-    assert doc_payload["model"] == "gemini-3.5-flash-lite"
-    assert doc_payload["api_probe"]["model"] == "gemini-3.5-flash-lite"
+    assert doc_payload["model"] == "gemma-4-31b-it"
+    assert doc_payload["api_probe"]["model"] == "gemma-4-31b-it"
     cfg_row = next(c for c in doc_payload["checks"] if c["name"] == "Model Configuration")
-    assert cfg_row["detail"] == "provider=gemma, model=gemini-3.5-flash-lite"
+    assert cfg_row["detail"] == "provider=gemma, model=gemma-4-31b-it"
     out = capsys.readouterr().out
-    assert "Probe Model: gemma / gemini-3.5-flash-lite" in out
+    assert "Probe Model: gemma / gemma-4-31b-it" in out
     assert "Model Configuration" in out
 
     # CLI --doctor --model overrides env var
