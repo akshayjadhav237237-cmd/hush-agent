@@ -657,7 +657,13 @@ def check_antigravity(kill: Any | None = None) -> list[Result]:
     try:
         make_dpi_aware()
         desk = _call_with_kill(DesktopTools, kill=kill)
-        ag = _call_with_kill(AntigravityDriver, desk, ask_human=_ask, kill=kill)
+        ag_extra: dict[str, Any] = {}
+        helper = _screen_helper(kill)
+        if helper is not None and "vision" in inspect.signature(AntigravityDriver).parameters:
+            from core.desktop_vision import DesktopVision
+
+            ag_extra["vision"] = DesktopVision(helper.advisor)
+        ag = _call_with_kill(AntigravityDriver, desk, ask_human=_ask, kill=kill, **ag_extra)
         if is_killed(kill):
             return [Result("antigravity prompt", FAIL, "aborted by kill switch")]
         ag.open_workspace(folder)

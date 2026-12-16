@@ -315,7 +315,7 @@ python orchestrator.py --model gemini-3.5-flash-lite --engine api "your idea"
 
 ## Antigravity Hub (2.x) layout
 
-The newer Antigravity app opens on a chat home screen with a project selector and has no code-editor pane. Hush detects it from the window title ("Antigravity", no folder name) or from `HUSH_ANTIGRAVITY_MODE=hub` (`ide` forces the old layout). It adds its project folder through the selector (New Project, then the Windows folder dialog), so each run leaves a project entry in the Hub's list; delete old ones there. The window is maximised first. If a click lands in the wrong place on your screen, set `hub_project_selector`, `hub_new_project` and `agent_input` (`{"x": .., "y": ..}` in pixels) in `agent/config/calibration.json`.
+The newer Antigravity app opens on a chat home screen with a project selector and has no code-editor pane. Hush detects it from the window title ("Antigravity", no folder name) or from `HUSH_ANTIGRAVITY_MODE=hub` (`ide` forces the old layout). It adds its project folder through the selector (New Project, then the Windows folder dialog), so each run leaves a project entry in the Hub's list; delete old ones there. The window is maximised first. If a click lands in the wrong place on your screen, set `hub_project_selector`, `hub_new_project` and `agent_input` (`{"x": .., "y": ..}` in pixels) in `agent/config/calibration.json`. If the folder dialog does not open, Hush first looks for the two buttons on a screenshot (`[self-help]` lines, `antigravity_hub_step ..._by_vision` in the audit log) and saves the positions that worked to that file.
 
 ## Screenshot self-help and Gemini Deep Research
 
@@ -326,3 +326,7 @@ Gemini Deep Research is reached through the message box's `+` menu (`More tools`
 ## Long Deep Research runs and stuck tabs
 
 Deep Research can take 20-40 minutes. `browser_wait_done` handles that on its own: it clicks **Start research** when the plan appears, prints `[waiting]` lines, and reloads the Gemini tab (up to 4 times) if nothing on the page changes for 5 minutes. If Hush repeats itself, it first answers the loop-breaker alert itself (a fresh screenshot plus a nudge, `[auto]` lines in the terminal and `loop_auto_recovery` in the audit log) and only asks you after 4 automatic answers without progress. Links opened by the agent (`open_url`) go to the Hush browser, never to your own browser.
+
+## Preflight check
+
+Run `python orchestrator.py --preflight` from `agent\` before a long run. Each line is `[PASS]`, `[WARN]` (the run can go ahead) or `[FAIL]` (fix it first, the line says how). A real Windows run does the same local checks by itself and stops before touching anything if one fails; add `--skip-preflight` to go ahead anyway.

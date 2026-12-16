@@ -38,6 +38,18 @@ ANTIGRAVITY_MODES: tuple[str, ...] = ("auto", "hub", "ide")
 DEFAULT_ANTIGRAVITY_PATH = os.path.expandvars(r"%LOCALAPPDATA%\Programs\antigravity\Antigravity.exe")
 
 
+def save_calibration_entries(entries: dict[str, Any]) -> None:
+    """Merge entries into config/calibration.json (never raises: positions are a speed-up)."""
+    try:
+        data = load_calibration()
+        data.update(entries)
+        os.makedirs(os.path.dirname(CALIBRATION_PATH), exist_ok=True)
+        with open(CALIBRATION_PATH, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2)
+    except (OSError, TypeError, ValueError):
+        pass
+
+
 def load_calibration() -> dict[str, Any]:
     """Load UI coordinates and hotkeys from config/calibration.json."""
     if os.path.exists(CALIBRATION_PATH):
@@ -89,7 +101,10 @@ class AntigravityDriver:
         enforce_escalation: bool = True,
         background: bool = False,
         locator: Callable[..., Any] | None = None,
+        vision: Any | None = None,
     ) -> None:
+        # Screenshot fallback (core.desktop_vision.DesktopVision) for Hub buttons that are not where expected.
+        self.vision = vision
         self.background = background
         self._locator = locator
         self.last_locate_strategy: str | None = None
@@ -373,10 +388,15 @@ class AntigravityDriver:
         if not self._wait_for_window("Open workspace", present=True, timeout=8.0, kill=active_kill):
             if is_killed(active_kill):
                 return False
-            raise RuntimeError(
-                "Antigravity's 'Open workspace' folder dialog did not appear after clicking New Project. "
-                "Nothing was typed. Set hub_project_selector and hub_new_project in config/calibration.json."
-            )
+            if self._hub_vision_retry(hub, click, active_kill):
+                pass
+            elif is_killed(active_kill):
+                return False
+            else:
+                raise RuntimeError(
+                    "Antigravity's 'Open workspace' folder dialog did not appear after clicking New Project. "
+                    "Nothing was typed. Set hub_project_selector and hub_new_project in config/calibration.json."
+                )
         dialogs = self._find_windows("Open workspace")
         dialogs[0].activate()
         if not pause(0.8):
@@ -408,6 +428,90 @@ class AntigravityDriver:
             return False
         hub.activate()
         return pause(0.5)
+
+    def _hub_vision_retry(self, hub: Any, click: Callable[[int, int], Any], kill: Any | None) -> bool:
+        """The fixed positions missed: find the project selector and New Project on a screenshot instead.
+
+        Each click must land inside the Hub window, nothing is typed, and the found positions are saved to
+        config/calibration.json only once the folder dialog really opened.
+        """
+        if self.vision is None:
+            return False
+        print("  [self-help] The Hub buttons were not where expected; looking for them on a screenshot.")
+        try:
+            self.desktop.press_keys("esc")  # close a half-open dropdown first
+        except Exception as exc:
+            if is_failsafe(exc):
+                raise
+        _, aborted = self._sleep_chunked(0.6, kill=kill)
+        if aborted:
+            return False
+        steps = (
+            (
+                "hub_project_selector",
+                "the project selector near the chat box (it shows the current project name or 'No Project' and "
+                "opens a list of projects)",
+            ),
+            ("hub_new_project", "the 'New Project' entry in the open project list"),
+        )
+        found: dict[str, tuple[int, int]] = {}
+        for key, description in steps:
+            check_failsafe(self._pyautogui())
+            if is_killed(kill):
+                return False
+            try:
+                png = self.desktop.screenshot_png()
+            except Exception as exc:
+                if is_failsafe(exc):
+                    raise
+                return False
+            point = self.vision.locate(png, description)
+            if point is None:
+                return False
+            width, height = self._screen_size()
+            x, y = int(point[0] * width), int(point[1] * height)
+            if not self._inside_window(hub, x, y):
+                if self.audit:
+                    self.audit.log("antigravity_vision_refused", step=key, x=x, y=y)
+                return False
+            click(x, y)
+            found[key] = (x, y)
+            if self.audit:
+                self.audit.log("antigravity_hub_step", step=f"{key}_by_vision", x=x, y=y)
+            _, aborted = self._sleep_chunked(1.0, kill=kill)
+            if aborted:
+                return False
+        if not self._wait_for_window("Open workspace", present=True, timeout=8.0, kill=kill):
+            return False
+        for key, (x, y) in found.items():
+            self.calibration[key] = {"x": x, "y": y}
+        save_calibration_entries({key: {"x": x, "y": y} for key, (x, y) in found.items()})
+        print("  [self-help] Found them; saved the positions so the next run clicks them directly.")
+        return True
+
+    def _screen_size(self) -> tuple[int, int]:
+        size = getattr(self.desktop, "_screen_size", None)
+        if isinstance(size, tuple) and len(size) == 2 and all(isinstance(v, int) and v > 0 for v in size):
+            return size
+        pya = self._pyautogui()
+        size_fn = getattr(pya, "size", None)
+        if callable(size_fn):
+            try:
+                got = size_fn()
+                return int(got[0]), int(got[1])
+            except Exception as exc:
+                if is_failsafe(exc):
+                    raise
+        return 1920, 1080
+
+    @staticmethod
+    def _inside_window(win: Any, x: int, y: int) -> bool:
+        try:
+            left, top = int(win.left), int(win.top)
+            right, bottom = left + int(win.width), top + int(win.height)
+        except (AttributeError, TypeError, ValueError):
+            return True  # no geometry known: the click is still limited to the found control
+        return left <= x < right and top <= y < bottom
 
     def close(self, reason: str = "close") -> None:
         """Terminate ONLY tracked Antigravity processes spawned by this driver."""

@@ -174,6 +174,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Model name to use for orchestration (defaults to provider default; env: GEMMA_MODEL / OPENAI_MODEL / HUSH_MODEL).",
     )
     parser.add_argument(
+        "--preflight",
+        action="store_true",
+        help="Check in a few seconds that everything a real run needs is ready (key, model, browser, login, "
+        "Antigravity, disk), each with a fix. Real runs also do the quick local part automatically.",
+    )
+    parser.add_argument(
+        "--skip-preflight",
+        action="store_true",
+        help="Do not run the automatic readiness check at the start of a real run.",
+    )
+    parser.add_argument(
         "--doctor",
         action="store_true",
         help="Run environment and capability diagnostics for real desktop automation.",
@@ -317,6 +328,7 @@ def main(
         name
         for name, active in (
             ("--doctor", bool(getattr(args, "doctor", False))),
+            ("--preflight", bool(getattr(args, "preflight", False))),
             ("--doctor-ui", bool(getattr(args, "doctor_ui", False))),
             ("--calibrate", bool(getattr(args, "calibrate", False))),
             ("--login", bool(getattr(args, "login", False))),
@@ -421,6 +433,18 @@ def main(
             print("Skipped locked/unreadable files: " + ", ".join(imp.skipped_files[:10]))
         return EXIT_SUCCESS
 
+    if getattr(args, "preflight", False):
+        from core.preflight import print_preflight, run_preflight
+
+        result = run_preflight(
+            browser=browser_arg,
+            project_dir=resolve_project_dir("real", ""),
+            model_name=model_name,
+            check_model=provider == "gemma",
+        )
+        print_preflight(result)
+        return EXIT_SUCCESS if result.ok else EXIT_ERROR
+
     if getattr(args, "doctor", False):
         from core.doctor import run_doctor
         from core.dpi import make_dpi_aware
@@ -512,6 +536,21 @@ def main(
         blocked = _require_interactive_desktop(test_mode=test_mode)
         if blocked is not None:
             return blocked
+        # Before taking over the desktop, make sure nothing obvious is missing (local checks only, ~1 second).
+        if (
+            os.name == "nt"
+            and desktop_factory is None
+            and not test_mode
+            and not getattr(args, "skip_preflight", False)
+            and not args.resume
+        ):
+            from core.preflight import print_preflight, run_preflight
+
+            pre = run_preflight(browser=browser_arg, project_dir=resolve_project_dir("real", ""))
+            if not pre.ok:
+                print_preflight(pre)
+                print("Fix the items above (or pass --skip-preflight), then start again.")
+                return EXIT_ERROR
 
     if mode == "real":
         from core.dpi import make_dpi_aware
@@ -775,6 +814,10 @@ def main(
                     ag_kwargs["kill"] = kill
                 if "background" in sig.parameters or takes_any:
                     ag_kwargs["background"] = bool(getattr(args, "background", False))
+                if ("vision" in sig.parameters or takes_any) and advisor is not None:
+                    from core.desktop_vision import DesktopVision
+
+                    ag_kwargs["vision"] = DesktopVision(advisor, audit=audit)
             except (ValueError, TypeError):
                 ag_kwargs["kill"] = kill
             ctx.antigravity = AntigravityDriver(desktop, **ag_kwargs)
