@@ -5,6 +5,10 @@ and the project follows [Semantic Versioning](https://semver.org/) once it reach
 
 ## [Unreleased]
 
+### Changed
+
+- **Default model is now `gemini-3.5-flash-lite`**, which answered reliably in testing while the Gemma models were often busy (HTTP 503). Gemma 4 (`gemma-4-26b-a4b-it`) is the automatic fallback. Set `GEMMA_MODEL=gemma-4-26b-a4b-it` or pass `--model gemma-4-26b-a4b-it` to run Gemma as the main model.
+
 ### Added
 
 - **Preflight check (`--preflight`):** one command checks everything a desktop run needs before it starts (interactive desktop, browser and profile, Antigravity, API key, the model answering, free disk space, learned selectors) and prints `[PASS]/[WARN]/[FAIL]` lines with a fix for each problem. A real Windows run now does the local part of this check automatically and stops early with the fixes instead of failing half-way; `--skip-preflight` skips it.

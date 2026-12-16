@@ -111,7 +111,7 @@ function status(): Status {
     has_frame: false,
     has_report: !!s && !running,
     question: running && gate ? { seq: gate.seq, message: String(gate.fields.reason) + ' Please sign in in the Chrome window, then reply "done".' } : null,
-    console: s ? ['PROVIDER: gemma / gemma-4-26b-a4b-it', 'DEMO MODE: simulated desktop, real gemma calls', ...s.events.map((e) => `[${e.event}] ${JSON.stringify(e.fields).slice(0, 80)}`)] : [],
+    console: s ? ['PROVIDER: gemma / gemini-3.5-flash-lite', 'DEMO MODE: simulated desktop, real gemma calls', ...s.events.map((e) => `[${e.event}] ${JSON.stringify(e.fields).slice(0, 80)}`)] : [],
   };
 }
 
@@ -236,7 +236,7 @@ export function installMock(): void {
       const missing = required.filter((c) => c.status === 'fail').map((c) => c.title);
       return json({ ready: missing.length === 0, passed: required.length - missing.length, total: required.length, missing, checks });
     }
-    if (path === '/readiness/model') return json({ ok: true, detail: 'ok', hint: '', model: 'gemma-4-26b-a4b-it (demo)' });
+    if (path === '/readiness/model') return json({ ok: true, detail: 'ok', hint: '', model: 'gemini-3.5-flash-lite (demo)' });
     if (path === '/actions/login') { loginDone = true; return json({ detail: 'Demo: pretending the sign-in window opened.' }); }
     if (path === '/actions/import-profile') {
       const b = String((body as { browser?: string } | undefined)?.browser || settings.browser || 'chrome');

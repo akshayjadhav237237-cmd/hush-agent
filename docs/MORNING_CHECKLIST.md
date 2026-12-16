@@ -21,7 +21,7 @@ Short handover list for the owner, in plain order.
 5. **Run the interactive desktop checks from a normal Start-menu PowerShell (`desktop=Default`, TEST accounts, inside `agent/`).**  
    *(Optional: choose `chrome`, `brave`, `edge`, `chromium`, or `auto` with `--browser <name>` / `$env:HUSH_BROWSER="brave"`, and optionally copy your local session with `--import-profile`. Keep `Ctrl+Alt+K` ready; moving the mouse to `(0, 0)` also aborts.)*
    1. `python orchestrator.py --selftest basic` — expect **8/8** passing.
-   2. `python orchestrator.py --selftest model` (retry with `--model gemma-4-31b-it` if the default hits HTTP 503).
+   2. `python orchestrator.py --selftest model` (retry with `--model gemma-4-26b-a4b-it` if the default hits HTTP 503).
    3. `python orchestrator.py --selftest browser` *(or `chrome`)*
    4. `python orchestrator.py --login` *(or `--import-profile` first)* — ensure you are signed in with dedicated **test** accounts (manual 2FA/CAPTCHA if needed).
    5. `python orchestrator.py --selftest claude` and `python orchestrator.py --selftest gemini`

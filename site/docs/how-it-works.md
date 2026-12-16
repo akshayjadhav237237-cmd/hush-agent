@@ -15,7 +15,7 @@ a human has to decide, sign in, or fix something. Everything else is recorded in
 
 ## The cast
 
-- **Gemma 4 (the orchestrator).** Google's open model, reached through the Gemini API. It plans each step, looks at screenshots, and decides when to ask you.
+- **The orchestrator model.** Gemini 3.5 Flash-Lite by default, with Google's open Gemma 4 model as the automatic fallback (or as the main model with `--model gemma-4-26b-a4b-it`), both reached through the Gemini API. It plans each step, looks at screenshots, and decides when to ask you.
 - **Claude** writes the plan and the build prompts. (Desktop engine only.)
 - **Gemini Deep Research** investigates the idea. (Desktop engine only.)
 - **Antigravity** is the coding IDE where the build happens. (Desktop engine only.)

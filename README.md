@@ -9,10 +9,10 @@
 [![Python: 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://python.org)
 [![TypeScript: 5+](https://img.shields.io/badge/TypeScript-5.0%2B-3178C6?logo=typescript&logoColor=white)](https://typescriptlang.org)
 [![Platform: Windows](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-0078D6?logo=windows&logoColor=white)](https://microsoft.com)
-[![Model: Gemma 4](https://img.shields.io/badge/Orchestrator-Gemma%204%20(26B)-4285F4?logo=google&logoColor=white)](https://deepmind.google/technologies/gemma/)
+[![Model: Gemini 3.5 Flash-Lite + Gemma 4](https://img.shields.io/badge/Orchestrator-Gemini%203.5%20Flash--Lite%20%2B%20Gemma%204-4285F4?logo=google&logoColor=white)](https://deepmind.google/technologies/gemma/)
 
 **An open-source agent that builds a project from a plain-language description, and speaks up only when it needs you.**  
-There are two ways to run it. **API only** mode builds with the Gemini API alone, on any computer or in Docker. **Real** mode lets a Google Gemma 4 orchestrator drive Claude for architecture, Gemini Deep Research for investigation, and Antigravity for code generation on a Windows desktop. Safe operations run in the background; Hush pauses to alert you only when human judgment is strictly required.
+There are two ways to run it. **API only** mode builds with the Gemini API alone, on any computer or in Docker. **Real** mode lets an orchestrator model (Gemini 3.5 Flash-Lite by default, Google Gemma 4 as fallback) drive Claude for architecture, Gemini Deep Research for investigation, and Antigravity for code generation on a Windows desktop. Safe operations run in the background; Hush pauses to alert you only when human judgment is strictly required.
 
 [**Docs & Tutorials**](https://akshayjadhav237237-cmd.github.io/hush-agent/docs/) • [**Pricing**](https://akshayjadhav237237-cmd.github.io/hush-agent/pricing/) • [**Security**](https://akshayjadhav237237-cmd.github.io/hush-agent/security/) • [**Roadmap**](https://akshayjadhav237237-cmd.github.io/hush-agent/roadmap/) • [**Changelog**](CHANGELOG.md) • [**Explore Live Showcase**](https://akshayjadhav237237-cmd.github.io/hush-agent/) • [**Preview Mirror (Vercel)**](https://hush-agent-alpha.vercel.app) • [**Control Panel**](https://akshayjadhav237237-cmd.github.io/hush-agent/app.html) • [**Interactive Simulator**](https://akshayjadhav237237-cmd.github.io/hush-agent/v1.html#simulator) • [**Agent Runner Guide**](agent/README.md) • [**Real Run Guide**](docs/REAL_RUN.md) • [**Troubleshooting Guide**](docs/TROUBLESHOOTING.md) • [**Architecture Diagram**](https://akshayjadhav237237-cmd.github.io/hush-agent/v1.html#architecture-diagram)
 
@@ -88,7 +88,7 @@ Benign tasks run silently and autonomously at machine speed. Hush escalates to t
 
 ```mermaid
 flowchart TD
-    User([User Goal]) --> Gemma[Google Gemma 4 Orchestrator]
+    User([User Goal]) --> Gemma[Orchestrator: Gemini 3.5 Flash-Lite / Gemma 4]
     
     subgraph Research & Architecture
         Gemma -->|Vision & Paste| Claude[Claude Desktop / Web]
@@ -120,7 +120,7 @@ flowchart TD
 
 ## 🏛️ System Architecture
 
-Hush treats **Google Gemma 4** (`gemma-4-26b-a4b-it`) as an uncompromising control plane and vision evaluator.
+Hush uses **Gemini 3.5 Flash-Lite** (`gemini-3.5-flash-lite`) as its control plane and vision evaluator by default, with **Google Gemma 4** (`gemma-4-26b-a4b-it`) as the automatic fallback. Run `--model gemma-4-26b-a4b-it` (or set `GEMMA_MODEL`) to make Gemma 4 the main orchestrator.
 
 ```
        +-------------------------------------------------------------+
@@ -130,7 +130,7 @@ Hush treats **Google Gemma 4** (`gemma-4-26b-a4b-it`) as an uncompromising contr
                                       | High-priority escalations only
                                       v
        +-------------------------------------------------------------+
-       |                 Google Gemma 4 Orchestrator                 |
+       |       Orchestrator (Gemini 3.5 Flash-Lite / Gemma 4)        |
        |             (Control Plane, Vision & Gatekeeper)            |
        +-------------------------------------------------------------+
               /                       |                       \
@@ -527,7 +527,7 @@ npm run build
 - **Simulated Hosted/In-Browser Backend:** Static deployments (such as GitHub Pages) and `?demo=1` views use [`src/app/mock.ts`](src/app/mock.ts), which simulates `/api/*` endpoints entirely in the browser.
 
 ### Model Fallback & Process Exit Codes
-- **Fallback Model (`FALLBACK_MODEL`):** [`agent/core/constants.py`](agent/core/constants.py#L24) defines `FALLBACK_MODEL = os.getenv("GEMMA_FALLBACK_MODEL", "gemma-4-31b-it")` (resolved by `get_fallback_model()` at [`#L50-L52`](agent/core/constants.py#L50-L52)) and [`agent/core/model_client.py`](agent/core/model_client.py#L77) supports `fallback_model`. Both [`agent/core/cli.py:600`](agent/core/cli.py#L600) and [`agent/core/api_engine.py:314`](agent/core/api_engine.py#L314) pass `fallback_model=get_fallback_model()` into `ModelClient(...)`; after the fallback answers once, it is tried first for the rest of the run ([`model_client.py:162`](agent/core/model_client.py#L162)).
+- **Fallback Model (`FALLBACK_MODEL`):** [`agent/core/constants.py`](agent/core/constants.py#L24) defines `FALLBACK_MODEL = os.getenv("GEMMA_FALLBACK_MODEL", "gemma-4-26b-a4b-it")` (resolved by `get_fallback_model()` at [`#L50-L52`](agent/core/constants.py#L50-L52)) and [`agent/core/model_client.py`](agent/core/model_client.py#L77) supports `fallback_model`. Both [`agent/core/cli.py:600`](agent/core/cli.py#L600) and [`agent/core/api_engine.py:314`](agent/core/api_engine.py#L314) pass `fallback_model=get_fallback_model()` into `ModelClient(...)`; after the fallback answers once, it is tried first for the rest of the run ([`model_client.py:162`](agent/core/model_client.py#L162)).
 - **Exact Exit Codes ([`agent/core/constants.py`](agent/core/constants.py#L12-L20) & [`#L69`](agent/core/constants.py#L69), [`agent/core/cli.py`](agent/core/cli.py#L25-L31)):** `0` (`EXIT_OK` / alias `EXIT_SUCCESS`), `1` (`EXIT_ERROR`), `2` (`EXIT_FAILSAFE`), `3` (`EXIT_KILL`), `4` (`EXIT_MAX_STEPS`), `5` (`EXIT_MODEL_FAILURE` / alias `EXIT_HUMAN_TIMEOUT`), `6` (`EXIT_NO_INTERACTIVE_DESKTOP`), `7` (`EXIT_KILLTEST_TIMEOUT`), `8` (`EXIT_STUCK`).
 
 ---

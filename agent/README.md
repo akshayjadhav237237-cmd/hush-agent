@@ -148,8 +148,8 @@ Usage: `python orchestrator.py [OPTIONS] [idea ...]`
 
 ## Constants Quoted from Code
 
-- **Default Model**: `os.getenv("GEMMA_MODEL", "gemma-4-26b-a4b-it")`
-- **Fallback Model (`FALLBACK_MODEL`)**: `FALLBACK_MODEL = os.getenv("GEMMA_FALLBACK_MODEL", "gemma-4-31b-it")` (resolved by `get_fallback_model()` in `core/constants.py:50-52`). Passed into `ModelClient(..., fallback_model=get_fallback_model())` in both `core/cli.py:600` and `core/api_engine.py:314`; after the fallback answers once, it is tried first for the rest of the run (`core/model_client.py:162`).
+- **Default Model**: `os.getenv("GEMMA_MODEL", "gemini-3.5-flash-lite")`
+- **Fallback Model (`FALLBACK_MODEL`)**: `FALLBACK_MODEL = os.getenv("GEMMA_FALLBACK_MODEL", "gemma-4-26b-a4b-it")` (resolved by `get_fallback_model()` in `core/constants.py:50-52`). Passed into `ModelClient(..., fallback_model=get_fallback_model())` in both `core/cli.py:600` and `core/api_engine.py:314`; after the fallback answers once, it is tried first for the rest of the run (`core/model_client.py:162`).
 - **OpenAI Model**: `os.getenv("OPENAI_MODEL", "gpt-4o")`
 - **Supported Providers**: `PROVIDERS = ("gemma", "openai")`
 - **Default Max Steps**: `MAX_STEPS_DEFAULT = 80`
@@ -211,7 +211,7 @@ Automated Chrome account switching allows alternating profiles when Claude or Ge
 ## Model Providers
 
 Hush supports two model execution providers:
-- **Gemma (Default)**: Driven via Google GenAI SDK (`DEFAULT_MODEL = os.getenv("GEMMA_MODEL", "gemma-4-26b-a4b-it")`). Requires `GEMINI_API_KEY`. Captures token usage metadata from API responses. `FALLBACK_MODEL = os.getenv("GEMMA_FALLBACK_MODEL", "gemma-4-31b-it")` is resolved via `get_fallback_model()` and wired into `ModelClient(..., fallback_model=...)` in both `core/cli.py:600` and `core/api_engine.py:314`; after the fallback answers once, it is tried first for the rest of the run (`core/model_client.py:162`). *(Implemented and unit-tested; not yet verified on a real desktop)*
+- **Gemini/Gemma (Default)**: Driven via Google GenAI SDK (`DEFAULT_MODEL = os.getenv("GEMMA_MODEL", "gemini-3.5-flash-lite")`). Requires `GEMINI_API_KEY`. Captures token usage metadata from API responses. `FALLBACK_MODEL = os.getenv("GEMMA_FALLBACK_MODEL", "gemma-4-26b-a4b-it")` is resolved via `get_fallback_model()` and wired into `ModelClient(..., fallback_model=...)` in both `core/cli.py:600` and `core/api_engine.py:314`; after the fallback answers once, it is tried first for the rest of the run (`core/model_client.py:162`). *(Implemented and unit-tested; not yet verified on a real desktop)*
 - **OpenAI**: Driven via OpenAI Chat Completions API (`OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o")`). Requires `OPENAI_API_KEY`. Automatically translates Google GenAI tool declarations and message history into OpenAI function calling format, with deterministic tool call ID pairing and 90-second request timeouts. Captures token usage metadata from API responses. *(Implemented and unit-tested; not yet verified on a real desktop)*
 
 ## Token Usage Tracking

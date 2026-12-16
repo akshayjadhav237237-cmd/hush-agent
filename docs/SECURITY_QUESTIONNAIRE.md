@@ -112,7 +112,7 @@ How to read the answers: **Yes** (done and in the repository), **Partly** (done 
 
 | # | Question | Answer |
 | - | -------- | ------ |
-| 10.1 | Which models are used? | Gemma 4 on the Gemini API as the controller, with a larger Gemma (`GEMMA_FALLBACK_MODEL`, default `gemma-4-31b-it`) as fallback in CLI runs, the API engine, and the model self-test; optionally an OpenAI model for orchestration. Claude and Gemini Deep Research are driven through their websites in desktop mode. |
+| 10.1 | Which models are used? | Gemini 3.5 Flash-Lite on the Gemini API as the controller (`GEMMA_MODEL`), with Gemma 4 (`GEMMA_FALLBACK_MODEL`, default `gemma-4-26b-a4b-it`) as fallback in CLI runs, the API engine, and the model self-test; optionally an OpenAI model for orchestration. Claude and Gemini Deep Research are driven through their websites in desktop mode. |
 | 10.2 | Is there a human in the loop? | **Yes, by design.** The agent must stop and ask for logins, CAPTCHAs, destructive steps and unrecoverable failures. Alerts can reach a phone. This depends on the model following the rule: code enforces the command allowlist and file confinement, not every possible action. |
 | 10.3 | Can the agent be stopped? | A stop button, a mouse-corner abort, and the `Ctrl+Alt+K` hotkey. The hotkey and corner abort are **not yet verified on physical hardware**. |
 | 10.4 | Prompt injection | **Not solved.** Contained by limiting tools. See [THREAT_MODEL.md](THREAT_MODEL.md) section 5.2. |

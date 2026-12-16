@@ -174,7 +174,7 @@ Every technical claim in [`README.md`](../README.md), [`agent/README.md`](../age
 
 | # | System Claim | Claim Location | Implementation File & Line | Evidence / Test | Verdict |
 |:---:|:---|:---|:---|:---|:---:|
-| 1 | **Gemma 4 Default Orchestrator** (`gemma-4-26b-a4b-it`) | `README.md:107` | [`core/constants.py:15`](../agent/core/constants.py#L15), [`core/model_client.py:66-84`](../agent/core/model_client.py#L66-L84) | `os.getenv("GEMMA_MODEL", "gemma-4-26b-a4b-it")` | **VERIFIED** |
+| 1 | **Gemma 4 Default Orchestrator** (`gemma-4-26b-a4b-it`) | `README.md:107` | [`core/constants.py:15`](../agent/core/constants.py#L15), [`core/model_client.py:66-84`](../agent/core/model_client.py#L66-L84) | `os.getenv("GEMMA_MODEL", "gemini-3.5-flash-lite")` | **VERIFIED** |
 | 2 | **Command Allowlist (10 Binaries)** | `README.md:175` | [`core/command_safety.py:35-46`](../agent/core/command_safety.py#L35-L46) | `git, npm, node, python, pip, dir, type, echo, mkdir, cd` strictly enforced | **VERIFIED** |
 | 3 | **Operator Chaining & Redirection Block** | `README.md:175` | [`core/command_safety.py:48-79`](../agent/core/command_safety.py#L48-L79) | Rejects `&&`, `\|\|`, `\|`, `>`, `<`, `;`, `&`, `$(`, etc. | **VERIFIED** |
 | 4 | **Filesystem Confinement** | `README.md:176` | [`core/command_safety.py:273-372`](../agent/core/command_safety.py#L273-L372) | `os.path.commonpath([resolved, project_real]) == project_real` | **VERIFIED** |

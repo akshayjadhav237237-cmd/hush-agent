@@ -57,7 +57,7 @@ We do **not** try to defend against: a hostile local administrator, malware that
 - **Everything the model returns is untrusted input.** It is checked before it is run, not after.
 - **Everything the model reads from the web or from files is untrusted input.** It can steer the model but must not be able to widen what the model is allowed to do.
 - **The control panel is trusted only for the person who holds the access token (or sits at the computer, in loopback mode).**
-- **The model provider is trusted with the content of your prompts and the files and screens it is shown.** Hush does not make that safer. On Gemini/Gemma runs, automatic fallback (`FALLBACK_MODEL`, overridable via `GEMMA_FALLBACK_MODEL`, default `gemma-4-31b-it`) uses the same provider and API key.
+- **The model provider is trusted with the content of your prompts and the files and screens it is shown.** Hush does not make that safer. On Gemini/Gemma runs, automatic fallback (`FALLBACK_MODEL`, overridable via `GEMMA_FALLBACK_MODEL`, default `gemma-4-26b-a4b-it`) uses the same provider and API key.
 
 ## 5. Threats and what is in place
 

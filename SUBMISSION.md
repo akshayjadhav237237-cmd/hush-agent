@@ -10,7 +10,7 @@ We wanted an agent that acts like a quiet colleague. You give it a task, it hand
 
 ## What it does
 
-You give it a one-line project idea. From there, Google Gemma 4 (`gemma-4-26b-a4b-it`) takes over desktop control as the main orchestrator, coordinating tools using native function calling and visual screenshots.
+You give it a one-line project idea. From there, the orchestrator model (Gemini 3.5 Flash-Lite by default, with Google Gemma 4 `gemma-4-26b-a4b-it` as automatic fallback or selectable as the main model) takes over desktop control, coordinating tools using native function calling and visual screenshots.
 
 - **Architecture & Prompts**: It opens Claude in Chrome to plan the system architecture and write implementation prompts.
 - **Deep Research**: It sends technical research questions to Gemini Deep Research in Chrome and waits for the completed report.
@@ -20,7 +20,7 @@ You give it a one-line project idea. From there, Google Gemma 4 (`gemma-4-26b-a4
 
 ## How we built it
 
-The core system is a modular Python orchestrator running on Windows, powered by Google's GenAI SDK and Gemma 4 (`gemma-4-26b-a4b-it`).
+The core system is a modular Python orchestrator running on Windows, powered by Google's GenAI SDK, with Gemini 3.5 Flash-Lite as the default model and Gemma 4 (`gemma-4-26b-a4b-it`) as fallback.
 
 - **Desktop Navigation**: We use PyGetWindow to locate and focus application windows and PyAutoGUI to trigger navigation hotkeys and paste operations.
 - **Vision Loop**: The orchestrator captures desktop screenshots downscaled to 1280px and passes them to Gemma for visual state verification. Older screenshots are pruned from history after each action step to keep context windows small and fast.

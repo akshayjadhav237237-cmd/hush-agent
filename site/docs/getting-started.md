@@ -19,7 +19,7 @@ If you only want to try Hush, start with **Demo** or **API only**. You can add t
 
 ## 1. Get a Gemini API key
 
-Hush uses Google's Gemma 4 models through the Gemini API as its "brain". A free key is enough to start.
+Hush uses Gemini 3.5 Flash-Lite, with Google's Gemma 4 as fallback, through the Gemini API as its "brain". A free key is enough to start.
 
 1. Open <https://aistudio.google.com/apikey> and create a key.
 2. Keep the tab open. You will paste the key into Hush in a minute. **Do not paste it into a chat, an issue or a screenshot.**

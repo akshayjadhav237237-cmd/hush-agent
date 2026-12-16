@@ -88,7 +88,7 @@ export const SettingsView: React.FC<{ locked: boolean }> = ({ locked }) => {
               </select>
             </Field>
             <Field label="Model override" hint="Empty = provider default.">
-              <input className={inputCls} value={s.model} onChange={(e) => set('model', e.target.value)} placeholder="gemma-4-26b-a4b-it" />
+              <input className={inputCls} value={s.model} onChange={(e) => set('model', e.target.value)} placeholder="gemini-3.5-flash-lite" />
             </Field>
             <Field label={`Step limit: ${s.max_steps}`} hint="Hard ceiling on loop steps before Hush stops.">
               <input type="range" min={5} max={maxStepsLimit} value={s.max_steps} onChange={(e) => set('max_steps', Number(e.target.value))} className="w-full accent-[#dedbc8]" />

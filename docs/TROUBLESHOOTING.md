@@ -17,7 +17,7 @@ This inspects 17 system checkpoints:
 - **Python Version**: Confirms Python $\ge$ 3.10.
 - **Required Packages**: Verifies 10 core libraries (`google-genai`, `pyautogui`, `pyperclip`, `pygetwindow`, `requests`, `pillow`, `openai`, `playwright`, `pywinauto`, `psutil`).
 - **Model Configuration**: Reports the active `provider` and `model` selected for probing.
-- **Gemini API Credentials**: Checks `GEMINI_API_KEY` validity and live response from the configured Gemma/Gemini model (default `gemma-4-26b-a4b-it`).
+- **Gemini API Credentials**: Checks `GEMINI_API_KEY` validity and live response from the configured Gemma/Gemini model (default `gemini-3.5-flash-lite`).
 - **Push Notifications (ntfy.sh)**: Tests connectivity to configured `NTFY_TOPIC`.
 - **Interactive Desktop**: Verifies that Hush is running on an active interactive `Default` desktop (not an isolated `exebox-...` or disconnected session).
 - **Display Resolution & DPI Scaling**: Detects active screen resolution and warns if DPI scaling is not 100%.
@@ -280,7 +280,7 @@ All orchestrator termination paths map to exit codes defined in [`agent/core/con
 ### Default Model Busy (HTTP 503 / 429) or Retired Model (HTTP 404)
 
 Model selection precedence in [`agent/core/constants.py`](../agent/core/constants.py#L40-L52) is:
-`--model` flag → `GEMMA_MODEL` → `HUSH_MODEL` → default `gemma-4-26b-a4b-it` (fallback: `GEMMA_FALLBACK_MODEL` → `gemma-4-31b-it`).
+`--model` flag → `GEMMA_MODEL` → `HUSH_MODEL` → default `gemini-3.5-flash-lite` (fallback: `GEMMA_FALLBACK_MODEL` → `gemma-4-26b-a4b-it`).
 
 Each model request has a 90 s timeout (`HUSH_MODEL_TIMEOUT_S` to change it). A timed-out request is retried like a 503 and shows "the model is busy, waiting"; before this limit existed, one stuck request could hang a run with no output.
 

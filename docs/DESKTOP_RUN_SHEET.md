@@ -8,8 +8,8 @@ Run **from a normal Start-menu PowerShell window** on your logged-in Windows 11 
 
 ```powershell
 cd C:\path\to\hush-agent\agent
-# Optional if the default model (gemma-4-26b-a4b-it) is busy (HTTP 503/429):
-# $env:GEMMA_MODEL = "gemini-3.5-flash-lite"
+# The default model is gemini-3.5-flash-lite. To run Gemma 4 as the main model instead:
+# $env:GEMMA_MODEL = "gemma-4-26b-a4b-it"
 ```
 
 Verify `GEMINI_API_KEY` is already set **without printing it**:

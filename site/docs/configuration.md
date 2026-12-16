@@ -18,8 +18,8 @@ Set these in your shell, in Docker's `environment:`, or in a `.env` file next to
 | `OPENAI_API_KEY` | none | Only if you choose the OpenAI provider |
 | `NTFY_TOPIC` | none | A private topic name for phone alerts through ntfy.sh. Treat it like a password |
 | `HUSH_PROVIDER` | `gemma` | `gemma` or `openai` |
-| `GEMMA_MODEL` | `gemma-4-26b-a4b-it` | The active Gemini/Gemma model |
-| `GEMMA_FALLBACK_MODEL` | `gemma-4-31b-it` | Used by the model self-test |
+| `GEMMA_MODEL` | `gemini-3.5-flash-lite` | The active Gemini/Gemma model |
+| `GEMMA_FALLBACK_MODEL` | `gemma-4-26b-a4b-it` | Used by the model self-test |
 | `OPENAI_MODEL` | `gpt-4o` | The active OpenAI model |
 | `HUSH_MODEL` | none | A provider-neutral model override |
 

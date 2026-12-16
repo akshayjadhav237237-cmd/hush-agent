@@ -28,7 +28,7 @@ Hush drives Claude and Gemini through a dedicated Chrome window (Playwright over
    ```powershell
    set GEMINI_API_KEY=your_key
    ```
-   Defaults remain **`gemma` / `gemma-4-26b-a4b-it`** (`FALLBACK_MODEL`: `gemma-4-31b-it`; OpenAI default: `gpt-4o`). You can override provider/model at runtime without editing code using CLI flags (`--provider gemma|openai`, `--model MODEL_NAME`, including `python orchestrator.py --doctor --model <name>`) or environment variables:
+   Defaults are now **`gemma` / `gemini-3.5-flash-lite`** (`FALLBACK_MODEL`: `gemma-4-26b-a4b-it`; the runs recorded below used the earlier Gemma default unless noted; OpenAI default: `gpt-4o`). You can override provider/model at runtime without editing code using CLI flags (`--provider gemma|openai`, `--model MODEL_NAME`, including `python orchestrator.py --doctor --model <name>`) or environment variables:
    - `GEMMA_MODEL` (active Gemma/Gemini model override; e.g., `set GEMMA_MODEL=gemini-3.5-flash-lite`)
    - `GEMMA_FALLBACK_MODEL` (fallback model checked in `--selftest model`)
    - `OPENAI_MODEL` (active OpenAI model when `--provider openai` is selected)

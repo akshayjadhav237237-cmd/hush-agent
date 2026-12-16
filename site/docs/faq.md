@@ -78,7 +78,7 @@ The **API only** mode runs anywhere Python 3.10 or newer runs, and in Docker. Th
 ### Can I use a different model?
 
 Yes. Pick `gemma` or `openai` as the provider in Settings, and set a model name if you want one other than the default. The default is
-`gemma-4-26b-a4b-it`. The OpenAI option is available for the orchestrator. The API engine builds with Gemini.
+`gemini-3.5-flash-lite`, with Gemma 4 (`gemma-4-26b-a4b-it`) as the automatic fallback. The OpenAI option is available for the orchestrator. The API engine builds with Gemini.
 
 ### Can I change the order of the steps?
 

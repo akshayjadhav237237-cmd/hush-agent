@@ -20,8 +20,8 @@ EXIT_NO_INTERACTIVE_DESKTOP: int = 6
 EXIT_KILLTEST_TIMEOUT: int = 7
 
 DEFAULT_PROVIDER: str = "gemma"
-DEFAULT_MODEL: str = os.getenv("GEMMA_MODEL", "gemma-4-26b-a4b-it")
-FALLBACK_MODEL: str = os.getenv("GEMMA_FALLBACK_MODEL", "gemma-4-31b-it")
+DEFAULT_MODEL: str = os.getenv("GEMMA_MODEL", "gemini-3.5-flash-lite")
+FALLBACK_MODEL: str = os.getenv("GEMMA_FALLBACK_MODEL", "gemma-4-26b-a4b-it")
 OPENAI_MODEL: str = os.getenv("OPENAI_MODEL", "gpt-4o")
 PROVIDERS: tuple[str, ...] = ("gemma", "openai")
 MAX_STEPS_DEFAULT: int = 80

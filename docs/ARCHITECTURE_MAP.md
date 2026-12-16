@@ -167,7 +167,7 @@ Every safety boundary is implemented at specific code locations with determinist
 - **Simulated Hosted/In-Browser Backend (`src/app/mock.ts`)**: When `app.html` is hosted statically (e.g. GitHub Pages) or opened with `?demo=1` without the local FastAPI server, [`src/app/main.tsx`](../src/app/main.tsx) installs [`src/app/mock.ts`](../src/app/mock.ts). That in-browser/hosted demo backend is **entirely simulated** (scripted timeline, simulated doctor output, no real subprocess or desktop execution).
 
 ### Fallback Model Configuration (`FALLBACK_MODEL`)
-- [`agent/core/constants.py:24`](../agent/core/constants.py#L24) defines `FALLBACK_MODEL = os.getenv("GEMMA_FALLBACK_MODEL", "gemma-4-31b-it")` (resolved by `get_fallback_model()` at [`#L50-L52`](../agent/core/constants.py#L50-L52)).
+- [`agent/core/constants.py:24`](../agent/core/constants.py#L24) defines `FALLBACK_MODEL = os.getenv("GEMMA_FALLBACK_MODEL", "gemma-4-26b-a4b-it")` (resolved by `get_fallback_model()` at [`#L50-L52`](../agent/core/constants.py#L50-L52)).
 - [`agent/core/model_client.py:77, 148-166`](../agent/core/model_client.py#L148-L166) implements `ModelClient(..., fallback_model=...)` to fall back if the primary model exhausts backoff retries and then prefer the fallback model for the rest of the run (`_on_fallback`, line 162).
 - **Wired in CLI and API engine:** [`agent/core/cli.py:600`](../agent/core/cli.py#L600) and [`agent/core/api_engine.py:314`](../agent/core/api_engine.py#L314) pass `fallback_model=get_fallback_model()` into `ModelClient(...)`.
 

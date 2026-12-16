@@ -6,7 +6,7 @@ order: 2
 ---
 
 The **desktop engine** runs the full workflow with the tools many people already use: Claude plans, Gemini Deep Research
-investigates, Antigravity builds, Graphify maps the code, and Gemma 4 orchestrates all of it.
+investigates, Antigravity builds, Graphify maps the code, and the orchestrator model (Gemini 3.5 Flash-Lite, with Gemma 4 as fallback) runs all of it.
 
 > [!WARNING]
 > **Read this first.**
