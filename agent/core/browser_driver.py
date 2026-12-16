@@ -54,7 +54,27 @@ def find_chrome_binary(browser: str | None = None, exe_path: str | None = None) 
 
 
 MAX_STALL_RELOADS = 4
+
+# How the DOM agent is told what to look for, per target name used in this driver.
+FIND_DESCRIPTIONS: dict[str, str] = {
+    "prompt input": "the main message box where the user types a prompt",
+    "send button": "the button that sends the typed message",
+    "deep research confirm button": "the 'Start research' button that starts the research plan",
+    "Deep Research option": "the 'Deep Research' entry in the open menu",
+    "composer menu button": "the '+' (add / upload / tools) button next to the message box that opens a menu",
+    "more tools item": "the 'More tools' entry in the open menu",
+}
+EDITABLE_TARGETS = frozenset({"prompt input"})
 DEEP_RESEARCH_MIN_WAIT_SECONDS = 2400
+
+
+def deep_research_wait_seconds() -> float:
+    """How long Deep Research may run before Hush falls back to the normal chat (HUSH_DEEP_RESEARCH_MAX_MINUTES)."""
+    try:
+        minutes = float(os.getenv("HUSH_DEEP_RESEARCH_MAX_MINUTES", "").strip() or DEEP_RESEARCH_MIN_WAIT_SECONDS / 60)
+    except ValueError:
+        minutes = DEEP_RESEARCH_MIN_WAIT_SECONDS / 60
+    return max(60.0, minutes * 60.0)
 
 
 class BrowserDriver:
@@ -80,8 +100,11 @@ class BrowserDriver:
         helper: Any | None = None,
         fresh_session: bool | None = None,
         quick_research: bool | None = None,
+        memory: Any | None = None,
     ) -> None:
         self.helper = helper
+        # Selectors the DOM agent found on this machine (core.selector_memory); tried before asking the model.
+        self.memory = memory
         # Quick test mode: skip Deep Research (which can take 20+ minutes) and use the normal Gemini chat.
         self.quick_research = (
             quick_research
@@ -128,6 +151,7 @@ class BrowserDriver:
         self._completed_wait: dict[str, bool] = {}
         self._last_matched_selector: str | None = None
         self._app_pages: dict[str, Any] = {}
+        self.last_wait_note: str | None = None
         if process_tracker is not None:
             self._tracker = process_tracker
             if kill is not None:
@@ -467,7 +491,13 @@ class BrowserDriver:
                     )
                     if fresh is not None:
                         break
-                    self._sleep_fn()(0.2)
+                    # Playwright's sync API only sees the new tab while one of its own calls is running, so wait
+                    # with the page's wait_for_timeout (a plain sleep would never notice the new window).
+                    pump = getattr(old[0], "wait_for_timeout", None)
+                    if callable(pump):
+                        pump(200)
+                    else:
+                        self._sleep_fn()(0.2)
             else:
                 fresh = context.new_page()
         except Exception as exc:
@@ -637,8 +667,14 @@ class BrowserDriver:
 
         return page
 
-    def _latest_reply_state(self, page: Any, app_cfg: dict[str, Any]) -> tuple[str, int | None]:
-        """Return (text, count) for the newest visible reply block."""
+    def _latest_reply_state(
+        self, page: Any, app_cfg: dict[str, Any], *, deep: bool = False
+    ) -> tuple[str, int | None]:
+        """Return (text, count) for the newest visible reply block (the Deep Research report first when ``deep``)."""
+        if deep:
+            report = self._deep_research_report(page, app_cfg)
+            if report:
+                return report, None
         best_count: int | None = None
         for sel in app_cfg.get("reply_text", []):
             try:
@@ -656,6 +692,30 @@ class BrowserDriver:
                 if is_failsafe(exc):
                     raise
         return "", best_count
+
+    def _deep_research_report(self, page: Any, app_cfg: dict[str, Any]) -> str:
+        """Text of the Deep Research report, which Gemini shows in a side panel rather than in the chat."""
+        for sel in app_cfg.get("deep_research_report", []):
+            try:
+                loc = page.locator(sel).last
+                if loc.is_visible(timeout=500):
+                    text = loc.inner_text()
+                    if isinstance(text, str) and text.strip():
+                        return text
+            except Exception as exc:
+                if is_failsafe(exc):
+                    raise
+        return ""
+
+    def _any_visible(self, page: Any, selectors: list[str]) -> bool:
+        for sel in selectors:
+            try:
+                if page.locator(sel).first.is_visible(timeout=300):
+                    return True
+            except Exception as exc:
+                if is_failsafe(exc):
+                    raise
+        return False
 
     def _latest_reply_text(self, page: Any, app_cfg: dict[str, Any]) -> str:
         """Return the text of the newest reply block, or an empty string."""
@@ -720,6 +780,49 @@ class BrowserDriver:
             self._last_matched_selector = ambiguous_sel
         return ambiguous_fallback
 
+    def _learned(self, app: str, target_name: str) -> list[str]:
+        """Selectors remembered for this target on this machine (empty without a memory)."""
+        if self.memory is None:
+            return []
+        try:
+            got = self.memory.get(app, target_name)
+        except Exception:
+            return []
+        return [s for s in got if isinstance(s, str)] if isinstance(got, list) else []
+
+    def _dom_find(
+        self, page: Any, app: str, target_name: str, *, require_enabled: bool, kill: Any | None
+    ) -> Any | None:
+        """Ask the DOM agent which element is ``target_name``; remember the selector that worked."""
+        finder = getattr(self.helper, "find", None)
+        if not callable(finder):
+            return None
+        description = FIND_DESCRIPTIONS.get(target_name, f"the {target_name}")
+        try:
+            found = finder(page, description, app=app, kill=kill, editable=target_name in EDITABLE_TARGETS)
+        except Exception as exc:
+            if is_failsafe(exc):
+                raise
+            return None
+        if found is None:
+            return None
+        if require_enabled:
+            try:
+                if not found.is_enabled(timeout=1000):
+                    return None
+            except Exception as exc:
+                if is_failsafe(exc):
+                    raise
+                return None
+        selector = getattr(self.helper, "last_found_selector", None)
+        if self.memory is not None and isinstance(selector, str):
+            try:
+                if self.memory.remember(app, target_name, selector) and self.audit:
+                    self.audit.log("selector_learned", app=app, target=target_name, selector=selector)
+            except Exception:
+                pass
+        return found
+
     def _locate_target_with_retry(
         self,
         page: Any,
@@ -739,6 +842,12 @@ class BrowserDriver:
         target = self._resolve_target(page, selectors, require_enabled=require_enabled, kill=active_kill)
         if target is not None:
             return target
+
+        learned = self._learned(app, target_name)
+        if learned:
+            target = self._resolve_target(page, learned, require_enabled=require_enabled, kill=active_kill)
+            if target is not None:
+                return target
 
         if is_killed(active_kill):
             raise RuntimeError(f"Locating {target_name} for {app} aborted by kill switch.")
@@ -763,6 +872,9 @@ class BrowserDriver:
         if self.audit:
             self.audit.log("browser_target_missing", app=app, target=target_name)
         if heal and self.helper is not None:
+            target = self._dom_find(page, app, target_name, require_enabled=require_enabled, kill=active_kill)
+            if target is not None:
+                return target
             self.helper.heal(
                 page,
                 f"Make the {target_name} on the {app.title()} page visible and usable "
@@ -858,7 +970,8 @@ class BrowserDriver:
         timeout = max(0.0, float(timeout_seconds if timeout_seconds is not None else default_timeout))
         if "deep" in active_mode:
             # Deep Research regularly runs 20+ minutes; never give up earlier than that, whatever was asked for.
-            timeout = max(timeout, float(DEEP_RESEARCH_MIN_WAIT_SECONDS))
+            timeout = max(timeout, deep_research_wait_seconds())
+        self.last_wait_note = None
         active_kill = kill if kill is not None else self.kill
         clock_fn = self._clock_fn()
 
@@ -933,8 +1046,19 @@ class BrowserDriver:
                 return False
 
             # 2. Extract current reply text and block count
-            current_text, current_count = self._latest_reply_state(page, app_cfg)
+            current_text, current_count = self._latest_reply_state(page, app_cfg, deep="deep" in active_mode)
             self.capture_frame(page, f"waiting for {app}", min_interval=3.0)
+
+            # Deep Research shows export buttons once the report is finished: that is a clear "done".
+            if (
+                "deep" in active_mode
+                and not stop_visible
+                and current_text
+                and self._any_visible(page, app_cfg.get("deep_research_done", []))
+            ):
+                self._awaiting_reply[app_key] = False
+                self._completed_wait[app_key] = True
+                return True
 
             # Anything that moves counts as progress: the stop button, new reply text, or the page text changing.
             if stop_visible or current_text != seen_text or current_count != seen_count:
@@ -1044,6 +1168,30 @@ class BrowserDriver:
                 self.audit.log("browser_wait_aborted_kill", app=app)
             return False
 
+        # Deep Research that never finished: carry on with the normal chat instead of asking the person.
+        if "deep" in active_mode:
+            report = self._deep_research_report(page, app_cfg)
+            if report.strip():
+                self.last_wait_note = (
+                    f"Deep Research had not clearly finished after {int(timeout / 60)} minutes; the report text that "
+                    "is on the page will be used. Call browser_get_reply now."
+                )
+                self._awaiting_reply[app_key] = False
+                self._completed_wait[app_key] = True
+                return True
+            self.quick_research = True
+            self._active_mode.pop(app_key, None)
+            self._reset_to_new_chat(page, app_cfg)
+            self.last_wait_note = (
+                f"Deep Research did not finish within {int(timeout / 60)} minutes, so Hush switched to the normal "
+                "Gemini chat (a new chat is open). Send the same prompt again with browser_send_artifact, then "
+                "browser_wait_done and browser_get_reply. Do not select Deep Research again."
+            )
+            print("  [auto] Deep Research took too long; switching to the normal Gemini chat.")
+            if self.audit:
+                self.audit.log("deep_research_fallback", app=app, minutes=int(timeout / 60))
+            return False
+
         # Timeout reached -> request operator attention
         if self.ask_human:
             reply = raise_if_denied_or_aborted(
@@ -1053,6 +1201,18 @@ class BrowserDriver:
             )
             return reply.strip().lower() in ("y", "yes")
         return False
+
+    def _reset_to_new_chat(self, page: Any, app_cfg: dict[str, Any]) -> None:
+        """Open a fresh chat (which also turns Deep Research off) in the same tab."""
+        url = app_cfg.get("url")
+        if not isinstance(url, str) or not url:
+            return
+        try:
+            page.goto(url)
+            page.wait_for_load_state("domcontentloaded", timeout=15000)
+        except Exception as exc:
+            if is_failsafe(exc):
+                raise
 
     def get_reply(self, app: str, run_dir: str, artifact_name: str) -> tuple[str, str]:
         """Extract latest response text, store full reply as artifact, and log redacted preview."""
@@ -1071,6 +1231,12 @@ class BrowserDriver:
             except Exception as exc:
                 if is_failsafe(exc):
                     raise
+
+        # A Deep Research report lives in a side panel; it is longer than the short chat note next to it.
+        if "deep" in self._active_mode.get(app.lower(), "") or app_cfg.get("deep_research_report"):
+            report = self._deep_research_report(page, app_cfg)
+            if len(report.strip()) > len(reply_text.strip()):
+                reply_text = report
 
         if not reply_text:
             raise RuntimeError(f"No reply text found in {app} window.")
@@ -1239,9 +1405,15 @@ class BrowserDriver:
         def _note(text: str) -> None:
             print(f"  [deep-research] {text}")
 
+        item_selectors += self._learned(app, "Deep Research option")
+        opener_selectors += self._learned(app, "composer menu button")
+        more_selectors += self._learned(app, "more tools item")
+
         item = self._resolve_target(page, item_selectors, require_enabled=True, kill=kill)
         if item is None and opener_selectors:
             opener = self._resolve_target(page, opener_selectors, require_enabled=True, kill=kill)
+            if opener is None:
+                opener = self._dom_find(page, app, "composer menu button", require_enabled=True, kill=kill)
             if opener is None:
                 _note("the + button was not found")
             else:
@@ -1252,6 +1424,8 @@ class BrowserDriver:
                 item = self._resolve_waiting(page, item_selectors, kill, seconds=1.2)
                 if item is None and more_selectors:
                     more = self._resolve_waiting(page, more_selectors, kill)
+                    if more is None:
+                        more = self._dom_find(page, app, "more tools item", require_enabled=True, kill=kill)
                     if more is None:
                         _note("'More tools' was not found after opening the + menu")
                     else:
@@ -1271,6 +1445,8 @@ class BrowserDriver:
                                 break
                             self._click_and_wait(more, app, kill)
                             item = self._resolve_waiting(page, item_selectors, kill, seconds=1.2)
+                        if item is None:
+                            item = self._dom_find(page, app, "Deep Research option", require_enabled=True, kill=kill)
                         if item is None:
                             _note("'Deep Research' was not found under 'More tools'")
 

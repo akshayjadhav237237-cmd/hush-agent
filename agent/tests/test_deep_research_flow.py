@@ -104,6 +104,7 @@ def test_no_chip_after_click_asks_the_person_when_no_helper() -> None:
 
 def test_missing_menu_is_fixed_by_screenshot_helper_instead_of_asking() -> None:
     helper = MagicMock()
+    helper.find.return_value = None  # the DOM agent finds nothing directly here
     driver, el, ask = _make("button[aria-label='nothing']")
 
     def _heal(page: Any, goal: str, check: Any, **kw: Any) -> bool:
@@ -122,6 +123,7 @@ def test_missing_menu_is_fixed_by_screenshot_helper_instead_of_asking() -> None:
 
 def test_helper_cannot_help_falls_back_to_asking_the_person() -> None:
     helper = MagicMock()
+    helper.find.return_value = None  # the DOM agent finds nothing directly here
     helper.heal.return_value = False
     driver, _, ask = _make("button[aria-label='nothing']", helper=helper)
 
@@ -135,6 +137,7 @@ def test_helper_cannot_help_falls_back_to_asking_the_person() -> None:
 def test_locate_failure_goes_to_helper_before_the_person() -> None:
     page = FakePage("https://gemini.google.com/app", mapping={})
     helper = MagicMock()
+    helper.find.return_value = None  # the DOM agent finds nothing directly here
     ask = MagicMock(return_value="ok")
     clock = FakeClock()
     driver = BrowserDriver(ask_human=ask, kill=FakeKill(), sleep=clock.sleep, clock=clock.time, helper=helper)

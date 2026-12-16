@@ -125,6 +125,9 @@ def build_registry(ctx: RunContext, desktop: Desktop) -> dict[str, ToolFunc]:
 
         def _browser_wait_done(app: str, timeout_seconds: int | None = None) -> str:
             done = browser_inst.wait_done(app, timeout_seconds=timeout_seconds)
+            note = getattr(browser_inst, "last_wait_note", None)
+            if isinstance(note, str) and note:
+                return note
             return "Generation completed." if done else "Timed out waiting for completion."
 
         def _browser_get_reply(app: str, artifact_name: str) -> str:

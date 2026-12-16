@@ -68,7 +68,9 @@
       "button[aria-label*='Stop generating' i]",
       "button[aria-label*='Stop' i]",
       "[role='button'][aria-label*='Stop' i]",
-      "button:has-text('Stop')"
+      "button:has-text('Stop')",
+      "button[aria-label*='Stop research' i]",
+      "button:has-text('Stop research')"
     ],
     "reply_text": [
       ".model-response-text",
@@ -121,6 +123,18 @@
       "[role='button'][aria-label*='Start research' i]",
       "button:has-text('Start research')",
       "button:has-text('Confirm')"
+    ],
+    "deep_research_report": [
+      "deep-research-immersive-panel",
+      "immersive-panel .markdown",
+      "[data-test-id*='immersive' i] .markdown",
+      "[class*='immersive' i] [class*='markdown' i]"
+    ],
+    "deep_research_done": [
+      "button:has-text('Export to Docs')",
+      "button[aria-label*='Export to Docs' i]",
+      "button:has-text('Share & export')",
+      "button[aria-label*='Share & export' i]"
     ]
   }
 }

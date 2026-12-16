@@ -230,8 +230,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--no-self-heal",
         action="store_true",
         help=(
-            "Do not send browser screenshots to the model when a button or menu cannot be found "
-            "(Hush then asks you instead). Same as HUSH_SELF_HEAL=0."
+            "Do not let the DOM agent ask the model (page structure, then a screenshot) when a button or menu "
+            "cannot be found; Hush then asks you instead. Same as HUSH_SELF_HEAL=0."
         ),
     )
     parser.add_argument(
@@ -745,14 +745,15 @@ def main(
 
             from core.antigravity_driver import AntigravityDriver
             from core.browser_driver import BrowserDriver
-            from core.self_heal import ScreenHelper, build_advisor
+            from core.dom_agent import DomAgent, build_advisor
+            from core.selector_memory import SelectorMemory
 
             if getattr(args, "quick_research", False):
                 os.environ["HUSH_QUICK_RESEARCH"] = "1"
             if getattr(args, "no_self_heal", False):
                 os.environ["HUSH_SELF_HEAL"] = "0"
             advisor = build_advisor(model_name, get_fallback_model()) if provider == "gemma" else None
-            screen_helper = ScreenHelper(advisor, audit=audit, kill=kill) if advisor is not None else None
+            screen_helper = DomAgent(advisor, audit=audit, kill=kill) if advisor is not None else None
             ctx.browser = BrowserDriver(
                 ask_human=notifier.ask_human,
                 audit=audit,
@@ -761,6 +762,7 @@ def main(
                 frame_dir=run_dir,
                 browser=browser_arg,
                 helper=screen_helper,
+                memory=SelectorMemory(),
             )
             ag_kwargs: dict[str, Any] = {
                 "ask_human": notifier.ask_human,

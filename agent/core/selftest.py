@@ -509,21 +509,22 @@ def _screen_helper(kill: Any | None) -> Any | None:
     """A screenshot helper when a Gemini key is set (so a missing button is fixed before the person is asked)."""
     try:
         from core.constants import get_configured_model, get_fallback_model
-        from core.self_heal import ScreenHelper, build_advisor
+        from core.dom_agent import DomAgent, build_advisor
 
         advisor = build_advisor(get_configured_model("gemma", None), get_fallback_model())
-        return ScreenHelper(advisor, kill=kill) if advisor is not None else None
+        return DomAgent(advisor, kill=kill) if advisor is not None else None
     except Exception:
         return None
 
 
 def _driver(kill: Any | None = None, *, browser: str | None = None) -> Any:
     from core.browser_driver import BrowserDriver
+    from core.selector_memory import SelectorMemory
 
     helper = _screen_helper(kill)
     if browser is not None:
-        return BrowserDriver(ask_human=_ask, kill=kill, browser=browser, helper=helper)
-    return BrowserDriver(ask_human=_ask, kill=kill, helper=helper)
+        return BrowserDriver(ask_human=_ask, kill=kill, browser=browser, helper=helper, memory=SelectorMemory())
+    return BrowserDriver(ask_human=_ask, kill=kill, helper=helper, memory=SelectorMemory())
 
 
 def _driver_for(kill: Any | None, browser: str | None) -> Any:

@@ -239,3 +239,42 @@ def test_signed_in_account_link_is_not_a_login_prompt() -> None:
 
     cfg = json.loads((Path(__file__).resolve().parent.parent / "config" / "selectors.json").read_text())
     assert "a[href*='accounts.google.com']" not in cfg["gemini"]["login_indicators"]
+
+
+def test_deep_research_that_never_finishes_switches_to_normal_chat(monkeypatch: Any) -> None:
+    monkeypatch.setenv("HUSH_DEEP_RESEARCH_MAX_MINUTES", "2")
+    clock = FakeClock(initial=0.0)
+    page = FakePage(GEMINI + "/app")
+    driver = _gemini_driver(page, clock)
+    ask = MagicMock(return_value="y")
+    driver.ask_human = ask
+
+    assert driver.wait_done("gemini", timeout_seconds=60, stable_seconds=2) is False
+
+    ask.assert_not_called()
+    assert driver.quick_research is True
+    assert "gemini" not in driver._active_mode
+    assert page.gotos == [GEMINI]  # a fresh chat, which also turns Deep Research off
+    assert driver.last_wait_note and "normal" in driver.last_wait_note
+
+
+def test_finished_deep_research_report_in_side_panel_is_detected_and_read(tmp_path: Any) -> None:
+    clock = FakeClock(initial=0.0)
+    note = FakeElement("I've completed your research.", visible=True)
+    report = FakeElement("# Report\n" + "details " * 50, visible=True)
+    export = FakeElement("Export to Docs", visible=True)
+    page = FakePage(
+        GEMINI + "/app",
+        mapping={".model-response-text": [note], "immersive-panel .markdown": [report], "button.export": [export]},
+    )
+    driver = _gemini_driver(
+        page, clock, deep_research_report=["immersive-panel .markdown"], deep_research_done=["button.export"]
+    )
+
+    assert driver.wait_done("gemini", timeout_seconds=600, stable_seconds=30) is True
+    assert clock.now < 10  # finished as soon as the export button showed, no long stability wait
+
+    from core.artifacts import load_artifact
+
+    driver.get_reply("gemini", str(tmp_path), "research_report")
+    assert "details" in (load_artifact(str(tmp_path), "research_report") or "")

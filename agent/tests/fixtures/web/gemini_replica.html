@@ -1,0 +1,155 @@
+<!doctype html>
+<!--
+  Offline replica of the parts of the Gemini page that Hush drives, built from screenshots of the real UI.
+  Used by tests/test_replica_e2e.py in a real Chromium. Query options:
+    layout=center|bottom   new-chat page (box in the middle, menu opens below) or open conversation (box docked at
+                           the bottom, menu opens above)
+    stale=1                different labels on the + and send buttons, so the configured selectors miss
+    reply_ms, research_ms  how long a normal answer / a Deep Research run takes
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gemini replica</title>
+<style>
+  body { margin: 0; font-family: sans-serif; height: 100vh; }
+  #chat { padding: 16px 16px 200px; }
+  #composer { border: 1px solid #ccc; border-radius: 16px; padding: 8px; background: #fff; }
+  body.center #composer { position: absolute; top: 40%; left: 15%; right: 15%; }
+  body.bottom #composer { position: fixed; bottom: 8px; left: 10%; right: 10%; }
+  .ql-editor { min-height: 24px; outline: none; }
+  .ql-editor:empty::before { content: attr(data-placeholder); color: #888; }
+  .menu { position: absolute; left: 0; background: #fff; border: 1px solid #999; display: none; min-width: 220px; }
+  .menu.open { display: block; }
+  body.center #menu { top: 100%; }
+  body.bottom #menu { bottom: 100%; }
+  #sub { left: 220px; top: 0; }
+  .menu [role^="menuitem"] { display: block; padding: 6px 10px; cursor: pointer; }
+  .chip, #stop { display: none; }
+  .chip.on { display: inline-block; }
+  immersive-panel { display: none; position: fixed; right: 0; top: 0; width: 30%; height: 60%; background: #eee; }
+  immersive-panel.on { display: block; }
+</style>
+</head>
+<body>
+<div id="chat"></div>
+<div id="composer">
+  <div class="ql-editor" contenteditable="true" role="textbox" aria-label="Enter a prompt here"
+       data-placeholder="Ask Gemini"></div>
+  <button id="plus" aria-label="Open upload and tools menu" aria-haspopup="menu" aria-expanded="false">+</button>
+  <button class="chip" id="chip" aria-label="Deselect Deep Research">Deep Research x</button>
+  <button id="send" aria-label="Send message" disabled>Send</button>
+  <button id="stop" aria-label="Stop response">Stop</button>
+  <div class="cdk-overlay-pane">
+    <div class="menu" id="menu" role="menu">
+      <div role="menuitem">Upload files</div>
+      <div role="menuitem">Add from Drive</div>
+      <div role="menuitem">Search Google</div>
+      <div role="menuitem">Create image</div>
+      <div role="menuitem" id="more" aria-haspopup="menu" aria-expanded="false">More tools</div>
+      <div class="menu" id="sub" role="menu">
+        <div role="menuitemcheckbox" aria-checked="false">Canvas</div>
+        <div role="menuitemcheckbox" aria-checked="false" id="dr">Deep Research</div>
+        <div role="menuitemcheckbox" aria-checked="false">Guided Learning</div>
+      </div>
+    </div>
+  </div>
+</div>
+<immersive-panel><div class="markdown" id="report"></div></immersive-panel>
+<script>
+  const params = new URLSearchParams(location.search);
+  const layout = params.get("layout") || "center";
+  const replyMs = Number(params.get("reply_ms") || 800);
+  const researchMs = Number(params.get("research_ms") || 1500);
+  document.body.classList.add(layout);
+  const $ = (id) => document.getElementById(id);
+  const editor = document.querySelector(".ql-editor");
+  const chat = $("chat");
+  let deep = false;
+
+  if (params.get("stale") === "1") {
+    $("plus").setAttribute("aria-label", "Insert");
+    $("plus").removeAttribute("aria-haspopup");
+    $("send").setAttribute("aria-label", "Submit");
+    $("send").textContent = "Go";
+  }
+  if (layout === "bottom") {
+    chat.innerHTML = '<p>user: an earlier question</p>' +
+      '<message-content class="model-response-text">An earlier answer.</message-content>';
+  }
+
+  editor.addEventListener("input", () => { $("send").disabled = !editor.innerText.trim(); });
+
+  const menu = $("menu"), sub = $("sub");
+  function closeMenus() {
+    menu.classList.remove("open"); sub.classList.remove("open");
+    $("plus").setAttribute("aria-expanded", "false"); $("more").setAttribute("aria-expanded", "false");
+  }
+  $("plus").addEventListener("click", () => {
+    const open = !menu.classList.contains("open");
+    closeMenus();
+    if (open) { menu.classList.add("open"); $("plus").setAttribute("aria-expanded", "true"); }
+  });
+  // As on the real page: resting the pointer on "More tools" opens its sub-menu, and a click toggles it.
+  $("more").addEventListener("mouseenter", () => { sub.classList.add("open"); $("more").setAttribute("aria-expanded", "true"); });
+  $("more").addEventListener("click", (e) => {
+    if (e.target !== $("more")) return;
+    sub.classList.toggle("open");
+    $("more").setAttribute("aria-expanded", String(sub.classList.contains("open")));
+  });
+  function setDeep(on) {
+    deep = on;
+    $("chip").classList.toggle("on", on);
+    $("dr").setAttribute("aria-checked", String(on));
+    editor.setAttribute("data-placeholder", on ? "What do you want to research?" : "Ask Gemini");
+  }
+  $("dr").addEventListener("click", () => { closeMenus(); setDeep(!deep); });
+  $("chip").addEventListener("click", () => setDeep(false));
+
+  function addReply(html) {
+    const m = document.createElement("message-content");
+    m.className = "model-response-text";
+    m.innerHTML = html;
+    chat.appendChild(m);
+    return m;
+  }
+
+  $("send").addEventListener("click", () => {
+    const text = editor.innerText.trim();
+    if (!text) return;
+    chat.insertAdjacentHTML("beforeend", "<p>user: " + text.replace(/</g, "&lt;") + "</p>");
+    editor.innerText = ""; $("send").disabled = true;
+    if (deep) {
+      setTimeout(() => {
+        const plan = addReply("Here is a research plan for your topic. <button id='start'>Start research</button>");
+        plan.querySelector("#start").addEventListener("click", startResearch);
+      }, 300);
+      return;
+    }
+    $("stop").style.display = "inline-block";
+    setTimeout(() => {
+      $("stop").style.display = "none";
+      addReply(text.includes("PONG") ? "PONG" : "Answer: " + text.slice(0, 60));
+    }, replyMs);
+  });
+
+  function startResearch() {
+    document.getElementById("start").remove();
+    const stop = $("stop");
+    stop.setAttribute("aria-label", "Stop research");
+    stop.style.display = "inline-block";
+    const progress = addReply("Researching websites...");
+    let n = 0;
+    const tick = setInterval(() => { n += 1; progress.textContent = "Researching websites... (" + n + ")"; }, 300);
+    setTimeout(() => {
+      clearInterval(tick);
+      stop.style.display = "none";
+      stop.setAttribute("aria-label", "Stop response");
+      progress.innerHTML = "I've completed your research. <button>Export to Docs</button>";
+      $("report").textContent = "Deep Research report. " + "Finding about local storage to-do apps. ".repeat(20);
+      document.querySelector("immersive-panel").classList.add("on");
+    }, researchMs);
+  }
+</script>
+</body>
+</html>
