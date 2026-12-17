@@ -185,6 +185,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Do not run the automatic readiness check at the start of a real run.",
     )
     parser.add_argument(
+        "--privacy-shield",
+        action="store_true",
+        help="Blur the screenshots sent to the model everywhere except the window in use (also HUSH_PRIVACY_SHIELD=1).",
+    )
+    parser.add_argument(
         "--no-overlay",
         action="store_true",
         help="Do not show the visible cursor and the small control window during a real run.",
@@ -770,6 +775,11 @@ def main(
             from core.desktop_tools import DesktopTools
 
             desktop = DesktopTools(kill=kill, enforce_escalation=real_workflow)
+            from core.privacy_shield import PrivacyShield, keep_words, shield_enabled
+
+            if shield_enabled(bool(getattr(args, "privacy_shield", False))):
+                desktop.shield = PrivacyShield(desktop.gw, keep_words(), audit=audit)
+                print("Privacy shield is on: screenshots are blurred outside the window in use.")
 
         # Tools Schema & Model
         from core.tool_schema import build_tools

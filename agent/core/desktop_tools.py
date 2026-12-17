@@ -173,6 +173,8 @@ class DesktopTools:
         self._shot_size: tuple[int, int] | None = None
         # Set when the visible cursor (overlay) is on: the real mouse then glides to its target so a person can
         # follow it, and the overlay is told where the agent is acting.
+        # Optional privacy shield: blurs the screenshot outside the window being worked in (see core/privacy_shield).
+        self.shield: Any | None = None
         self.cursor_hook: Callable[..., None] | None = None
         self.glide: bool = False
         # Called before each click or keystroke; it blocks while the person has paused the agent to take over.
@@ -205,6 +207,8 @@ class DesktopTools:
         if self.pyautogui is None:
             raise RuntimeError("pyautogui is not available")
         img = self.pyautogui.screenshot()
+        if self.shield is not None:
+            img = self.shield.apply(img)
         w, h = img.size
         self._scale = w / SHOT_WIDTH
         new_h = int(h / self._scale)
