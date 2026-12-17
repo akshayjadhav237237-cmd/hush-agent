@@ -185,6 +185,21 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Do not run the automatic readiness check at the start of a real run.",
     )
     parser.add_argument(
+        "--no-overlay",
+        action="store_true",
+        help="Do not show the visible cursor and the small control window during a real run.",
+    )
+    parser.add_argument(
+        "--bar",
+        action="store_true",
+        help="Open the small control window on its own: type what to build and watch it work.",
+    )
+    parser.add_argument(
+        "--bar-tour",
+        action="store_true",
+        help="Show a 30-second demo of the visible cursor and control window (no run needed).",
+    )
+    parser.add_argument(
         "--doctor",
         action="store_true",
         help="Run environment and capability diagnostics for real desktop automation.",
@@ -329,6 +344,8 @@ def main(
         for name, active in (
             ("--doctor", bool(getattr(args, "doctor", False))),
             ("--preflight", bool(getattr(args, "preflight", False))),
+            ("--bar", bool(getattr(args, "bar", False))),
+            ("--bar-tour", bool(getattr(args, "bar_tour", False))),
             ("--doctor-ui", bool(getattr(args, "doctor_ui", False))),
             ("--calibrate", bool(getattr(args, "calibrate", False))),
             ("--login", bool(getattr(args, "login", False))),
@@ -444,6 +461,11 @@ def main(
         )
         print_preflight(result)
         return EXIT_SUCCESS if result.ok else EXIT_ERROR
+
+    if getattr(args, "bar", False) or getattr(args, "bar_tour", False):
+        from core.overlay_app import main as bar_main
+
+        return int(bar_main(["--tour"] if getattr(args, "bar_tour", False) else ["--idle"]))
 
     if getattr(args, "doctor", False):
         from core.doctor import run_doctor
@@ -671,6 +693,8 @@ def main(
                     pass
 
     ctx = None
+    overlay_handle: Any | None = None
+    exit_code_for_overlay: int | None = None
     try:
         # Loop Breaker
         from core.loopbreaker import LoopBreaker
@@ -823,6 +847,23 @@ def main(
             ctx.antigravity = AntigravityDriver(desktop, **ag_kwargs)
         registry = build_registry(ctx, desktop)
 
+        from core.overlay_launch import attach, overlay_enabled, tkinter_available
+
+        if overlay_enabled(args, real_workflow=real_workflow, test_mode=test_mode, desktop_factory=desktop_factory):
+            if tkinter_available():
+                overlay_handle = attach(
+                    ctx,
+                    notifier=notifier,
+                    desktop=desktop,
+                    kill=kill,
+                    max_steps=int(args.max_steps),
+                    idea=str(getattr(state, "idea", "") or ""),
+                    spawn=os.getenv("HUSH_OVERLAY", "").strip().lower() != "external",
+                )
+                print("Visible cursor and control window are on (turn off with --no-overlay).")
+            else:
+                print("Note: the visible cursor needs Python's tkinter, which is missing here. Continuing without it.")
+
         # Run loop
         from core.loop import run_loop
 
@@ -836,11 +877,14 @@ def main(
         )
         from core.run_report import write_report
 
+        exit_code_for_overlay = int(exit_code)
         report_path = write_report(run_dir, int(exit_code), idea=getattr(state, "idea", ""))
         if report_path:
             print(f"Run report: {report_path}")
         return int(exit_code)
     finally:
+        if overlay_handle is not None:
+            overlay_handle.close(exit_code_for_overlay)
         for sig_num, prev in prev_sig_handlers:
             try:
                 signal.signal(sig_num, prev)

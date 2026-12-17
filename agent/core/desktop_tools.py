@@ -171,6 +171,10 @@ class DesktopTools:
         self._offset_y: int = offset_y
         self._screen_size: tuple[int, int] | None = None
         self._shot_size: tuple[int, int] | None = None
+        # Set when the visible cursor (overlay) is on: the real mouse then glides to its target so a person can
+        # follow it, and the overlay is told where the agent is acting.
+        self.cursor_hook: Callable[..., None] | None = None
+        self.glide: bool = False
 
     def clipboard_full(self) -> str:
         """Return complete unfiltered clipboard content."""
@@ -325,11 +329,44 @@ class DesktopTools:
             offset_y=self._offset_y,
         )
 
+    def _approach(self, x: int, y: int) -> None:
+        """Show where the agent is about to click: tell the overlay and (optionally) glide the real mouse there."""
+        hook = self.cursor_hook
+        pya = self.pyautogui
+        seconds = 0.35
+        if self.glide and pya is not None:
+            try:
+                cur = pya.position()
+                distance = ((int(x) - int(cur[0])) ** 2 + (int(y) - int(cur[1])) ** 2) ** 0.5
+            except Exception:  # noqa: BLE001 - unknown position: still glide a short, fixed time
+                distance = 600.0
+            seconds = min(0.8, max(0.25, distance / 2200.0))
+        if hook is not None:
+            try:
+                hook(int(x), int(y), "click", seconds)
+            except Exception:  # noqa: BLE001 - the view must not break a click
+                pass
+        if not self.glide or pya is None:
+            return
+        tween = getattr(pya, "easeInOutQuad", None)
+        try:
+            if tween is not None:
+                pya.moveTo(int(x), int(y), duration=seconds, tween=tween)
+            else:
+                pya.moveTo(int(x), int(y), duration=seconds)
+        except Exception as exc:
+            if is_failsafe(exc):
+                raise
+        # Let the overlay's cursor arrive with the pointer before the click lands.
+        if hook is not None:
+            self._sleep_chunked(0.12)
+
     def click(self, x: int, y: int) -> str:
         """Click at scaled coordinates."""
         if self.pyautogui is None:
             return "pyautogui unavailable."
         scaled_x, scaled_y = self._to_screen_coords(x, y)
+        self._approach(scaled_x, scaled_y)
         self.pyautogui.click(scaled_x, scaled_y)
         return f"Clicked ({x},{y})"
 
@@ -337,6 +374,7 @@ class DesktopTools:
         """Click at raw screen pixels (no screenshot scaling), e.g. calibrated coordinates."""
         if self.pyautogui is None:
             return "pyautogui unavailable."
+        self._approach(int(x), int(y))
         self.pyautogui.click(int(x), int(y))
         return f"Clicked physical ({x},{y})"
 

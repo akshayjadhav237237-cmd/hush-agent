@@ -1,0 +1,7 @@
+[run]
+omit =
+    # Windows window plumbing and the tkinter shell: they need a real Windows desktop (checked by hand and by
+    # python -m core.overlay_app --tour). Everything they decide lives in overlay_logic / overlay_glass /
+    # overlay_sprites, which are tested.
+    core/overlay_win32.py
+    core/overlay_app.py

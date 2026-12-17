@@ -38,6 +38,14 @@ def is_scripted_demo_question(message: str | None) -> bool:
     return not is_system_gate_message(message)
 
 
+def is_yes_no_question(message: str | None) -> bool:
+    """True for approval questions that end in (yes/no) or [y/N], which a one-tap Yes/No button can answer."""
+    if not isinstance(message, str):
+        return False
+    low = message.lower()
+    return "(yes/no)" in low or "[y/n]" in low or "(y/n)" in low
+
+
 def is_aborted_reply(reply: str | None) -> bool:
     """Return True if an ask_human() reply indicates a KillSwitch abort."""
     return isinstance(reply, str) and reply.startswith("ABORTED:")
@@ -145,6 +153,12 @@ class Notifier:
         self._reply_queue: queue.Queue[tuple[str, Any]] = queue.Queue()
         self._reader_thread: threading.Thread | None = None
         self._inflight = False
+        # Other places a person can answer from while a question is open (the overlay window, a phone). Each
+        # source returns a reply string, or None while there is none yet. on_question / on_answered let the
+        # overlay show and clear the question.
+        self.answer_sources: list[Callable[[], str | None]] = []
+        self.on_question: Callable[[str, bool], None] | None = None
+        self.on_answered: Callable[[], None] | None = None
 
     @staticmethod
     def _resolve_prompt_timeout(override: float | None) -> float:
@@ -239,12 +253,39 @@ class Notifier:
         except Exception:
             return False
 
+    def _poll_answer_sources(self) -> str | None:
+        for source in list(self.answer_sources):
+            try:
+                reply = source()
+            except Exception:  # noqa: BLE001 - one broken channel must not stop the others or the run
+                continue
+            if isinstance(reply, str) and reply.strip():
+                return reply.strip()
+        return None
+
+    def _announce(self, message: str | None) -> None:
+        try:
+            if message is None:
+                if self.on_answered is not None:
+                    self.on_answered()
+            elif self.on_question is not None:
+                self.on_question(message, is_yes_no_question(message))
+        except Exception:  # noqa: BLE001 - a view problem must never decide the answer
+            pass
+
     def ask_human(self, message: str, *, timeout_seconds: float | None = None) -> str:
         """Alert human operator via push, log gate event, and obtain reply safely.
 
         Polls in bounded chunks (<= 1.0s) checking KillSwitch and mouse failsafe,
         enforces a prompt timeout, and fails closed (DENIED) on timeout or unavailable stdin.
         """
+        self._announce(message)
+        try:
+            return self._ask_human(message, timeout_seconds=timeout_seconds)
+        finally:
+            self._announce(None)
+
+    def _ask_human(self, message: str, *, timeout_seconds: float | None = None) -> str:
         self.push(message)
         print(f"\n[!] ATTENTION NEEDED: {message}\n")
         if self.audit:
@@ -283,6 +324,12 @@ class Notifier:
                 if self.audit:
                     self.audit.log("gate_aborted_kill")
                 return "ABORTED: Kill switch triggered while waiting for human input."
+
+            external = self._poll_answer_sources()
+            if external is not None:
+                if self.audit:
+                    self.audit.log("gate_answered_elsewhere")
+                return f"Human replied: {external}"
 
             remaining = deadline - clock_fn()
             step = min(self._chunk_seconds, MAX_ASK_HUMAN_POLL_SECONDS)

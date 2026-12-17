@@ -330,3 +330,15 @@ Deep Research can take 20-40 minutes. `browser_wait_done` handles that on its ow
 ## Preflight check
 
 Run `python orchestrator.py --preflight` from `agent\` before a long run. Each line is `[PASS]`, `[WARN]` (the run can go ahead) or `[FAIL]` (fix it first, the line says how). A real Windows run does the same local checks by itself and stops before touching anything if one fails; add `--skip-preflight` to go ahead anyway.
+
+## Visible cursor and control window
+
+Real runs on Windows show a cute cursor and a small glass window (bottom right). `python orchestrator.py --bar-tour` plays a 30-second demo of both without a run, and `python orchestrator.py --bar` opens the window on its own so you can type what to build.
+
+- **Nothing appears:** it needs Python's `tkinter` (included with the python.org installer) and Windows. Check with `python -c "import tkinter"`. Start with `$env:HUSH_OVERLAY_DEBUG="1"` to see drawing errors. A run never fails because the overlay could not start.
+- **Turn it off:** `--no-overlay` or `$env:HUSH_OVERLAY="0"`.
+- **It is in the way:** drag the window by its empty glass. It moves aside by itself before the agent clicks where it sits, and the `-` button shrinks it to a small pill.
+- **Typing in the text box:** clicking the box gives it keyboard focus; press Enter or Esc to hand focus back to the app Hush is working in. Pausing first is the safest way to type while Hush is working.
+- **The agent never sees it:** both windows are excluded from screenshots (Windows 10 2004 or newer). On an older Windows they would show up in screenshots, so use `--no-overlay` there.
+- **Controls:** Pause waits for the end of the current step. Stop works like Ctrl+Alt+K. A message you send is read at the agent's next step; an answer goes to the question it is waiting on.
+

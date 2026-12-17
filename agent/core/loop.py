@@ -256,11 +256,23 @@ def _handle_guard(ctx: RunContext, verdict: Verdict, step: int, contents: list[A
     return None
 
 
+def _publish(ctx: RunContext, method: str, *args: Any, **kwargs: Any) -> None:
+    """Tell the overlay what is happening. A view must never change how a run behaves, so errors are dropped."""
+    status = getattr(ctx, "status", None)
+    if status is None:
+        return
+    try:
+        getattr(status, method)(*args, **kwargs)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def _honour_controls(ctx: RunContext, step: int, contents: list[Any], types: Any) -> int | None:
     """Pause while the human asked for it, then deliver queued notes. Returns an exit code only on kill."""
     if control_files.is_paused(ctx.run_dir):
         if ctx.audit:
             ctx.audit.log("paused", step=step)
+        _publish(ctx, "update", status="Paused. You are in control.", tool="", kind="paused", paused=True)
         while control_files.is_paused(ctx.run_dir):
             if ctx.kill.is_set():
                 if ctx.audit:
@@ -269,6 +281,20 @@ def _honour_controls(ctx: RunContext, step: int, contents: list[Any], types: Any
             time.sleep(0.5)
         if ctx.audit:
             ctx.audit.log("resumed_from_pause", step=step)
+        _publish(ctx, "update", status="Back to work", kind="move", paused=False)
+        contents.append(
+            types.Content(
+                role="user",
+                parts=[
+                    types.Part.from_text(
+                        text=(
+                            "The human paused you and may have used the mouse and keyboard. Windows, tabs and "
+                            "focus may have changed. Take a fresh screenshot and check the screen before acting."
+                        )
+                    )
+                ],
+            )
+        )
     for note in control_files.pop_notes(ctx.run_dir):
         if ctx.audit:
             ctx.audit.log("human_note", step=step, text=note)
@@ -333,6 +359,7 @@ def _run_loop(
             return stop
 
         # 2. Model generation with ModelUnavailable escalation
+        _publish(ctx, "update", status="Thinking about the next step", tool="", kind="think", step=step)
         content = None
         try:
             content = model.generate(contents)
@@ -464,6 +491,7 @@ def _run_loop(
 
             if ctx.audit:
                 ctx.audit.log("tool_call", tool=tool_name, args=tool_args)
+            _publish(ctx, "action", tool_name, tool_args, step=step)
 
             # Special tool: finish (with validation of status and preconditions)
             if tool_name == "finish":

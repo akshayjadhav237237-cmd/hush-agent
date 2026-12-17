@@ -51,3 +51,4 @@ class RunContext:
     browser: Any | None = None
     plan_only: bool = False
     antigravity: Any | None = None
+    status: Any | None = None  # StatusPublisher: what the overlay window shows

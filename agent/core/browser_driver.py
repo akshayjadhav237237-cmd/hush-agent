@@ -103,6 +103,8 @@ class BrowserDriver:
         memory: Any | None = None,
     ) -> None:
         self.helper = helper
+        # Called with (x, y, kind) in physical screen pixels before a click, so the overlay's cursor can go there.
+        self.cursor_hook: Callable[..., None] | None = None
         # Selectors the DOM agent found on this machine (core.selector_memory); tried before asking the model.
         self.memory = memory
         # Quick test mode: skip Deep Research (which can take 20+ minutes) and use the normal Gemini chat.
@@ -926,6 +928,7 @@ class BrowserDriver:
             kill=active_kill,
         )
 
+        self._point_at(prompt_box)
         prompt_box.click()
         prompt_box.fill(prompt)
         _, aborted = self._sleep_chunked(0.5, kill=active_kill, chunk_seconds=0.25)
@@ -942,6 +945,7 @@ class BrowserDriver:
                 require_enabled=True,
                 kill=active_kill,
             )
+            self._point_at(send_btn)
             send_btn.click()
         else:
             page.keyboard.press("Enter")
@@ -1086,6 +1090,7 @@ class BrowserDriver:
                         if self.audit:
                             self.audit.log("browser_auto_confirm", app=app, what="start research")
                         try:
+                            self._point_at(confirm_btn)
                             confirm_btn.click()
                         except Exception as exc:
                             if is_failsafe(exc):
@@ -1290,6 +1295,7 @@ class BrowserDriver:
                 require_enabled=True,
                 kill=active_kill,
             )
+            self._point_at(confirm_btn)
             confirm_btn.click()
             _, aborted = self._sleep_chunked(0.5, kill=active_kill, chunk_seconds=0.25)
             if aborted or is_killed(active_kill):
@@ -1314,6 +1320,7 @@ class BrowserDriver:
                 self._baseline_count[app_key] = cur_count
                 self._awaiting_reply[app_key] = True
                 self._completed_wait[app_key] = False
+                self._point_at(confirm_btn)
                 confirm_btn.click()
                 _, aborted = self._sleep_chunked(0.5, kill=active_kill, chunk_seconds=0.25)
                 if aborted or is_killed(active_kill):
@@ -1347,7 +1354,34 @@ class BrowserDriver:
             return False
         return self._resolve_target(page, selectors) is not None
 
+    _WINDOW_JS = (
+        "() => ({sx: window.screenX, sy: window.screenY, ow: window.outerWidth, oh: window.outerHeight, "
+        "iw: window.innerWidth, ih: window.innerHeight, dpr: window.devicePixelRatio})"
+    )
+
+    def _point_at(self, target: Any, kind: str = "click") -> None:
+        """Show the agent's cursor on ``target`` (browser clicks never move the real mouse). Never raises."""
+        hook = self.cursor_hook
+        if hook is None:
+            return
+        try:
+            page = getattr(target, "page", None)
+            box = target.bounding_box(timeout=800)
+            if page is None or not box:
+                return
+            win = page.evaluate(self._WINDOW_JS)
+            dpr = float(win.get("dpr") or 1.0)
+            border = max(0.0, (float(win["ow"]) - float(win["iw"])) / 2.0)
+            top = max(0.0, float(win["oh"]) - float(win["ih"]) - border)
+            x = (float(win["sx"]) + border + float(box["x"]) + float(box["width"]) / 2.0) * dpr
+            y = (float(win["sy"]) + top + float(box["y"]) + float(box["height"]) / 2.0) * dpr
+            hook(int(x), int(y), kind, 0.35)
+            page.wait_for_timeout(350)  # let the cursor arrive before the click lands
+        except Exception:  # noqa: BLE001 - the view must not break a click
+            pass
+
     def _click_and_wait(self, target: Any, app: str, kill: Any | None, seconds: float = 0.6) -> None:
+        self._point_at(target)
         target.click()
         _, aborted = self._sleep_chunked(seconds, kill=kill, chunk_seconds=0.25)
         if aborted or is_killed(kill):
