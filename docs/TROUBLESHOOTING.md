@@ -340,6 +340,7 @@ Real runs on Windows show a cute cursor and a small glass window (bottom right).
 - **It is in the way:** drag the window by its empty glass. It moves aside by itself before the agent clicks where it sits, and the `-` button shrinks it to a small pill.
 - **Typing in the text box:** clicking the box gives it keyboard focus; press Enter or Esc to hand focus back to the app Hush is working in. Pausing first is the safest way to type while Hush is working.
 - **The agent never sees it:** both windows are excluded from screenshots (Windows 10 2004 or newer). On an older Windows they would show up in screenshots, so use `--no-overlay` there.
+- **Phone Yes/No buttons missing:** they appear only for yes/no questions when `NTFY_TOPIC` is private (16+ characters and not `hush`, `test`, `alerts` and similar well-known names) and `HUSH_PHONE_APPROVE` is not `0`. Generate a topic with `python -c "import secrets; print('hush-'+secrets.token_hex(16))"`. A topic is a shared secret: anyone who knows it can read Hush's prompts.
 - **Taking over (Ctrl+Alt+P):** pauses before the agent's next click or keystroke (not just at the end of a step); press it again to resume. Ctrl+Alt+K still stops the run while paused.
 - **Controls:** Pause waits for the end of the current step. Stop works like Ctrl+Alt+K. A message you send is read at the agent's next step; an answer goes to the question it is waiting on.
 

@@ -9,7 +9,7 @@ import sys
 import threading
 import time
 import warnings
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from core.killswitch import check_failsafe, is_killed, resolve_live_pyautogui
@@ -100,6 +100,109 @@ def generate_random_topic(prefix: str = "hush") -> str:
     return f"{prefix}-{secrets.token_hex(16)}"
 
 
+MIN_PHONE_TOPIC_LENGTH = 16
+
+
+def phone_approve_allowed(topic: str | None, env: Mapping[str, str] | None = None) -> bool:
+    """Phone Yes/No buttons are only safe on a private topic: anyone who knows a topic can read and publish to it.
+
+    So they are off for the well-known default names and for short topics that could be guessed, and
+    ``HUSH_PHONE_APPROVE=0`` turns them off.
+    """
+    values: Mapping[str, str] = os.environ if env is None else env
+    if values.get("HUSH_PHONE_APPROVE", "1").strip().lower() in {"0", "false", "no", "off"}:
+        return False
+    name = (topic or "").strip()
+    return len(name) >= MIN_PHONE_TOPIC_LENGTH and name.lower() not in DEFAULT_PUBLIC_TOPICS
+
+
+class NtfyReplySource:
+    """Reads a Yes/No answer tapped on the phone (an ntfy action button that posts to a one-run reply topic).
+
+    Only the exact words "yes" and "no" are accepted, and only messages that arrived after the question opened.
+    It is polled from the question loop, so it asks ntfy at most once per ``min_interval`` seconds.
+    """
+
+    def __init__(
+        self,
+        reply_topic: str,
+        *,
+        get: Callable[..., Any] | None = None,
+        auth_token: str | None = None,
+        clock: Callable[[], float] = time.time,
+        min_interval: float = 2.0,
+        timeout: int = 5,
+    ) -> None:
+        self.reply_topic = reply_topic
+        self.get = get
+        self.auth_token = auth_token
+        self._clock = clock
+        self.min_interval = min_interval
+        self.timeout = timeout
+        self._armed_at: float | None = None
+        self._last_poll = 0.0
+        self._seen: set[str] = set()
+
+    @property
+    def url(self) -> str:
+        return f"https://ntfy.sh/{self.reply_topic}"
+
+    def arm(self) -> None:
+        """A question just opened: only answers from now on count."""
+        self._armed_at = self._clock()
+        self._last_poll = 0.0
+
+    def disarm(self) -> None:
+        self._armed_at = None
+
+    def __call__(self) -> str | None:
+        armed_at = self._armed_at
+        if armed_at is None:
+            return None
+        now = self._clock()
+        if self._last_poll and now - self._last_poll < self.min_interval:
+            return None
+        self._last_poll = now
+        get_fn = self.get
+        if get_fn is None:
+            import requests
+
+            get_fn = requests.get
+        headers = {"Authorization": f"Bearer {self.auth_token}"} if self.auth_token else {}
+        try:
+            response = get_fn(
+                f"{self.url}/json",
+                params={"poll": "1", "since": str(int(armed_at))},
+                headers=headers,
+                timeout=self.timeout,
+            )
+            text = response.text
+        except Exception:  # noqa: BLE001 - no network must not stop the other ways of answering
+            return None
+        return self._parse(text, armed_at)
+
+    def _parse(self, text: str, armed_at: float) -> str | None:
+        import json
+
+        for line in str(text).splitlines():
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(event, dict) or event.get("event") != "message":
+                continue
+            ident = str(event.get("id", ""))
+            if ident in self._seen:
+                continue
+            self._seen.add(ident)
+            if float(event.get("time", 0) or 0) < int(armed_at):
+                continue
+            answer = str(event.get("message", "")).strip().lower()
+            if answer in {"yes", "no"}:
+                return answer
+        return None
+
+
 class Notifier:
     """Manages push notifications to ntfy.sh and human interaction gates."""
 
@@ -119,6 +222,8 @@ class Notifier:
         sleep: Callable[[float], None] | None = None,
         pyautogui: Any | None = None,
         chunk_seconds: float = 0.25,
+        get: Callable[..., Any] | None = None,
+        phone_approve: bool | None = None,
     ) -> None:
         """Initialize Notifier with topic, HTTP post function, input prompt, and audit log."""
         if topic and topic.strip().lower() in DEFAULT_PUBLIC_TOPICS:
@@ -159,6 +264,14 @@ class Notifier:
         self.answer_sources: list[Callable[[], str | None]] = []
         self.on_question: Callable[[str, bool], None] | None = None
         self.on_answered: Callable[[], None] | None = None
+        # Yes/No buttons on the phone notification: the buttons post to a random reply topic made for this run.
+        self.reply_source: NtfyReplySource | None = None
+        enabled = phone_approve_allowed(topic) if phone_approve is None else phone_approve
+        if topic and enabled:
+            self.reply_source = NtfyReplySource(
+                f"{topic.strip()}-reply-{secrets.token_hex(16)}", get=get, auth_token=auth_token
+            )
+            self.answer_sources.append(self.reply_source)
 
     @staticmethod
     def _resolve_prompt_timeout(override: float | None) -> float:
@@ -241,6 +354,12 @@ class Notifier:
         headers = {"Title": "Agent needs you"}
         if self.auth_token:
             headers["Authorization"] = f"Bearer {self.auth_token}"
+        if self.reply_source is not None and is_yes_no_question(message):
+            url = self.reply_source.url
+            headers["Actions"] = (
+                f"http, Yes, {url}, method=POST, body=yes, clear=true; "
+                f"http, No, {url}, method=POST, body=no, clear=true"
+            )
 
         try:
             post_fn(
@@ -264,6 +383,12 @@ class Notifier:
         return None
 
     def _announce(self, message: str | None) -> None:
+        source = self.reply_source
+        if source is not None:
+            if message is not None and is_yes_no_question(message):
+                source.arm()
+            else:
+                source.disarm()
         try:
             if message is None:
                 if self.on_answered is not None:
