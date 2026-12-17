@@ -31,6 +31,10 @@ OUTCOMES: dict[int, tuple[str, str]] = {
     6: ("Not an interactive desktop", "Run Hush from your normal logged-in Windows desktop session."),
     7: ("Kill-switch test timed out", "The kill-switch test did not see the key press in time."),
     8: ("Stopped: the agent was stuck", "It repeated itself or kept failing. See the last problems below, then retry."),
+    9: (
+        "Stopped: usage limit reached",
+        "A model-usage cap you set (--max-tokens, --max-calls or a daily limit) was reached. Raise it or wait, then resume with --resume latest.",
+    ),
 }
 
 STAGE_BY_TOOL = (

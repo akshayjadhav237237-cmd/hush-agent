@@ -303,6 +303,20 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "(no desktop or browser).",
     )
     parser.add_argument(
+        "--max-tokens",
+        type=int,
+        default=None,
+        metavar="N",
+        help="Stop cleanly after about N model tokens (prompt + answer) in this run (also HUSH_TOKEN_LIMIT).",
+    )
+    parser.add_argument(
+        "--max-calls",
+        type=int,
+        default=None,
+        metavar="N",
+        help="Stop cleanly after N model calls in this run (also HUSH_CALL_LIMIT).",
+    )
+    parser.add_argument(
         "--max-steps",
         type=int,
         default=MAX_STEPS_DEFAULT,
@@ -838,6 +852,11 @@ def main(
             log_text=args.log_text,
             plan_only=getattr(args, "plan_only", False),
         )
+        from core.usage_meter import UsageMeter
+
+        ctx.usage = UsageMeter.from_env(
+            max_tokens=getattr(args, "max_tokens", None), max_calls=getattr(args, "max_calls", None)
+        )
         if real_workflow:
             import inspect as _inspect
 
@@ -913,6 +932,7 @@ def main(
         from core.run_report import write_report
 
         exit_code_for_overlay = int(exit_code)
+        print(ctx.usage.summary())
         report_path = write_report(run_dir, int(exit_code), idea=getattr(state, "idea", ""))
         if report_path:
             print(f"Run report: {report_path}")

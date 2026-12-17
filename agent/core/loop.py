@@ -10,6 +10,7 @@ from core import control_files
 from core.audit import redact
 from core.checkpoint import save_checkpoint
 from core.constants import (
+    EXIT_BUDGET,
     EXIT_FAILSAFE,
     EXIT_HUMAN_TIMEOUT,
     EXIT_KILL,
@@ -433,6 +434,23 @@ def _run_loop(
             if "completion_tokens" in usage:
                 log_kwargs["completion_tokens"] = usage["completion_tokens"]
             ctx.audit.log("model_text", **log_kwargs)
+
+        # 3b. Count the call against the usage meter: show it, warn near a cap, stop cleanly at the cap
+        meter = ctx.usage
+        if meter is not None:
+            meter.record(usage)
+            _publish(ctx, "set_usage", meter.snapshot())
+            heads_up = meter.warning()
+            if heads_up:
+                print(heads_up)
+                if ctx.audit:
+                    ctx.audit.log("budget_warning", step=step, message=heads_up)
+            over = meter.exceeded()
+            if over:
+                print(f"STOPPED: {over} Resume later with --resume latest.")
+                if ctx.audit:
+                    ctx.audit.log("budget_exceeded", step=step, reason=over)
+                return EXIT_BUDGET
 
         # 4. Extract function calls
         calls = [

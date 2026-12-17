@@ -67,3 +67,4 @@ def resolve_project_dir(mode: str, run_dir: str) -> str:
 
 
 EXIT_STUCK: int = 8
+EXIT_BUDGET: int = 9  # a model-usage cap (--max-tokens, --max-calls, daily limits) was reached

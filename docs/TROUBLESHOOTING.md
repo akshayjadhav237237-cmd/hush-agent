@@ -260,6 +260,7 @@ All orchestrator termination paths map to exit codes defined in [`agent/core/con
 | `6` | `EXIT_NO_INTERACTIVE_DESKTOP` | `EXIT_NO_INTERACTIVE_DESKTOP` | Real desktop mode, `--calibrate`, or browser/Antigravity/`killtest` self-test refused outside an interactive `Default` desktop. |
 | `7` | `EXIT_KILLTEST_TIMEOUT` | `EXIT_KILLTEST_TIMEOUT` | `--selftest killtest` timed out without observing kill hotkey or corner failsafe. |
 | `8` | `EXIT_STUCK` | — | Progress guard halted a run that kept idling, failing, or stalling. |
+| `9` | `EXIT_BUDGET` | — | A usage cap you set (`--max-tokens`, `--max-calls`, `HUSH_DAILY_CALL_LIMIT`, `HUSH_DAILY_TOKEN_LIMIT`) was reached. Raise it or wait for tomorrow, then `--resume latest`. |
 
 ---
 
@@ -342,6 +343,7 @@ Real runs on Windows show a cute cursor and a small glass window (bottom right).
 - **The agent never sees it:** both windows are excluded from screenshots (Windows 10 2004 or newer). On an older Windows they would show up in screenshots, so use `--no-overlay` there.
 - **Watching a run again:** open `agent/runs/<run id>/replay.html` in any browser (it is one file), or run `python orchestrator.py --replay` to rebuild it for the latest run. It is empty if the run never took a screenshot or `HUSH_REPLAY=0`. The pictures are real screenshots of your screen, so delete the run folder (or set `HUSH_REPLAY=0`) before sharing a run.
 - **Hiding the rest of your screen from the model:** run with `--privacy-shield` (or `HUSH_PRIVACY_SHIELD=1`). Only the foreground window and windows titled Claude, Gemini, Antigravity or Hush stay sharp (change the list with `HUSH_SHIELD_KEEP=Word1,Word2`). If the agent seems to "not see" something, the window it needs may not be in the foreground or the keep list. It is a best-effort blur, not a guarantee: close private windows before a run.
+- **Staying inside a free quota:** set `HUSH_DAILY_CALL_LIMIT` (and/or `--max-calls`, `--max-tokens`) to a bit under your provider's free limit; Hush warns at 80% and stops with exit `9` instead of failing with quota errors mid-build. Hush has no built-in limits or prices because they differ per model and change.
 - **Phone Yes/No buttons missing:** they appear only for yes/no questions when `NTFY_TOPIC` is private (16+ characters and not `hush`, `test`, `alerts` and similar well-known names) and `HUSH_PHONE_APPROVE` is not `0`. Generate a topic with `python -c "import secrets; print('hush-'+secrets.token_hex(16))"`. A topic is a shared secret: anyone who knows it can read Hush's prompts.
 - **Taking over (Ctrl+Alt+P):** pauses before the agent's next click or keystroke (not just at the end of a step); press it again to resume. Ctrl+Alt+K still stops the run while paused.
 - **Controls:** Pause waits for the end of the current step. Stop works like Ctrl+Alt+K. A message you send is read at the agent's next step; an answer goes to the question it is waiting on.

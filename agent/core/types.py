@@ -52,3 +52,4 @@ class RunContext:
     plan_only: bool = False
     antigravity: Any | None = None
     status: Any | None = None  # StatusPublisher: what the overlay window shows
+    usage: Any | None = None  # UsageMeter: model calls and tokens, with optional caps
