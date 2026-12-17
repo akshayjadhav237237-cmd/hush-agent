@@ -105,6 +105,8 @@ class BrowserDriver:
         self.helper = helper
         # Called with (x, y, kind) in physical screen pixels before a click, so the overlay's cursor can go there.
         self.cursor_hook: Callable[..., None] | None = None
+        # Blocks while the person has paused the agent to take over (called before each click).
+        self.pause_gate: Callable[[], Any] | None = None
         # Selectors the DOM agent found on this machine (core.selector_memory); tried before asking the model.
         self.memory = memory
         # Quick test mode: skip Deep Research (which can take 20+ minutes) and use the normal Gemini chat.
@@ -1361,6 +1363,8 @@ class BrowserDriver:
 
     def _point_at(self, target: Any, kind: str = "click") -> None:
         """Show the agent's cursor on ``target`` (browser clicks never move the real mouse). Never raises."""
+        if self.pause_gate is not None:
+            self.pause_gate()
         hook = self.cursor_hook
         if hook is None:
             return

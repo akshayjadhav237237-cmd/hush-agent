@@ -157,3 +157,24 @@ def pop_answer(run_dir: str) -> str | None:
 def clear_answer(run_dir: str) -> None:
     """Drop an answer left over from before the current question was asked."""
     pop_answer(run_dir)
+
+
+def wait_while_paused(
+    run_dir: str,
+    kill: object | None = None,
+    *,
+    poll_seconds: float = 0.2,
+    sleep: Callable[[float], None] = time.sleep,
+) -> bool:
+    """Block while the human has paused the run (before a click or keystroke). Returns True if it waited.
+
+    Ends early when the kill switch fires, so Ctrl+Alt+K always wins over a pause.
+    """
+    waited = False
+    while is_paused(run_dir):
+        waited = True
+        is_set = getattr(kill, "is_set", None)
+        if callable(is_set) and is_set():
+            break
+        sleep(poll_seconds)
+    return waited

@@ -175,6 +175,8 @@ class DesktopTools:
         # follow it, and the overlay is told where the agent is acting.
         self.cursor_hook: Callable[..., None] | None = None
         self.glide: bool = False
+        # Called before each click or keystroke; it blocks while the person has paused the agent to take over.
+        self.pause_gate: Callable[[], Any] | None = None
 
     def clipboard_full(self) -> str:
         """Return complete unfiltered clipboard content."""
@@ -185,6 +187,7 @@ class DesktopTools:
 
     def paste_any(self, text: str, press_enter: bool = False) -> str:
         """Paste any string regardless of size via clipboard."""
+        self._hold_if_paused()
         if self.pyperclip is not None:
             self.pyperclip.copy(text)
         if self.pyautogui is None:
@@ -298,6 +301,7 @@ class DesktopTools:
         """Press keyboard shortcut keys combination."""
         if self.pyautogui is None:
             return "pyautogui unavailable."
+        self._hold_if_paused()
         parts = [k.strip() for k in keys.split("+")]
         self.pyautogui.hotkey(*parts)
         return f"Pressed {keys}"
@@ -329,8 +333,14 @@ class DesktopTools:
             offset_y=self._offset_y,
         )
 
+    def _hold_if_paused(self) -> None:
+        gate = self.pause_gate
+        if gate is not None:
+            gate()
+
     def _approach(self, x: int, y: int) -> None:
         """Show where the agent is about to click: tell the overlay and (optionally) glide the real mouse there."""
+        self._hold_if_paused()
         hook = self.cursor_hook
         pya = self.pyautogui
         seconds = 0.35
@@ -382,6 +392,7 @@ class DesktopTools:
         """Scroll mouse wheel by specified amount."""
         if self.pyautogui is None:
             return "pyautogui unavailable."
+        self._hold_if_paused()
         self.pyautogui.scroll(amount)
         return f"Scrolled {amount}"
 
