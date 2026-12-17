@@ -190,6 +190,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Do not show the visible cursor and the small control window during a real run.",
     )
     parser.add_argument(
+        "--replay",
+        nargs="?",
+        const="latest",
+        default=None,
+        metavar="RUN_ID",
+        help="Build the time-lapse replay (replay.html) of a finished run and print its path (default: latest run).",
+    )
+    parser.add_argument(
         "--bar",
         action="store_true",
         help="Open the small control window on its own: type what to build and watch it work.",
@@ -344,6 +352,7 @@ def main(
         for name, active in (
             ("--doctor", bool(getattr(args, "doctor", False))),
             ("--preflight", bool(getattr(args, "preflight", False))),
+            ("--replay", getattr(args, "replay", None) is not None),
             ("--bar", bool(getattr(args, "bar", False))),
             ("--bar-tour", bool(getattr(args, "bar_tour", False))),
             ("--doctor-ui", bool(getattr(args, "doctor_ui", False))),
@@ -461,6 +470,22 @@ def main(
         )
         print_preflight(result)
         return EXIT_SUCCESS if result.ok else EXIT_ERROR
+
+    if getattr(args, "replay", None) is not None:
+        from core.checkpoint import latest_run
+        from core.replay import build_replay
+
+        target = args.replay
+        replay_id = latest_run(RUNS_DIR) if target == "latest" else target
+        if not replay_id or os.path.basename(replay_id) != replay_id:
+            print("Error: No run found to replay.")
+            return EXIT_ERROR
+        replay_path = build_replay(os.path.join(RUNS_DIR, replay_id))
+        if not replay_path:
+            print(f"No screenshots were recorded for run {replay_id} (HUSH_REPLAY=0, or it never took a screenshot).")
+            return EXIT_ERROR
+        print(f"Replay: {replay_path}")
+        return EXIT_SUCCESS
 
     if getattr(args, "bar", False) or getattr(args, "bar_tour", False):
         from core.overlay_app import main as bar_main
@@ -881,6 +906,11 @@ def main(
         report_path = write_report(run_dir, int(exit_code), idea=getattr(state, "idea", ""))
         if report_path:
             print(f"Run report: {report_path}")
+        from core.replay import build_replay
+
+        replay_path = build_replay(run_dir)
+        if replay_path:
+            print(f"Run replay: {replay_path}")
         return int(exit_code)
     finally:
         if overlay_handle is not None:

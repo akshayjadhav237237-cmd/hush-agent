@@ -604,6 +604,27 @@ def run_artifact(run_id: str, name: str) -> Response:
     return Response(content=manager.redact_text(text), media_type="text/plain; charset=utf-8")
 
 
+@app.get("/api/runs/{run_id}/replay")
+def run_replay(run_id: str) -> Response:
+    """The run's time-lapse replay page (built from its screenshots on first request)."""
+    from core.replay import HTML_NAME, build_replay
+
+    run_dir = _run_dir(run_id)
+    path = os.path.join(run_dir, HTML_NAME)
+    if not os.path.isfile(path) and not build_replay(run_dir):
+        raise HTTPException(404, "no replay recorded for this run")
+    with open(path, encoding="utf-8") as f:
+        page = f.read()
+    return Response(
+        content=page,
+        media_type="text/html; charset=utf-8",
+        headers={
+            "Content-Security-Policy": "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
 @app.get("/api/runs/{run_id}/project")
 def run_project(run_id: str) -> dict[str, Any]:
     """Files of the project this run built."""

@@ -38,6 +38,9 @@ def save_frame(run_dir: str, png: bytes, *, label: str = "", source: str = "desk
         name = f"frame-{int(stamp * 1000)}.png"
         _atomic_write(os.path.join(folder, name), png)
         _prune(folder)
+        from core.replay import record_frame
+
+        record_frame(run_dir, png, label=label, source=source, step=step, now=stamp)
         return True
     except OSError:
         return False
