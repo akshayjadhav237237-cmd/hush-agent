@@ -3,16 +3,15 @@ import { Container } from '@/v2/ui/Container';
 import { Eyebrow } from '@/v2/ui/Eyebrow';
 import { SerifItalic } from '@/v2/ui/SerifItalic';
 import { COPY_V2 } from '@/v2/data/copy.v2';
-import { gatesList, verificationSummary } from '@/v2/data/adapters';
+import { gatesList } from '@/v2/data/adapters';
 import { useReducedMotion } from '@/v2/ui/useReducedMotion';
 
 export const Gates: React.FC = () => {
   const gates = gatesList();
-  const summary = verificationSummary();
   const reducedMotion = useReducedMotion();
 
   return (
-    <section id="gates" className="w-full py-16 sm:py-24">
+    <div className="w-full py-16 sm:py-24">
       <style>{`
         @keyframes quietToPing {
           0% { width: 0px; opacity: 0.2; }
@@ -37,18 +36,16 @@ export const Gates: React.FC = () => {
           </p>
         </div>
 
-        {/* Bento Grid: 6 tiles in an asymmetric grid (two wide, four regular) */}
+        {/* 6 tiles, 3 of them wide, so every row of the 3-column grid is full */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
           {gates.map((gate, index) => {
             const indexStr = String(index + 1).padStart(2, '0');
             const isEnforcedInCode = gate.enforcement === 'code';
-            const isHumanAttention =
-              gate.id === 'gate-auth-captcha' ||
-              gate.id === 'gate-missing-credentials' ||
-              gate.id === 'gate-ambiguous-requirement';
+            // Gates the model has to notice can be missed, so they are marked in amber.
+            const isHumanAttention = !isEnforcedInCode;
 
-            // Make tile 01 and tile 05 wider (col-span-1 lg:col-span-2) to form asymmetric bento layout
-            const isWide = index === 0 || index === 4;
+            // Rows: [wide, normal], [normal, wide], [wide, normal]
+            const isWide = index === 0 || index === 3 || index === 4;
 
             return (
               <div
@@ -74,7 +71,7 @@ export const Gates: React.FC = () => {
                       {isHumanAttention && (
                         <span className="w-1.5 h-1.5 rounded-full bg-[var(--v2-warning)] animate-pulse" aria-hidden="true" />
                       )}
-                      <span>{isHumanAttention ? 'human-notify / attention' : (isEnforcedInCode ? 'Enforced in code' : 'Judged by model')}</span>
+                      <span>{isEnforcedInCode ? 'Enforced in code' : 'Judged by the model'}</span>
                     </span>
                   </div>
 
@@ -91,8 +88,8 @@ export const Gates: React.FC = () => {
 
                 {/* Bottom section: Action & featured quiet-to-ping animation on tile 01 */}
                 <div className="pt-4 border-t border-[var(--v2-line)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="font-body font-[300] text-xs text-[var(--v2-muted)] leading-relaxed line-clamp-1">
-                    <span className="text-[var(--v2-text)] font-[400]">Action: </span>
+                  <div className="font-body font-[300] text-xs sm:text-sm text-[var(--v2-muted)] leading-relaxed">
+                    <span className="text-[var(--v2-text)] font-[400]">What happens: </span>
                     {gate.action}
                   </div>
 
@@ -113,19 +110,7 @@ export const Gates: React.FC = () => {
           })}
         </div>
 
-        {/* Verification Footnote if present */}
-        {summary && (
-          <div className="mt-8 pt-6 border-t border-[var(--v2-line)] text-xs font-mono text-[var(--v2-muted)] flex items-center gap-2.5">
-            <span
-              className={`w-2 h-2 rounded-full shrink-0 ${
-                summary.startsWith('0 ') ? 'bg-[var(--v2-warning)]' : 'bg-[var(--v2-accent)]'
-              }`}
-              aria-hidden="true"
-            />
-            <span>{summary}</span>
-          </div>
-        )}
       </Container>
-    </section>
+    </div>
   );
 };

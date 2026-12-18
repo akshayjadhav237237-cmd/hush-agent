@@ -1,106 +1,54 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React from 'react';
 import { Container } from '@/v2/ui/Container';
-import { stats } from '@/v2/data/adapters';
-import { useReducedMotion } from '@/v2/ui/useReducedMotion';
+import { Eyebrow } from '@/v2/ui/Eyebrow';
+import { SerifItalic } from '@/v2/ui/SerifItalic';
+import { COPY_V2 } from '@/v2/data/copy.v2';
+import { statusItems } from '@/v2/data/adapters';
 
-interface AnimatedNumberProps {
-  target: number;
-  suffix?: string;
-}
-
-const AnimatedNumber: React.FC<AnimatedNumberProps> = ({ target, suffix }) => {
-  const [displayValue, setDisplayValue] = useState<number>(target);
-  const [hasAnimated, setHasAnimated] = useState<boolean>(false);
-  const ref = useRef<HTMLSpanElement>(null);
-  const frameRef = useRef<number | null>(null);
-  const reducedMotion = useReducedMotion();
-
-  useEffect(() => {
-    if (reducedMotion) {
-      setDisplayValue(target);
-      return;
-    }
-
-    const el = ref.current;
-    if (!el) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const [entry] = entries;
-        if (entry.isIntersecting && !hasAnimated) {
-          setHasAnimated(true);
-          const duration = 1200; // ms
-          const startTime = performance.now();
-
-          const step = (now: number) => {
-            const elapsed = now - startTime;
-            const progress = Math.min(elapsed / duration, 1);
-            // Ease out cubic
-            const ease = 1 - Math.pow(1 - progress, 3);
-            const current = Math.round(ease * target);
-            setDisplayValue(current);
-
-            if (progress < 1) {
-              frameRef.current = requestAnimationFrame(step);
-            } else {
-              setDisplayValue(target);
-            }
-          };
-
-          frameRef.current = requestAnimationFrame(step);
-        }
-      },
-      { threshold: 0.2 }
-    );
-
-    observer.observe(el);
-    return () => {
-      observer.disconnect();
-      if (frameRef.current !== null) {
-        cancelAnimationFrame(frameRef.current);
-      }
-    };
-  }, [target, hasAnimated, reducedMotion]);
-
-  return (
-    <span
-      ref={ref}
-      className="font-display font-extrabold text-4xl sm:text-6xl lg:text-7xl text-[var(--v2-headline)] tracking-tight"
-    >
-      {/* Screen-reader accessible final value always in DOM */}
-      <span className="sr-only">
-        {target}
-        {suffix ?? ''}
-      </span>
-      <span aria-hidden="true">
-        {reducedMotion ? target : displayValue}
-        {suffix ?? ''}
-      </span>
-    </span>
-  );
-};
-
+/** Where Hush stands: tested, checked on real hardware, and not yet checked. Numbers come from generated data files. */
 export const Stats: React.FC = () => {
-  const items = stats();
+  const c = COPY_V2.status;
+  const items = statusItems();
 
   return (
     <div className="w-full py-16 sm:py-24 border-y border-[var(--v2-line)] bg-[var(--v2-card)]/30">
       <Container>
-        <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[var(--v2-line)] items-center">
-          {items.map((stat) => (
-            <div
-              key={stat.id}
-              className="flex flex-col items-center justify-center text-center p-8 sm:p-10"
-            >
-              <div className="mb-3">
-                <AnimatedNumber target={stat.value} suffix={stat.suffix} />
-              </div>
-              <span className="font-mono text-xs uppercase tracking-[0.2em] text-[var(--v2-muted)]">
-                {stat.label}
-              </span>
+        <div className="max-w-3xl mb-10 sm:mb-14">
+          <Eyebrow label={c.eyebrow} className="mb-4" />
+          <h2 className="font-display font-medium text-3xl sm:text-4xl md:text-5xl text-[var(--v2-headline)] tracking-tight mb-4">
+            {c.title.plain}
+            <SerifItalic>{c.title.italic}</SerifItalic>
+          </h2>
+          <p className="font-body font-light text-base sm:text-lg text-[var(--v2-muted)] leading-relaxed">{c.paragraph}</p>
+        </div>
+        <dl className="grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-0 md:divide-x divide-[var(--v2-line)]">
+          {items.map((item) => (
+            <div key={item.id} className="md:px-8 first:md:pl-0 last:md:pr-0">
+              <dt className="flex items-center gap-2 font-mono text-xs uppercase tracking-[0.18em] text-[var(--v2-muted)] mb-3">
+                <span
+                  className={`h-2 w-2 shrink-0 rounded-full ${item.tone === 'good' ? 'bg-[var(--v2-accent)]' : 'bg-[var(--v2-warning)]'}`}
+                  aria-hidden="true"
+                />
+                {item.label}
+              </dt>
+              <dd>
+                <span className="block font-display font-semibold text-4xl sm:text-5xl text-[var(--v2-headline)] tracking-tight mb-3">
+                  {item.value}
+                </span>
+                <span className="block font-body font-light text-sm text-[var(--v2-muted)] leading-relaxed">{item.detail}</span>
+              </dd>
             </div>
           ))}
-        </div>
+        </dl>
+        <p className="mt-10 text-sm text-[var(--v2-muted)] font-body">
+          <a
+            href={c.limitationsHref}
+            className="underline underline-offset-4 hover:text-[var(--v2-text)] focus-visible:outline-2 focus-visible:outline-[var(--v2-accent)]"
+          >
+            Read the known limitations
+          </a>{' '}
+          before you rely on Hush for anything important.
+        </p>
       </Container>
     </div>
   );

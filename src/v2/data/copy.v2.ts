@@ -62,24 +62,63 @@ export const COPY_V2 = {
     ],
     phases: [
       {
-        phase: 'PHASE 01',
-        step: 'Step 1',
+        tool: 'Claude',
         title: 'Plan with Claude',
-        description: 'Gemma 4 opens Claude, pastes your idea and collects a research prompt.',
+        description:
+          'Hush opens claude.ai in its own browser window, never your personal one, pastes your idea and waits for Claude to write a research prompt.',
       },
       {
-        phase: 'PHASE 02',
-        step: 'Step 2',
+        tool: 'Gemini Deep Research',
         title: 'Research with Gemini',
         description:
-          'Deep Research runs. Gemma 4 waits, copies the report and returns it to Claude for build prompts.',
+          'The prompt goes to Gemini Deep Research. A report can take 20 minutes or more, so Hush waits, reads it when it is done and hands it back to Claude, which turns it into build prompts.',
       },
       {
-        phase: 'PHASE 03',
-        step: 'Repeat',
+        tool: 'Antigravity + Graphify',
         title: 'Build, map, repeat',
         description:
-          'Antigravity builds a round, Graphify refreshes the code graph and Claude writes the next prompt from it.',
+          'Antigravity builds one round. Graphify maps the code it produced and Claude writes the next prompt from that map. The loop ends when the work is done, the step limit is hit, or Hush needs you.',
+      },
+    ],
+  },
+  watch: {
+    eyebrow: '[ WHILE IT WORKS ]',
+    title: { plain: 'Watch every move, ', italic: 'or walk away.' },
+    paragraph:
+      'Hush drives a real mouse and keyboard, so it shows you what it is doing. A small pink cursor glides to each button before it clicks, and a frosted window in the corner says what is happening and lets you pause, stop or answer.',
+    imageAlt:
+      "Hush's pink cursor clicking and typing, with the frosted control window showing 'Clicking Send in Claude, step 12 of 80' and Pause and Stop buttons",
+    caption: "Drawn by Hush's own code. On a real screen the window is about a third of this size, and it is hidden from the screenshots the model sees.",
+    features: [
+      {
+        title: 'Take over any time',
+        text: 'Press the keys and the agent freezes before its next click or keystroke. Press them again to hand back; Hush looks at the screen again before it continues.',
+        code: 'Ctrl+Alt+P',
+      },
+      {
+        title: 'Answer from your phone',
+        text: 'Approval questions arrive as a notification with Yes and No buttons. Only a private topic gets buttons, and only an exact yes or no counts.',
+        code: 'NTFY_TOPIC',
+      },
+      {
+        title: 'Replay a run',
+        text: 'Each run leaves a time-lapse of what Hush saw, with one plain caption per step, in a single HTML file you can scrub through.',
+        code: '--replay',
+      },
+      {
+        title: 'Keep the rest private',
+        text: 'Blurs everything outside the window Hush is working in before a screenshot leaves your computer. Off by default.',
+        code: '--privacy-shield',
+      },
+      {
+        title: 'Set a budget',
+        text: 'Counts model calls and tokens, warns at 80 percent of the limit you set and stops cleanly at 100, ready to resume later.',
+        code: '--max-calls 200',
+      },
+      {
+        title: 'Stop everything',
+        text: 'A hotkey, or pushing the mouse into the top-left corner, ends the run straight away. Both work while Hush is paused, too.',
+        code: 'Ctrl+Alt+K',
       },
     ],
   },
@@ -94,62 +133,74 @@ export const COPY_V2 = {
       'Six policy gates decide when Hush stops. Some are enforced in code, others are judged by the model, and each card says which.',
   },
   compare: {
-    eyebrow: '[ SYSTEM COMPARATIVES ]',
+    eyebrow: '[ BEFORE AND AFTER ]',
     title: {
-      plain: 'Why Hush is ',
-      italic: 'Different.',
+      plain: 'What you stop ',
+      italic: 'doing.',
     },
-    paragraph: 'Compare Hush with a hand-driven AI workflow.',
-    fileHeader: 'hush.workflow.diff',
+    paragraph: 'The same build, done by hand and with Hush.',
+    fileHeader: 'your-evening.diff',
     groups: [
       {
         label: '01 // HAND-OFFS',
-        del: 'You copy prompts between tools. Wait. Paste. Check. Repeat.',
-        add: 'Gemma 4 moves each output to the right tool and checks the screen.',
+        del: "Copy Claude's prompt into Gemini, wait, copy the report back, paste the build prompt into Antigravity. Again every round.",
+        add: 'Hush moves each output to the next tool and checks the screen to confirm it landed.',
       },
       {
-        label: '02 // INTERRUPTIONS',
-        del: 'Watching a screen that mostly waits, in case something needs you.',
-        add: 'Silent until a login, captcha, missing key or unclear requirement. Then a console prompt and optional phone push.',
+        label: '02 // WAITING',
+        del: 'Keep a tab open and check back every few minutes in case something finished or broke.',
+        add: 'It stays quiet until it needs a sign-in, a key or a decision, then asks once: in the terminal, the control window or on your phone.',
       },
       {
         label: '03 // CONTEXT',
-        del: 'Each tool only sees what you paste.',
-        add: 'Graphify maps the code after every round, so the next prompt uses real structure.',
+        del: 'Write each new prompt from memory of what the code looked like last time.',
+        add: 'Graphify maps the code after every round, so the next prompt starts from the code as it really is.',
       },
       {
-        label: '04 // TRUST',
-        del: 'No record of what an agent did.',
-        add: 'Every step goes to a hash-chained audit log you can verify.',
+        label: '04 // RECORD',
+        del: 'Afterwards, nobody can say exactly what was clicked, typed or run.',
+        add: 'Every action goes into a hash-chained audit log, and each run leaves a plain report and a replay.',
       },
     ],
+  },
+  status: {
+    eyebrow: '[ STATUS ]',
+    title: { plain: 'Where Hush ', italic: 'stands today.' },
+    paragraph:
+      'Hush is early software. Here is what is tested, what has been checked on real hardware, and what has not, so you can decide for yourself.',
+    limitationsHref: './docs/limitations/',
   },
   faq: {
     eyebrow: '[ FAQ ]',
     title: {
-      plain: 'Questions & ',
-      italic: 'Guidelines.',
+      plain: 'Straight ',
+      italic: 'answers.',
     },
   },
   controlPanel: {
     eyebrow: '[ CONTROL PANEL ]',
-    title: { plain: 'See it ', italic: 'in action.' },
+    title: { plain: 'Click around ', italic: 'the dashboard.' },
     paragraph:
-      'Run Hush, rearrange the pipeline, answer its questions and review past runs from one place. Note: the hosted control panel runs a simulated demo backend in your browser — connect the local Python server for live agent runs.',
-    cta: 'Open the control panel',
+      'Start runs, reorder the pipeline, answer questions and look back at past runs. The copy on this site runs on sample data, so nothing you click does anything real. On your own computer, python -m server.app connects it to real runs.',
+    cta: 'Open the demo dashboard',
     href: './app.html',
   },
   footer: {
     wordmark: 'HUSH',
     tagline: 'Builds quietly. Speaks only when it must.',
+    madeBy: 'Built by Akshay Jadhav.',
+    madeByHref: 'https://github.com/akshayjadhav237237-cmd',
     quickLinks: [
       { label: 'How it works', href: '#how' },
+      { label: 'While it works', href: '#watch' },
       { label: 'Gates', href: '#gates' },
+      { label: 'Status', href: '#status' },
       { label: 'FAQ', href: '#faq' },
       { label: 'Control panel', href: './app.html' },
     ],
     resourceLinks: [
       { label: 'Documentation', href: './docs/' },
+      { label: 'About', href: './about/' },
       { label: 'Pricing', href: './pricing/' },
       { label: 'Security', href: './security/' },
       { label: 'Privacy', href: './privacy/' },

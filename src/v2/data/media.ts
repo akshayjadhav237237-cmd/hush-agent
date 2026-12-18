@@ -26,3 +26,14 @@ export const BENTO_MEDIA: MediaAsset = {
   width: 1280,
   height: 720,
 };
+
+/** The cursor and control window, rendered by the agent's own drawing code (agent/core/overlay_*.py). */
+export const OVERLAY_PREVIEW = {
+  src: `${prefix}v2/media/overlay-preview.webp`,
+  width: 1600,
+  height: 900,
+  /** A closer crop for narrow screens, where the full picture makes the window too small to read. */
+  mobileSrc: `${prefix}v2/media/overlay-preview-mobile.webp`,
+  mobileWidth: 1160,
+  mobileHeight: 730,
+};

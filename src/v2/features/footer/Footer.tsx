@@ -22,8 +22,18 @@ export const Footer: React.FC = () => {
               <span>{COPY_V2.footer.wordmark}</span>
               <span className="w-2 h-2 rounded-full bg-[var(--v2-accent)] inline-block" aria-hidden="true" />
             </div>
-            <p className="text-[var(--v2-muted)] font-body text-sm max-w-sm leading-relaxed mb-6">
+            <p className="text-[var(--v2-muted)] font-body text-sm max-w-sm leading-relaxed mb-3">
               {COPY_V2.footer.tagline}
+            </p>
+            <p className="text-[var(--v2-muted)] font-body text-sm max-w-sm leading-relaxed mb-6">
+              <a
+                href={COPY_V2.footer.madeByHref}
+                target="_blank"
+                rel="noopener noreferrer author"
+                className="underline underline-offset-4 hover:text-[var(--v2-text)] focus-visible:outline-2 focus-visible:outline-[var(--v2-accent)]"
+              >
+                {COPY_V2.footer.madeBy}
+              </a>
             </p>
           </div>
 

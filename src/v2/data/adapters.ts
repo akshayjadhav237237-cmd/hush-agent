@@ -1,7 +1,7 @@
 import { ATTENTION_GATES } from '@/data/gates';
 import { FAQ_ITEMS } from '@/data/faq';
 import { EXTRA_FAQ_ITEMS } from './extraFaq';
-import { GRAPH_STALL_VERIFIED } from '@/data/brand';
+import { GRAPH_STALL_VERIFIED, DESKTOP_VERIFIED } from '@/data/brand';
 import type { Gate, FaqItem } from '@/data/types';
 
 // Safely load optional test count
@@ -39,32 +39,61 @@ export function verificationSummary(): string | null {
   return null;
 }
 
-export interface StatItem {
+export interface StatusItem {
   id: string;
-  value: number;
+  value: string;
   label: string;
-  suffix?: string;
+  detail: string;
+  tone: 'good' | 'pending';
 }
 
-export function stats(): StatItem[] {
-  const engines = ['Claude', 'Gemini Deep Research', 'Antigravity', 'Graphify'];
-  return [
-    {
+function verificationCounts(): { verified: number; total: number } | null {
+  for (const path in verificationModules) {
+    const mod = verificationModules[path];
+    if (mod && typeof mod.verifiedCount === 'number' && typeof mod.totalCount === 'number') {
+      return { verified: mod.verifiedCount, total: mod.totalCount };
+    }
+  }
+  return null;
+}
+
+/** An honest snapshot of what is tested, what was checked on real hardware, and what was not. */
+export function statusItems(): StatusItem[] {
+  const tests = getTestCount();
+  const counts = verificationCounts();
+  const items: StatusItem[] = [];
+  if (tests > 0) {
+    items.push({
       id: 'tests',
-      value: getTestCount(),
-      label: 'UNIT TESTS PASSING',
-    },
-    {
-      id: 'gates',
-      value: ATTENTION_GATES.length,
-      label: 'POLICY GATES',
-    },
-    {
-      id: 'engines',
-      value: engines.length,
-      label: 'ENGINES COORDINATED',
-    },
-  ];
+      value: tests.toLocaleString('en-US'),
+      label: 'Automated tests',
+      detail:
+        'Run on every push: the safety rules, the control server, the dashboard, and a copy of the Gemini page driven in a real browser.',
+      tone: 'good',
+    });
+  }
+  if (counts) {
+    items.push({
+      id: 'desktop',
+      value: `${counts.verified} of ${counts.total}`,
+      label: 'Safety checks recorded on real hardware',
+      detail:
+        counts.verified >= counts.total
+          ? 'Every safety check has been recorded working on a real Windows desktop.'
+          : 'All of them pass in tests. Recording each one on a real Windows desktop, with evidence, is in progress.',
+      tone: counts.verified >= counts.total ? 'good' : 'pending',
+    });
+  }
+  items.push({
+    id: 'full-build',
+    value: DESKTOP_VERIFIED ? 'Verified' : 'Not yet',
+    label: 'Full build checked end to end',
+    detail: DESKTOP_VERIFIED
+      ? 'A complete Claude, Gemini and Antigravity build has been run and checked on Windows.'
+      : 'A complete Claude, Gemini and Antigravity build on Windows has not been independently checked yet.',
+    tone: DESKTOP_VERIFIED ? 'good' : 'pending',
+  });
+  return items;
 }
 
 export function gatesList(): Gate[] {

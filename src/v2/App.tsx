@@ -7,6 +7,7 @@ import { useIsClient } from '@/v2/ui/useIsClient';
 // Everything below the first screens loads as separate chunks, so the first paint does not wait for it.
 const Bento = lazy(() => import('@/v2/features/bento/Bento').then((m) => ({ default: m.Bento })));
 const How = lazy(() => import('@/v2/features/how/How').then((m) => ({ default: m.How })));
+const Watch = lazy(() => import('@/v2/features/watch/Watch').then((m) => ({ default: m.Watch })));
 const Gates = lazy(() => import('@/v2/features/gates/Gates').then((m) => ({ default: m.Gates })));
 const Compare = lazy(() => import('@/v2/features/compare/Compare').then((m) => ({ default: m.Compare })));
 const Stats = lazy(() => import('@/v2/features/stats/Stats').then((m) => ({ default: m.Stats })));
@@ -108,42 +109,49 @@ export const App: React.FC = () => {
           </Reserve>
         </Section>
 
-        {/* 5. Gates */}
+        {/* 5. While it works: cursor, control window and controls */}
+        <Section id="watch">
+          <Reserve sectionId="watch">
+            <Watch />
+          </Reserve>
+        </Section>
+
+        {/* 6. Gates */}
         <Section id="gates">
           <Reserve sectionId="gates">
             <Gates />
           </Reserve>
         </Section>
 
-        {/* 6. Compare */}
+        {/* 7. Compare */}
         <Section id="compare">
           <Reserve sectionId="compare">
             <Compare />
           </Reserve>
         </Section>
 
-        {/* 7. Stats */}
-        <Section id="stats">
-          <Reserve sectionId="stats">
+        {/* 8. Status: what is tested and what is not */}
+        <Section id="status">
+          <Reserve sectionId="status">
             <Stats />
           </Reserve>
         </Section>
 
-        {/* 8. FAQ */}
+        {/* 9. FAQ */}
         <Section id="faq">
           <Reserve sectionId="faq">
             <Faq />
           </Reserve>
         </Section>
 
-        {/* 9. Plans and early access */}
+        {/* 10. Plans and early access */}
         <Section id="plans">
           <Reserve sectionId="plans">
             <Pricing />
           </Reserve>
         </Section>
 
-        {/* 10. Control panel */}
+        {/* 11. Control panel */}
         <Section id="control-panel">
           <Reserve min="min-h-[20vh]" sectionId="control-panel">
             <ControlPanelCta />
@@ -151,7 +159,7 @@ export const App: React.FC = () => {
         </Section>
       </main>
 
-      {/* 11. Footer */}
+      {/* 12. Footer */}
       <Reserve min="min-h-[30vh]">
         <Footer />
       </Reserve>

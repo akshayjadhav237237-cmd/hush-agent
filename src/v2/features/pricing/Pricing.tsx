@@ -19,19 +19,19 @@ const PLANS: Plan[] = [
     price: 'Free',
     status: 'Available now',
     blurb: 'Run Hush on your own computer with your own API key.',
-    points: ['API engine and desktop engine', 'Dashboard, live view, run reports', 'Audit log and kill switch', 'Apache 2.0 licence'],
+    points: ['API engine and desktop engine', 'Dashboard, live view, reports and replays', 'Audit log, kill switch, usage limits', 'Apache 2.0 licence'],
   },
   {
     name: 'Pro',
-    price: 'Planned',
-    status: 'In design',
+    price: 'No price yet',
+    status: 'Planned',
     blurb: 'For people who build with Hush every day.',
     points: ['Run history that follows you between machines', 'Saved templates and pipelines', 'Priority fixes for new site changes', 'Email support'],
   },
   {
     name: 'Team',
-    price: 'Planned',
-    status: 'In design',
+    price: 'No price yet',
+    status: 'Planned',
     blurb: 'For teams that need control and a paper trail.',
     points: ['Shared pipelines and approvals', 'Exportable, tamper-evident audit trails', 'Usage limits per person', 'Single sign-on'],
   },
@@ -70,7 +70,7 @@ const WaitlistForm: React.FC = () => {
   if (state === 'done') {
     return (
       <p role="status" className="mt-6 rounded-2xl border border-[var(--v2-line)] px-4 py-4 text-sm text-[var(--v2-text)]">
-        Thank you. We will write to you if and when early access opens, and for nothing else.
+        Thanks. You will hear from us only if early access opens, and about nothing else.
       </p>
     );
   }
@@ -164,11 +164,11 @@ export const Pricing: React.FC = () => (
           <Eyebrow label="[ PLANS ]" />
         </div>
         <h2 className="font-display text-3xl font-bold tracking-tight text-[var(--v2-headline)] sm:text-4xl md:text-5xl">
-          Free today, <SerifItalic>built to grow.</SerifItalic>
+          Free to run. <SerifItalic>Paid plans later.</SerifItalic>
         </h2>
         <p className="mt-4 text-sm leading-relaxed text-[var(--v2-muted)] sm:text-base">
-          Hush is open source and free to run. The paid plans below are where we are heading, not products you can buy yet.
-          Tell us what you would use them for.{' '}
+          Hush is open source under Apache 2.0 and costs nothing beyond your own model use. Pro and Team are ideas, not
+          products you can buy, and they have no price yet. If you would pay for one, tell us what it would need to do.{' '}
           <a href="./pricing/" className="underline underline-offset-4 hover:text-[var(--v2-text)]">
             Read the pricing page
           </a>

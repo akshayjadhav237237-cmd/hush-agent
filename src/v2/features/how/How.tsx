@@ -52,14 +52,9 @@ export const How: React.FC = () => {
               const cardContent = (
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
                   <div className="space-y-3">
-                    <div className="flex items-center gap-3">
-                      <span className="font-mono text-xs uppercase tracking-widest text-[var(--v2-accent)] px-3 py-1 rounded-full bg-[var(--v2-accent)]/10 border border-[var(--v2-accent)]/20">
-                        {item.phase}
-                      </span>
-                      <span className="font-mono text-xs text-[var(--v2-muted)]">
-                        {item.step}
-                      </span>
-                    </div>
+                    <span className="inline-flex font-mono text-xs tracking-wider text-[var(--v2-accent)] px-3 py-1 rounded-full bg-[var(--v2-accent)]/10 border border-[var(--v2-accent)]/20">
+                      {item.tool}
+                    </span>
                     <h3 className="font-display font-medium text-2xl sm:text-[40px] text-[var(--v2-headline)] tracking-[-0.03em] leading-tight">
                       {item.title}
                     </h3>
@@ -75,7 +70,7 @@ export const How: React.FC = () => {
               );
 
               return (
-                <div key={item.phase} className="relative flex items-start gap-6 sm:gap-10">
+                <div key={item.title} className="relative flex items-start gap-6 sm:gap-10">
                   {/* Step Node indicator on the line */}
                   <div className="absolute -left-[23px] sm:-left-[35px] top-8 z-10 flex items-center justify-center w-6 h-6 rounded-full bg-[#101010] border border-[var(--v2-line)]">
                     <div className="w-2 h-2 rounded-full bg-[var(--v2-accent)]" />
