@@ -30,6 +30,7 @@ REDACT_ENV_KEYS = (*SECRET_KEYS, "HUSH_ACCESS_TOKEN")
 MIN_STEPS_LIMIT = 5
 MAX_STEPS_LIMIT = 200
 MAX_BROWSER_PATH_CHARS = 260
+MAX_CALLS_LIMIT = 100_000
 
 _EXTRA_SECRET_RE = re.compile(r"\b(?:sk-[a-zA-Z0-9_-]{16,}|gho_[a-zA-Z0-9]{20,}|xox[baprs]-[a-zA-Z0-9_-]{16,})\b")
 
@@ -48,6 +49,12 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "use_pipeline": True,
     "background": False,
     "engine": "desktop",
+    # Visible cursor and control window during real desktop runs (Windows only).
+    "show_overlay": True,
+    # Blur screenshots outside the window being worked in before they go to the model.
+    "privacy_shield": False,
+    # Stop cleanly after this many model calls in one run (0 = no limit).
+    "max_calls": 0,
 }
 
 
@@ -96,6 +103,10 @@ def _is_valid_steps(steps: Any) -> bool:
     return isinstance(steps, int) and not isinstance(steps, bool) and MIN_STEPS_LIMIT <= steps <= MAX_STEPS_LIMIT
 
 
+def _is_valid_calls(calls: Any) -> bool:
+    return isinstance(calls, int) and not isinstance(calls, bool) and 0 <= calls <= MAX_CALLS_LIMIT
+
+
 def clean_settings(data: dict[str, Any]) -> dict[str, Any]:
     """Whitelist and type-check settings."""
     out = dict(DEFAULT_SETTINGS)
@@ -120,7 +131,20 @@ def clean_settings(data: dict[str, Any]) -> dict[str, Any]:
             out["browser_path"] = cleaned_bp
     if data.get("engine") in ("desktop", "api"):
         out["engine"] = data["engine"]
-    for key in ("demo", "demo_limit", "plan_only", "log_text", "use_pipeline", "background", "import_profile"):
+    calls = data.get("max_calls", DEFAULT_SETTINGS["max_calls"])
+    if _is_valid_calls(calls):
+        out["max_calls"] = calls
+    for key in (
+        "demo",
+        "demo_limit",
+        "plan_only",
+        "log_text",
+        "use_pipeline",
+        "background",
+        "import_profile",
+        "show_overlay",
+        "privacy_shield",
+    ):
         if key in data:
             out[key] = bool(data[key])
     out["demo_answer"] = str(data.get("demo_answer", "") or "")[:500]
@@ -133,6 +157,8 @@ def validate_settings(data: Any) -> dict[str, Any]:
         raise SettingsError("Settings must be a JSON object.")
     if "max_steps" in data and not _is_valid_steps(data["max_steps"]):
         raise SettingsError(f"max_steps must be an integer between {MIN_STEPS_LIMIT} and {MAX_STEPS_LIMIT}.")
+    if "max_calls" in data and not _is_valid_calls(data["max_calls"]):
+        raise SettingsError(f"max_calls must be an integer between 0 and {MAX_CALLS_LIMIT} (0 means no limit).")
     if "browser" in data:
         b = str(data["browser"] or "").strip().lower()
         if b not in VALID_BROWSER_SETTINGS:
@@ -386,6 +412,12 @@ class RunManager:
             args += ["--provider", s["provider"], "--max-steps", str(s["max_steps"])]
             if not api_engine and s.get("browser"):
                 args += ["--browser", s["browser"]]
+            if s.get("max_calls"):
+                args += ["--max-calls", str(s["max_calls"])]
+            if s.get("privacy_shield") and not api_engine:
+                args.append("--privacy-shield")
+            if not s.get("show_overlay", True) and not api_engine:
+                args.append("--no-overlay")
             if s["model"]:
                 args += ["--model", s["model"]]
             if not resume and idea:

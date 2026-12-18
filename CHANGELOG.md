@@ -7,6 +7,8 @@ and the project follows [Semantic Versioning](https://semver.org/) once it reach
 
 ### Changed
 
+- **Landing page, README and site pages rewritten in plain language.** The sections after "How it works" now say what each step does, show the real on-screen cursor and control window, and list where the project stands (test count, what has been checked on a real Windows desktop) instead of marketing numbers. The README is short; the deep reference moved to `docs/TECHNICAL_REFERENCE.md`. Privacy and terms no longer contain placeholders. The demo dashboard is marked `noindex`.
+- **Dashboard Settings has a "While it runs" card:** show or hide the cursor and control window, turn on the privacy shield, and set a model-call limit. The settings are validated on save and passed to the run (`--no-overlay`, `--privacy-shield`, `--max-calls`). The API engine now also counts usage and honours the call and token limits.
 - **Default model is now `gemini-3.5-flash-lite`**, which answered reliably in testing while the Gemma models were often busy (HTTP 503). Gemma 4 (`gemma-4-26b-a4b-it`) is the automatic fallback. Set `GEMMA_MODEL=gemma-4-26b-a4b-it` or pass `--model gemma-4-26b-a4b-it` to run Gemma as the main model.
 
 ### Added

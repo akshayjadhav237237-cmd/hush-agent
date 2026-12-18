@@ -52,6 +52,12 @@ export interface Settings {
   plan_only: boolean;
   log_text: boolean;
   use_pipeline: boolean;
+  /** Visible cursor and control window during real desktop runs. */
+  show_overlay?: boolean;
+  /** Blur screenshots outside the window being worked in. */
+  privacy_shield?: boolean;
+  /** Stop after this many model calls in one run (0 = no limit). */
+  max_calls?: number;
 }
 
 export interface RunSummary {

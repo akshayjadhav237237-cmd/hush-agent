@@ -40,6 +40,9 @@ let settings: Settings = {
   plan_only: false,
   log_text: false,
   use_pipeline: true,
+  show_overlay: true,
+  privacy_shield: false,
+  max_calls: 0,
 };
 let loginDone = false;
 let secrets: Record<string, boolean> = { GEMINI_API_KEY: false, OPENAI_API_KEY: false, NTFY_TOPIC: false };

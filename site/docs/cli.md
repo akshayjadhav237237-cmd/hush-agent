@@ -30,6 +30,14 @@ python -m server.app [--open]
 | `--max-steps N` | Step ceiling (default 80) |
 | `--log-text` | Write raw pasted text to the audit log |
 | `--resume [RUN_ID]` | Continue an interrupted run (the newest one if no id) |
+| `--browser NAME` | `chrome`, `brave`, `edge`, `chromium` or `auto` |
+| `--quick-research` | Use a normal Gemini chat instead of Deep Research, to try the later steps quickly |
+| `--no-self-heal` | Ask you instead of looking for a moved button with the model |
+| `--no-overlay` | Hide the on-screen cursor and the glass control window |
+| `--privacy-shield` | Blur every window except the one in front before a screenshot goes to the model |
+| `--max-calls N` | Stop cleanly after N model calls (exit code 9) |
+| `--max-tokens N` | Stop cleanly after N tokens (exit code 9) |
+| `--skip-preflight` | Skip the automatic check a real Windows run does before it starts |
 | `--account-switch` | Experimental: switch Chrome profiles when a usage limit appears. Works only with `--demo` or `--plan-only`, needs `--i-accept-account-switch-terms`, and reads the profile names from `HUSH_CHROME_PROFILES` |
 
 > [!WARNING]
@@ -45,6 +53,12 @@ python -m server.app [--open]
 | `--doctor` | Check the environment and capabilities |
 | `--doctor-ui` | Check that the Claude and Gemini page selectors still work |
 | `--calibrate` | Record Antigravity's input coordinates |
+| `--preflight` | Check everything a desktop run needs and print a fix for each problem |
+| `--bar-tour` | A 30-second demo of the cursor and the glass control window |
+| `--bar` | Open the glass control window on its own and type what to build |
+| `--replay [RUN_ID]` | Rebuild `replay.html` for a run (the newest one if no id) |
+| `--import-profile` | Copy your Claude and Gemini sign-in from your own browser profile into the Hush profile |
+| `--forget-browser-profile` | Delete the Hush copy of the profile for the selected browser. Your own profile is never touched |
 | `--selftest [STAGE]` | `basic` (the default), `model`, `chrome`, `claude`, `gemini`, `antigravity`, `killtest [gate]` or `all` |
 
 `--login`, `--doctor`, `--doctor-ui`, `--calibrate` and `--selftest` are the diagnostic options. Use only one at a time, and do not
@@ -63,6 +77,7 @@ combine any of them with `--demo`, `--resume`, `--plan-only` or `--account-switc
 | 6 | Not an interactive desktop | Run Hush from your normal logged-in Windows session |
 | 7 | Kill test timeout | The kill-switch test saw no key press in time |
 | 8 | Stuck | The agent repeated itself or kept failing |
+| 9 | Usage limit | A call or token limit you set was reached. Resume later |
 
 ## The control server
 

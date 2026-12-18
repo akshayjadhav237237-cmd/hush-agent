@@ -83,7 +83,7 @@ export const SettingsView: React.FC<{ locked: boolean }> = ({ locked }) => {
           <div className="space-y-3">
             <Field label="Provider">
               <select className={inputCls} value={s.provider} onChange={(e) => set('provider', e.target.value as Settings['provider'])}>
-                <option value="gemma">Google Gemma 4 (Gemini API)</option>
+                <option value="gemma">Gemini API (Gemini 3.5 Flash-Lite, Gemma 4 as fallback)</option>
                 <option value="openai">OpenAI</option>
               </select>
             </Field>
@@ -92,6 +92,37 @@ export const SettingsView: React.FC<{ locked: boolean }> = ({ locked }) => {
             </Field>
             <Field label={`Step limit: ${s.max_steps}`} hint="Hard ceiling on loop steps before Hush stops.">
               <input type="range" min={5} max={maxStepsLimit} value={s.max_steps} onChange={(e) => set('max_steps', Number(e.target.value))} className="w-full accent-[#dedbc8]" />
+            </Field>
+          </div>
+        </Card>
+        <Card title="While it runs">
+          <Row
+            label="Show the cursor and control window"
+            hint="Real desktop runs on Windows: a pink cursor shows each click, and a small window lets you pause, stop or answer."
+            checked={s.show_overlay ?? true}
+            onChange={(v) => set('show_overlay', v)}
+          />
+          <Row
+            label="Privacy shield"
+            hint="Blur everything except the window being worked in before a screenshot goes to the model."
+            checked={Boolean(s.privacy_shield)}
+            onChange={(v) => set('privacy_shield', v)}
+          />
+          <div className="mt-3">
+            <Field
+              label="Model-call limit"
+              hint="Stop cleanly after this many model calls in one run, so a free quota is never overrun. 0 means no limit."
+            >
+              <input
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={100000}
+                step={10}
+                className={inputCls}
+                value={s.max_calls ?? 0}
+                onChange={(e) => set('max_calls', Math.max(0, Math.min(100000, Math.floor(Number(e.target.value) || 0))))}
+              />
             </Field>
           </div>
         </Card>
@@ -115,7 +146,7 @@ export const SettingsView: React.FC<{ locked: boolean }> = ({ locked }) => {
                 className={`${inputCls} min-h-11`}
                 value={s.browser_path ?? ''}
                 onChange={(e) => set('browser_path', e.target.value)}
-                placeholder="C:\\Program Files\\BraveSoftware\\Brave-Browser\\Application\\brave.exe"
+                placeholder="C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe"
               />
             </Field>
             <Row

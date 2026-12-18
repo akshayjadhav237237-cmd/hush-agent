@@ -340,9 +340,15 @@ def run_api_engine(args: Any, provider: str, model_name: str, model_factory: Any
             log_text=args.log_text,
         )
         ctx.finish_validator = make_finish_validator(project_dir)  # type: ignore[attr-defined]
+        from core.usage_meter import UsageMeter
+
+        ctx.usage = UsageMeter.from_env(
+            max_tokens=getattr(args, "max_tokens", None), max_calls=getattr(args, "max_calls", None)
+        )
         exit_code = int(
             run_loop(ctx, NullDesktop(), build_api_registry(ctx), model, first_message, start_step=state.step)
         )
+        print(ctx.usage.summary())
         report = write_report(run_dir, exit_code, idea=state.idea)
         if report:
             print(f"Run report: {report}")

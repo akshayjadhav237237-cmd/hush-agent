@@ -64,8 +64,11 @@ These are saved by the control panel in `config/settings.json` (inside `HUSH_HOM
 | `background` | on/off | off | Hidden browser and minimized Antigravity |
 | `use_pipeline` | on/off | on | Use your pipeline (or the default one) instead of the built-in order |
 | `log_text` | on/off | off | Write raw pasted text to the audit log (off keeps only a length and a hash) |
+| `show_overlay` | on/off | on | Show the on-screen cursor and the glass control window (desktop engine) |
+| `privacy_shield` | on/off | off | Blur other windows in screenshots sent to the model (desktop engine) |
+| `max_calls` | 0 to 100000 | 0 | Stop cleanly after this many model calls. 0 means no limit |
 
-Anything outside these fields is dropped, and a `max_steps` outside 5 to 200 is rejected with an error.
+Anything outside these fields is dropped, and a `max_steps` outside 5 to 200 or a `max_calls` outside 0 to 100000 is rejected with an error.
 
 ## Files and folders
 

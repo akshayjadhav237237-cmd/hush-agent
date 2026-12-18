@@ -711,6 +711,44 @@ def test_desktop_engine_run_keeps_its_flags(tmp_path, monkeypatch):
     assert "--engine" not in argv and "--background" in argv and "--pipeline" in argv
 
 
+def test_run_controls_reach_the_desktop_run(tmp_path, monkeypatch):
+    argv = _argv_of_started_run(
+        tmp_path,
+        monkeypatch,
+        {"engine": "desktop", "demo": False, "max_calls": 50, "privacy_shield": True, "show_overlay": False},
+    )
+    assert argv[argv.index("--max-calls") + 1] == "50"
+    assert "--privacy-shield" in argv and "--no-overlay" in argv
+
+
+def test_api_engine_keeps_the_call_limit_but_skips_screen_flags(tmp_path, monkeypatch):
+    argv = _argv_of_started_run(
+        tmp_path,
+        monkeypatch,
+        {"engine": "api", "max_calls": 7, "privacy_shield": True, "show_overlay": False},
+    )
+    assert argv[argv.index("--max-calls") + 1] == "7"
+    assert "--privacy-shield" not in argv and "--no-overlay" not in argv
+
+
+def test_default_run_controls_add_no_flags(tmp_path, monkeypatch):
+    argv = _argv_of_started_run(tmp_path, monkeypatch, {"engine": "desktop", "demo": False})
+    for flag in ("--max-calls", "--privacy-shield", "--no-overlay"):
+        assert flag not in argv
+
+
+@pytest.mark.parametrize("bad", [-1, runner.MAX_CALLS_LIMIT + 1, "ten", 1.5, True])
+def test_invalid_call_limit_is_rejected(bad):
+    with pytest.raises(runner.SettingsError):
+        runner.validate_settings({"max_calls": bad})
+
+
+def test_run_controls_survive_cleaning():
+    out = runner.clean_settings({"max_calls": 120, "privacy_shield": True, "show_overlay": False})
+    assert out["max_calls"] == 120 and out["privacy_shield"] is True and out["show_overlay"] is False
+    assert runner.clean_settings({"max_calls": -5})["max_calls"] == 0
+
+
 def test_api_engine_needs_an_idea_even_though_demo_is_on(tmp_path, monkeypatch):
     import pytest as _pytest
 

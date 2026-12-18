@@ -40,6 +40,7 @@ Reorder, switch off or rewrite stages, preview what the orchestrator will be tol
 
 - **Mode**: demo, background, plan only, use my custom pipeline, log raw text.
 - **Model**: provider, model override, step limit.
+- **While it runs**: show the cursor and control window, privacy shield, and a model-call limit (0 means none).
 - **Credentials**: Gemini key, OpenAI key (optional), ntfy topic for phone alerts. Held in memory only.
 - **Environment check**: runs `--doctor` and shows the result.
 
