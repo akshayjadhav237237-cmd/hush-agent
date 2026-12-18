@@ -25,6 +25,8 @@ const DIST = join(ROOT, 'dist');
 const SITE_DIR = join(ROOT, 'site');
 const DEFAULT_URL = 'https://akshayjadhav237237-cmd.github.io/hush-agent';
 const REPO = 'https://github.com/akshayjadhav237237-cmd/hush-agent';
+/** The person who builds Hush, named on every page and in its structured data. */
+const AUTHOR = { name: 'Akshay Jadhav', url: 'https://github.com/akshayjadhav237237-cmd' };
 const STRICT = process.env.SITE_STRICT === '1';
 
 const warnings = [];
@@ -355,7 +357,7 @@ function main() {
   const basePath = `${new URL(url).pathname.replace(/\/+$/, '')}/`;
   const analytics = analyticsSnippet();
   const assets = copyAssets();
-  const site = { name: 'Hush', url, basePath, version, repo: REPO, assets, analytics };
+  const site = { name: 'Hush', url, basePath, version, repo: REPO, assets, analytics, author: AUTHOR };
 
   const pages = loadPages();
   const log = changelogPage();

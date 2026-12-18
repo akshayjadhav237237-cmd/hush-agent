@@ -5,12 +5,8 @@ eyebrow: Terms
 draft: true
 ---
 
-These terms describe how you may use Hush and this website. They are a draft: no lawyer has reviewed them, and several parts
-are placeholders until a legal entity exists. **Last reviewed:** December 2026.
-
-> [!WARNING]
-> Replace the bracketed placeholders and get legal review before relying on this page, before taking payment, and before
-> offering Hush as a hosted service.
+These terms describe how you may use Hush and this website. They are a draft: no lawyer has reviewed them yet, and they will
+be replaced by reviewed terms before Hush takes any payment or runs as a hosted service. **Last reviewed:** December 2026.
 
 ## 1. The software
 
@@ -68,5 +64,5 @@ far as the law allows.
 ## 9. Changes and contact
 
 We may update these terms. The date at the top says when they were last reviewed, and the [changelog](/changelog/) notes
-changes that matter. These terms are offered by **[Company name]** (not yet formed). Governing law and venue:
-**[jurisdiction]**. Contact: see [Support](/support/), and **[contact email]** once it exists.
+changes that matter. Until a company is formed, these terms are offered by **Akshay Jadhav**, who builds Hush. Governing law and
+venue will be stated here when that company exists. To get in touch, see [Support](/support/).

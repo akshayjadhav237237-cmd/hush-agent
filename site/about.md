@@ -1,6 +1,6 @@
 ---
 title: About Hush
-description: Why Hush exists, what it believes, where it stands today and who makes it.
+description: Why Hush exists, what it believes, where it stands today, and who builds it.
 eyebrow: About
 ---
 
@@ -29,8 +29,9 @@ tamper-evident log of everything it did.
 Hush is **early software**: version 0.9, before 1.0. It started as a hackathon project and is being turned into a real product in
 the open.
 
-What exists: a control panel, two engines (API only and desktop), a pipeline editor, a run queue, insights, reports, a hash-chained
-audit log, self-hosting with Docker, and these docs. Its safety logic, server and dashboard have automated tests.
+What exists: a control panel, two engines (API only and desktop), a pipeline editor, a run queue, insights, reports and
+replays, a hash-chained audit log, a visible cursor and control window, pause and take-over, phone approvals, usage limits,
+self-hosting with Docker, and these docs. Its safety logic, server and dashboard have automated tests.
 
 What does not exist yet: independent proof that a complete real build works end to end for people other than its makers. A full
 real desktop run has not been verified. We have no customers, no paid plan and no published user numbers, and we would rather say
@@ -38,8 +39,9 @@ so than let you guess. The [roadmap](/roadmap/) shows what we are working on, an
 
 ## Who makes it
 
-Hush is made by a very small team of maintainers and contributors, in the open, on
-[GitHub](https://github.com/akshayjadhav237237-cmd/hush-agent). A legal entity has not been formed yet.
+Hush is built by [Akshay Jadhav](https://github.com/akshayjadhav237237-cmd), in the open on
+[GitHub](https://github.com/akshayjadhav237237-cmd/hush-agent), with help from anyone who sends a fix. A legal entity has not
+been formed yet.
 
 ## Get involved
 

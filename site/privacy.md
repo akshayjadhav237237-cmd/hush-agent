@@ -20,9 +20,10 @@ by a formal policy before any paid service launches. **Last reviewed:** December
 | Data | Where it goes | How long it stays |
 | ---- | ------------- | ----------------- |
 | Your idea, plan, prompts and the files a run reads or writes | To the model provider you configured: Google (Gemini or Gemma) by default, OpenAI if you pick it. They process it under their own terms and privacy policy | Whatever the provider keeps. Check their policy |
-| Screenshots and page text (desktop engine) | To the model provider so it can see the screen. In Real mode the websites you drive (Claude, Gemini) also receive what Hush types | Under those services' terms |
+| Screenshots and page text (desktop engine) | To the model provider so it can see the screen. With `--privacy-shield`, everything outside the window being worked in is blurred first. In Real mode the websites you drive (Claude, Gemini) also receive what Hush types | Under those services' terms |
 | API keys | Held in the memory of the running server, or in your environment. Sent only to the provider they belong to | Until you stop the server |
-| Run history: audit log, reports, built project, a few recent screenshots | **Stored on your computer** in the Hush data folder | Until you delete the run (History → Delete) or the folder |
+| Run history: audit log, report, built project, recent screenshots and the run replay (up to about 150 small screenshots, off with `HUSH_REPLAY=0`) | **Stored on your computer** in the run's folder | Until you delete the run (History → Delete) or the folder |
+| Daily usage totals (model calls and tokens, no content) | **Stored on your computer** in `usage_daily.json` in the Hush data folder, for the last 7 days | Until you delete the file |
 | Phone alerts (optional) | If you set `NTFY_TOPIC`, short messages go to ntfy.sh when Hush needs you. Anyone who knows your topic name can read them, so choose a hard-to-guess one | Under ntfy's policy |
 | Update check (optional) | Only when you press **Check for updates**. It asks GitHub's public API for the newest release, so GitHub sees your IP address | Under GitHub's policy |
 | Diagnostics | **Copy diagnostics** puts a redacted bundle on your clipboard. Nothing is sent anywhere unless you paste it | On your clipboard |
@@ -44,14 +45,14 @@ If you [self-host](/docs/self-hosting/) Hush, **you** are responsible for that s
 
 ### Early-access requests
 
-The landing page has an early-access form. It asks for **an email address and nothing else**. Here is what happens to it:
+The landing page has an early-access form. It asks for **an email address** and, if you like, a sentence about what you would build. Here is what happens to them:
 
-- The address goes to a small function on the site (`/api/waitlist`), which passes it on to **a webhook the site owner sets up**.
+- The address goes to a small function on the site (`/api/waitlist`), which passes them on to **a webhook the site owner sets up**.
   The function does not keep a copy and does not write the address to its own logs.
 - If no webhook is set up (for example on a copy of the site hosted somewhere else), the form says it cannot take requests and
   points you to the GitHub option below. Nothing is stored.
 - **Where the addresses end up** depends on that webhook, such as a chat channel, a spreadsheet or a mailing tool. Before the form
-  is switched on for real, this page will name the service. *Placeholder: to be filled in at launch.*
+  is switched on for real, this page will name the service.
 - We use the address only to reply to you about early access and to understand what people want.
 - To have your address removed, ask through the [Support page](/support/). A dedicated privacy address will be added before launch.
 

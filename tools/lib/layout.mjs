@@ -122,7 +122,12 @@ function jsonLd(site, page) {
     url,
     inLanguage: 'en',
     isPartOf: { '@type': 'WebSite', name: 'Hush', url: `${site.url}/` },
-    publisher: { '@type': 'Organization', name: 'Hush', url: `${site.url}/` },
+    ...(site.author
+      ? {
+          author: { '@type': 'Person', name: site.author.name, url: site.author.url },
+          publisher: { '@type': 'Person', name: site.author.name, url: site.author.url },
+        }
+      : { publisher: { '@type': 'Organization', name: 'Hush', url: `${site.url}/` } }),
     ...(page.updated ? { dateModified: page.updated } : {}),
   });
   if (page.faq && page.faq.length) {
@@ -177,7 +182,7 @@ export function renderPage({ site, page, html, headings, docsPages = [], prev = 
 ${base}<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)}</title>
 <meta name="description" content="${escapeHtml(page.description)}">
-${robots}
+${site.author ? `<meta name="author" content="${escapeHtml(site.author.name)}">\n` : ''}${robots}
 <link rel="canonical" href="${escapeHtml(canonical)}">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark">
