@@ -329,7 +329,8 @@ def test_bar_uses_the_screen_behind_it_when_given_one() -> None:
     img_b, lay_b = render_bar(model, 1.0, bright)
     img_d, lay_d = render_bar(model, 1.0, dark)
     assert lay_b.input_fg != lay_d.input_fg  # dark text on light glass, light text on dark glass
-    assert img_b.getpixel((200, 100)) != img_d.getpixel((200, 100))
+    pt = (img_b.width // 2, img_b.height // 2)
+    assert img_b.getpixel(pt) != img_d.getpixel(pt)
 
 
 def test_wrap_text_shortens_with_an_ellipsis() -> None:

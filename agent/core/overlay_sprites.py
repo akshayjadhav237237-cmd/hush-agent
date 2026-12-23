@@ -1,4 +1,4 @@
-"""The agent's cute cursor, drawn with Pillow (smooth edges, soft shadow, per-pixel transparency).
+"""Mochi — Hush's cozy matte-cream droplet companion cursor, drawn with Pillow.
 
 Everything here is plain image work with no window code, so it can be tested and previewed anywhere. The overlay
 window (core.overlay_win32) only shows the frames this module returns.
@@ -20,22 +20,40 @@ CANVAS = 340  # logical size of the frame the cursor window shows
 HOTSPOT = (120, 120)  # where the pointer's tip sits inside that frame
 _SS = 4  # supersampling for smooth edges
 
-PINK = (255, 150, 200)
-LAVENDER = (168, 140, 255)
-INK = (58, 40, 92)
+# Cozy warm ceramic + matte dusk palette
+CREAM_HI = (255, 251, 244)
+CREAM_MID = (244, 234, 220)
+CREAM_SH = (212, 196, 182)
+ESPRESSO = (56, 46, 44)
+SAGE = (166, 222, 192)
+PEACH = (242, 194, 155)
+MIST = (186, 182, 198)
+DUSK = (30, 26, 34)
+BONE = (250, 244, 236)
+
+# Exported for compatibility with any caller importing palette names.
+PINK = PEACH
+LAVENDER = MIST
+INK = ESPRESSO
 
 MOODS = ("happy", "click", "think", "sleep")
 BUBBLES = (None, "type", "wait", "ask", "done")
 
-# The pointer: a chubby arrow with its tip at (0, 0). Roughly 35 x 52 logical pixels.
-_ARROW = [(0, 0), (0, 46), (11, 36), (19, 52), (28, 48), (20, 33), (35, 33)]
 
-
-def find_font(size: int, bold: bool = False) -> Any:
-    """A readable UI font: Segoe UI on Windows, DejaVu elsewhere, Pillow's built-in as the last resort."""
-    names = (
-        ["segoeuib.ttf", "seguisb.ttf", "arialbd.ttf"] if bold else ["segoeui.ttf", "seguisl.ttf", "arial.ttf"]
-    ) + (["DejaVuSans-Bold.ttf"] if bold else ["DejaVuSans.ttf"])
+def find_font(size: int, bold: bool = False, mono: bool = False) -> Any:
+    """A soft, readable UI font: Segoe UI on Windows, DejaVu elsewhere, Pillow's default as fallback."""
+    if mono:
+        names = (
+            ["CascadiaMono.ttf", "consolab.ttf", "DejaVuSansMono-Bold.ttf"]
+            if bold
+            else ["CascadiaMono.ttf", "consola.ttf", "DejaVuSansMono.ttf"]
+        )
+    else:
+        names = (
+            ["seguisb.ttf", "segoeuib.ttf", "arialbd.ttf", "DejaVuSans-Bold.ttf"]
+            if bold
+            else ["segoeui.ttf", "seguisl.ttf", "arial.ttf", "DejaVuSans.ttf"]
+        )
     folders = [
         os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts"),
         "/usr/share/fonts/truetype/dejavu",
@@ -49,206 +67,229 @@ def find_font(size: int, bold: bool = False) -> Any:
                 continue
     try:
         return ImageFont.load_default(size=size)
-    except TypeError:  # very old Pillow
+    except TypeError:
         return ImageFont.load_default()
 
 
-def _gradient(size: tuple[int, int], top: tuple[int, int, int], bottom: tuple[int, int, int]) -> Image.Image:
-    mask = Image.linear_gradient("L").resize(size)
-    return Image.composite(
-        Image.new("RGB", size, bottom),
-        Image.new("RGB", size, top),
-        mask,
-    )
-
-
-def _soft_mask(polygon: list[tuple[float, float]], size: tuple[int, int], blur: float) -> Image.Image:
-    """The polygon as a mask with rounded corners (blur, then threshold)."""
-    mask = Image.new("L", size, 0)
-    ImageDraw.Draw(mask).polygon(polygon, fill=255)
-    mask = mask.filter(ImageFilter.GaussianBlur(blur))
-    return mask.point(lambda v: 255 if v > 128 else 0)
-
-
-@dataclass
-class _Body:
-    image: Image.Image  # RGBA, full CANVAS-sized frame (before scaling to the window), pointer tip at HOTSPOT
-
-
-def _eyes(draw: ImageDraw.ImageDraw, s: float, mood: str, blink: bool, ox: float, oy: float) -> None:
-    def p(x: float, y: float) -> tuple[float, float]:
-        return ((ox + x) * s, (oy + y) * s)
-
-    lw = max(2, int(1.9 * s))
-    if mood == "click":  # squeezed eyes: > <
-        for cx, direction in ((8.0, 1), (17.5, -1)):
-            x0, y0 = p(cx - 2.2 * direction, 21.2)
-            x1, y1 = p(cx + 2.0 * direction, 24.0)
-            x2, y2 = p(cx - 2.2 * direction, 26.8)
-            draw.line([(x0, y0), (x1, y1), (x2, y2)], fill=INK, width=lw, joint="curve")
-        return
-    if mood == "sleep" or blink:  # closed: a little arc
-        for cx in (8.0, 17.5):
-            box = [*p(cx - 2.6, 22.0), *p(cx + 2.6, 27.0)]
-            draw.arc(box, 200, 340, fill=INK, width=lw)
-        return
-    for cx in (8.0, 17.5):  # open eyes with a sparkle
-        draw.ellipse([*p(cx - 2.5, 20.6), *p(cx + 2.5, 27.4)], fill=INK)
-        look = (0.7, -0.9) if mood == "think" else (0.0, 0.0)
-        hx, hy = cx - 0.7 + look[0], 22.4 + look[1]
-        draw.ellipse([*p(hx - 1.0, hy - 1.0), *p(hx + 1.0, hy + 1.0)], fill=(255, 255, 255))
-
-
-def _face(img: Image.Image, s: float, mood: str, blink: bool, ox: float, oy: float) -> None:
-    draw = ImageDraw.Draw(img, "RGBA")
-
-    def p(x: float, y: float) -> tuple[float, float]:
-        return ((ox + x) * s, (oy + y) * s)
-
-    for cx in (4.4, 21.2):  # blush
-        draw.ellipse([*p(cx - 2.8, 28.0), *p(cx + 2.8, 31.4)], fill=(255, 110, 150, 120))
-    _eyes(draw, s, mood, blink, ox, oy)
-    lw = max(2, int(1.5 * s))
-    if mood == "click":
-        draw.ellipse([*p(11.2, 28.0), *p(14.4, 31.2)], fill=INK)
-    elif mood == "think":
-        draw.line([p(11.0, 29.8), p(14.6, 29.8)], fill=INK, width=lw)
-    else:
-        draw.arc([*p(10.2, 27.0), *p(15.4, 31.8)], 20, 160, fill=INK, width=lw)
+def _radial_gradient(
+    size: tuple[int, int],
+    center: tuple[float, float],
+    radius: float,
+    stops: list[tuple[float, tuple[int, int, int, int]]],
+) -> Image.Image:
+    w, h = size
+    gw, gh = max(16, w // 4), max(16, h // 4)
+    img = Image.new("RGBA", (gw, gh))
+    px = img.load()
+    if px is None:
+        return img.resize((w, h), Image.Resampling.BICUBIC)
+    cx = center[0] / max(1, w) * gw
+    cy = center[1] / max(1, h) * gh
+    rad = max(1.0, radius / max(1, w) * gw)
+    for y in range(gh):
+        dy = y - cy
+        for x in range(gw):
+            t = min(1.0, math.hypot(x - cx, dy) / rad)
+            c = stops[-1][1]
+            for i in range(len(stops) - 1):
+                t0, c0 = stops[i]
+                t1, c1 = stops[i + 1]
+                if t0 <= t <= t1:
+                    f = (t - t0) / max(1e-6, t1 - t0)
+                    c = (
+                        int(c0[0] + (c1[0] - c0[0]) * f),
+                        int(c0[1] + (c1[1] - c0[1]) * f),
+                        int(c0[2] + (c1[2] - c0[2]) * f),
+                        int(c0[3] + (c1[3] - c0[3]) * f),
+                    )
+                    break
+            px[x, y] = c
+    return img.resize((w, h), Image.Resampling.BICUBIC)
 
 
 def render_body(scale: float, mood: str = "happy", blink: bool = False) -> Image.Image:
-    """The pointer on a CANVAS-sized transparent frame (tip at HOTSPOT), scaled by ``scale``."""
+    """Soft matte cream mochi-droplet with its pointer tip anchored precisely at HOTSPOT."""
     s = _SS * scale
-    margin = 14  # logical px around the arrow for the outline and shadow
-    w, h = int((36 + 2 * margin) * s), int((53 + 2 * margin) * s)
-    poly = [((x + margin) * s, (y + margin) * s) for x, y in _ARROW]
+    w, h = int(92 * s), int(92 * s)
+    tip_x, tip_y = 20.0, 20.0
+    if mood == "click":
+        cx, cy = 39.5, 42.0
+        rx, ry = 20.5, 16.0
+    elif mood == "sleep":
+        cx, cy = 38.5, 40.5
+        rx, ry = 17.5, 15.8
+    else:
+        cx, cy = 39.0, 40.5
+        rx, ry = 18.2, 17.0
 
-    fill_mask = _soft_mask(poly, (w, h), blur=2.4 * s)
-    outline_mask = fill_mask.filter(ImageFilter.GaussianBlur(2.6 * s)).point(lambda v: 255 if v > 40 else 0)
-    shadow_mask = outline_mask.filter(ImageFilter.GaussianBlur(3.0 * s))
+    raw_mask = Image.new("L", (w, h), 0)
+    md = ImageDraw.Draw(raw_mask)
+    md.polygon(
+        [
+            ((tip_x + 1.0) * s, (tip_y + 1.0) * s),
+            ((cx - 3.5) * s, (cy - ry + 2.0) * s),
+            ((cx - rx + 2.0) * s, (cy - 3.5) * s),
+        ],
+        fill=255,
+    )
+    md.ellipse([(cx - rx) * s, (cy - ry) * s, (cx + rx) * s, (cy + ry) * s], fill=255)
+    mask = raw_mask.filter(ImageFilter.GaussianBlur(3.2 * s)).point(lambda v: 255 if v > 118 else 0)
 
     art = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    shadow = Image.new("RGBA", (w, h), (40, 20, 70, 0))
-    shadow.putalpha(shadow_mask.point(lambda v: int(v * 0.30)))
-    art.alpha_composite(shadow, (int(1.5 * s), int(3.0 * s)))
 
-    white = Image.new("RGBA", (w, h), (255, 255, 255, 255))
-    white.putalpha(outline_mask)
-    art.alpha_composite(white)
+    sh_mask = mask.filter(ImageFilter.GaussianBlur(4.2 * s))
+    sh = Image.new("RGBA", (w, h), (22, 16, 20, 0))
+    sh.putalpha(sh_mask.point(lambda v: int(v * (0.34 if mood != "sleep" else 0.24))))
+    art.alpha_composite(sh, (int(0.8 * s), int(3.8 * s)))
 
-    body = _gradient((w, h), PINK, LAVENDER).convert("RGBA")
-    body.putalpha(fill_mask)
+    rim_mask = mask.filter(ImageFilter.MaxFilter(max(3, int(1.6 * s) | 1)))
+    rim_col = (158, 140, 126, 95) if mood != "sleep" else (142, 140, 156, 80)
+    rim = Image.new("RGBA", (w, h), rim_col)
+    rim.putalpha(Image.composite(rim.getchannel("A"), Image.new("L", (w, h), 0), rim_mask))
+    art.alpha_composite(rim)
+
+    if mood == "think":
+        glow_m = mask.filter(ImageFilter.GaussianBlur(5.0 * s))
+        gl = Image.new("RGBA", (w, h), (*PEACH, 0))
+        gl.putalpha(glow_m.point(lambda v: int(v * 0.26)))
+        art.alpha_composite(gl)
+
+    if mood == "sleep":
+        stops = [
+            (0.0, (242, 240, 246, 255)),
+            (0.58, (224, 220, 232, 255)),
+            (1.0, (190, 186, 204, 255)),
+        ]
+    else:
+        stops = [
+            (0.0, (*CREAM_HI, 255)),
+            (0.58, (*CREAM_MID, 255)),
+            (1.0, (*CREAM_SH, 255)),
+        ]
+    body = _radial_gradient((w, h), ((cx - 7) * s, (cy - 8) * s), 30 * s, stops)
+    body.putalpha(mask)
     art.alpha_composite(body)
 
-    gloss = Image.new("L", (w, h), 0)  # a soft highlight on the upper left
-    ImageDraw.Draw(gloss).ellipse(
-        [(margin + 1.5) * s, (margin + 3) * s, (margin + 15) * s, (margin + 19) * s], fill=105
-    )
-    gloss = gloss.filter(ImageFilter.GaussianBlur(3.2 * s))
-    gloss_layer = Image.new("RGBA", (w, h), (255, 255, 255, 0))
-    gloss_layer.putalpha(Image.composite(gloss, Image.new("L", (w, h), 0), fill_mask))
-    art.alpha_composite(gloss_layer)
+    spec = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(spec).ellipse([(cx - 12.5) * s, (cy - 13) * s, (cx + 11) * s, (cy + 3) * s], fill=62)
+    spec = Image.composite(spec.filter(ImageFilter.GaussianBlur(2.8 * s)), Image.new("L", (w, h), 0), mask)
+    sl = Image.new("RGBA", (w, h), (255, 255, 255, 0))
+    sl.putalpha(spec)
+    art.alpha_composite(sl)
 
-    _face(art, s, mood, blink, margin, margin)
+    d = ImageDraw.Draw(art, "RGBA")
+    eye_col = (*ESPRESSO, 238) if mood != "sleep" else (82, 78, 92, 210)
+    lw = max(2, int(1.65 * s))
+    eye_y = (cy - 1.2) * s
 
-    out_scale = scale
+    if mood == "sleep" or blink:
+        for ex in ((cx - 5.6) * s, (cx + 5.6) * s):
+            d.arc([ex - 3.0 * s, eye_y - 1.2 * s, ex + 3.0 * s, eye_y + 3.4 * s], 20, 160, fill=eye_col, width=lw)
+    elif mood == "click":
+        for ex in ((cx - 5.8) * s, (cx + 5.8) * s):
+            d.ellipse([ex - 2.3 * s, eye_y - 1.15 * s, ex + 2.3 * s, eye_y + 1.15 * s], fill=eye_col)
+    elif mood == "think":
+        for ex in ((cx - 5.0) * s, (cx + 6.0) * s):
+            ey = eye_y - 1.6 * s
+            d.ellipse([ex - 2.0 * s, ey - 2.4 * s, ex + 2.0 * s, ey + 2.4 * s], fill=eye_col)
+            d.ellipse([ex - 0.5 * s, ey - 1.4 * s, ex + 0.9 * s, ey], fill=(255, 255, 255, 220))
+    else:
+        for ex in ((cx - 5.4) * s, (cx + 5.4) * s):
+            d.ellipse([ex - 2.05 * s, eye_y - 2.5 * s, ex + 2.05 * s, eye_y + 2.5 * s], fill=eye_col)
+            d.ellipse([ex - 0.9 * s, eye_y - 1.5 * s, ex + 0.3 * s, eye_y - 0.3 * s], fill=(255, 255, 255, 195))
+
     art = art.resize((max(1, int(w / _SS)), max(1, int(h / _SS))), Image.Resampling.LANCZOS)
-    frame = Image.new("RGBA", (int(CANVAS * out_scale), int(CANVAS * out_scale)), (0, 0, 0, 0))
-    frame.alpha_composite(art, (int((HOTSPOT[0] - margin) * out_scale), int((HOTSPOT[1] - margin) * out_scale)))
+    frame = Image.new("RGBA", (int(CANVAS * scale), int(CANVAS * scale)), (0, 0, 0, 0))
+    frame.alpha_composite(art, (int((HOTSPOT[0] - tip_x) * scale), int((HOTSPOT[1] - tip_y) * scale)))
     return frame
 
 
-def _rounded(draw: ImageDraw.ImageDraw, box: list[float], radius: float, fill: Any, outline: Any = None) -> None:
-    draw.rounded_rectangle(box, radius=radius, fill=fill, outline=outline, width=max(1, int(_SS / 2)))
-
-
 def render_bubble(scale: float, kind: str, phase: float) -> Image.Image:
-    """A speech/thought bubble next to the pointer. ``phase`` is seconds, for the little animation inside."""
+    """Minimal frosted-dusk status pill floating softly beside Mochi."""
     s = _SS * scale
-    w, h = int(84 * s), int(46 * s)
+    widths = {"type": 46, "wait": 46, "ask": 34, "done": 34}
+    pw = widths.get(kind, 42)
+    w, h = int((pw + 16) * s), int(34 * s)
     art = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    shadow = Image.new("L", (w, h), 0)
-    sd = ImageDraw.Draw(shadow)
-    _rounded(sd, [8 * s, 8 * s, 66 * s, 34 * s], 13 * s, 255)
-    shadow = shadow.filter(ImageFilter.GaussianBlur(3 * s))
-    sh = Image.new("RGBA", (w, h), (40, 20, 70, 0))
-    sh.putalpha(shadow.point(lambda v: int(v * 0.25)))
-    art.alpha_composite(sh, (0, int(1.5 * s)))
 
-    draw = ImageDraw.Draw(art, "RGBA")
-    _rounded(draw, [6 * s, 5 * s, 64 * s, 31 * s], 13 * s, (255, 255, 255, 238), (235, 225, 255, 255))
-    draw.polygon([(11 * s, 29 * s), (7 * s, 40 * s), (21 * s, 30 * s)], fill=(255, 255, 255, 238))
-    cy = 18 * s
+    bx0, by0, bx1, by1 = 6 * s, 6 * s, (pw + 6) * s, 26 * s
+    rad = (by1 - by0) / 2
+
+    sh_m = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(sh_m).rounded_rectangle([bx0, by0, bx1, by1], radius=rad, fill=255)
+    sh_m = sh_m.filter(ImageFilter.GaussianBlur(2.6 * s))
+    sh = Image.new("RGBA", (w, h), (18, 14, 22, 0))
+    sh.putalpha(sh_m.point(lambda v: int(v * 0.34)))
+    art.alpha_composite(sh, (0, int(2.0 * s)))
+
+    d = ImageDraw.Draw(art, "RGBA")
+    d.rounded_rectangle(
+        [bx0, by0, bx1, by1],
+        radius=rad,
+        fill=(*DUSK, 226),
+        outline=(*BONE, 58),
+        width=max(1, int(0.85 * s)),
+    )
+    cy = (by0 + by1) / 2
+    cx = (bx0 + bx1) / 2
+
     if kind == "type":
         for i in range(3):
-            bounce = math.sin(phase * 7.0 - i * 0.9)
-            r = (2.9 + 0.7 * max(0.0, bounce)) * s
-            x = (22 + i * 13) * s
-            y = cy - 2.4 * s * max(0.0, bounce)
-            draw.ellipse([x - r, y - r, x + r, y + r], fill=(*LAVENDER, 255))
+            wave = 0.5 + 0.5 * math.sin(phase * 5.8 - i * 0.9)
+            r = (2.1 + 0.55 * wave) * s
+            dx = cx + (i - 1) * 9.5 * s
+            dy = cy - 1.3 * s * wave
+            d.ellipse([dx - r, dy - r, dx + r, dy + r], fill=(*CREAM_MID, int(130 + 125 * wave)))
     elif kind == "wait":
-        for i, size_mul in enumerate((1.0, 0.8, 0.6)):
-            drift = (phase * 0.9 + i * 0.33) % 1.0
-            f = find_font(int(14 * s * size_mul), bold=True)
-            draw.text(
-                (20 * s + i * 13 * s, cy - 8 * s - drift * 3 * s),
-                "z",
-                font=f,
-                fill=(*LAVENDER, int(255 * (1 - 0.5 * drift))),
-            )
+        for i, sz_m in enumerate((1.0, 0.78)):
+            drift = (phase * 0.75 + i * 0.45) % 1.0
+            f = find_font(int(11 * s * sz_m), bold=True)
+            tx = cx + (-6 + i * 11) * s
+            ty = cy + 0.5 * s - drift * 2.2 * s
+            d.text((tx, ty), "z", font=f, fill=(*MIST, int(245 * (1 - 0.42 * drift))), anchor="mm")
     elif kind == "ask":
-        font = find_font(int(17 * s), bold=True)
-        draw.text((35 * s, cy), "?", font=font, fill=(*PINK, 255), anchor="mm")
+        f = find_font(int(13 * s), bold=True)
+        d.text((cx, cy + 0.5 * s), "?", font=f, fill=(*PEACH, 255), anchor="mm")
     elif kind == "done":
-        r = 4.6 * s
-        for cx in (31 * s, 39 * s):
-            draw.ellipse([cx - r, cy - 3 * s - r, cx + r, cy - 3 * s + r], fill=(*PINK, 255))
-        draw.polygon([(26 * s, cy - 1 * s), (44 * s, cy - 1 * s), (35 * s, cy + 9 * s)], fill=(*PINK, 255))
+        u = s
+        d.line(
+            [(cx - 4.4 * u, cy), (cx - 1.2 * u, cy + 3.2 * u), (cx + 4.8 * u, cy - 3.6 * u)],
+            fill=(*SAGE, 255),
+            width=max(2, int(1.9 * u)),
+            joint="curve",
+        )
+
     return art.resize((max(1, int(w / _SS)), max(1, int(h / _SS))), Image.Resampling.LANCZOS)
 
 
 def render_ring(scale: float, progress: float) -> Image.Image | None:
-    """The tap ripple: a ring that grows and fades. ``progress`` runs 0..1; None when it is over."""
+    """Soft warm tap ripple expanding calmly from Mochi's body."""
     if progress >= 1.0:
         return None
     s = _SS * scale
-    radius = (7 + 38 * (1 - (1 - progress) ** 2)) * s
-    size = int(2 * (radius + 6 * s))
+    eased = 1 - (1 - progress) ** 2.4
+    radius = (18 + 26 * eased) * s
+    size = int(2 * (radius + 10 * s))
     art = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     draw = ImageDraw.Draw(art, "RGBA")
     mid = size / 2
-    alpha = int(235 * (1 - progress) ** 1.4)
-    draw.ellipse([mid - radius, mid - radius, mid + radius, mid + radius], outline=(*PINK, alpha), width=int(3.2 * s))
-    inner = radius * 0.62
-    draw.ellipse(
-        [mid - inner, mid - inner, mid + inner, mid + inner], outline=(*LAVENDER, int(alpha * 0.7)), width=int(2 * s)
-    )
-    out = art.resize((max(1, int(size / _SS)), max(1, int(size / _SS))), Image.Resampling.LANCZOS)
-    return out
+    alpha = int(175 * (1 - progress) ** 1.4)
+    draw.ellipse([mid - radius, mid - radius, mid + radius, mid + radius], outline=(*CREAM_MID, alpha), width=max(2, int(1.8 * s)))
+    inner = radius * 0.72
+    draw.ellipse([mid - inner, mid - inner, mid + inner, mid + inner], outline=(*PEACH, int(alpha * 0.55)), width=max(1, int(1.1 * s)))
+    return art.resize((max(1, int(size / _SS)), max(1, int(size / _SS))), Image.Resampling.LANCZOS)
 
 
 def render_spark(scale: float, alpha: float, size: float) -> Image.Image:
-    """A tiny four-point star for the trail."""
+    """Soft warm cream mist puff left gently behind Mochi while gliding."""
     s = _SS * scale
-    px = max(8, int(size * s))
+    px = max(8, int(size * 0.9 * s))
     art = Image.new("RGBA", (px, px), (0, 0, 0, 0))
     draw = ImageDraw.Draw(art, "RGBA")
-    c = px / 2
-    a = int(255 * max(0.0, min(1.0, alpha)))
-    draw.polygon(
-        [
-            (c, 0),
-            (c + c * 0.28, c - c * 0.28),
-            (px, c),
-            (c + c * 0.28, c + c * 0.28),
-            (c, px),
-            (c - c * 0.28, c + c * 0.28),
-            (0, c),
-            (c - c * 0.28, c - c * 0.28),
-        ],
-        fill=(*PINK, a),
-    )
+    pad = px * 0.22
+    a = int(160 * max(0.0, min(1.0, alpha)))
+    draw.ellipse([pad, pad, px - pad, px - pad], fill=(*CREAM_HI, a))
+    art = art.filter(ImageFilter.GaussianBlur(1.2 * s))
     return art.resize((max(2, int(px / _SS)), max(2, int(px / _SS))), Image.Resampling.LANCZOS)
 
 
@@ -259,11 +300,11 @@ class CursorFrameState:
     mood: str = "happy"
     blink: bool = False
     bubble: str | None = None
-    phase: float = 0.0  # seconds, drives bubble animation
-    ring: float | None = None  # 0..1 while a tap ripple is playing
+    phase: float = 0.0
+    ring: float | None = None
     opacity: float = 1.0
-    bob: float = 0.0  # vertical idle bob in logical px
-    trail: list[tuple[float, float, float]] = field(default_factory=list)  # (dx, dy, strength) from the pointer
+    bob: float = 0.0
+    trail: list[tuple[float, float, float]] = field(default_factory=list)
 
 
 class SpriteRenderer:
@@ -292,19 +333,19 @@ class SpriteRenderer:
         canvas = Image.new("RGBA", (self.size, self.size), (0, 0, 0, 0))
         hx, hy = self.hotspot
         for dx, dy, strength in st.trail:
-            spark = render_spark(sc, 0.55 * strength, 9 + 5 * strength)
+            puff = render_spark(sc, 0.55 * strength, 9 + 6 * strength)
             canvas.alpha_composite(
-                spark, (max(0, int(hx + dx * sc - spark.width / 2)), max(0, int(hy + dy * sc - spark.height / 2)))
+                puff, (max(0, int(hx + (dx + 16) * sc - puff.width / 2)), max(0, int(hy + (dy + 16) * sc - puff.height / 2)))
             )
         if st.ring is not None:
             ring = render_ring(sc, st.ring)
             if ring is not None:
-                canvas.alpha_composite(ring, (int(hx - ring.width / 2), int(hy - ring.height / 2)))
+                canvas.alpha_composite(ring, (int(hx + 18 * sc - ring.width / 2), int(hy + 19 * sc - ring.height / 2)))
         body = self._body(st.mood, st.blink)
         canvas.alpha_composite(body, (0, int(st.bob * sc)))
         if st.bubble:
             bubble = render_bubble(sc, st.bubble, st.phase)
-            canvas.alpha_composite(bubble, (int(hx + 30 * sc), int(hy - 18 * sc + st.bob * sc)))
+            canvas.alpha_composite(bubble, (int(hx + 34 * sc), int(hy - 12 * sc + st.bob * sc)))
         if st.opacity < 0.999:
             alpha = canvas.getchannel("A").point(lambda v: int(v * max(0.0, st.opacity)))
             canvas.putalpha(alpha)
@@ -312,14 +353,11 @@ class SpriteRenderer:
 
 
 class CursorAnimator:
-    """Smooth motion for the pointer: a critically damped spring toward the target, plus blink, ripple and trail.
-
-    Pure maths with an injected clock, so it is easy to test. Positions are physical screen pixels.
-    """
+    """Smooth spring motion for Mochi, with calm idle breathing, blink, ripple and mist trail."""
 
     ARRIVE_PIXELS = 10.0
 
-    def __init__(self, x: float = 0.0, y: float = 0.0, *, stiffness: float = 140.0) -> None:
+    def __init__(self, x: float = 0.0, y: float = 0.0, *, stiffness: float = 125.0) -> None:
         self.x = float(x)
         self.y = float(y)
         self.vx = 0.0
@@ -334,7 +372,7 @@ class CursorAnimator:
         self._pending_click = False
         self._seq = -1
         self._blink_until = 0.0
-        self._next_blink = 2.5
+        self._next_blink = 2.8
         self.trail: deque[tuple[float, float, float]] = deque(maxlen=14)
         self.now = 0.0
         self.opacity = 0.0
@@ -347,11 +385,11 @@ class CursorAnimator:
             if seq == self._seq:
                 return
             self._seq = seq
-        if duration is not None:  # settle in about this long, so the pointer lands when the real click does
+        if duration is not None:
             self.k = (4.2 / max(0.15, min(2.0, float(duration)))) ** 2
         first = self.tx == self.x == 0.0 and self.ty == self.y == 0.0 and self.opacity == 0.0
         self.tx, self.ty = float(x), float(y)
-        if first:  # the very first target: appear there instead of flying in from the corner
+        if first:
             self.x, self.y = self.tx, self.ty
         self.kind = kind
         self._pending_click = kind == "click"
@@ -370,7 +408,7 @@ class CursorAnimator:
         omega = math.sqrt(self.k)
         for axis in ("x", "y"):
             pos, vel, target = (self.x, self.vx, self.tx) if axis == "x" else (self.y, self.vy, self.ty)
-            accel = omega * omega * (target - pos) - 2.0 * omega * vel  # critically damped
+            accel = omega * omega * (target - pos) - 2.0 * omega * vel
             vel += accel * dt
             pos += vel * dt
             if axis == "x":
@@ -378,30 +416,30 @@ class CursorAnimator:
             else:
                 self.y, self.vy = pos, vel
         speed = math.hypot(self.vx, self.vy)
-        if speed > 260:
-            self.trail.appendleft((self.x, self.y, min(1.0, speed / 1400.0)))
+        if speed > 240:
+            self.trail.appendleft((self.x, self.y, min(1.0, speed / 1300.0)))
         elif self.trail:
             self.trail.pop()
         if self._pending_click and self.distance() < self.ARRIVE_PIXELS and speed < 160:
             self._pending_click = False
             self.ring_started = self.now
-        fade = 7.0 * dt
+        fade = 6.5 * dt
         self.opacity += max(-fade, min(fade, self.target_opacity - self.opacity))
         if self.now >= self._next_blink:
-            self._blink_until = self.now + 0.13
-            self._next_blink = self.now + 2.6 + (hash(round(self.now, 1)) % 20) / 10.0
+            self._blink_until = self.now + 0.14
+            self._next_blink = self.now + 2.8 + (hash(round(self.now, 1)) % 20) / 10.0
 
     def frame_state(self) -> CursorFrameState:
         ring = None
         if self.ring_started is not None:
-            progress = (self.now - self.ring_started) / 0.55
+            progress = (self.now - self.ring_started) / 0.52
             ring = progress if progress < 1.0 else None
             if ring is None:
                 self.ring_started = None
         mood = self.mood
         if ring is not None and mood == "happy":
             mood = "click"
-        bob = math.sin(self.now * 2.4) * 2.0 if self.distance() < 3 else 0.0
+        bob = math.sin(self.now * 2.0) * 2.2 if self.distance() < 3 else 0.0
         trail = [(px - self.x, py - self.y, st * (1 - i / 14)) for i, (px, py, st) in enumerate(self.trail)]
         return CursorFrameState(
             mood=mood,
@@ -416,7 +454,7 @@ class CursorAnimator:
 
 
 def mood_and_bubble(kind: str, *, paused: bool, asking: bool, finished: bool) -> tuple[str, str | None]:
-    """Which face and bubble to show for what the agent is doing."""
+    """Which Mochi expression and calm pill badge to show."""
     if finished:
         return "happy", "done"
     if asking:
@@ -433,20 +471,26 @@ def mood_and_bubble(kind: str, *, paused: bool, asking: bool, finished: bool) ->
 
 
 def preview_sheet(scale: float = 1.0) -> Image.Image:
-    """A contact sheet of the moods and bubbles, for a quick visual check."""
+    """A cozy dusk contact sheet of all 8 Mochi states."""
     renderer = SpriteRenderer(scale)
     cells = [
-        CursorFrameState(mood="happy"),
-        CursorFrameState(mood="happy", blink=True),
-        CursorFrameState(mood="click", ring=0.3),
-        CursorFrameState(mood="think", bubble="ask"),
-        CursorFrameState(mood="happy", bubble="type", phase=0.2),
-        CursorFrameState(mood="sleep", bubble="wait", phase=0.4),
-        CursorFrameState(mood="happy", bubble="done"),
-        CursorFrameState(mood="happy", trail=[(-30 - 22 * i, -14 - 10 * i, 1 - i / 8) for i in range(6)]),
+        ("idle", CursorFrameState(mood="happy")),
+        ("blink", CursorFrameState(mood="happy", blink=True)),
+        ("tap + ripple", CursorFrameState(mood="click", ring=0.30)),
+        ("needs you", CursorFrameState(mood="think", bubble="ask")),
+        ("typing", CursorFrameState(mood="happy", bubble="type", phase=0.25)),
+        ("paused", CursorFrameState(mood="sleep", bubble="wait", phase=0.3)),
+        ("done", CursorFrameState(mood="happy", bubble="done")),
+        ("glide mist", CursorFrameState(mood="happy", trail=[(-18 - 15 * i, -11 - 9 * i, 1 - i / 7) for i in range(6)])),
     ]
     size = renderer.size
-    sheet = Image.new("RGBA", (size * 4, size * 2), (236, 230, 250, 255))
-    for i, st in enumerate(cells):
-        sheet.alpha_composite(renderer.frame(st), ((i % 4) * size, (i // 4) * size))
+    sheet = Image.new("RGBA", (size * 4, size * 2), (34, 30, 42, 255))
+    draw = ImageDraw.Draw(sheet, "RGBA")
+    lbl_font = find_font(int(13 * scale), bold=False)
+    for i, (label, st) in enumerate(cells):
+        ox = (i % 4) * size
+        oy = (i // 4) * size
+        draw.rectangle([ox, oy, ox + size - 1, oy + size - 1], outline=(250, 244, 236, 18), width=1)
+        sheet.alpha_composite(renderer.frame(st), (ox, oy))
+        draw.text((ox + size // 2, oy + size - int(28 * scale)), label, font=lbl_font, fill=(214, 206, 202, 225), anchor="mm")
     return sheet

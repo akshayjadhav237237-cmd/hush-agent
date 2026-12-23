@@ -1,12 +1,7 @@
-"""The small control window's look: frosted "liquid glass", drawn with Pillow.
+"""The small control window: a quiet, native-feeling floating toolbar drawn with Pillow.
 
-``render_bar`` turns a view model (what to say, which buttons, whether a question is open) into one image plus the
-clickable regions, so the window code only has to show the picture and forward clicks. Because it is plain image
-work it can be tested and previewed anywhere.
-
-The "glass" is the real screen behind the window, blurred and tinted (the overlay captures it, see
-core.overlay_win32), with a soft top sheen and a thin bright edge. When no backdrop is available a pastel gradient
-stands in.
+No glowing orbs, no candy gradients, no bloated dashboard cards — just one compact matte surface with crisp
+hairline borders, restrained typography, and icon-first controls that stay out of the way.
 """
 
 from __future__ import annotations
@@ -16,20 +11,32 @@ from typing import Any
 
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
 
-from core.overlay_sprites import LAVENDER, PINK, find_font
+from core.overlay_sprites import find_font
 
-BASE_WIDTH = 432
-RADIUS = 24
+BASE_WIDTH = 396
+RADIUS = 12
 _SS = 3
 
-# Status colours: running, paused, asking, finished, stopped/error
+# Restrained, non-neon desktop palette (warm matte charcoal + off-white ink / warm paper + espresso ink)
+SURFACE = (24, 23, 27)  # matte charcoal base (dark mode)
+SURFACE_LIGHT = (248, 246, 242)  # matte warm paper base (light mode)
+TEXT = (242, 238, 232)  # warm alabaster text
+TEXT_LIGHT = (34, 31, 36)  # warm charcoal ink for light mode
+MUTED = (144, 139, 136)  # quiet secondary text (dark)
+MUTED_LIGHT = (118, 112, 108)  # quiet secondary text (light)
+LINE = (242, 238, 232)  # used at low alpha for crisp hairlines (dark)
+LINE_LIGHT = (34, 31, 36)  # used at low alpha for crisp hairlines (light)
+STOP_INK = (229, 115, 115)  # calm red text/icon for Stop (dark)
+STOP_INK_LIGHT = (196, 68, 68)  # calm red text/icon for Stop (light)
+ACCENT = (242, 238, 232)  # single primary accent: clean warm white
+
 DOT_COLORS = {
-    "running": (96, 214, 160),
-    "paused": (255, 190, 90),
-    "asking": (255, 140, 190),
-    "done": (170, 150, 255),
-    "stopped": (255, 120, 130),
-    "idle": (170, 150, 255),
+    "running": (242, 238, 232),
+    "paused": (214, 178, 128),
+    "asking": (232, 162, 114),
+    "done": (148, 202, 168),
+    "stopped": STOP_INK,
+    "idle": MUTED,
 }
 
 
@@ -39,15 +46,15 @@ class BarModel:
     status: str = ""
     detail: str = ""
     elapsed: str = ""
-    progress: float | None = None  # 0..1
+    progress: float | None = None
     question: str = ""
     yes_no: bool = False
     collapsed: bool = False
     hover: str | None = None
     focus_input: bool = False
-    placeholder: str = "Tell Hush something..."
+    placeholder: str = "Reply or instruct..."
     send_label: str = "Send"
-    pulse: float = 0.0  # seconds, for the dot's glow
+    pulse: float = 0.0
 
 
 @dataclass
@@ -55,9 +62,9 @@ class BarLayout:
     size: tuple[int, int]
     regions: dict[str, tuple[int, int, int, int]] = field(default_factory=dict)
     input_rect: tuple[int, int, int, int] | None = None
-    input_bg: tuple[int, int, int] = (255, 255, 255)
-    input_fg: tuple[int, int, int] = (30, 30, 40)
-    muted: tuple[int, int, int] = (110, 110, 125)
+    input_bg: tuple[int, int, int] = (17, 16, 19)
+    input_fg: tuple[int, int, int] = TEXT
+    muted: tuple[int, int, int] = MUTED
 
     def hit(self, x: float, y: float) -> str | None:
         for name, (x0, y0, x1, y1) in self.regions.items():
@@ -90,60 +97,45 @@ def wrap_text(text: str, font: Any, max_width: float, max_lines: int) -> list[st
 
 
 def fallback_backdrop(size: tuple[int, int]) -> Image.Image:
-    """A soft pastel stand-in for the screen behind the window."""
-    w, h = size
-    top, bottom = (222, 214, 250), (250, 214, 232)
-    mask = Image.linear_gradient("L").resize((w, h))
-    return Image.composite(Image.new("RGB", (w, h), bottom), Image.new("RGB", (w, h), top), mask).convert("RGBA")
-
-
-def frost(backdrop: Image.Image | None, size: tuple[int, int], scale: float) -> tuple[Image.Image, bool]:
-    """Blur and tint the backdrop. Returns (glass image, is_dark_glass)."""
-    base = backdrop.convert("RGBA").resize(size) if backdrop is not None else fallback_backdrop(size)
-    base = base.filter(ImageFilter.GaussianBlur(14 * scale))
-    base = ImageEnhance.Color(base).enhance(1.35)
-    lum = _mean_luma(base)
-    dark = lum < 128
-    tint = (18, 16, 30, 120) if dark else (255, 255, 255, 120)
-    glass = Image.alpha_composite(base, Image.new("RGBA", size, tint))
-    sheen = Image.new("L", size, 0)
-    sheen_draw = ImageDraw.Draw(sheen)
-    for y in range(int(size[1] * 0.55)):
-        sheen_draw.line([(0, y), (size[0], y)], fill=int(70 * (1 - y / (size[1] * 0.55)) ** 2))
-    sheen_layer = Image.new("RGBA", size, (255, 255, 255, 0))
-    sheen_layer.putalpha(sheen)
-    glass = Image.alpha_composite(glass, sheen_layer)
-    return glass, dark
+    return Image.new("RGBA", size, (*SURFACE, 255))
 
 
 def _mean_luma(img: Image.Image) -> float:
-    average = img.convert("L").resize((1, 1), Image.Resampling.BOX)
-    return float(average.getpixel((0, 0)))  # type: ignore[arg-type]
+    avg = img.convert("L").resize((1, 1), Image.Resampling.BOX)
+    return float(avg.getpixel((0, 0)))  # type: ignore[arg-type]
+
+
+def frost(backdrop: Image.Image | None, size: tuple[int, int], scale: float) -> tuple[Image.Image, bool]:
+    """Adaptive matte backing: warm charcoal on dark screens, clean warm paper on bright screens."""
+    if backdrop is None:
+        return Image.new("RGBA", size, (*SURFACE, 248)), True
+    base = backdrop.convert("RGBA").resize(size)
+    base = base.filter(ImageFilter.GaussianBlur(12 * scale))
+    base = ImageEnhance.Color(base).enhance(0.20)
+    dark = _mean_luma(base) < 138
+    if dark:
+        base = ImageEnhance.Brightness(base).enhance(0.45)
+        return Image.alpha_composite(base, Image.new("RGBA", size, (*SURFACE, 224))), True
+    base = ImageEnhance.Brightness(base).enhance(1.06)
+    return Image.alpha_composite(base, Image.new("RGBA", size, (*SURFACE_LIGHT, 228))), False
 
 
 def _scaled(box: tuple[int, int, int, int]) -> tuple[float, float, float, float]:
-    """A box in window pixels as a box in supersampled drawing pixels."""
     return (box[0] * _SS, box[1] * _SS, box[2] * _SS, box[3] * _SS)
 
 
-def _pill(draw: ImageDraw.ImageDraw, box: tuple[float, float, float, float], fill: Any, outline: Any = None) -> None:
-    x0, y0, x1, y1 = box
-    draw.rounded_rectangle(box, radius=(y1 - y0) / 2, fill=fill, outline=outline, width=max(1, _SS // 2 + 1))
-
-
-def _gradient_pill(img: Image.Image, box: tuple[int, int, int, int]) -> None:
-    x0, y0, x1, y1 = box
-    w, h = x1 - x0, y1 - y0
-    grad = Image.linear_gradient("L").rotate(90).resize((w, h))
-    colored = Image.composite(Image.new("RGB", (w, h), LAVENDER), Image.new("RGB", (w, h), PINK), grad).convert("RGBA")
-    mask = Image.new("L", (w * _SS, h * _SS), 0)
-    ImageDraw.Draw(mask).rounded_rectangle([0, 0, w * _SS - 1, h * _SS - 1], radius=h * _SS / 2, fill=255)
-    colored.putalpha(mask.resize((w, h), Image.Resampling.LANCZOS))
-    img.alpha_composite(colored, (x0, y0))
+def _rrect(
+    draw: ImageDraw.ImageDraw,
+    box: tuple[float, float, float, float],
+    radius: float,
+    fill: Any,
+    outline: Any = None,
+    width: int = 1,
+) -> None:
+    draw.rounded_rectangle(box, radius=radius, fill=fill, outline=outline, width=width)
 
 
 def bar_size(model: BarModel, scale: float = 1.0) -> tuple[int, int]:
-    """The window's size for this model (it grows with a long question)."""
     img, _layout, _y = _draw(model, scale, None, None)
     return img.size
 
@@ -153,7 +145,6 @@ def render_bar(
     scale: float = 1.0,
     backdrop: Image.Image | None = None,
 ) -> tuple[Image.Image, BarLayout]:
-    """Draw the window. Returns the picture and where its buttons are (in picture pixels)."""
     size = bar_size(model, scale)
     img, layout, _y = _draw(model, scale, backdrop, size[1])
     return img, layout
@@ -171,185 +162,185 @@ def _draw(
         return int(round(v * s))
 
     if model.collapsed:
-        width, height = px(250), px(52)
+        width, height = px(228), px(38)
     else:
         width = px(BASE_WIDTH)
-        height = fixed_height if fixed_height is not None else px(420)
+        height = fixed_height if fixed_height is not None else px(360)
 
     glass, dark = frost(backdrop, (width, height), s)
-    fg = (255, 255, 255) if dark else (32, 28, 48)
-    muted = (210, 204, 232) if dark else (96, 88, 122)
+    fg = TEXT if dark else TEXT_LIGHT
+    muted = MUTED if dark else MUTED_LIGHT
+    line = LINE if dark else LINE_LIGHT
+    stop_col = STOP_INK if dark else STOP_INK_LIGHT
+    pri_bg = TEXT if dark else TEXT_LIGHT
+    pri_fg = SURFACE if dark else SURFACE_LIGHT
     layout = BarLayout(size=(width, height), muted=muted, input_fg=fg)
 
-    # Glass body with rounded corners and a thin bright edge, drawn supersampled.
+    rad = px(RADIUS if not model.collapsed else 10)
     mask = Image.new("L", (width * _SS, height * _SS), 0)
-    ImageDraw.Draw(mask).rounded_rectangle([0, 0, width * _SS - 1, height * _SS - 1], radius=px(RADIUS) * _SS, fill=255)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, width * _SS - 1, height * _SS - 1], radius=rad * _SS, fill=255)
     mask = mask.resize((width, height), Image.Resampling.LANCZOS)
+
     shapes = Image.new("RGBA", (width * _SS, height * _SS), (0, 0, 0, 0))
     sd = ImageDraw.Draw(shapes, "RGBA")
+
+    # One clean hairline border — no double glow rings.
     sd.rounded_rectangle(
         [_SS // 2, _SS // 2, width * _SS - 1 - _SS // 2, height * _SS - 1 - _SS // 2],
-        radius=px(RADIUS) * _SS,
-        outline=(255, 255, 255, 150 if not dark else 95),
-        width=_SS,
+        radius=rad * _SS,
+        outline=(*line, 36 if dark else 34),
+        width=max(1, _SS),
     )
-    sd.rounded_rectangle(
-        [_SS * 2, _SS * 2, width * _SS - 1 - _SS * 2, height * _SS - 1 - _SS * 2],
-        radius=(px(RADIUS) - 2) * _SS,
-        outline=(255, 255, 255, 40),
-        width=_SS,
-    )
+
     text_ops: list[tuple[tuple[float, float], str, Any, Any, str]] = []
+    pad = px(14)
+    dot = fg if model.mode == "running" else DOT_COLORS.get(model.mode, fg)
 
-    pad = px(18)
-    dot = DOT_COLORS.get(model.mode, DOT_COLORS["running"])
-    cy_header = px(28) if not model.collapsed else height // 2
+    status_f = find_font(px(13), bold=True)
+    body_f = find_font(px(12.5))
+    small_f = find_font(px(11), mono=True)
+    btn_f = find_font(px(12), bold=True)
 
-    # Status dot with a soft glow.
-    import math
-
-    glow = 0.5 + 0.5 * math.sin(model.pulse * 3.2) if model.mode in ("running", "asking") else 0.35
-    r_dot = px(6)
-    cx_dot = pad + r_dot
-    for extra, alpha in ((11, 38), (7, 60)):
-        rr = (r_dot + px(extra) * (0.6 + 0.4 * glow)) * _SS
-        sd.ellipse(
-            [cx_dot * _SS - rr, cy_header * _SS - rr, cx_dot * _SS + rr, cy_header * _SS + rr],
-            fill=(*dot, int(alpha * (0.6 + 0.4 * glow))),
-        )
-    rr = r_dot * _SS
-    sd.ellipse([cx_dot * _SS - rr, cy_header * _SS - rr, cx_dot * _SS + rr, cy_header * _SS + rr], fill=(*dot, 255))
-
-    title_font = find_font(px(15), bold=True)
-    body_font = find_font(px(14))
-    small_font = find_font(px(11.5))
-
-    x_text = cx_dot + r_dot + px(11)
+    # Collapsed: tiny clean floating status strip (like a native OS pill).
     if model.collapsed:
-        status = model.status or "Hush"
-        text_ops.append(((x_text, cy_header), status[:26], body_font, fg, "lm"))
+        cy = height // 2
+        rd = px(3)
+        cx = pad + rd
+        sd.ellipse([(cx - rd) * _SS, (cy - rd) * _SS, (cx + rd) * _SS, (cy + rd) * _SS], fill=(*dot, 255))
+        text_ops.append(((cx + rd + px(9), cy), (model.status or "Hush")[:26], body_f, fg, "lm"))
+        if model.progress is not None:
+            py = height - px(2)
+            fill_w = int(width * max(0.04, min(1.0, model.progress)))
+            sd.rectangle([0, py * _SS, fill_w * _SS, height * _SS], fill=(*dot, 210))
         layout.regions["expand"] = (0, 0, width, height)
-        out = _finish(glass, shapes, mask, text_ops, layout)
-        return out, layout, height
+        return _finish(glass, shapes, mask, text_ops), layout, height
 
-    text_ops.append(((x_text, cy_header), "Hush", title_font, fg, "lm"))
-    if model.elapsed:
-        text_ops.append(((width - pad - px(40), cy_header), model.elapsed, small_font, muted, "rm"))
-    # Collapse button (a small dash) in the top right.
-    bx0, by0, bx1, by1 = width - pad - px(26), cy_header - px(11), width - pad, cy_header + px(11)
-    hover_hide = model.hover == "collapse"
-    _pill(sd, (bx0 * _SS, by0 * _SS, bx1 * _SS, by1 * _SS), (255, 255, 255, 70 if hover_hide else 34))
+    # Top row: status dot + concise action text + right-aligned compact icon buttons + collapse
+    row_h = px(44)
+    cy = row_h // 2
+    rd = px(3)
+    cx_dot = pad + rd
+    sd.ellipse([(cx_dot - rd) * _SS, (cy - rd) * _SS, (cx_dot + rd) * _SS, (cy + rd) * _SS], fill=(*dot, 255))
+
+    # Right-side inline controls in top row (keeps the bar ultra-compact!)
+    rx = width - pad
+    col_box = (rx - px(24), cy - px(12), rx, cy + px(12))
+    if model.hover == "collapse":
+        _rrect(sd, _scaled(col_box), radius=px(6) * _SS, fill=(*line, 22))
     sd.line(
-        [((bx0 + px(7)) * _SS, cy_header * _SS), ((bx1 - px(7)) * _SS, cy_header * _SS)],
-        fill=(*fg, 235),
-        width=int(1.8 * s * _SS),
+        [((col_box[0] + px(7)) * _SS, cy * _SS), ((col_box[2] - px(7)) * _SS, cy * _SS)],
+        fill=(*muted, 230),
+        width=max(2, int(1.3 * s * _SS)),
     )
-    layout.regions["collapse"] = (bx0, by0, bx1, by1)
+    layout.regions["collapse"] = col_box
+    rx = col_box[0] - px(6)
 
-    y = px(54)
-    status = model.status or ("What should I build?" if model.mode == "idle" else "Working")
-    text_ops.append(((pad, y), status[:60], body_font, fg, "lm"))
-    if model.detail:
-        text_ops.append(((pad, y + px(20)), model.detail[:70], small_font, muted, "lm"))
-    y += px(34)
+    if model.mode == "running":
+        stop_box = (rx - px(26), cy - px(12), rx, cy + px(12))
+        _rrect(sd, _scaled(stop_box), radius=px(6) * _SS, fill=(229, 115, 115, 36 if model.hover == "stop" else 0))
+        _icon(sd, "stop", ((stop_box[0] + stop_box[2]) // 2, cy), s, stop_col)
+        layout.regions["stop"] = stop_box
+        rx = stop_box[0] - px(4)
 
-    if model.progress is not None and model.mode in ("running", "paused", "asking"):
-        track = (pad, y, width - pad, y + px(4))
-        _pill(sd, _scaled(track), (255, 255, 255, 60))
-        filled = int((width - 2 * pad) * max(0.02, min(1.0, model.progress)))
-        shapes_small = (pad, y, pad + filled, y + px(4))
-        _pill(sd, _scaled(shapes_small), (*PINK, 255))
-        y += px(14)
+        pause_box = (rx - px(26), cy - px(12), rx, cy + px(12))
+        _rrect(sd, _scaled(pause_box), radius=px(6) * _SS, fill=(*line, 24 if model.hover == "pause" else 0))
+        _icon(sd, "pause", ((pause_box[0] + pause_box[2]) // 2, cy), s, fg)
+        layout.regions["pause"] = pause_box
+        rx = pause_box[0] - px(8)
+    elif model.mode == "paused":
+        stop_box = (rx - px(26), cy - px(12), rx, cy + px(12))
+        _rrect(sd, _scaled(stop_box), radius=px(6) * _SS, fill=(229, 115, 115, 36 if model.hover == "stop" else 0))
+        _icon(sd, "stop", ((stop_box[0] + stop_box[2]) // 2, cy), s, stop_col)
+        layout.regions["stop"] = stop_box
+        rx = stop_box[0] - px(4)
 
-    # Question card
-    if model.mode == "asking" and model.question:
-        qf = find_font(px(13))
-        lines = wrap_text(model.question, qf, width - 2 * pad, 3)
-        for i, line in enumerate(lines):
-            text_ops.append(((pad, y + px(2) + i * px(17)), line, qf, fg, "lt"))
-        y += px(2) + len(lines) * px(17) + px(6)
+        res_box = (rx - px(66), cy - px(12), rx, cy + px(12))
+        _rrect(sd, _scaled(res_box), radius=px(6) * _SS, fill=(*pri_bg, 255 if model.hover != "resume" else 230))
+        _icon(sd, "resume", (res_box[0] + px(12), cy), s * 0.85, pri_fg)
+        text_ops.append(((res_box[0] + px(22), cy), "Resume", find_font(px(11), bold=True), pri_fg, "lm"))
+        layout.regions["resume"] = res_box
+        rx = res_box[0] - px(8)
+    elif model.mode in ("done", "stopped"):
+        cls_box = (rx - px(52), cy - px(12), rx, cy + px(12))
+        _rrect(sd, _scaled(cls_box), radius=px(6) * _SS, fill=(*line, 28 if model.hover == "close" else 16))
+        text_ops.append((((cls_box[0] + cls_box[2]) / 2, cy), "Close", find_font(px(11), bold=True), fg, "mm"))
+        layout.regions["close"] = cls_box
+        rx = cls_box[0] - px(8)
+    elif model.mode == "asking":
+        stop_box = (rx - px(26), cy - px(12), rx, cy + px(12))
+        _rrect(sd, _scaled(stop_box), radius=px(6) * _SS, fill=(229, 115, 115, 36 if model.hover == "stop" else 0))
+        _icon(sd, "stop", ((stop_box[0] + stop_box[2]) // 2, cy), s, stop_col)
+        layout.regions["stop"] = stop_box
+        rx = stop_box[0] - px(8)
 
-    # Buttons
-    if model.mode in ("running", "paused", "asking", "done", "stopped"):
-        btn_h = px(34)
-        by0, by1 = y, y + btn_h
-        x = pad
-        if model.mode == "asking" and model.yes_no:
-            buttons = [("yes", "Yes", "primary"), ("no", "No", "plain")]
-        elif model.mode == "paused":
-            buttons = [("resume", "Resume", "primary"), ("stop", "Stop", "danger")]
-        elif model.mode == "running":
-            buttons = [("pause", "Pause", "plain"), ("stop", "Stop", "danger")]
-        elif model.mode in ("done", "stopped"):
-            buttons = [("close", "Close", "plain")]
-        else:
-            buttons = [("stop", "Stop", "danger")]
-        for name, label, kind in buttons:
-            bw = px(24) + int(body_font.getlength(label)) + px(30)
-            if name == "close":
-                bw = px(20) + int(body_font.getlength(label)) + px(20)
-            box = (x, by0, x + bw, by1)
-            hover = model.hover == name
-            if kind == "primary":
-                _gradient_pill_on(shapes, box)
-                tcolor = (255, 255, 255)
-            elif kind == "danger":
-                _pill(sd, _scaled(box), (255, 110, 125, 120 if hover else 80))
-                tcolor = fg
-            else:
-                _pill(sd, _scaled(box), (255, 255, 255, 96 if hover else 56))
-                tcolor = fg
-            if name == "close":
-                text_ops.append((((box[0] + box[2]) / 2, (by0 + by1) / 2), label, body_font, tcolor, "mm"))
-            else:
-                _icon(sd, name, (x + px(17), (by0 + by1) // 2), s, tcolor)
-                text_ops.append(((x + px(30), (by0 + by1) / 2), label, body_font, tcolor, "lm"))
-            layout.regions[name] = box
-            x += bw + px(8)
-        y = by1 + px(12)
-
-    # Input row (not once the run is over)
-    if model.mode in ("running", "paused", "asking", "idle"):
-        ih = px(38)
-        ix0, ix1 = pad, width - pad - px(84)
-        box = (ix0, y, ix1, y + ih)
-        _pill(
-            sd,
-            _scaled(box),
-            (255, 255, 255, 84 if model.focus_input else 54),
-            (255, 255, 255, 150) if model.focus_input else None,
-        )
-        layout.input_rect = (ix0 + px(16), y + px(6), ix1 - px(12), y + ih - px(6))
-        send = (ix1 + px(8), y, width - pad, y + ih)
-        _gradient_pill_on(shapes, send)
-        label = model.send_label
-        text_ops.append((((send[0] + send[2]) / 2, (send[1] + send[3]) / 2), label, body_font, (255, 255, 255), "mm"))
-        layout.regions["send"] = send
-        layout.regions["input"] = box
-        y += ih + px(2)
+    status_text = model.status or ("What should I build?" if model.mode == "idle" else "Working")
+    max_txt_w = max(px(80), rx - (cx_dot + rd + px(10)))
+    if model.detail or model.elapsed:
+        meta_parts = [p for p in (model.detail, model.elapsed) if p]
+        meta_str = " · ".join(meta_parts)
+        text_ops.append(((cx_dot + rd + px(10), cy - px(7)), wrap_text(status_text, status_f, max_txt_w, 1)[0], status_f, fg, "lm"))
+        text_ops.append(((cx_dot + rd + px(10), cy + px(8)), wrap_text(meta_str, small_f, max_txt_w, 1)[0], small_f, muted, "lm"))
     else:
-        y -= px(4)
+        text_ops.append(((cx_dot + rd + px(10), cy), wrap_text(status_text, status_f, max_txt_w, 1)[0], status_f, fg, "lm"))
 
-    y_end = y + pad - px(4)
+    y = row_h
 
-    out = _finish(glass, shapes, mask, text_ops, layout)
+    if model.mode == "asking" and model.question:
+        sd.line([(pad * _SS, y * _SS), ((width - pad) * _SS, y * _SS)], fill=(*line, 20), width=max(1, int(0.8 * _SS)))
+        y += px(10)
+        qf = find_font(px(12.5))
+        lines = wrap_text(model.question, qf, width - 2 * pad, 3)
+        for i, line_txt in enumerate(lines):
+            text_ops.append(((pad, y + i * px(17)), line_txt, qf, fg, "lt"))
+        y += len(lines) * px(17) + px(10)
+        if model.yes_no:
+            bh = px(28)
+            yes_box = (pad, y, pad + px(68), y + bh)
+            _rrect(sd, _scaled(yes_box), radius=px(7) * _SS, fill=(*pri_bg, 255 if model.hover != "yes" else 230))
+            text_ops.append((((yes_box[0] + yes_box[2]) / 2, y + bh / 2), "Approve", btn_f, pri_fg, "mm"))
+            layout.regions["yes"] = yes_box
+
+            no_box = (yes_box[2] + px(6), y, yes_box[2] + px(62), y + bh)
+            _rrect(sd, _scaled(no_box), radius=px(7) * _SS, fill=(*line, 26 if model.hover == "no" else 14))
+            text_ops.append((((no_box[0] + no_box[2]) / 2, y + bh / 2), "Deny", btn_f, fg, "mm"))
+            layout.regions["no"] = no_box
+            y += bh + px(10)
+
+    if model.mode in ("running", "paused", "asking", "idle"):
+        sd.line([(0, y * _SS), (width * _SS, y * _SS)], fill=(*line, 18), width=max(1, int(0.8 * _SS)))
+        ih = px(38)
+        send_w = px(58)
+        ix0, ix1 = pad, width - pad - send_w - px(6)
+        box = (ix0, y + px(4), ix1, y + ih - px(4))
+        if model.focus_input:
+            inp_fill = (0, 0, 0, 65) if dark else (0, 0, 0, 14)
+            _rrect(sd, _scaled(box), radius=px(6) * _SS, fill=inp_fill, outline=(*line, 56), width=max(1, int(0.8 * _SS)))
+        elif model.placeholder:
+            text_ops.append(((ix0 + px(2), y + ih / 2), model.placeholder, find_font(px(12)), muted, "lm"))
+        layout.input_rect = (ix0 + px(4), y + px(7), ix1 - px(4), y + ih - px(7))
+
+        send_box = (ix1 + px(6), y + px(7), width - pad, y + ih - px(7))
+        _rrect(sd, _scaled(send_box), radius=px(6) * _SS, fill=(*line, 30 if model.hover == "send" else 16))
+        text_ops.append((((send_box[0] + send_box[2]) / 2, y + ih / 2), model.send_label, find_font(px(11.5), bold=True), fg, "mm"))
+        layout.regions["send"] = send_box
+        layout.regions["input"] = box
+        y += ih
+
+    # Ultra-clean 2px progress line hugging the bottom edge (zero floating pill tracks).
+    y_end = y
+    if model.progress is not None and model.mode in ("running", "paused", "asking"):
+        ph = max(2, px(2))
+        fill_w = int(width * max(0.02, min(1.0, model.progress)))
+        sd.rectangle([0, (y_end - ph) * _SS, fill_w * _SS, y_end * _SS], fill=(*dot, 220))
+
+    out = _finish(glass, shapes, mask, text_ops)
     if layout.input_rect is not None:
         x0, y0, x1, y1 = layout.input_rect
-        layout.input_bg = _sample(out, (x0, y0, x1, y1))
-    if fixed_height is None:  # measuring pass: report the height the content needs
-        out = out.crop((0, 0, width, max(px(60), y_end)))
+        r, g, b = out.crop((x0, y0, x1, y1)).convert("RGB").resize((1, 1), Image.Resampling.BOX).getpixel((0, 0))  # type: ignore[misc]
+        layout.input_bg = (int(r), int(g), int(b))
+    if fixed_height is None:
+        out = out.crop((0, 0, width, max(px(38), y_end)))
     return out, layout, y_end
-
-
-def _gradient_pill_on(shapes: Image.Image, box: tuple[int, int, int, int]) -> None:
-    x0, y0, x1, y1 = (v * _SS for v in box)
-    w, h = max(1, x1 - x0), max(1, y1 - y0)
-    grad = Image.linear_gradient("L").rotate(90).resize((w, h))
-    colored = Image.composite(Image.new("RGB", (w, h), LAVENDER), Image.new("RGB", (w, h), PINK), grad).convert("RGBA")
-    pill_mask = Image.new("L", (w, h), 0)
-    ImageDraw.Draw(pill_mask).rounded_rectangle([0, 0, w - 1, h - 1], radius=h / 2, fill=255)
-    colored.putalpha(pill_mask)
-    shapes.alpha_composite(colored, (x0, y0))
 
 
 def _icon(draw: ImageDraw.ImageDraw, name: str, center: tuple[int, int], s: float, color: Any) -> None:
@@ -357,24 +348,12 @@ def _icon(draw: ImageDraw.ImageDraw, name: str, center: tuple[int, int], s: floa
     u = s * _SS
     col = (*color, 255)
     if name == "pause":
-        for dx in (-3.2, 1.2):
-            draw.rounded_rectangle([cx + dx * u, cy - 5 * u, cx + (dx + 2.2) * u, cy + 5 * u], radius=u * 0.8, fill=col)
+        for dx in (-2.8, 1.0):
+            draw.rounded_rectangle([cx + dx * u, cy - 4.4 * u, cx + (dx + 1.8) * u, cy + 4.4 * u], radius=u * 0.4, fill=col)
     elif name == "stop":
-        draw.rounded_rectangle([cx - 4.6 * u, cy - 4.6 * u, cx + 4.6 * u, cy + 4.6 * u], radius=u * 1.6, fill=col)
-    elif name in ("resume", "yes"):
-        if name == "resume":
-            draw.polygon([(cx - 3.6 * u, cy - 5.4 * u), (cx - 3.6 * u, cy + 5.4 * u), (cx + 5 * u, cy)], fill=col)
-        else:
-            draw.line(
-                [(cx - 5 * u, cy), (cx - 1.5 * u, cy + 3.6 * u), (cx + 5.2 * u, cy - 4 * u)],
-                fill=col,
-                width=int(2 * u),
-                joint="curve",
-            )
-    elif name == "no":
-        w = int(2 * u)
-        draw.line([(cx - 4 * u, cy - 4 * u), (cx + 4 * u, cy + 4 * u)], fill=col, width=w)
-        draw.line([(cx - 4 * u, cy + 4 * u), (cx + 4 * u, cy - 4 * u)], fill=col, width=w)
+        draw.rounded_rectangle([cx - 3.6 * u, cy - 3.6 * u, cx + 3.6 * u, cy + 3.6 * u], radius=u * 0.9, fill=col)
+    elif name == "resume":
+        draw.polygon([(cx - 3.0 * u, cy - 4.4 * u), (cx - 3.0 * u, cy + 4.4 * u), (cx + 4.2 * u, cy)], fill=col)
 
 
 def _finish(
@@ -382,60 +361,47 @@ def _finish(
     shapes: Image.Image,
     mask: Image.Image,
     text_ops: list[tuple[tuple[float, float], str, Any, Any, str]],
-    layout: BarLayout,
 ) -> Image.Image:
     size = glass.size
-    over = shapes.resize(size, Image.Resampling.LANCZOS)
-    img = Image.alpha_composite(glass, over)
+    img = Image.alpha_composite(glass, shapes.resize(size, Image.Resampling.LANCZOS))
     draw = ImageDraw.Draw(img, "RGBA")
     for pos, text, font, color, anchor in text_ops:
         draw.text(pos, text, font=font, fill=(*color, 255), anchor=anchor)
-    alpha = mask
-    img.putalpha(alpha)
+    img.putalpha(mask)
     return img
 
 
-def _sample(img: Image.Image, box: tuple[int, int, int, int]) -> tuple[int, int, int]:
-    region = img.crop(box).convert("RGB").resize((1, 1), Image.Resampling.BOX)
-    r, g, b = region.getpixel((0, 0))  # type: ignore[misc]
-    return int(r), int(g), int(b)
-
-
 def preview_sheet(scale: float = 1.0) -> Image.Image:
-    """The window in each state over a busy test backdrop, for a quick visual check."""
-    bg = Image.new("RGB", (1400, 760), (40, 60, 110))
+    """Clean preview of every toolbar state over a dark editor and light browser split."""
+    bg = Image.new("RGB", (1320, 620), (30, 29, 34))
     d = ImageDraw.Draw(bg)
-    for i in range(0, 1400, 60):
-        d.rectangle([i, 0, i + 30, 760], fill=(60 + i % 120, 90, 150))
-    d.ellipse([200, 200, 700, 700], fill=(250, 190, 120))
-    d.rectangle([800, 80, 1300, 420], fill=(250, 250, 250))
+    d.rectangle([0, 0, 660, 620], fill=(28, 27, 32))
+    for y in range(28, 600, 26):
+        w = 120 + (y * 37) % 340
+        d.rounded_rectangle([32, y, 32 + w, y + 9], radius=4, fill=(48, 46, 54))
+    d.rectangle([660, 0, 1320, 620], fill=(244, 242, 238))
+    d.rounded_rectangle([710, 48, 1270, 380], radius=12, fill=(255, 255, 255))
+
     models = [
-        BarModel(
-            mode="running",
-            status="Typing the prompt (Gemini)",
-            detail="Step 14 of 80 · 18.2k tokens",
-            elapsed="4:12",
-            progress=0.17,
-        ),
-        BarModel(
-            mode="paused", status="Paused. You are in control.", detail="Step 14 of 80", elapsed="4:30", progress=0.17
-        ),
+        BarModel(mode="running", status="Typing prompt in Gemini", detail="14/80 · 18.2k", elapsed="4:12", progress=0.38),
+        BarModel(mode="paused", status="Paused", detail="14/80", elapsed="4:30", progress=0.38),
         BarModel(
             mode="asking",
-            status="Needs you",
-            question="Escalation policy triggered before sending to Claude (the build prompt). Approve proceeding? (yes/no)",
+            status="Needs approval",
+            question="Send the build prompt to Claude?",
             yes_no=True,
             elapsed="5:02",
-            progress=0.2,
+            progress=0.42,
         ),
-        BarModel(mode="idle", status="What should I build?", send_label="Start", placeholder="Describe it..."),
-        BarModel(mode="done", status="Finished", detail="80 steps · 41k tokens", elapsed="12:48"),
-        BarModel(mode="running", status="Watching Antigravity build", collapsed=True),
+        BarModel(mode="idle", status="Hush", send_label="Run", placeholder="What should I build?"),
+        BarModel(mode="done", status="Finished", detail="80 steps · 41k", elapsed="12:48"),
+        BarModel(mode="running", status="Watching build...", collapsed=True, progress=0.64),
     ]
-    xs = [(40, 40), (500, 40), (40, 300), (500, 300), (40, 560), (500, 560)]
+    xs = [(44, 40), (700, 40), (44, 178), (700, 178), (44, 380), (700, 380)]
     sheet = bg.convert("RGBA")
     for (x, y), m in zip(xs, models, strict=False):
-        crop = bg.crop((x, y, x + int(BASE_WIDTH * scale), y + int(200 * scale)))
+        h = 38 if m.collapsed else 180
+        crop = bg.crop((x, y, x + int(BASE_WIDTH * scale), y + int(h * scale)))
         img, _ = render_bar(m, scale, backdrop=crop)
         sheet.alpha_composite(img, (x, y))
     return sheet
