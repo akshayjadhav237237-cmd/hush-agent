@@ -81,7 +81,8 @@ def _radial_gradient(
     gw, gh = max(16, w // 4), max(16, h // 4)
     img = Image.new("RGBA", (gw, gh))
     px = img.load()
-    assert px is not None
+    if px is None:
+        return img.resize((w, h), Image.Resampling.BICUBIC)
     cx = center[0] / max(1, w) * gw
     cy = center[1] / max(1, h) * gh
     rad = max(1.0, radius / max(1, w) * gw)
