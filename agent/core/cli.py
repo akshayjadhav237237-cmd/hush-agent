@@ -323,6 +323,33 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         metavar="N",
         help=f"Maximum orchestrator loop steps before exiting (default: {MAX_STEPS_DEFAULT}).",
     )
+    parser.add_argument(
+        "--start-at",
+        type=str,
+        default=None,
+        metavar="TIME",
+        help="Delay start until HH:MM (local) or ISO 8601 timestamp (env: HUSH_START_AT).",
+    )
+    parser.add_argument(
+        "--quiet-hours",
+        type=str,
+        default=None,
+        metavar="RANGE",
+        help="Do not start during quiet window HH:MM-HH:MM (e.g. 09:00-17:00 or 22:00-07:00; env: HUSH_QUIET_HOURS).",
+    )
+    parser.add_argument(
+        "--webhook-url",
+        type=str,
+        default=None,
+        metavar="URL",
+        help="Optional HTTPS webhook URL for run start/finish alerts (env: HUSH_WEBHOOK_URL).",
+    )
+    parser.add_argument(
+        "--webhook-format",
+        choices=("generic", "slack", "discord"),
+        default=None,
+        help="Webhook payload format: generic, slack, or discord (env: HUSH_WEBHOOK_FORMAT).",
+    )
     args = parser.parse_args(argv)
     if args.provider is None:
         args.provider = get_configured_provider()
@@ -330,6 +357,52 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         args.selftest = "killtest_gate"
         args.idea = []
     return args
+
+
+def _wait_for_schedule(args: Any, kill: Any) -> int | None:
+    """Wait until --start-at / --quiet-hours allow starting; return EXIT_KILL if aborted."""
+    raw_start = (getattr(args, "start_at", None) or os.getenv("HUSH_START_AT", "") or "").strip()
+    raw_quiet = (getattr(args, "quiet_hours", None) or os.getenv("HUSH_QUIET_HOURS", "") or "").strip()
+    if not raw_start and not raw_quiet:
+        return None
+    from core.scheduler import parse_quiet_window, parse_start_at, wait_until_allowed
+
+    try:
+        start_at = parse_start_at(raw_start) if raw_start else None
+        quiet_win = parse_quiet_window(raw_quiet) if raw_quiet else None
+    except ValueError as exc:
+        print(f"Error: Invalid schedule option: {exc}")
+        return EXIT_ERROR
+
+    print("Waiting for scheduled window before starting (Ctrl+Alt+K aborts)...")
+    res = wait_until_allowed(start_at=start_at, quiet_window=quiet_win, kill=kill)
+    if not res.get("ok"):
+        print("Aborted while waiting for scheduled start window.")
+        return EXIT_KILL
+    return None
+
+
+def _emit_run_webhook(
+    args: Any,
+    event: str,
+    title: str,
+    detail: str = "",
+    *,
+    meta: dict[str, Any] | None = None,
+) -> None:
+    """Send an optional redacted webhook notification; never raises or logs secrets."""
+    url = (getattr(args, "webhook_url", None) or os.getenv("HUSH_WEBHOOK_URL", "") or "").strip()
+    if not url:
+        return
+    fmt = (getattr(args, "webhook_format", None) or os.getenv("HUSH_WEBHOOK_FORMAT", "") or "generic").strip().lower()
+    if fmt not in ("generic", "slack", "discord"):
+        fmt = "generic"
+    secret = os.getenv("HUSH_WEBHOOK_SECRET", "") or None
+    from core.webhooks import send_webhook
+
+    result = send_webhook(url, event, title, detail, fmt=fmt, signing_secret=secret, meta=meta)
+    if not result.get("ok"):
+        print(f"Warning: Webhook notification failed ({result.get('error') or 'unknown error'}).")
 
 
 def main(
@@ -919,6 +992,18 @@ def main(
                 print("Note: the visible cursor needs Python's tkinter, which is missing here. Continuing without it.")
 
         # Run loop
+        sched_rc = _wait_for_schedule(args, kill)
+        if sched_rc is not None:
+            exit_code_for_overlay = sched_rc
+            return sched_rc
+
+        _emit_run_webhook(
+            args,
+            "run_start",
+            f"Hush started ({mode})",
+            str(getattr(state, "idea", "") or "")[:200],
+            meta={"model": model_name, "mode": mode},
+        )
         from core.loop import run_loop
 
         exit_code = run_loop(
@@ -941,6 +1026,13 @@ def main(
         replay_path = build_replay(run_dir)
         if replay_path:
             print(f"Run replay: {replay_path}")
+        _emit_run_webhook(
+            args,
+            "run_finish",
+            f"Hush finished (exit {int(exit_code)})",
+            str(getattr(state, "idea", "") or "")[:200],
+            meta={"exit_code": int(exit_code), "model": model_name, "mode": mode},
+        )
         return int(exit_code)
     finally:
         if overlay_handle is not None:

@@ -87,14 +87,22 @@ export const ArtifactsCard: React.FC<{ runId: string | null; ready: boolean }> =
   );
 };
 
-/** The project the run built, with buttons to open it. */
+/** The project the run built, with buttons to open it and an inline redacted file previewer. */
 export const ProjectCard: React.FC<{ runId: string | null; ready: boolean }> = ({ runId, ready }) => {
   const [info, setInfo] = useState<ProjectInfo | null>(null);
   const [msg, setMsg] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  const [filter, setFilter] = useState('');
+  const [previewPath, setPreviewPath] = useState<string | null>(null);
+  const [previewText, setPreviewText] = useState('');
+  const [previewLang, setPreviewLang] = useState('');
 
   useEffect(() => {
     setInfo(null);
     setMsg(null);
+    setFilter('');
+    setPreviewPath(null);
+    setPreviewText('');
+    setPreviewLang('');
     if (!runId || !ready) return;
     let stop = false;
     fetch(`/api/runs/${runId}/project`)
@@ -105,6 +113,30 @@ export const ProjectCard: React.FC<{ runId: string | null; ready: boolean }> = (
       .catch(() => undefined);
     return () => void (stop = true);
   }, [runId, ready]);
+
+  const toggleFile = async (relPath: string) => {
+    if (!runId) return;
+    if (previewPath === relPath) {
+      setPreviewPath(null);
+      return;
+    }
+    setPreviewPath(relPath);
+    setPreviewText('Loading…');
+    setPreviewLang('');
+    try {
+      const r = await fetch(`/api/runs/${runId}/file?path=${encodeURIComponent(relPath)}`);
+      if (!r.ok) {
+        const j = (await r.json().catch(() => ({}))) as { detail?: string };
+        setPreviewText(j.detail ?? 'Could not preview this file.');
+        return;
+      }
+      const data = (await r.json()) as { content: string; language: string; truncated?: boolean };
+      setPreviewLang(data.language);
+      setPreviewText(data.content + (data.truncated ? '\n\n… (truncated)' : ''));
+    } catch {
+      setPreviewText('Could not preview this file.');
+    }
+  };
 
   const open = async (target: 'folder' | 'index') => {
     try {
@@ -140,6 +172,8 @@ export const ProjectCard: React.FC<{ runId: string | null; ready: boolean }> = (
   };
 
   if (!info || !info.exists || info.total_files === 0) return null;
+  const q = filter.trim().toLowerCase();
+  const visibleFiles = q ? info.files.filter((f) => f.path.toLowerCase().includes(q)) : info.files;
   return (
     <Card title="What it built">
       <p className="break-all font-mono text-xs text-text-muted">{info.path}</p>
@@ -153,15 +187,42 @@ export const ProjectCard: React.FC<{ runId: string | null; ready: boolean }> = (
           <Notice tone={msg.tone}>{msg.text}</Notice>
         </div>
       )}
+      {info.files.length > 5 && (
+        <input
+          type="search"
+          aria-label="Filter project files"
+          placeholder="Filter files…"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          className="mt-3 w-full rounded-xl border border-border bg-surface px-3 py-1.5 font-mono text-xs"
+        />
+      )}
       <ul className="mt-4 max-h-56 space-y-1 overflow-auto font-mono text-xs text-text-muted">
-        {info.files.map((f) => (
-          <li key={f.path} className="flex justify-between gap-3">
-            <span className="min-w-0 break-all">{f.path}</span>
-            <span className="shrink-0">{f.size.toLocaleString()} B</span>
+        {visibleFiles.map((f) => (
+          <li key={f.path}>
+            <button
+              type="button"
+              onClick={() => toggleFile(f.path)}
+              className={`flex w-full justify-between gap-3 rounded-lg px-2 py-1 text-left hover:bg-surface-2 ${previewPath === f.path ? 'bg-surface-2 text-text' : ''}`}
+            >
+              <span className="min-w-0 break-all">{f.path}</span>
+              <span className="shrink-0">{f.size.toLocaleString()} B</span>
+            </button>
           </li>
         ))}
-        {info.total_files > info.files.length && <li>… and {info.total_files - info.files.length} more</li>}
+        {info.total_files > info.files.length && <li className="px-2">… and {info.total_files - info.files.length} more</li>}
       </ul>
+      {previewPath && (
+        <div className="mt-3 overflow-hidden rounded-2xl border border-border">
+          <div className="flex items-center justify-between gap-2 border-b border-border bg-surface-2 px-3 py-1.5 font-mono text-xs">
+            <span className="truncate">{previewPath}</span>
+            <span className="shrink-0 text-text-muted">{previewLang || 'text'}</span>
+          </div>
+          <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words px-3 py-2 font-mono text-xs text-text-muted">
+            {previewText}
+          </pre>
+        </div>
+      )}
     </Card>
   );
 };
