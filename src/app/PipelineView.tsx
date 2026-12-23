@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, ChevronDown, GripVertical } from 'lucide-react';
-import { api, type Pipeline, type Stage } from './api';
+import { api, type Pipeline, type PipelinePresetSummary, type Stage } from './api';
 import { Button, Card, Field, Notice, Toggle, inputCls } from './ui';
 
 const AGENT_COLOR: Record<string, string> = {
@@ -18,6 +18,7 @@ export const PipelineView: React.FC<{ locked: boolean }> = ({ locked }) => {
   const [fallback, setFallback] = useState<Pipeline | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [drag, setDrag] = useState<number | null>(null);
+  const [presets, setPresets] = useState<PipelinePresetSummary[]>([]);
   const [msg, setMsg] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
 
   useEffect(() => {
@@ -27,6 +28,7 @@ export const PipelineView: React.FC<{ locked: boolean }> = ({ locked }) => {
       setFallback(r.default);
       setPreview(r.preview);
     }).catch((e: Error) => setMsg({ tone: 'error', text: e.message }));
+    api.pipelinePresets().then(setPresets).catch(() => undefined);
   }, []);
 
   const dirty = useMemo(() => pipe !== null && JSON.stringify(pipe) !== saved, [pipe, saved]);
@@ -70,7 +72,33 @@ export const PipelineView: React.FC<{ locked: boolean }> = ({ locked }) => {
         <Card
           title="Stages"
           right={
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
+              {presets.length > 0 && (
+                <select
+                  aria-label="Load pipeline preset"
+                  defaultValue=""
+                  className="min-h-9 rounded-full border border-white/15 bg-white/5 px-3 text-xs text-text"
+                  onChange={async (e) => {
+                    const pid = e.target.value;
+                    if (!pid) return;
+                    try {
+                      const chosen = await api.pipelinePreset(pid);
+                      setPipe(chosen.pipeline);
+                      setMsg({ tone: 'ok', text: `Loaded preset "${chosen.name}". Press Save to apply.` });
+                    } catch (err) {
+                      setMsg({ tone: 'error', text: (err as Error).message });
+                    }
+                    e.target.value = '';
+                  }}
+                >
+                  <option value="">Presets…</option>
+                  {presets.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              )}
               <Button
                 onClick={() => {
                   const blob = new Blob([JSON.stringify(pipe, null, 2)], { type: 'application/json' });

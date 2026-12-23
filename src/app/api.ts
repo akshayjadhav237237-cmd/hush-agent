@@ -140,6 +140,41 @@ export interface Readiness {
   checks: ReadinessCheck[];
 }
 
+export interface PipelinePresetSummary {
+  id: string;
+  name: string;
+  description: string;
+  max_build_rounds: number;
+  enabled_stages: number;
+}
+
+export interface RunDiagnosis {
+  category: string;
+  severity: 'ok' | 'warn' | 'error';
+  title: string;
+  hint: string;
+  evidence: string;
+  exit_code: number | null;
+}
+
+export interface RunMeta {
+  pinned: boolean;
+  tags: string[];
+  note: string;
+}
+
+export interface RunEstimate {
+  engine: string;
+  basis: 'heuristic' | 'history';
+  sample_count: number;
+  estimated_calls: { low: number; high: number };
+  estimated_tokens_in: { low: number; high: number };
+  estimated_tokens_out: { low: number; high: number };
+  estimated_minutes: { low: number; high: number };
+  estimated_cost_usd: { low: number; high: number } | null;
+  note: string;
+}
+
 export interface ProjectVerifyResult {
   status: 'verified' | 'partial' | 'failed' | 'empty';
   passed: number;
@@ -247,4 +282,12 @@ export const api = {
   verifyProject: (id: string) => call<ProjectVerifyResult>('GET', `/api/runs/${id}/verify-project`),
   compareRuns: (a: string, b: string) =>
     call<RunCompareResult>('GET', `/api/runs/compare?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`),
+  pipelinePresets: () => call<PipelinePresetSummary[]>('GET', '/api/pipeline/presets'),
+  pipelinePreset: (id: string) =>
+    call<{ id: string; name: string; description: string; pipeline: Pipeline }>('GET', `/api/pipeline/presets/${encodeURIComponent(id)}`),
+  runDiagnosis: (id: string) => call<RunDiagnosis>('GET', `/api/runs/${id}/diagnosis`),
+  runMeta: (id: string) => call<RunMeta>('GET', `/api/runs/${id}/meta`),
+  saveRunMeta: (id: string, meta: Partial<RunMeta>) => call<RunMeta>('PUT', `/api/runs/${id}/meta`, meta),
+  estimateRun: (engine: string, maxSteps: number, enabledStages: number) =>
+    call<RunEstimate>('GET', `/api/estimate?engine=${encodeURIComponent(engine)}&max_steps=${maxSteps}&enabled_stages=${enabledStages}`),
 };

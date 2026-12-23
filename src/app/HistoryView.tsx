@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { api, type RunCompareResult, type RunSummary } from './api';
+import { api, type RunCompareResult, type RunMeta, type RunSummary } from './api';
 import { Button, Card, Notice } from './ui';
 import { useEvents } from './hooks';
 import { EventFeed } from './EventFeed';
@@ -10,6 +10,9 @@ import { InsightsCard } from './InsightsCard';
 export const HistoryView: React.FC<{ running: boolean; onResumed: () => void }> = ({ running, onResumed }) => {
   const [runs, setRuns] = useState<RunSummary[]>([]);
   const [sel, setSel] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [meta, setMeta] = useState<RunMeta | null>(null);
+  const [tagDraft, setTagDraft] = useState('');
   const [verify, setVerify] = useState<string | null>(null);
   const [cmpB, setCmpB] = useState<string>('');
   const [cmp, setCmp] = useState<RunCompareResult | null>(null);
@@ -21,14 +24,43 @@ export const HistoryView: React.FC<{ running: boolean; onResumed: () => void }> 
     api.runs().then(setRuns).catch((e: Error) => setErr(e.message));
   }, [running]);
 
+  useEffect(() => {
+    setMeta(null);
+    setTagDraft('');
+    if (!sel) return;
+    let stop = false;
+    api.runMeta(sel).then((m) => {
+      if (!stop) {
+        setMeta(m);
+        setTagDraft(m.tags.join(', '));
+      }
+    }).catch(() => undefined);
+    return () => void (stop = true);
+  }, [sel]);
+
+  const q = search.trim().toLowerCase();
+  const visibleRuns = q
+    ? runs.filter((r) => r.run_id.toLowerCase().includes(q) || (r.idea || '').toLowerCase().includes(q))
+    : runs;
+
   return (
     <div className="space-y-5">
     <InsightsCard refreshKey={running} />
     <div className="grid gap-5 lg:grid-cols-[22rem_1fr]">
       <Card title="Past runs">
-        {runs.length === 0 && <p className="text-sm text-text-muted">No runs yet.</p>}
+        {runs.length > 0 && (
+          <input
+            type="search"
+            aria-label="Filter past runs"
+            placeholder="Search runs…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="mb-3 w-full rounded-xl border border-border bg-surface px-3 py-1.5 text-xs"
+          />
+        )}
+        {visibleRuns.length === 0 && <p className="text-sm text-text-muted">{runs.length === 0 ? 'No runs yet.' : 'No matching runs.'}</p>}
         <ul className="space-y-2">
-          {runs.map((r) => (
+          {visibleRuns.map((r) => (
             <li key={r.run_id}>
               <button
                 onClick={() => {
@@ -117,6 +149,43 @@ export const HistoryView: React.FC<{ running: boolean; onResumed: () => void }> 
       >
         {err && <Notice tone="error">{err}</Notice>}
         {verify && <p className="mb-3 text-sm">{verify}</p>}
+        {sel && meta && (
+          <div className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-border px-3 py-2 text-xs">
+            <Button
+              onClick={async () => {
+                try {
+                  setMeta(await api.saveRunMeta(sel, { pinned: !meta.pinned }));
+                } catch (e) {
+                  setErr((e as Error).message);
+                }
+              }}
+            >
+              {meta.pinned ? 'Unpin' : 'Pin'}
+            </Button>
+            <input
+              type="text"
+              aria-label="Run tags"
+              placeholder="tags: fast, demo"
+              value={tagDraft}
+              onChange={(e) => setTagDraft(e.target.value)}
+              className="min-w-[10rem] flex-1 rounded-xl border border-border bg-surface px-2.5 py-1 font-mono text-xs"
+            />
+            <Button
+              onClick={async () => {
+                try {
+                  const tags = tagDraft.split(',').map((t) => t.trim()).filter(Boolean);
+                  const next = await api.saveRunMeta(sel, { tags });
+                  setMeta(next);
+                  setTagDraft(next.tags.join(', '));
+                } catch (e) {
+                  setErr((e as Error).message);
+                }
+              }}
+            >
+              Save tags
+            </Button>
+          </div>
+        )}
         {cmp && (
           <div className="mb-4 rounded-2xl border border-border p-4 text-xs">
             <div className="mb-2 font-mono text-text-muted">

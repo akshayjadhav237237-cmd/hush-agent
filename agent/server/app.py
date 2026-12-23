@@ -360,6 +360,34 @@ def preview_pipeline(body: dict[str, Any]) -> dict[str, str]:
         raise HTTPException(422, str(exc)) from exc
 
 
+@app.get("/api/pipeline/presets")
+def pipeline_presets_list() -> list[dict[str, Any]]:
+    from core.pipeline_presets import list_presets
+
+    return list_presets()
+
+
+@app.get("/api/pipeline/presets/{preset_id}")
+def pipeline_preset_detail(preset_id: str) -> dict[str, Any]:
+    from core.pipeline_presets import get_preset
+
+    try:
+        return get_preset(preset_id)
+    except KeyError as exc:
+        raise HTTPException(404, "Unknown pipeline preset.") from exc
+
+
+@app.get("/api/estimate")
+def estimate_next_run(
+    engine: str = "desktop",
+    max_steps: int = 80,
+    enabled_stages: int = 5,
+) -> dict[str, Any]:
+    from core.cost_estimate import estimate_run
+
+    return estimate_run(engine=engine, max_steps=max_steps, enabled_stages=enabled_stages)
+
+
 @app.post("/api/runs")
 def start_run(body: StartBody) -> dict[str, Any]:
     try:
@@ -701,6 +729,38 @@ def export_project_zip(run_id: str) -> Response:
         media_type="application/zip",
         headers={"Content-Disposition": f'attachment; filename="hush-project-{run_id}.zip"'},
     )
+
+
+class RunMetaBody(BaseModel):
+    pinned: bool | None = None
+    tags: list[str] | None = None
+    note: str | None = Field(default=None, max_length=280)
+
+
+@app.get("/api/runs/{run_id}/diagnosis")
+def run_diagnosis(run_id: str) -> dict[str, Any]:
+    from core.failure_classifier import classify_run
+
+    res = classify_run(_run_dir(run_id))
+    res["evidence"] = manager.redact_text(str(res.get("evidence", "")))
+    return res
+
+
+@app.get("/api/runs/{run_id}/meta")
+def get_run_metadata(run_id: str) -> dict[str, Any]:
+    from core.run_tags import get_run_meta
+
+    return get_run_meta(_run_dir(run_id))
+
+
+@app.put("/api/runs/{run_id}/meta")
+def update_run_metadata(run_id: str, body: RunMetaBody) -> dict[str, Any]:
+    from core.run_tags import set_run_meta
+
+    try:
+        return set_run_meta(_run_dir(run_id), pinned=body.pinned, tags=body.tags, note=body.note)
+    except ValueError as exc:
+        raise HTTPException(404, "Run not found.") from exc
 
 
 @app.get("/api/runs/{run_id}/verify-project")

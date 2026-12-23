@@ -60,6 +60,10 @@ python -m server.app [--open]
 | `--import-profile` | Copy your Claude and Gemini sign-in from your own browser profile into the Hush profile |
 | `--forget-browser-profile` | Delete the Hush copy of the profile for the selected browser. Your own profile is never touched |
 | `--selftest [STAGE]` | `basic` (the default), `model`, `chrome`, `claude`, `gemini`, `antigravity`, `killtest [gate]` or `all` |
+| `--start-at TIME` | Delay start until `HH:MM` (local) or an ISO 8601 timestamp (`HUSH_START_AT`) |
+| `--quiet-hours RANGE` | Wait outside a quiet window `HH:MM-HH:MM`, e.g. `22:00-07:00` (`HUSH_QUIET_HOURS`) |
+| `--webhook-url URL` | Optional HTTPS webhook URL for run start/finish alerts (`HUSH_WEBHOOK_URL`) |
+| `--webhook-format FMT` | Webhook payload format: `generic`, `slack`, or `discord` (`HUSH_WEBHOOK_FORMAT`) |
 
 `--login`, `--doctor`, `--doctor-ui`, `--calibrate` and `--selftest` are the diagnostic options. Use only one at a time, and do not
 combine any of them with `--demo`, `--resume`, `--plan-only` or `--account-switch`. Hush stops with an error if you do.
