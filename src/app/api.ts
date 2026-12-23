@@ -140,6 +140,48 @@ export interface Readiness {
   checks: ReadinessCheck[];
 }
 
+export interface ProjectVerifyResult {
+  status: 'verified' | 'partial' | 'failed' | 'empty';
+  passed: number;
+  failed: number;
+  skipped: number;
+  checks: { name: string; status: string; detail: string; duration_ms: number }[];
+  summary: string;
+}
+
+export interface RunCompareSummary {
+  run_id: string;
+  idea: string;
+  exit_code: number | null;
+  status: string;
+  model: string | null;
+  fallback_used: boolean;
+  steps: number | null;
+  tokens_in: number | null;
+  tokens_out: number | null;
+  tokens_total: number | null;
+  duration_s: number | null;
+  retries: number | null;
+  human_asks: number | null;
+  file_count: number;
+  files: string[];
+}
+
+export interface RunCompareResult {
+  a: RunCompareSummary;
+  b: RunCompareSummary;
+  deltas: {
+    steps: number | null;
+    tokens_total: number | null;
+    duration_s: number | null;
+    retries: number | null;
+    human_asks: number | null;
+    file_count: number;
+  };
+  files: { only_a: string[]; only_b: string[]; both: string[] };
+  highlights: string[];
+}
+
 async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
   const res = await fetch(url, {
     method,
@@ -202,4 +244,7 @@ export const api = {
   checkForUpdate: () => call<UpdateCheck>('POST', '/api/version/check'),
   insights: () => call<Insights>('GET', '/api/insights'),
   diagnostics: () => call<Diagnostics>('GET', '/api/diagnostics'),
+  verifyProject: (id: string) => call<ProjectVerifyResult>('GET', `/api/runs/${id}/verify-project`),
+  compareRuns: (a: string, b: string) =>
+    call<RunCompareResult>('GET', `/api/runs/compare?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`),
 };

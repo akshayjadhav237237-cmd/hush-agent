@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { api, type RunSummary } from './api';
+import { api, type RunCompareResult, type RunSummary } from './api';
 import { Button, Card, Notice } from './ui';
 import { useEvents } from './hooks';
 import { EventFeed } from './EventFeed';
@@ -11,6 +11,8 @@ export const HistoryView: React.FC<{ running: boolean; onResumed: () => void }> 
   const [runs, setRuns] = useState<RunSummary[]>([]);
   const [sel, setSel] = useState<string | null>(null);
   const [verify, setVerify] = useState<string | null>(null);
+  const [cmpB, setCmpB] = useState<string>('');
+  const [cmp, setCmp] = useState<RunCompareResult | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const events = useEvents(sel, false);
@@ -32,6 +34,7 @@ export const HistoryView: React.FC<{ running: boolean; onResumed: () => void }> 
                 onClick={() => {
                   setSel(r.run_id);
                   setVerify(null);
+                  setCmp(null);
                 }}
                 className={`w-full rounded-2xl border p-3.5 text-left ${sel === r.run_id ? 'border-accent' : 'border-border-subtle hover:bg-surface-2'}`}
               >
@@ -47,7 +50,39 @@ export const HistoryView: React.FC<{ running: boolean; onResumed: () => void }> 
         title={sel ? `Run ${sel}` : 'Select a run'}
         right={
           sel && (
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
+              {runs.length > 1 && (
+                <>
+                  <select
+                    aria-label="Compare against run"
+                    className="min-h-9 rounded-full border border-border bg-surface px-3 text-xs"
+                    value={cmpB}
+                    onChange={(e) => setCmpB(e.target.value)}
+                  >
+                    <option value="">Compare with…</option>
+                    {runs
+                      .filter((x) => x.run_id !== sel)
+                      .map((x) => (
+                        <option key={x.run_id} value={x.run_id}>
+                          {x.run_id}
+                        </option>
+                      ))}
+                  </select>
+                  <Button
+                    disabled={!cmpB}
+                    onClick={async () => {
+                      if (!cmpB) return;
+                      try {
+                        setCmp(await api.compareRuns(sel, cmpB));
+                      } catch (e) {
+                        setErr((e as Error).message);
+                      }
+                    }}
+                  >
+                    Compare
+                  </Button>
+                </>
+              )}
               <Button onClick={async () => {
                 const v = await api.verify(sel);
                 setVerify(v.ok ? `Audit chain intact (${v.events} events)` : `Audit check failed: ${v.error}`);
@@ -67,6 +102,7 @@ export const HistoryView: React.FC<{ running: boolean; onResumed: () => void }> 
                     await api.deleteRun(sel);
                     setRuns((r) => r.filter((x) => x.run_id !== sel));
                     setSel(null);
+                    setCmp(null);
                     setConfirmDelete(null);
                   } catch (e) {
                     setErr((e as Error).message);
@@ -81,6 +117,25 @@ export const HistoryView: React.FC<{ running: boolean; onResumed: () => void }> 
       >
         {err && <Notice tone="error">{err}</Notice>}
         {verify && <p className="mb-3 text-sm">{verify}</p>}
+        {cmp && (
+          <div className="mb-4 rounded-2xl border border-border p-4 text-xs">
+            <div className="mb-2 font-mono text-text-muted">
+              Compare {cmp.a.run_id} vs {cmp.b.run_id}
+            </div>
+            <div className="grid gap-2 sm:grid-cols-3">
+              <div>Steps: {cmp.a.steps ?? '?'} → {cmp.b.steps ?? '?'}</div>
+              <div>Tokens: {cmp.a.tokens_total ?? '?'} → {cmp.b.tokens_total ?? '?'}</div>
+              <div>Files: {cmp.a.file_count} → {cmp.b.file_count}</div>
+            </div>
+            {cmp.highlights.length > 0 && (
+              <ul className="mt-2 list-disc pl-5 text-text-muted">
+                {cmp.highlights.map((h, i) => (
+                  <li key={i}>{h}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
         {sel && <ReportCard runId={sel} ready />}
         {sel && <ProjectCard runId={sel} ready />}
         {sel && <ArtifactsCard runId={sel} ready />}

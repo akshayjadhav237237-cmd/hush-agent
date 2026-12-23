@@ -590,6 +590,14 @@ def refine(body: RefineBody) -> dict[str, str]:
     return {"brief": manager.redact_text(brief)}
 
 
+@app.get("/api/runs/compare")
+def compare_two_runs(a: str, b: str) -> dict[str, Any]:
+    """Compare two past runs side-by-side (metrics, fallback, file diffs, highlights)."""
+    from core.run_compare import compare_runs
+
+    return compare_runs(_run_dir(a), _run_dir(b))
+
+
 @app.get("/api/runs/{run_id}/artifacts")
 def run_artifacts(run_id: str) -> list[dict[str, Any]]:
     """The prompts and reports a run saved (research prompt, research report, build prompts, ...)."""
@@ -630,6 +638,75 @@ def run_project(run_id: str) -> dict[str, Any]:
     """Files of the project this run built."""
     folder = project_view.project_dir_for(_run_dir(run_id), _run_mode(run_id))
     return project_view.project_summary(folder)
+
+
+@app.get("/api/runs/{run_id}/files")
+def run_project_files(run_id: str) -> dict[str, Any]:
+    """Safe, filtered file listing for a run's generated project."""
+    from core.project_export import list_project_files
+
+    folder = project_view.project_dir_for(_run_dir(run_id), _run_mode(run_id))
+    try:
+        return list_project_files(folder)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@app.get("/api/runs/{run_id}/file")
+def run_project_file(run_id: str, path: str) -> dict[str, Any]:
+    """Read-only, path-confined, redacted preview of one generated project file."""
+    from core.project_export import read_project_file
+
+    folder = project_view.project_dir_for(_run_dir(run_id), _run_mode(run_id))
+    try:
+        data = read_project_file(folder, path)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    data["content"] = manager.redact_text(data["content"])
+    return data
+
+
+@app.get("/api/runs/{run_id}/export.zip")
+def export_project_zip(run_id: str) -> Response:
+    """Download a safe, secret-scrubbed ZIP archive of a run's generated project."""
+    from core.project_export import build_project_zip
+
+    folder = project_view.project_dir_for(_run_dir(run_id), _run_mode(run_id))
+    try:
+        zip_bytes, _meta = build_project_zip(folder)
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return Response(
+        content=zip_bytes,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="hush-project-{run_id}.zip"'},
+    )
+
+
+@app.get("/api/runs/{run_id}/verify-project")
+def verify_run_project(run_id: str) -> dict[str, Any]:
+    """Run safe offline post-build checks (README, Python syntax, package.json) on a run's project."""
+    from core.project_verify import verify_project
+
+    folder = project_view.project_dir_for(_run_dir(run_id), _run_mode(run_id))
+    return verify_project(folder, run_tests=False)
+
+
+@app.get("/api/runs/{run_id}/report.md")
+def run_report_markdown(run_id: str) -> Response:
+    """Generate a clean, redacted, copy-paste-ready Markdown run summary."""
+    from core.markdown_report import build_markdown_report
+    from core.project_verify import verify_project
+
+    run_dir = _run_dir(run_id)
+    folder = project_view.project_dir_for(run_dir, _run_mode(run_id))
+    ver = verify_project(folder, run_tests=False) if os.path.isdir(folder) else None
+    md = manager.redact_text(build_markdown_report(run_dir, verification=ver))
+    return Response(content=md, media_type="text/markdown; charset=utf-8")
 
 
 class OpenBody(BaseModel):
