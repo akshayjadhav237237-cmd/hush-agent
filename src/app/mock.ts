@@ -224,6 +224,22 @@ export function installMock(): void {
     if (m) return json({ ok: true, events: past.find((p) => p[0].run_id === m![1])?.[1].length ?? sim?.events.length ?? 0, error: null });
     m = path.match(/^\/runs\/([\w-]+)\/report$/);
     if (m) return new Response('# Run ' + m[1] + '\n\n**Outcome:** Finished (sample report in demo mode)\n\n- Workflow stages reached: Chat with Claude / Gemini, Build in Antigravity\n', { status: 200, headers: { 'Content-Type': 'text/markdown' } });
+    if (path === '/pipeline/presets') {
+      return json([
+        { id: 'full-research', name: 'Full research', description: 'Claude plan, Gemini Deep Research, Antigravity build.', max_build_rounds: 3, enabled_stages: 6 },
+        { id: 'quick-prototype', name: 'Quick prototype', description: 'Skips Deep Research for fast iteration.', max_build_rounds: 1, enabled_stages: 5 },
+      ]);
+    }
+    m = path.match(/^\/pipeline\/presets\/([\w-]+)$/);
+    if (m) return json({ id: m[1], name: m[1], description: 'Demo preset', pipeline });
+    if (path === '/estimate') {
+      return json({ engine: url.searchParams.get('engine') ?? 'desktop', basis: 'heuristic', sample_count: 0, estimated_calls: { low: 18, high: 36 }, estimated_tokens_in: { low: 25000, high: 52000 }, estimated_tokens_out: { low: 4500, high: 9000 }, estimated_minutes: { low: 4.5, high: 9.0 }, estimated_cost_usd: null, note: 'Demo estimate.' });
+    }
+    m = path.match(/^\/runs\/([\w-]+)\/diagnosis$/);
+    if (m) return json({ category: 'success', severity: 'ok', title: 'Completed cleanly', hint: 'No issues detected.', evidence: '', exit_code: 0 });
+    m = path.match(/^\/runs\/([\w-]+)\/meta$/);
+    if (m && method === 'PUT') return json({ pinned: Boolean(body?.pinned), tags: Array.isArray(body?.tags) ? body.tags : [], note: String(body?.note ?? '') });
+    if (m) return json({ pinned: false, tags: [], note: '' });
     m = path.match(/^\/runs\/([\w-]+)\/report\.md$/);
     if (m) return new Response(`# Hush Run Report — ${m[1]}\n\n| Field | Value |\n| --- | --- |\n| Status | Finished (demo) |\n| Exit code | 0 |\n`, { status: 200, headers: { 'Content-Type': 'text/markdown' } });
     m = path.match(/^\/runs\/([\w-]+)\/verify-project$/);

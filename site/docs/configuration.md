@@ -68,6 +68,17 @@ These are saved by the control panel in `config/settings.json` (inside `HUSH_HOM
 | `privacy_shield` | on/off | off | Blur other windows in screenshots sent to the model (desktop engine) |
 | `max_calls` | 0 to 100000 | 0 | Stop cleanly after this many model calls. 0 means no limit |
 
+## Scheduling and webhook environment variables
+
+| Variable | Example | What it does |
+| -------- | ------- | ------------ |
+| `HUSH_START_AT` | `01:30` or `2026-12-25T01:30:00` | Delay starting a run until the given local time or ISO timestamp |
+| `HUSH_QUIET_HOURS` | `09:00-17:00` or `22:00-07:00` | Do not start runs inside this quiet window (`Ctrl+Alt+K` cancels waiting) |
+| `HUSH_WEBHOOK_URL` | `https://example.com/hook` | Optional HTTPS webhook for redacted start/finish alerts (blocks private/loopback IPs) |
+| `HUSH_WEBHOOK_FORMAT` | `generic`, `slack`, `discord` | Payload format sent to `HUSH_WEBHOOK_URL` |
+| `HUSH_WEBHOOK_SECRET` | random secret string | Optional HMAC-SHA256 signing key (`X-Hush-Signature` header, never logged) |
+| `HUSH_PRICE_IN_PER_M` / `HUSH_PRICE_OUT_PER_M` | `0.10` / `0.40` | Optional user-supplied USD per million tokens for `/api/estimate` cost ranges |
+
 Anything outside these fields is dropped, and a `max_steps` outside 5 to 200 or a `max_calls` outside 0 to 100000 is rejected with an error.
 
 ## Files and folders
