@@ -123,10 +123,10 @@ def validate_webhook_url(
         except OSError as exc:
             raise ValueError(f"Could not resolve webhook host {host}: {exc}") from None
         if not resolved_ips:
-            raise ValueError(f"Webhook host {host} resolved to no IP addresses")
+            raise ValueError(f"Webhook host {host} resolved to no IP addresses") from None
         for ip_str in resolved_ips:
             if _is_blocked_ip(ip_str):
-                raise ValueError(f"Webhook host {host} resolved to a blocked IP address")
+                raise ValueError(f"Webhook host {host} resolved to a blocked IP address") from None
     else:
         if _is_blocked_ip(host):
             raise ValueError(f"Blocked webhook IP address: {host}")
@@ -261,7 +261,7 @@ def send_webhook(
     if signing_secret:
         headers["X-Hush-Signature"] = sign_payload(body_bytes, signing_secret)
 
-    req = urllib.request.Request(
+    req = urllib.request.Request(  # noqa: S310 - scheme validated to https/http by validate_webhook_url()
         validated_url,
         data=body_bytes,
         headers=headers,
@@ -273,7 +273,7 @@ def send_webhook(
             resp = opener(req, timeout=timeout_s)
         else:
             context = ssl.create_default_context()
-            resp = urllib.request.urlopen(req, timeout=timeout_s, context=context)
+            resp = urllib.request.urlopen(req, timeout=timeout_s, context=context)  # noqa: S310 - scheme validated above
 
         with resp:
             status = getattr(resp, "status", None)

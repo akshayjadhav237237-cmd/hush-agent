@@ -517,7 +517,15 @@ def import_profile(body: dict[str, Any] | None = None) -> dict[str, Any]:
 
 def _run_dir(run_id: str) -> str:
     _check_run(run_id)
-    return os.path.join(runner_mod.RUNS_DIR, run_id)
+    base = os.path.realpath(runner_mod.RUNS_DIR)
+    try:
+        entries = os.listdir(base)
+    except OSError:
+        entries = []
+    match = next((name for name in entries if name == run_id), None)
+    if match is None:
+        raise HTTPException(404, "run not found")
+    return os.path.join(base, match)
 
 
 def _run_mode(run_id: str) -> str | None:
@@ -655,11 +663,19 @@ def run_project_files(run_id: str) -> dict[str, Any]:
 @app.get("/api/runs/{run_id}/file")
 def run_project_file(run_id: str, path: str) -> dict[str, Any]:
     """Read-only, path-confined, redacted preview of one generated project file."""
-    from core.project_export import read_project_file
+    from core.project_export import list_project_files, read_project_file
 
     folder = project_view.project_dir_for(_run_dir(run_id), _run_mode(run_id))
+    req_norm = path.replace("\\", "/").strip()
     try:
-        data = read_project_file(folder, path)
+        allowed_files = {item["path"] for item in list_project_files(folder)["files"]}
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    matched = next((entry for entry in allowed_files if entry == req_norm), None)
+    if matched is None:
+        raise HTTPException(400, "Path is invalid, excluded, or not found in project.")
+    try:
+        data = read_project_file(folder, matched)
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
     except FileNotFoundError as exc:
