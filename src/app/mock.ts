@@ -224,6 +224,23 @@ export function installMock(): void {
     if (m) return json({ ok: true, events: past.find((p) => p[0].run_id === m![1])?.[1].length ?? sim?.events.length ?? 0, error: null });
     m = path.match(/^\/runs\/([\w-]+)\/report$/);
     if (m) return new Response('# Run ' + m[1] + '\n\n**Outcome:** Finished (sample report in demo mode)\n\n- Workflow stages reached: Chat with Claude / Gemini, Build in Antigravity\n', { status: 200, headers: { 'Content-Type': 'text/markdown' } });
+    m = path.match(/^\/runs\/([\w-]+)\/report\.md$/);
+    if (m) return new Response(`# Hush Run Report — ${m[1]}\n\n| Field | Value |\n| --- | --- |\n| Status | Finished (demo) |\n| Exit code | 0 |\n`, { status: 200, headers: { 'Content-Type': 'text/markdown' } });
+    m = path.match(/^\/runs\/([\w-]+)\/verify-project$/);
+    if (m) return json({ status: 'verified', passed: 2, failed: 0, skipped: 1, checks: [{ name: 'readme', status: 'pass', detail: 'README.md present', duration_ms: 1 }, { name: 'python_syntax', status: 'pass', detail: 'Sample check ok', duration_ms: 2 }], summary: 'Verified (demo mode)' });
+    m = path.match(/^\/runs\/([\w-]+)\/files$/);
+    if (m) return json({ files: [{ path: 'README.md', size: 180, ext: '.md' }, { path: 'app.py', size: 420, ext: '.py' }], total_bytes: 600, truncated: false, skipped_sensitive: 0 });
+    m = path.match(/^\/runs\/([\w-]+)\/file$/);
+    if (m) {
+      const f = url.searchParams.get('path') ?? 'README.md';
+      return json({ path: f, size: 180, content: `# Sample preview for ${f}\n# (simulated demo mode)\n`, truncated: false, language: f.endsWith('.py') ? 'python' : 'markdown' });
+    }
+    if (path === '/runs/compare') {
+      const a = url.searchParams.get('a') ?? 'demo-a';
+      const b = url.searchParams.get('b') ?? 'demo-b';
+      const mk = (id: string, steps: number, tok: number, fc: number) => ({ run_id: id, idea: 'Demo run', exit_code: 0, status: 'finished', model: 'gemini-3.5-flash-lite', fallback_used: false, steps, tokens_in: tok, tokens_out: 400, tokens_total: tok + 400, duration_s: 32, retries: 0, human_asks: 0, file_count: fc, files: ['README.md', 'app.py'] });
+      return json({ a: mk(a, 12, 4200, 2), b: mk(b, 9, 3100, 3), deltas: { steps: -3, tokens_total: -1100, duration_s: -8, retries: 0, human_asks: 0, file_count: 1 }, files: { only_a: [], only_b: ['utils.py'], both: ['README.md', 'app.py'] }, highlights: ['B used 24% fewer tokens than A (demo).'] });
+    }
     if (path === '/readiness') {
       const mk = (id: string, title: string, status: string, detail: string, fix = '', action = '', required = true) => ({ id, title, status, detail, fix, action, required });
       const checks = [
