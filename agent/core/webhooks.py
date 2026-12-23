@@ -273,7 +273,7 @@ def send_webhook(
             resp = opener(req, timeout=timeout_s)
         else:
             context = ssl.create_default_context()
-            resp = urllib.request.urlopen(req, timeout=timeout_s, context=context)  # noqa: S310 - scheme validated above
+            resp = urllib.request.urlopen(req, timeout=timeout_s, context=context)  # noqa: S310  # nosec B310 - scheme validated above
 
         with resp:
             status = getattr(resp, "status", None)
