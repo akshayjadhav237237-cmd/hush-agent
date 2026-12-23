@@ -210,7 +210,15 @@ def read_events(run_id: str, after: int = 0, limit: int = 500) -> list[dict[str,
     """
     if not RUN_ID_RE.match(run_id):
         return []
-    path = _audit_path(run_id)
+    base = os.path.realpath(RUNS_DIR)
+    try:
+        entries = os.listdir(base)
+    except OSError:
+        return []
+    match = next((name for name in entries if name == run_id), None)
+    if match is None:
+        return []
+    path = os.path.join(base, match, "audit.jsonl")
     out: list[dict[str, Any]] = []
     with _OFFSETS_LOCK:
         known_seq, offset = _OFFSETS.get(run_id, (0, 0))

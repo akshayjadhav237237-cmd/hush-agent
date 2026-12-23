@@ -129,7 +129,8 @@ def _extract_audit_stats(events: list[dict[str, Any]]) -> dict[str, Any]:
 
     for event in events:
         name = event.get("event")
-        fields = event.get("fields") if isinstance(event.get("fields"), dict) else {}
+        raw_fields = event.get("fields")
+        fields: dict[str, Any] = raw_fields if isinstance(raw_fields, dict) else {}
 
         if name != "gate":
             prev_gate_trigger = None

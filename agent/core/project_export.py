@@ -8,10 +8,7 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
-try:
-    from core.audit import redact as _audit_redact
-except ImportError:
-    from agent.core.audit import redact as _audit_redact
+from core.audit import redact as _audit_redact
 
 SKIP_DIRS: frozenset[str] = frozenset(
     {

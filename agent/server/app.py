@@ -709,7 +709,26 @@ def verify_run_project(run_id: str) -> dict[str, Any]:
     from core.project_verify import verify_project
 
     folder = project_view.project_dir_for(_run_dir(run_id), _run_mode(run_id))
-    return verify_project(folder, run_tests=False)
+    try:
+        res = verify_project(folder, run_tests=False)
+    except Exception as exc:
+        raise HTTPException(500, "Could not verify project output.") from exc
+    return {
+        "status": str(res.get("status", "failed")),
+        "passed": int(res.get("passed", 0)),
+        "failed": int(res.get("failed", 0)),
+        "skipped": int(res.get("skipped", 0)),
+        "checks": [
+            {
+                "name": str(c.get("name", "")),
+                "status": str(c.get("status", "")),
+                "detail": manager.redact_text(str(c.get("detail", ""))),
+                "duration_ms": int(c.get("duration_ms", 0)),
+            }
+            for c in res.get("checks", [])
+        ],
+        "summary": manager.redact_text(str(res.get("summary", ""))),
+    }
 
 
 @app.get("/api/runs/{run_id}/report.md")
@@ -720,8 +739,11 @@ def run_report_markdown(run_id: str) -> Response:
 
     run_dir = _run_dir(run_id)
     folder = project_view.project_dir_for(run_dir, _run_mode(run_id))
-    ver = verify_project(folder, run_tests=False) if os.path.isdir(folder) else None
-    md = manager.redact_text(build_markdown_report(run_dir, verification=ver))
+    try:
+        ver = verify_project(folder, run_tests=False) if os.path.isdir(folder) else None
+        md = manager.redact_text(build_markdown_report(run_dir, verification=ver))
+    except Exception as exc:
+        raise HTTPException(500, "Could not generate Markdown report.") from exc
     return Response(content=md, media_type="text/markdown; charset=utf-8")
 
 
