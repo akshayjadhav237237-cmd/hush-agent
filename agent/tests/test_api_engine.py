@@ -292,3 +292,169 @@ def test_run_refuses_early_finish_then_accepts_after_fix(runs_dir):
     run = next(runs_dir.iterdir())
     events = [json.loads(line) for line in (run / "audit.jsonl").read_text().splitlines()]
     assert any(e["event"] == "finish_rejected" for e in events)
+
+
+def test_playbook_has_structured_steps_and_no_banned_words():
+    text = ae.API_PLAYBOOK
+    for section in ("1. PLAN", "2. BUILD", "3. VERIFY", "4. FINISH"):
+        assert section in text
+    assert "PLAN.md" in text and "README.md" in text
+    banned = (
+        "seamless",
+        "leverage",
+        "unlock",
+        "empower",
+        "supercharge",
+        "elevate",
+        "revolutionize",
+        "cutting-edge",
+        "game-changer",
+        "effortless",
+        "robust",
+        "delve",
+    )
+    low = text.lower()
+    assert not any(word in low for word in banned)
+
+
+def test_round_context_summarizes_files_commands_errors_and_goals(tmp_path):
+    project = tmp_path / "p"
+    project.mkdir()
+    (project / "PLAN.md").write_text("# Plan\n- [x] Create layout\n- [ ] Add tests\n- [ ] Check links\n")
+    rc = ae.RoundContext()
+    rc.record_write("PLAN.md", "Wrote PLAN.md (50 chars)")
+    rc.record_write("index.html", "Wrote index.html (120 chars)")
+    rc.record_command("echo ok", "ok")
+    rc.record_command("curl http://x", "BLOCKED: not allowed")
+    summary = rc.format_summary(str(project))
+    assert "[Round summary]" in summary
+    assert "Files written (2): PLAN.md, index.html" in summary
+    assert "`echo ok` -> ok" in summary
+    assert "`curl http://x` -> blocked" in summary
+    assert "Recent errors:" in summary
+    assert "Add tests" in summary and "Check links" in summary
+    assert "Create layout" not in summary
+    assert len(summary) <= ae.MAX_CONTEXT_CHARS
+
+
+def test_context_model_appends_summary_without_mutating_history(tmp_path):
+    project = tmp_path / "p"
+    project.mkdir()
+    rc = ae.RoundContext()
+    rc.record_write("index.html", "Wrote index.html (20 chars)")
+    seen = []
+
+    class RecordingModel:
+        last_usage = {"prompt": 10}
+
+        def generate(self, contents):
+            seen.append(list(contents))
+            return call("finish", summary="done")
+
+    base = RecordingModel()
+    wrapped = ae._ContextModel(base, rc, str(project))
+    history = [types.Content(role="user", parts=[types.Part.from_text(text="start")])]
+    wrapped.generate(history)
+    assert len(history) == 1
+    assert len(seen[0]) == 2
+    assert "[Round summary]" in seen[0][-1].parts[0].text
+    assert wrapped.last_usage == {"prompt": 10}
+
+
+def test_missing_local_references_checks_css_urls(tmp_path):
+    project = tmp_path / "p"
+    (project / "css").mkdir(parents=True)
+    (project / "css" / "bg.png").write_bytes(b"PNG")
+    (project / "css" / "style.css").write_text(
+        "body { background: url('bg.png'); }\n"
+        ".icon { background: url('missing.svg'); }\n"
+        ".ext { background: url('https://cdn.example/a.png'); }\n"
+        ".inline { background: url('data:image/png;base64,AA'); }\n"
+    )
+    missing = ae.missing_local_references(str(project))
+    assert missing == ["css/style.css refers to missing.svg"]
+
+
+def test_find_empty_or_stub_files_catches_empty_and_stubs_without_todo_app_false_positive(tmp_path):
+    project = tmp_path / "p"
+    project.mkdir()
+    (project / "empty.js").write_text("   \n\t ")
+    (project / "stub.py").write_text("# TODO: implement later\npass\n")
+    (project / "stub.html").write_text("<!-- placeholder -->\n")
+    (project / "app.js").write_text("const todos = [{ text: 'TODO item', done: false }];\nconsole.log(todos);\n")
+    (project / "README.md").write_text("# Todo App\nManage your TODO items.\n")
+    (project / "logo.png").write_bytes(b"")
+    problems = ae.find_empty_or_stub_files(str(project))
+    assert "empty.js is empty" in problems
+    assert "stub.py contains only comments or stub code" in problems
+    assert "stub.html contains only comments or stub code" in problems
+    assert not any("app.js" in p or "README.md" in p or "logo.png" in p for p in problems)
+
+
+def test_finish_validator_rejects_stubs_and_caps_retries(tmp_path):
+    project = tmp_path / "p"
+    project.mkdir()
+    (project / "app.js").write_text("// stub only\n")
+    no_retry = ae.make_finish_validator(str(project), max_rejections=0)
+    assert no_retry(None, {}) == (True, "")
+    check = ae.make_finish_validator(str(project), max_rejections=1)
+    ok, why = check(None, {})
+    assert not ok and "app.js" in why
+    assert check(None, {}) == (True, "")
+
+
+def test_validate_run_id_rejects_traversal_and_separators():
+    for bad in ("", " ", ".", "..", "../run", "a/b", "a\\b", "/abs/run", "run\x00x"):
+        assert ae.validate_run_id(bad) is None, bad
+    assert ae.validate_run_id("20261224-045200") == "20261224-045200"
+    assert ae.validate_run_id("  run_01  ") == "run_01"
+
+
+def test_resume_rejects_traversal_run_id(runs_dir, capsys):
+    from core.cli import main
+
+    code = main(["--engine", "api", "--resume", "../outside"], model_factory=lambda **kw: Scripted([]))
+    assert code == EXIT_ERROR
+    assert "Invalid run ID" in capsys.readouterr().out
+
+
+def test_resume_recovers_from_corrupt_checkpoint_using_audit_log(runs_dir):
+    run_id = "20261224-010203"
+    run_dir = runs_dir / run_id
+    project_dir = run_dir / "project"
+    project_dir.mkdir(parents=True)
+    (project_dir / "PLAN.md").write_text("# Plan\n- [ ] Finish app\n")
+    (run_dir / "checkpoint.json").write_text("{corrupt json")
+    (run_dir / "audit.jsonl").write_text(
+        "\n".join(
+            [
+                json.dumps({"event": "run_start", "fields": {"idea": "recovered app"}}),
+                json.dumps({"event": "tool_call", "fields": {"tool": "write_file"}}),
+                json.dumps({"event": "checkpoint", "fields": {"step": 3}}),
+            ]
+        )
+        + "\n"
+    )
+    seen_messages = []
+
+    class InspectModel:
+        def generate(self, contents):
+            seen_messages.append([p.text for c in contents for p in c.parts if getattr(p, "text", None)])
+            return call("finish", summary="finished recovered run")
+
+    from core.cli import main
+
+    code = main(["--engine", "api", "--resume", run_id], model_factory=lambda **kw: InspectModel())
+    assert code == EXIT_OK
+    joined = "\n".join(seen_messages[0])
+    assert "recovered app" in joined
+    assert "PLAN.md" in joined
+    assert "Finish app" in joined
+    repaired = json.loads((run_dir / "checkpoint.json").read_text())
+    assert repaired["idea"] == "recovered app" and repaired["step"] == 4
+    events = [json.loads(line) for line in (run_dir / "audit.jsonl").read_text().splitlines()]
+    assert any(
+        e.get("event") == "resumed" and isinstance(e.get("fields"), dict) and e["fields"].get("recovered") is True
+        for e in events
+    )
+
