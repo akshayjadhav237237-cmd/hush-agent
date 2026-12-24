@@ -32,17 +32,17 @@ export const Button: React.FC<BtnProps> = ({ tone = 'ghost', className = '', chi
     return (
       <button
         {...p}
-        className={`group inline-flex min-h-11 items-center gap-3 rounded-full bg-text py-1.5 pl-5 pr-1.5 text-sm font-medium text-black transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-0 ${className}`}
+        className={`group inline-flex min-h-11 items-center gap-3 rounded-full bg-text py-1.5 pl-5 pr-1.5 text-sm font-medium text-bg transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-0 ${className}`}
       >
         {children}
-        <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-black text-white transition-transform group-hover:translate-x-0.5">
+        <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-bg text-text transition-transform group-hover:translate-x-0.5">
           <ArrowRight className="h-3.5 w-3.5" aria-hidden />
         </span>
       </button>
     );
   }
   const tones = {
-    ghost: 'border border-white/15 bg-white/5 text-text hover:bg-white/10',
+    ghost: 'border border-border-strong bg-[var(--ghost-bg)] text-text hover:bg-[var(--ghost-hover)]',
     danger: 'border border-danger/50 text-danger hover:bg-danger/10',
   };
   return (
@@ -66,10 +66,10 @@ export const Toggle: React.FC<{ checked: boolean; onChange: (v: boolean) => void
     aria-checked={checked}
     aria-label={label}
     onClick={() => onChange(!checked)}
-    className={`relative h-6 w-11 shrink-0 rounded-full border transition ${checked ? 'border-accent bg-accent' : 'border-white/15 bg-surface-2'}`}
+    className={`relative h-6 w-11 shrink-0 rounded-full border transition ${checked ? 'border-accent bg-accent' : 'border-border-strong bg-surface-2'}`}
   >
     <span
-      className={`absolute top-0.5 h-4.5 w-4.5 rounded-full transition-all ${checked ? 'left-[22px] bg-black' : 'left-0.5 bg-text-muted'}`}
+      className={`absolute top-0.5 rounded-full transition-all ${checked ? 'left-[22px] bg-accent-contrast' : 'left-0.5 bg-text-muted'}`}
       style={{ height: 18, width: 18 }}
     />
   </button>

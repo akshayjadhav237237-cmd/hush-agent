@@ -8,19 +8,50 @@
 @import "@fontsource/instrument-serif/400-italic.css";
 @import "@fontsource-variable/jetbrains-mono/index.css";
 
-/* Control panel theme: the same tokens as the landing page (src/v2/styles/v2.css). */
-:root {
+/* Control panel themes: dark (default) and light, toggled via hush.theme in localStorage. */
+:root,
+:root[data-theme="dark"] {
   color-scheme: dark;
   --bg: #000000;
   --surface: #141414;
-  --surface-2: #1b1b1b;
+  --surface-2: #1d1d1d;
   --text: #f5f0e8;
-  --text-muted: rgba(245, 240, 232, 0.55);
-  --line: rgba(255, 255, 255, 0.08);
+  --text-muted: rgba(245, 240, 232, 0.58);
+  --line: rgba(255, 255, 255, 0.1);
+  --line-strong: rgba(255, 255, 255, 0.22);
   --accent: #dedbc8;
   --accent-contrast: #000000;
   --warning: #ffb020;
   --danger: #ff6b6b;
+  --grey: #8a8a8a;
+  --nav-bg: rgba(10, 10, 10, 0.96);
+  --nav-text: #cfcfc8;
+  --nav-active: #ffffff;
+  --ghost-bg: rgba(255, 255, 255, 0.05);
+  --ghost-hover: rgba(255, 255, 255, 0.11);
+  --selection-bg: rgba(222, 219, 200, 0.2);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f6f4ef;
+  --surface: #ffffff;
+  --surface-2: #ece8de;
+  --text: #161513;
+  --text-muted: rgba(22, 21, 19, 0.62);
+  --line: rgba(22, 21, 19, 0.12);
+  --line-strong: rgba(22, 21, 19, 0.26);
+  --accent: #2c2923;
+  --accent-contrast: #f6f4ef;
+  --warning: #9a6000;
+  --danger: #b42318;
+  --grey: #6e6a62;
+  --nav-bg: rgba(255, 255, 255, 0.96);
+  --nav-text: #4a4740;
+  --nav-active: #161513;
+  --ghost-bg: rgba(22, 21, 19, 0.04);
+  --ghost-hover: rgba(22, 21, 19, 0.09);
+  --selection-bg: rgba(44, 41, 35, 0.16);
 }
 
 @theme {
@@ -30,12 +61,13 @@
   --color-text: var(--text);
   --color-text-muted: var(--text-muted);
   --color-border: var(--line);
+  --color-border-strong: var(--line-strong);
   --color-border-subtle: var(--line);
   --color-accent: var(--accent);
   --color-accent-contrast: var(--accent-contrast);
   --color-warning: var(--warning);
   --color-danger: var(--danger);
-  --color-grey: #8a8a8a;
+  --color-grey: var(--grey);
 
   --font-sans: "Inter Tight", "Helvetica Neue", Arial, sans-serif;
   --font-display: "Inter Tight", "Helvetica Neue", Arial, sans-serif;
@@ -55,6 +87,7 @@ body {
 body {
   min-height: 100vh;
   overflow-x: hidden;
+  transition: background-color 140ms ease, color 140ms ease;
 }
 
 :focus-visible {
@@ -63,16 +96,16 @@ body {
 }
 
 ::selection {
-  background: rgba(222, 219, 200, 0.2);
+  background: var(--selection-bg);
 }
 
-/* [ LABEL ] eyebrow, as on the landing page */
+/* [ LABEL ] eyebrow, shared with the landing page */
 .section-label {
   font-family: var(--font-mono);
-  font-size: 0.75rem;
-  letter-spacing: 0.2em;
+  font-size: 0.72rem;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: rgba(245, 240, 232, 0.6);
+  color: var(--text-muted);
 }
 
 @media (prefers-reduced-motion: reduce) {

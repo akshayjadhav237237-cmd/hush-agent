@@ -1,4 +1,13 @@
-export type RunState = 'idle' | 'running' | 'finished' | 'stopped' | 'killed' | 'failsafe' | 'max_steps' | 'error';
+export type RunState =
+  | 'idle'
+  | 'running'
+  | 'finished'
+  | 'stopped'
+  | 'killed'
+  | 'failsafe'
+  | 'max_steps'
+  | 'budget_exceeded'
+  | 'error';
 
 export interface Status {
   state: RunState;
@@ -140,7 +149,27 @@ export interface Readiness {
   checks: ReadinessCheck[];
 }
 
-async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
+export interface FrameMeta {
+  label?: string;
+  source?: string;
+  time?: number;
+  step?: number | null;
+}
+
+export interface ArtifactInfo {
+  name: string;
+  chars: number;
+}
+
+export interface ProjectInfo {
+  path: string;
+  exists: boolean;
+  files: { path: string; size: number }[];
+  total_files: number;
+  has_index: boolean;
+}
+
+async function request(method: string, url: string, body?: unknown): Promise<Response> {
   const res = await fetch(url, {
     method,
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -160,7 +189,22 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
     }
     throw new Error(detail);
   }
+  return res;
+}
+
+async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
+  const res = await request(method, url, body);
   return res.json() as Promise<T>;
+}
+
+async function callText(method: string, url: string): Promise<string> {
+  const res = await request(method, url);
+  return res.text();
+}
+
+async function callBlob(method: string, url: string): Promise<Blob> {
+  const res = await request(method, url);
+  return res.blob();
 }
 
 export const api = {
@@ -172,6 +216,14 @@ export const api = {
   stop: () => call<Status>('POST', '/api/runs/stop'),
   answer: (text: string) => call<Status>('POST', '/api/runs/answer', { text }),
   events: (id: string, after: number) => call<AuditEvent[]>('GET', `/api/runs/${id}/events?after=${after}`),
+  frameMeta: (id: string) => call<FrameMeta>('GET', `/api/runs/${id}/frame.json`),
+  report: (id: string) => callText('GET', `/api/runs/${id}/report`),
+  artifacts: (id: string) => call<ArtifactInfo[]>('GET', `/api/runs/${id}/artifacts`),
+  artifact: (id: string, name: string) => callText('GET', `/api/runs/${id}/artifacts/${name}`),
+  project: (id: string) => call<ProjectInfo>('GET', `/api/runs/${id}/project`),
+  openProject: (run_id: string | null, target: 'folder' | 'index') =>
+    call<{ detail?: string }>('POST', '/api/actions/open-project', { run_id, target }),
+  downloadProject: (id: string) => callBlob('GET', `/api/runs/${id}/download`),
   runs: () => call<RunSummary[]>('GET', '/api/runs'),
   deleteRun: (id: string) => call<{ detail: string }>('DELETE', `/api/runs/${id}`),
   verify: (id: string) => call<{ ok: boolean; events: number; error: string | null }>('GET', `/api/runs/${id}/verify`),

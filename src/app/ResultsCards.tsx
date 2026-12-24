@@ -1,18 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import { api, type ArtifactInfo, type ProjectInfo } from './api';
 import { Button, Card, Notice } from './ui';
-
-interface ArtifactInfo {
-  name: string;
-  chars: number;
-}
-
-interface ProjectInfo {
-  path: string;
-  exists: boolean;
-  files: { path: string; size: number }[];
-  total_files: number;
-  has_index: boolean;
-}
 
 const LABELS: Record<string, string> = {
   claude_bootstrap: 'First prompt to Claude',
@@ -39,8 +27,8 @@ export const ArtifactsCard: React.FC<{ runId: string | null; ready: boolean }> =
     setOpen(null);
     if (!runId || !ready) return;
     let stop = false;
-    fetch(`/api/runs/${runId}/artifacts`)
-      .then((r) => (r.ok ? (r.json() as Promise<ArtifactInfo[]>) : []))
+    api
+      .artifacts(runId)
       .then((l) => {
         if (!stop) setItems(l);
       })
@@ -53,12 +41,13 @@ export const ArtifactsCard: React.FC<{ runId: string | null; ready: boolean }> =
       setOpen(null);
       return;
     }
+    if (!runId) return;
     setOpen(name);
     setText('Loading…');
-    fetch(`/api/runs/${runId}/artifacts/${name}`)
-      .then((r) => (r.ok ? r.text() : 'Could not load this one.'))
+    api
+      .artifact(runId, name)
       .then(setText)
-      .catch(() => setText('Could not load this one.'));
+      .catch(() => setText('Could not load this file.'));
   };
 
   if (items.length === 0) return null;
@@ -68,6 +57,7 @@ export const ArtifactsCard: React.FC<{ runId: string | null; ready: boolean }> =
         {items.map((a) => (
           <li key={a.name} className="rounded-2xl border border-border">
             <button
+              type="button"
               className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm"
               aria-expanded={open === a.name}
               onClick={() => toggle(a.name)}
@@ -97,8 +87,8 @@ export const ProjectCard: React.FC<{ runId: string | null; ready: boolean }> = (
     setMsg(null);
     if (!runId || !ready) return;
     let stop = false;
-    fetch(`/api/runs/${runId}/project`)
-      .then((r) => (r.ok ? (r.json() as Promise<ProjectInfo>) : null))
+    api
+      .project(runId)
       .then((p) => {
         if (!stop) setInfo(p);
       })
@@ -108,34 +98,25 @@ export const ProjectCard: React.FC<{ runId: string | null; ready: boolean }> = (
 
   const open = async (target: 'folder' | 'index') => {
     try {
-      const r = await fetch('/api/actions/open-project', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ run_id: runId, target }),
-      });
-      const j = (await r.json()) as { detail?: string };
-      setMsg({ tone: r.ok ? 'ok' : 'error', text: j.detail ?? 'Done.' });
+      const j = await api.openProject(runId, target);
+      setMsg({ tone: 'ok', text: j.detail ?? 'Opened.' });
     } catch (e) {
       setMsg({ tone: 'error', text: (e as Error).message });
     }
   };
 
   const download = async () => {
+    if (!runId) return;
     try {
-      const r = await fetch(`/api/runs/${runId}/download`);
-      if (!r.ok) {
-        const j = (await r.json().catch(() => ({}))) as { detail?: string };
-        setMsg({ tone: 'error', text: j.detail ?? 'Could not prepare the download.' });
-        return;
-      }
-      const url = URL.createObjectURL(await r.blob());
+      const blob = await api.downloadProject(runId);
+      const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
       a.download = `hush-project-${runId}.zip`;
       a.click();
       URL.revokeObjectURL(url);
     } catch (e) {
-      setMsg({ tone: 'error', text: (e as Error).message });
+      setMsg({ tone: 'error', text: (e as Error).message || 'Could not prepare the download.' });
     }
   };
 
