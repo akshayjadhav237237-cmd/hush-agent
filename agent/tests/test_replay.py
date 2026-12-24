@@ -137,3 +137,112 @@ def test_server_replay_is_404_when_nothing_was_recorded(client: Any, tmp_path: P
     run = tmp_path / "runs" / "20260101-000001"
     run.mkdir(parents=True)
     assert client.get("/api/runs/20260101-000001/replay").status_code == 404
+
+
+def test_build_replay_includes_step_metadata_and_jump_markers(tmp_path: Path) -> None:
+    run = str(tmp_path)
+    replay.record_frame(run, png((10, 10, 10)), source="desktop", step=1, now=1000.0)
+    replay.record_frame(run, png((20, 20, 20)), source="desktop", step=2, now=1004.0)
+    replay.record_frame(run, png((30, 30, 30)), source="browser", step=3, now=1008.0)
+    replay.record_frame(run, png((40, 40, 40)), source="desktop", step=4, now=1012.0)
+    _audit(
+        tmp_path,
+        [
+            (1000.2, "tool_call", {"tool": "save_artifact", "args": {"name": "build_prompt_1"}}),
+            (1001.0, "tool_result", {"tool": "save_artifact", "ok": True}),
+            (1003.0, "model_text", {"text": "Thinking about next action"}),
+            (1003.8, "gate", {"trigger": "confirm_delete"}),
+            (1007.0, "tool_call", {"tool": "run_cmd", "args": {"command": "pytest"}}),
+            (1007.45, "tool_result", {"tool": "run_cmd", "exit_code": 1, "result": "error: failed"}),
+            (1011.5, "tool_call", {"tool": "save_artifact", "args": {"name": "build_prompt_2"}}),
+        ],
+    )
+    path = replay.build_replay(run)
+    assert path is not None
+    page = Path(path).read_text(encoding="utf-8")
+    data = json.loads(page.split("const F=")[1].split(";let i=0")[0])
+
+    assert len(data) == 4
+    # Frame 0: save_artifact build_prompt_1 (round marker)
+    assert data[0]["tool"] == "save_artifact"
+    assert "round" in data[0]["markers"]
+    assert data[0]["round"] == 1
+    assert data[0]["ts"].endswith("UTC")
+
+    # Frame 1: decision + gate
+    assert "decision" in data[1]["markers"]
+    assert "gate" in data[1]["markers"]
+    assert data[1]["status"] == "gate"
+
+    # Frame 2: run_cmd failed with duration
+    assert "error" in data[2]["markers"]
+    assert data[2]["status"] == "error"
+    assert data[2]["duration_ms"] == 450
+
+    # Frame 3: round 2 artifact
+    assert "round" in data[3]["markers"]
+    assert data[3]["round"] == 2
+
+    # UI controls present
+    for token in ('data-marker="decision"', 'data-marker="gate"', 'data-marker="error"', 'data-marker="round"'):
+        assert token in page
+    assert 'id="prev"' in page and 'id="next"' in page and 'id="theme-btn"' in page
+    assert 'e.key==="j"' in page and 'e.key==="k"' in page
+
+
+def test_build_replay_computes_redacted_round_diffs(tmp_path: Path) -> None:
+    run = str(tmp_path)
+    replay.record_frame(run, png((5, 5, 5)), now=1000.0)
+    art_dir = tmp_path / "artifacts"
+    art_dir.mkdir()
+    (art_dir / "build_prompt_1.txt").write_text("line one\nold line\ntoken sk-proj-1234567890abcdef\n", encoding="utf-8")
+    (art_dir / "build_prompt_2.txt").write_text("line one\nnew line\ntoken sk-proj-1234567890abcdef\n", encoding="utf-8")
+    (art_dir / "notes.txt").write_text("standalone note\n", encoding="utf-8")
+
+    path = replay.build_replay(run)
+    assert path is not None
+    page = Path(path).read_text(encoding="utf-8")
+    diffs_raw = page.split("const D=")[1].split(";\nconst $=")[0]
+    diffs = json.loads(diffs_raw)
+
+    assert len(diffs["round_diffs"]) == 1
+    rd = diffs["round_diffs"][0]
+    assert rd["series"] == "build_prompt"
+    assert rd["from_round"] == 1 and rd["to_round"] == 2
+    assert rd["added"] == 1 and rd["removed"] == 1
+    assert any(ln["t"] == "del" and ln["s"] == "-old line" for ln in rd["lines"])
+    assert any(ln["t"] == "add" and ln["s"] == "+new line" for ln in rd["lines"])
+    # Secrets redacted before embedding
+    assert "sk-proj-1234567890abcdef" not in page
+    assert "[REDACTED]" in page
+
+
+def test_replay_escapes_html_and_json_in_titles_captions_and_diffs(tmp_path: Path) -> None:
+    run_dir = tmp_path / 'run_<script>"x'
+    run_dir.mkdir()
+    replay.record_frame(str(run_dir), png((1, 1, 1)), now=1000.0)
+    _audit(
+        run_dir,
+        [(1000.0, "tool_call", {"tool": "focus_window", "args": {"title_contains": "</script><img src=x onerror=alert(1)>"}})],
+    )
+    art_dir = run_dir / "artifacts"
+    art_dir.mkdir()
+    (art_dir / "plan_1.txt").write_text("before </script><b>bad</b>\n", encoding="utf-8")
+    (art_dir / "plan_2.txt").write_text("after <svg onload=alert(1)>\n", encoding="utf-8")
+
+    page = Path(replay.build_replay(str(run_dir)) or "").read_text(encoding="utf-8")
+    # Title / heading escaped
+    assert '<script>"x' not in page.split("<script>")[0]
+    assert "&lt;script&gt;&quot;x" in page.split("<script>")[0]
+    # Script payload has zero raw HTML/script breakout sequences
+    script_body = page.split("<script>")[1].split("</script>")[0]
+    assert "</script>" not in script_body
+    assert "<img " not in script_body
+    assert "<svg " not in script_body
+    assert "innerHTML" not in script_body
+    # No external URLs and no banned words
+    assert "http://" not in page and "https://" not in page
+    lower = page.lower()
+    for banned in ("seamless", "leverage", "unlock", "empower", "supercharge", "elevate", "revolutionize", "cutting-edge", "game-changer", "effortless", "robust", "delve"):
+        assert banned not in lower
+
