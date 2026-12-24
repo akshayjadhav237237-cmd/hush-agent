@@ -39,6 +39,8 @@ def build_registry(ctx: RunContext, desktop: Desktop) -> dict[str, ToolFunc]:
         notifier=ctx.notifier,
         audit=ctx.audit,
         state=ctx.state,
+        kill=ctx.kill,
+        process_tracker=getattr(ctx, "process_tracker", None),
     )
     registry.update(graph.funcs())
 
