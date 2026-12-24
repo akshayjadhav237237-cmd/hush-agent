@@ -130,6 +130,8 @@ export interface ReadinessCheck {
   fix: string;
   action: '' | 'login' | 'test_model';
   required: boolean;
+  why?: string;
+  command?: string;
 }
 
 export interface Readiness {
@@ -138,6 +140,7 @@ export interface Readiness {
   total: number;
   missing: string[];
   checks: ReadinessCheck[];
+  api_keys?: Record<string, boolean>;
 }
 
 async function call<T>(method: string, url: string, body?: unknown): Promise<T> {

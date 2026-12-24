@@ -65,6 +65,25 @@ export const SettingsView: React.FC<{ locked: boolean }> = ({ locked }) => {
       <div className="space-y-5">
         {locked && <Notice tone="error">A run is in progress. Changes apply to the next run.</Notice>}
         <Card title="Mode">
+          <div className="mb-3">
+            <Field
+              label="Engine"
+              hint={
+                s.engine === 'api'
+                  ? 'API only: builds in its own folder with your Gemini key. No browser or Antigravity needed.'
+                  : 'Desktop: uses your browser for Claude and Gemini, and Antigravity to build files.'
+              }
+            >
+              <select
+                className={`${inputCls} min-h-11`}
+                value={s.engine}
+                onChange={(e) => set('engine', e.target.value as Settings['engine'])}
+              >
+                <option value="desktop">Desktop (browser and Antigravity)</option>
+                <option value="api">API only (Gemini key)</option>
+              </select>
+            </Field>
+          </div>
           <Row label="Demo mode" hint="Simulated desktop. Safe to try; real model calls still need an API key." checked={s.demo} onChange={(v) => set('demo', v)} />
           <Row label="Background mode" hint="Real runs only. Claude and Gemini work in a hidden browser and Antigravity is minimized, so you can keep using your computer. Run the login once first." checked={s.background} onChange={(v) => set('background', v)} />
           <Row label="Plan only (dry run)" hint="Produce the plan without touching the desktop." checked={s.plan_only} onChange={(v) => set('plan_only', v)} />
@@ -91,7 +110,7 @@ export const SettingsView: React.FC<{ locked: boolean }> = ({ locked }) => {
               <input className={inputCls} value={s.model} onChange={(e) => set('model', e.target.value)} placeholder="gemini-3.5-flash-lite" />
             </Field>
             <Field label={`Step limit: ${s.max_steps}`} hint="Hard ceiling on loop steps before Hush stops.">
-              <input type="range" min={5} max={maxStepsLimit} value={s.max_steps} onChange={(e) => set('max_steps', Number(e.target.value))} className="w-full accent-[#dedbc8]" />
+              <input type="range" min={5} max={maxStepsLimit ?? 200} value={s.max_steps} onChange={(e) => set('max_steps', Number(e.target.value))} className="w-full accent-accent" />
             </Field>
           </div>
         </Card>
@@ -162,8 +181,13 @@ export const SettingsView: React.FC<{ locked: boolean }> = ({ locked }) => {
                   setImporting(true);
                   setImportMsg(null);
                   try {
-                    const saved = await api.saveSettings(s);
-                    setS(saved.settings);
+                    // Save only browser fields so unrelated unsaved draft settings are not clobbered or persisted early.
+                    const current = (await api.settings()).settings;
+                    const saved = await api.saveSettings({
+                      ...current,
+                      browser: s.browser,
+                      browser_path: s.browser_path,
+                    });
                     const res = await api.importProfile(saved.settings.browser, saved.settings.browser_path);
                     setImportMsg({ tone: res.ok ? 'ok' : 'error', text: res.detail });
                   } catch (e) {
