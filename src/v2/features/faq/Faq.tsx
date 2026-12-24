@@ -16,63 +16,61 @@ export const Faq: React.FC = () => {
     .filter((item): item is FaqItem => item !== undefined);
 
   return (
-    <div className="w-full py-16 sm:py-24">
-      <Container size="narrow">
-        {/* Header */}
-        <div className="text-center max-w-2xl mx-auto mb-14 sm:mb-16">
-          <div className="flex justify-center mb-4">
-            <Eyebrow label={COPY_V2.faq.eyebrow} />
+    <div className="w-full border-b border-[var(--v2-line)] py-20 sm:py-28">
+      <Container>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
+          {/* Left sticky heading */}
+          <div className="lg:col-span-4 lg:sticky lg:top-24">
+            <Eyebrow label={COPY_V2.faq.eyebrow} className="mb-4" />
+            <h2 className="font-display text-4xl sm:text-5xl font-normal leading-[1.05] text-[var(--v2-headline)]">
+              {COPY_V2.faq.title.plain}
+              <SerifItalic>{COPY_V2.faq.title.italic}</SerifItalic>
+            </h2>
+            <p className="mt-4 font-body text-sm leading-relaxed text-[var(--v2-muted)]">
+              Questions people ask before trusting an agent with a keyboard, browser, or API key.
+            </p>
           </div>
-          <h2 className="font-display font-bold text-3xl sm:text-4xl md:text-5xl text-[var(--v2-headline)] tracking-tight">
-            {COPY_V2.faq.title.plain}
-            <SerifItalic>{COPY_V2.faq.title.italic}</SerifItalic>
-          </h2>
+
+          {/* Right Radix Accordion */}
+          <div className="lg:col-span-8">
+            <Accordion.Root
+              type="single"
+              collapsible
+              className="divide-y divide-[var(--v2-line)] border-y border-[var(--v2-line)]"
+            >
+              {items.map((item, index) => {
+                const numStr = (index + 1).toString().padStart(2, '0');
+                const itemValue = `faq-${index}`;
+
+                return (
+                  <Accordion.Item key={itemValue} value={itemValue} className="group py-1">
+                    <Accordion.Header className="flex">
+                      <Accordion.Trigger className="flex w-full items-center justify-between gap-4 py-5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-accent)] rounded-sm cursor-pointer">
+                        <div className="flex items-baseline gap-4 pr-2">
+                          <span className="shrink-0 font-mono text-xs text-[var(--v2-muted)] group-data-[state=open]:text-[var(--v2-accent)] transition-colors">
+                            {numStr}
+                          </span>
+                          <span className="font-body text-base sm:text-[17px] font-medium text-[var(--v2-headline)]">
+                            {item.q}
+                          </span>
+                        </div>
+
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--v2-line)] text-[var(--v2-muted)] transition-colors group-data-[state=open]:border-[var(--v2-accent)]/40 group-data-[state=open]:bg-[var(--v2-accent-soft)] group-data-[state=open]:text-[var(--v2-accent)]">
+                          <Plus className="block h-4 w-4 group-data-[state=open]:hidden" aria-hidden="true" />
+                          <X className="hidden h-4 w-4 group-data-[state=open]:block" aria-hidden="true" />
+                        </span>
+                      </Accordion.Trigger>
+                    </Accordion.Header>
+
+                    <Accordion.Content className="pb-6 pl-8 sm:pl-9 pr-4 sm:pr-10 font-body text-sm sm:text-[15px] leading-relaxed text-[var(--v2-muted)]">
+                      {item.a}
+                    </Accordion.Content>
+                  </Accordion.Item>
+                );
+              })}
+            </Accordion.Root>
+          </div>
         </div>
-
-        {/* Radix Accordion */}
-        <Accordion.Root
-          type="single"
-          collapsible
-          className="divide-y divide-[var(--v2-line)] border-y border-[var(--v2-line)]"
-        >
-          {items.map((item, index) => {
-            const numStr = (index + 1).toString().padStart(2, '0');
-            const itemValue = `faq-${index}`;
-
-            return (
-              <Accordion.Item
-                key={itemValue}
-                value={itemValue}
-                className="group py-2 overflow-hidden"
-              >
-                <Accordion.Header className="flex">
-                  <Accordion.Trigger className="w-full py-5 flex items-center justify-between text-left transition-colors focus-visible:outline-2 focus-visible:outline-[var(--v2-accent)] focus-visible:outline-offset-2 rounded-lg cursor-pointer">
-                    <div className="flex items-start sm:items-center gap-4 sm:gap-6 pr-4">
-                      {/* Number: turns green on open */}
-                      <span className="font-mono text-xs sm:text-sm tracking-wider text-[var(--v2-muted)] group-data-[state=open]:text-[var(--v2-accent)] font-semibold shrink-0 mt-0.5 sm:mt-0 transition-colors">
-                        {numStr}
-                      </span>
-                      {/* Question title: bold grotesque */}
-                      <span className="font-body font-bold text-base sm:text-lg text-[var(--v2-text)] group-hover:text-[var(--v2-headline)] group-data-[state=open]:text-[var(--v2-headline)] transition-colors">
-                        {item.q}
-                      </span>
-                    </div>
-
-                    {/* Icon: + when collapsed, × when open */}
-                    <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/[0.04] border border-[var(--v2-line)] flex items-center justify-center shrink-0 text-[var(--v2-muted)] group-data-[state=open]:text-[var(--v2-accent)] group-data-[state=open]:bg-[var(--v2-accent)]/10 group-data-[state=open]:border-[var(--v2-accent)]/30 transition-all">
-                      <Plus className="w-4 h-4 block group-data-[state=open]:hidden" aria-hidden="true" />
-                      <X className="w-4 h-4 hidden group-data-[state=open]:block" aria-hidden="true" />
-                    </div>
-                  </Accordion.Trigger>
-                </Accordion.Header>
-
-                <Accordion.Content className="pt-2 pb-6 pl-10 sm:pl-12 pr-4 sm:pr-8 text-sm sm:text-base text-[var(--v2-muted)] font-body leading-relaxed transition-all">
-                  {item.a}
-                </Accordion.Content>
-              </Accordion.Item>
-            );
-          })}
-        </Accordion.Root>
       </Container>
     </div>
   );

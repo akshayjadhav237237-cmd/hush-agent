@@ -12,90 +12,89 @@ export const How: React.FC = () => {
 
   const { scrollYProgress } = useScroll({
     target: containerRef,
-    offset: ['start 0.85', 'end 0.35'],
+    offset: ['start 0.85', 'end 0.4'],
   });
 
   const progressHeight = useTransform(scrollYProgress, [0, 1], ['0%', '100%']);
 
   return (
-    <div ref={containerRef} className="w-full py-20 sm:py-28 relative">
+    <div ref={containerRef} className="w-full border-b border-[var(--v2-line)] py-20 sm:py-28">
       <Container>
-        {/* Top Header */}
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-16 sm:mb-20">
-          <div>
-            <Eyebrow label={COPY_V2.how.eyebrow} className="mb-4 font-mono tracking-wider" />
-            <h2 className="font-display font-medium text-3xl sm:text-5xl text-[var(--v2-headline)] tracking-[-0.03em] leading-tight">
+        <div className="mb-14 sm:mb-20 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:items-end">
+          <div className="lg:col-span-7">
+            <Eyebrow label={COPY_V2.how.eyebrow} className="mb-4" />
+            <h2 className="font-display text-4xl sm:text-5xl font-normal leading-[1.05] text-[var(--v2-headline)]">
               {COPY_V2.how.title.plain}
-              <SerifItalic className="font-accent italic">{COPY_V2.how.title.italic}</SerifItalic>
+              <SerifItalic>{COPY_V2.how.title.italic}</SerifItalic>
             </h2>
           </div>
-          <p className="max-w-md text-sm sm:text-base text-[var(--v2-muted)] font-body font-light leading-relaxed">
+          <p className="lg:col-span-5 max-w-md font-body text-base leading-relaxed text-[var(--v2-muted)] lg:justify-self-end">
             {COPY_V2.how.paragraph}
           </p>
         </div>
 
-        {/* Modern Vertical Step Layout */}
-        <div className="relative pl-6 sm:pl-12">
-          {/* Background thin vertical progress line */}
-          <div className="absolute left-[11px] sm:left-[23px] top-6 bottom-6 w-[1px] bg-[var(--v2-line)] pointer-events-none" />
-
-          {/* Filling vertical progress line */}
+        {/* Asymmetric editorial step list with scroll-linked hairline */}
+        <div className="relative pl-7 sm:pl-12">
+          <div className="absolute left-[7px] sm:left-[11px] top-3 bottom-3 w-px bg-[var(--v2-line)] pointer-events-none" />
           <motion.div
             style={{ height: reducedMotion ? '100%' : progressHeight }}
-            className="absolute left-[11px] sm:left-[23px] top-6 w-[1px] bg-[var(--v2-accent)] origin-top pointer-events-none"
+            className="absolute left-[7px] sm:left-[11px] top-3 w-px bg-[var(--v2-accent)] origin-top pointer-events-none"
           />
 
-          <div className="flex flex-col gap-8 sm:gap-12">
+          <ol className="divide-y divide-[var(--v2-line)] border-y border-[var(--v2-line)]">
             {COPY_V2.how.phases.map((item, idx) => {
               const stepNum = `0${idx + 1}`;
 
-              const cardContent = (
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-                  <div className="space-y-3">
-                    <span className="inline-flex font-mono text-xs tracking-wider text-[var(--v2-accent)] px-3 py-1 rounded-full bg-[var(--v2-accent)]/10 border border-[var(--v2-accent)]/20">
-                      {item.tool}
+              const row = (
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-4 md:gap-8 py-9 sm:py-11 items-baseline">
+                  <div className="md:col-span-2 flex items-baseline gap-3">
+                    <span className="font-display text-4xl sm:text-5xl leading-none text-[var(--v2-muted)]/60">
+                      {stepNum}
                     </span>
-                    <h3 className="font-display font-medium text-2xl sm:text-[40px] text-[var(--v2-headline)] tracking-[-0.03em] leading-tight">
-                      {item.title}
-                    </h3>
-                    <p className="font-body font-light text-base sm:text-lg text-[var(--v2-muted)] leading-relaxed max-w-2xl">
-                      {item.description}
-                    </p>
                   </div>
 
-                  <div className="hidden lg:flex items-center justify-center font-display font-light text-6xl sm:text-7xl text-white/10 select-none">
-                    {stepNum}
+                  <div className="md:col-span-4">
+                    <span className="inline-block font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--v2-accent)] mb-2">
+                      {item.tool}
+                    </span>
+                    <h3 className="font-display text-2xl sm:text-3xl font-normal leading-tight text-[var(--v2-headline)]">
+                      {item.title}
+                    </h3>
+                  </div>
+
+                  <div className="md:col-span-6">
+                    <p className="font-body text-sm sm:text-base leading-relaxed text-[var(--v2-muted)]">
+                      {item.description}
+                    </p>
                   </div>
                 </div>
               );
 
               return (
-                <div key={item.title} className="relative flex items-start gap-6 sm:gap-10">
-                  {/* Step Node indicator on the line */}
-                  <div className="absolute -left-[23px] sm:-left-[35px] top-8 z-10 flex items-center justify-center w-6 h-6 rounded-full bg-[#101010] border border-[var(--v2-line)]">
-                    <div className="w-2 h-2 rounded-full bg-[var(--v2-accent)]" />
-                  </div>
+                <li key={item.title} className="relative">
+                  <span
+                    className="absolute -left-[25px] sm:-left-[41px] top-12 flex h-3 w-3 items-center justify-center rounded-full border border-[var(--v2-line-strong)] bg-[var(--v2-bg)]"
+                    aria-hidden="true"
+                  >
+                    <span className="h-1.5 w-1.5 rounded-full bg-[var(--v2-accent)]" />
+                  </span>
 
-                  {/* Step Card */}
                   {reducedMotion ? (
-                    <div className="w-full rounded-[var(--v2-radius-card)] p-6 sm:p-10 bg-[#101010] border border-[white/0.06] shadow-xl hover:-translate-y-1 transition-all duration-300">
-                      {cardContent}
-                    </div>
+                    row
                   ) : (
                     <motion.div
-                      initial={{ opacity: 0, y: 20 }}
+                      initial={{ opacity: 0, y: 16 }}
                       whileInView={{ opacity: 1, y: 0 }}
-                      viewport={{ once: true, margin: '-100px' }}
-                      transition={{ duration: 0.6, delay: idx * 0.15, ease: [0.21, 0.47, 0.32, 0.98] }}
-                      className="w-full rounded-[var(--v2-radius-card)] p-6 sm:p-10 bg-[#101010] border border-[rgba(255,255,255,0.06)] shadow-xl hover:-translate-y-1 hover:border-[var(--v2-accent)]/30 transition-all duration-300"
+                      viewport={{ once: true, margin: '-80px' }}
+                      transition={{ duration: 0.45, delay: idx * 0.08, ease: [0.21, 0.47, 0.32, 0.98] }}
                     >
-                      {cardContent}
+                      {row}
                     </motion.div>
                   )}
-                </div>
+                </li>
               );
             })}
-          </div>
+          </ol>
         </div>
       </Container>
     </div>

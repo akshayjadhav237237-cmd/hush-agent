@@ -1,8 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { COPY_V2 } from '@/v2/data/copy.v2';
 import { Menu, X, ArrowUpRight } from 'lucide-react';
+import { ThemeToggle, type Theme } from '@/v2/ui/ThemeToggle';
 
-export const Nav: React.FC = () => {
+interface NavProps {
+  theme: Theme;
+  onToggleTheme: () => void;
+}
+
+export const Nav: React.FC<NavProps> = ({ theme, onToggleTheme }) => {
   const [activeSection, setActiveSection] = useState<string>('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
 
@@ -10,9 +16,8 @@ export const Nav: React.FC = () => {
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const triggerButtonRef = useRef<HTMLButtonElement>(null);
 
-  // Active section tracking via IntersectionObserver
   useEffect(() => {
-    const sectionIds = ['how', 'gates', 'replay', 'faq'];
+    const sectionIds = ['how', 'gates', 'status', 'faq'];
     const visibilityMap: Record<string, number> = {};
 
     const observer = new IntersectionObserver(
@@ -21,7 +26,7 @@ export const Nav: React.FC = () => {
           visibilityMap[entry.target.id] = entry.isIntersecting ? entry.intersectionRatio : 0;
         });
 
-        if (window.scrollY < 300) {
+        if (window.scrollY < 260) {
           setActiveSection('');
           return;
         }
@@ -40,7 +45,7 @@ export const Nav: React.FC = () => {
         }
       },
       {
-        rootMargin: '-15% 0px -40% 0px',
+        rootMargin: '-15% 0px -45% 0px',
         threshold: [0, 0.1, 0.25, 0.5, 0.75, 1.0],
       }
     );
@@ -51,9 +56,7 @@ export const Nav: React.FC = () => {
     });
 
     const handleScroll = () => {
-      if (window.scrollY < 300) {
-        setActiveSection('');
-      }
+      if (window.scrollY < 260) setActiveSection('');
     };
     window.addEventListener('scroll', handleScroll, { passive: true });
 
@@ -63,10 +66,9 @@ export const Nav: React.FC = () => {
     };
   }, []);
 
-  // Auto-close mobile drawer on desktop resize
   useEffect(() => {
     const handleResize = () => {
-      if (window.innerWidth >= 640) {
+      if (window.innerWidth >= 768) {
         setMobileMenuOpen(false);
       }
     };
@@ -74,49 +76,48 @@ export const Nav: React.FC = () => {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  // Accessible Dialog: Lock body scroll & trap focus when mobile menu is open
   useEffect(() => {
-    if (mobileMenuOpen) {
-      const originalOverflow = document.body.style.overflow;
-      document.body.style.overflow = 'hidden';
+    if (!mobileMenuOpen) return;
 
-      const focusTimer = setTimeout(() => {
-        closeButtonRef.current?.focus();
-      }, 50);
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
 
-      const handleKeyDown = (e: KeyboardEvent) => {
-        if (e.key === 'Escape') {
-          setMobileMenuOpen(false);
-          triggerButtonRef.current?.focus();
+    const focusTimer = setTimeout(() => {
+      closeButtonRef.current?.focus();
+    }, 50);
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMobileMenuOpen(false);
+        triggerButtonRef.current?.focus();
+      }
+
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusable = dialogRef.current.querySelectorAll<HTMLElement>(
+          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusable.length === 0) return;
+
+        const firstEl = focusable[0];
+        const lastEl = focusable[focusable.length - 1];
+
+        if (e.shiftKey && document.activeElement === firstEl) {
+          e.preventDefault();
+          lastEl.focus();
+        } else if (!e.shiftKey && document.activeElement === lastEl) {
+          e.preventDefault();
+          firstEl.focus();
         }
+      }
+    };
 
-        if (e.key === 'Tab' && dialogRef.current) {
-          const focusable = dialogRef.current.querySelectorAll<HTMLElement>(
-            'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-          );
-          if (focusable.length === 0) return;
+    window.addEventListener('keydown', handleKeyDown);
 
-          const firstEl = focusable[0];
-          const lastEl = focusable[focusable.length - 1];
-
-          if (e.shiftKey && document.activeElement === firstEl) {
-            e.preventDefault();
-            lastEl.focus();
-          } else if (!e.shiftKey && document.activeElement === lastEl) {
-            e.preventDefault();
-            firstEl.focus();
-          }
-        }
-      };
-
-      window.addEventListener('keydown', handleKeyDown);
-
-      return () => {
-        clearTimeout(focusTimer);
-        document.body.style.overflow = originalOverflow;
-        window.removeEventListener('keydown', handleKeyDown);
-      };
-    }
+    return () => {
+      clearTimeout(focusTimer);
+      document.body.style.overflow = originalOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
   }, [mobileMenuOpen]);
 
   const handleCloseMenu = () => {
@@ -126,72 +127,77 @@ export const Nav: React.FC = () => {
 
   return (
     <>
-      {/* Black pill tab attached FLUSH to the top edge of the hero container, centered horizontally */}
-      <nav
-        aria-label="Main Navigation"
-        className="absolute top-0 left-1/2 -translate-x-1/2 z-40 w-auto max-w-max rounded-t-none rounded-b-[20px] sm:rounded-b-[22px] border-x border-b border-white/[0.1] bg-black px-4 sm:px-8 py-1 sm:py-2.5 flex items-center justify-center shadow-2xl"
-      >
-        {/* Mobile brand mark (visible only on mobile) */}
-        <a
-          href="#hero"
-          aria-label="Hush Home"
-          className="sm:hidden min-h-11 min-w-11 font-display font-extrabold text-[var(--v2-text)] tracking-tight text-sm mr-2 flex items-center justify-center gap-1 select-none focus-visible:outline-2 focus-visible:outline-[var(--v2-accent)] rounded-sm"
-        >
-          HUSH
-          <span className="w-1.5 h-1.5 rounded-full bg-[var(--v2-accent)]" aria-hidden="true" />
-        </a>
+      <header className="sticky top-0 z-40 w-full border-b border-[var(--v2-line)] bg-[var(--v2-bg)]/95">
+        <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+          {/* Brand */}
+          <a
+            href="#hero"
+            aria-label="Hush home"
+            className="inline-flex min-h-11 items-center gap-2.5 text-[var(--v2-headline)] focus-visible:outline-2 focus-visible:outline-[var(--v2-accent)] rounded-sm"
+          >
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true" className="shrink-0">
+              <rect x="0.75" y="0.75" width="18.5" height="18.5" rx="4.25" stroke="currentColor" strokeOpacity="0.28" strokeWidth="1.5" />
+              <circle cx="10" cy="10" r="3.2" fill="var(--v2-accent)" />
+            </svg>
+            <span className="font-mono text-sm font-medium uppercase tracking-[0.14em]">
+              Hush
+            </span>
+          </a>
 
-        {/* Desktop Links: centered, compact, sleek font matching reference */}
-        <div className="hidden sm:flex items-center gap-5 md:gap-7 lg:gap-9 whitespace-nowrap font-normal text-sm">
-          {COPY_V2.nav.map((item) => {
-            const isAnchor = item.href.startsWith('#');
-            const targetId = isAnchor ? item.href.slice(1) : '';
-            const isActive = isAnchor && activeSection === targetId;
+          {/* Desktop Navigation */}
+          <nav aria-label="Main Navigation" className="hidden md:flex items-center gap-6 lg:gap-7">
+            {COPY_V2.nav.map((item) => {
+              const isAnchor = item.href.startsWith('#');
+              const targetId = isAnchor ? item.href.slice(1) : '';
+              const isActive = isAnchor && activeSection === targetId;
 
-            return (
-              <a
-                key={item.label}
-                href={item.href}
-                aria-current={isActive ? 'true' : undefined}
-                target={item.external ? '_blank' : undefined}
-                rel={item.external ? 'noopener noreferrer' : undefined}
-                className={`relative transition-colors ${
-                  isActive
-                    ? 'text-white font-medium'
-                    : 'text-[#CFCFC8] hover:text-white'
-                }`}
-              >
-                <span className="flex items-center gap-1">
-                  {item.label}
+              return (
+                <a
+                  key={item.label}
+                  href={item.href}
+                  aria-current={isActive ? 'true' : undefined}
+                  target={item.external ? '_blank' : undefined}
+                  rel={item.external ? 'noopener noreferrer' : undefined}
+                  className={`relative inline-flex items-center gap-1 whitespace-nowrap font-body text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--v2-accent)] rounded-xs ${
+                    isActive
+                      ? 'font-medium text-[var(--v2-headline)]'
+                      : 'text-[var(--v2-muted)] hover:text-[var(--v2-headline)]'
+                  }`}
+                >
+                  <span>{item.label}</span>
                   {item.external && (
-                    <ArrowUpRight className="w-3.5 h-3.5 opacity-70" aria-hidden="true" />
+                    <ArrowUpRight className="h-3.5 w-3.5 opacity-60" aria-hidden="true" />
                   )}
-                </span>
-                {isActive && (
-                  <span
-                    className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-[var(--v2-accent)]"
-                    aria-hidden="true"
-                  />
-                )}
-              </a>
-            );
-          })}
-        </div>
+                  {isActive && (
+                    <span
+                      className="absolute -bottom-[22px] left-0 right-0 h-[1.5px] bg-[var(--v2-accent)]"
+                      aria-hidden="true"
+                    />
+                  )}
+                </a>
+              );
+            })}
+          </nav>
 
-        {/* Mobile Menu Button (<640px collapse to hamburger) */}
-        <button
-          type="button"
-          ref={triggerButtonRef}
-          onClick={() => setMobileMenuOpen(true)}
-          aria-expanded={mobileMenuOpen}
-          aria-controls="mobile-nav-dialog"
-          aria-haspopup="dialog"
-          aria-label="Open navigation menu"
-          className="sm:hidden flex min-h-11 min-w-11 items-center justify-center p-2.5 text-[#CFCFC8] hover:text-white rounded-full focus-visible:outline-2 focus-visible:outline-[var(--v2-accent)] transition-colors"
-        >
-          <Menu className="w-5 h-5" aria-hidden="true" />
-        </button>
-      </nav>
+          {/* Right Controls */}
+          <div className="flex items-center gap-2">
+            <ThemeToggle theme={theme} onToggle={onToggleTheme} showLabel />
+
+            <button
+              type="button"
+              ref={triggerButtonRef}
+              onClick={() => setMobileMenuOpen(true)}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="mobile-nav-dialog"
+              aria-haspopup="dialog"
+              aria-label="Open navigation menu"
+              className="md:hidden inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border border-[var(--v2-line)] text-[var(--v2-headline)] transition-colors hover:border-[var(--v2-line-strong)] focus-visible:outline-2 focus-visible:outline-[var(--v2-accent)] cursor-pointer"
+            >
+              <Menu className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      </header>
 
       {/* Accessible Mobile Menu Drawer */}
       {mobileMenuOpen && (
@@ -201,27 +207,28 @@ export const Nav: React.FC = () => {
           aria-modal="true"
           aria-label="Site Navigation"
           id="mobile-nav-dialog"
-          className="fixed inset-0 z-50 sm:hidden bg-black/95 backdrop-blur-xl flex flex-col justify-between p-6"
+          className="fixed inset-0 z-50 md:hidden flex flex-col justify-between bg-[var(--v2-bg)] p-6"
         >
-          {/* Header */}
-          <div className="flex items-center justify-between border-b border-white/[0.08] pb-4">
-            <div className="flex items-center gap-1.5 font-display font-extrabold text-lg text-[var(--v2-text)]">
-              HUSH
-              <span className="w-2 h-2 rounded-full bg-[var(--v2-accent)]" aria-hidden="true" />
+          <div className="flex items-center justify-between border-b border-[var(--v2-line)] pb-4">
+            <div className="flex items-center gap-2 font-mono text-sm font-medium uppercase tracking-[0.14em] text-[var(--v2-headline)]">
+              <span className="h-2 w-2 rounded-full bg-[var(--v2-accent)]" aria-hidden="true" />
+              Hush
             </div>
-            <button
-              type="button"
-              ref={closeButtonRef}
-              onClick={handleCloseMenu}
-              aria-label="Close navigation menu"
-              className="p-2 text-[var(--v2-text)] hover:text-white rounded-full bg-white/[0.06] border border-white/[0.08] focus-visible:outline-2 focus-visible:outline-[var(--v2-accent)] transition-colors"
-            >
-              <X className="w-5 h-5" aria-hidden="true" />
-            </button>
+            <div className="flex items-center gap-2">
+              <ThemeToggle theme={theme} onToggle={onToggleTheme} />
+              <button
+                type="button"
+                ref={closeButtonRef}
+                onClick={handleCloseMenu}
+                aria-label="Close navigation menu"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border border-[var(--v2-line)] text-[var(--v2-headline)] focus-visible:outline-2 focus-visible:outline-[var(--v2-accent)] cursor-pointer"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
           </div>
 
-          {/* Links */}
-          <nav aria-label="Mobile Navigation Links" className="flex flex-col gap-2 py-6">
+          <nav aria-label="Mobile Navigation Links" className="flex flex-col divide-y divide-[var(--v2-line)] py-6">
             {COPY_V2.nav.map((item, idx) => {
               const isAnchor = item.href.startsWith('#');
               const targetId = isAnchor ? item.href.slice(1) : '';
@@ -235,33 +242,29 @@ export const Nav: React.FC = () => {
                   aria-current={isActive ? 'true' : undefined}
                   target={item.external ? '_blank' : undefined}
                   rel={item.external ? 'noopener noreferrer' : undefined}
-                  className={`text-xl font-normal flex items-center justify-between py-3 border-b border-white/[0.06] transition-colors ${
+                  className={`flex items-center justify-between py-4 text-xl transition-colors ${
                     isActive
-                      ? 'text-white font-semibold'
-                      : 'text-[#CFCFC8] hover:text-white'
+                      ? 'font-medium text-[var(--v2-headline)]'
+                      : 'text-[var(--v2-muted)] hover:text-[var(--v2-headline)]'
                   }`}
                 >
-                  <span className="flex items-center gap-2">
+                  <span className="flex items-center gap-3">
                     {isActive && (
-                      <span
-                        className="w-1.5 h-1.5 rounded-full bg-[var(--v2-accent)]"
-                        aria-hidden="true"
-                      />
+                      <span className="h-1.5 w-1.5 rounded-full bg-[var(--v2-accent)]" aria-hidden="true" />
                     )}
                     {item.label}
                   </span>
                   {item.external ? (
-                    <ArrowUpRight className="w-5 h-5 opacity-60" aria-hidden="true" />
+                    <ArrowUpRight className="h-5 w-5 opacity-60" aria-hidden="true" />
                   ) : (
-                    <span className="text-xs font-mono text-[var(--v2-muted)]">0{idx + 1}</span>
+                    <span className="font-mono text-xs text-[var(--v2-muted)]">0{idx + 1}</span>
                   )}
                 </a>
               );
             })}
           </nav>
 
-          {/* Tagline footer */}
-          <div className="text-xs font-mono text-[var(--v2-muted)] pt-4 border-t border-white/[0.08]">
+          <div className="border-t border-[var(--v2-line)] pt-4 font-mono text-xs text-[var(--v2-muted)]">
             {COPY_V2.hero.tagline}
           </div>
         </div>

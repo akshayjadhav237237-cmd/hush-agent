@@ -2,89 +2,130 @@ import React from 'react';
 import { VideoBg } from '@/v2/ui/VideoBg';
 import { HERO_MEDIA } from '@/v2/data/media';
 import { COPY_V2 } from '@/v2/data/copy.v2';
+import { Eyebrow } from '@/v2/ui/Eyebrow';
+import { PillButton } from '@/v2/ui/PillButton';
 import { ArrowUpRight } from 'lucide-react';
-import { Nav } from './Nav';
-
-const GRAIN_DATA_URI = "data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E";
+import { Container } from '@/v2/ui/Container';
 
 export const Hero: React.FC = () => {
   return (
     <section
       id="hero"
       aria-label="Hero"
-      className="relative w-full p-4 sm:p-[30px] lg:p-[30px] bg-black min-h-[calc(100vh-60px)]"
+      className="relative w-full border-b border-[var(--v2-line)] bg-[var(--v2-bg)]"
     >
-      {/* Hero container: full viewport height, rounded ~40px, overflow hidden, relative */}
-      <div className="relative w-full min-h-[calc(100vh-60px)] sm:min-h-[calc(100dvh-50px)] lg:min-h-[calc(100vh-60px)] rounded-[24px] sm:rounded-[32px] lg:rounded-[40px] overflow-hidden bg-black flex flex-col justify-end">
-        
-        {/* Flush Top Nav attached to the top edge of the hero container */}
-        <Nav />
+      <Container className="py-14 sm:py-20 lg:py-24">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-end">
+          {/* Left Dominant Editorial Column */}
+          <div className="lg:col-span-7 flex flex-col items-start">
+            <Eyebrow label={COPY_V2.hero.eyebrow} className="mb-6" />
 
-        {/* Video fills it edge-to-edge */}
-        <VideoBg
-          mp4Src={HERO_MEDIA.src}
-          webmSrc={HERO_MEDIA.webm}
-          posterSrc={HERO_MEDIA.poster}
-          alt="Hush autonomous desktop orchestrator hero video"
-          className="absolute inset-0"
-        />
-
-        {/* Film-grain overlay (inline SVG feTurbulence data URI, opacity 0.14, mix-blend-mode overlay) */}
-        <div
-          data-testid="hero-grain"
-          className="hero-grain absolute inset-0 pointer-events-none z-10 opacity-[0.14] mix-blend-overlay"
-          style={{ backgroundImage: `url("${GRAIN_DATA_URI}")` }}
-          aria-hidden="true"
-        />
-
-        {/* Subtle dark vignette */}
-        <div
-          className="absolute inset-0 pointer-events-none z-10"
-          style={{ background: 'radial-gradient(ellipse at center, transparent 50%, rgba(0, 0, 0, 0.45) 100%)' }}
-          aria-hidden="true"
-        />
-
-        {/* Wordmark and text. Below 1536px wide they stack (text above the wordmark) so they can never overlap; from 1536px they sit side by side. */}
-        <div className="relative z-20 w-full h-full flex flex-col justify-end px-6 sm:px-10 lg:px-16 pb-8 sm:pb-12 pt-28">
-          
-          {/* Bottom-Left Wordmark */}
-          <div className="relative order-2 z-20 mt-8 flex items-start select-none pointer-events-none 2xl:absolute 2xl:bottom-[2vw] 2xl:left-[4vw] 2xl:mt-0">
-            <h1 
-              style={{ fontFamily: 'var(--font-display)' }}
-              className="font-normal text-[26vw] sm:text-[25vw] md:text-[24vw] lg:text-[22vw] xl:text-[310px] tracking-[-0.04em] leading-[0.8] text-[#E4E2D0] flex items-start"
-            >
+            <h1 className="font-display font-normal text-[clamp(4.25rem,11vw,8.5rem)] leading-[0.88] tracking-[-0.03em] text-[var(--v2-headline)]">
               {COPY_V2.hero.wordmark}
-              <span 
-                style={{ fontFamily: 'var(--font-display)' }}
-                className="text-[5vw] sm:text-[4vw] lg:text-[36px] xl:text-[48px] text-[#E4E2D0] ml-1 sm:ml-2 font-normal select-none"
-              >
-                *
-              </span>
+              <span className="text-[var(--v2-accent)]" aria-hidden="true">.</span>
             </h1>
-          </div>
 
-          {/* Bottom-Right Area */}
-          <div className="relative order-1 z-20 max-w-[520px] flex flex-col items-start gap-5 text-left sm:ml-auto 2xl:absolute 2xl:bottom-[3vw] 2xl:right-[4vw]">
-            <p 
-              style={{ fontFamily: 'var(--font-body)' }}
-              className="text-base sm:text-[19px] font-light leading-[1.3] text-[#E4E2D0]/90 max-w-[520px] [text-shadow:0_1px_14px_rgba(0,0,0,0.6)]"
-            >
+            <p className="mt-5 font-display italic text-2xl sm:text-3xl lg:text-[2.25rem] leading-[1.12] text-[var(--v2-headline)]">
+              {COPY_V2.hero.tagline}
+            </p>
+
+            <p className="mt-6 max-w-xl font-body text-base sm:text-[17px] leading-relaxed text-[var(--v2-muted)]">
               {COPY_V2.hero.paragraph}
             </p>
 
-            <a
-              href={COPY_V2.hero.ctaPillHref}
-              className="bg-[#E4E2D0] hover:bg-white text-[#111] font-medium text-base sm:text-lg pl-6 pr-2 py-2 rounded-full inline-flex items-center gap-4 transition-all shadow-lg"
-            >
-              <span>{COPY_V2.hero.ctaPill}</span>
-              <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-black flex items-center justify-center shrink-0">
-                <ArrowUpRight className="w-5 h-5 text-white" aria-hidden="true" />
-              </span>
-            </a>
+            <p className="mt-4 font-mono text-xs text-[var(--v2-text)]/80">
+              {COPY_V2.hero.costNote}
+            </p>
+
+            <div className="mt-8 flex flex-wrap items-center gap-5">
+              <PillButton href={COPY_V2.hero.ctaPillHref}>
+                {COPY_V2.hero.ctaPill}
+              </PillButton>
+
+              <a
+                href={COPY_V2.hero.textLinkHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 items-center gap-1.5 font-body text-sm text-[var(--v2-text)] underline decoration-[var(--v2-line-strong)] underline-offset-4 transition-colors hover:decoration-[var(--v2-accent)] hover:text-[var(--v2-headline)] focus-visible:outline-2 focus-visible:outline-[var(--v2-accent)] rounded-xs"
+              >
+                <span>{COPY_V2.hero.textLink}</span>
+                <ArrowUpRight className="h-4 w-4 opacity-70" aria-hidden="true" />
+              </a>
+            </div>
           </div>
 
+          {/* Right Framed Run Visual + Inline SVG Signal Trace */}
+          <div className="lg:col-span-5 flex flex-col gap-4">
+            <figure className="overflow-hidden rounded-[var(--v2-radius-card)] border border-[var(--v2-line)] bg-[var(--v2-card)]">
+              <div className="flex items-center justify-between border-b border-[var(--v2-line)] px-4 py-2.5 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--v2-muted)]">
+                <span>hush-run-loop</span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--v2-accent)] hush-signal-dot" aria-hidden="true" />
+                  <span>Quiet</span>
+                </span>
+              </div>
+
+              <div className="relative aspect-[16/10] w-full bg-[#0b0c0b]">
+                <VideoBg
+                  mp4Src={HERO_MEDIA.src}
+                  webmSrc={HERO_MEDIA.webm}
+                  posterSrc={HERO_MEDIA.poster}
+                  alt="Preview of the Hush desktop orchestration loop"
+                  className="absolute inset-0"
+                />
+              </div>
+
+              <figcaption className="border-t border-[var(--v2-line)] px-4 py-3 font-body text-xs leading-relaxed text-[var(--v2-muted)]">
+                {COPY_V2.hero.mediaCaption}
+              </figcaption>
+            </figure>
+
+            {/* Crisp Inline SVG Signal Trace */}
+            <div className="rounded-[var(--v2-radius-card)] border border-[var(--v2-line)] bg-[var(--v2-card)] px-4 py-3.5">
+              <div className="mb-2 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--v2-muted)]">
+                <span>Signal behavior</span>
+                <span className="text-[var(--v2-accent)]">Silent until gate trips</span>
+              </div>
+              <svg
+                viewBox="0 0 360 44"
+                className="block h-11 w-full"
+                role="img"
+                aria-label="Flat quiet signal while planning, researching, and building, rising once at a human gate"
+              >
+                {/* Baseline */}
+                <line x1="0" y1="30" x2="360" y2="30" stroke="var(--v2-line)" strokeWidth="1" />
+                {/* Quiet flatline to gate pulse */}
+                <path
+                  d="M0 30 L215 30 L226 30 L234 10 L242 36 L250 18 L258 30 L360 30"
+                  fill="none"
+                  stroke="var(--v2-accent)"
+                  strokeWidth="1.75"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                {/* Gate marker */}
+                <circle cx="234" cy="10" r="3" fill="var(--v2-warning)" />
+                {/* Labels */}
+                <text x="4" y="42" fill="var(--v2-muted)" fontSize="8" fontFamily="var(--v2-font-mono)">
+                  PLAN
+                </text>
+                <text x="72" y="42" fill="var(--v2-muted)" fontSize="8" fontFamily="var(--v2-font-mono)">
+                  RESEARCH
+                </text>
+                <text x="155" y="42" fill="var(--v2-muted)" fontSize="8" fontFamily="var(--v2-font-mono)">
+                  BUILD
+                </text>
+                <text x="223" y="42" fill="var(--v2-warning)" fontSize="8" fontFamily="var(--v2-font-mono)">
+                  GATE
+                </text>
+                <text x="296" y="42" fill="var(--v2-muted)" fontSize="8" fontFamily="var(--v2-font-mono)">
+                  RESUME
+                </text>
+              </svg>
+            </div>
+          </div>
         </div>
-      </div>
+      </Container>
     </section>
   );
 };

@@ -10,51 +10,57 @@ export const COPY_V2 = {
   nav: [
     { label: 'How it works', href: '#how' },
     { label: 'Gates', href: '#gates' },
+    { label: 'Status', href: '#status' },
     { label: 'FAQ', href: '#faq' },
     { label: 'Docs', href: './docs/' },
     { label: 'Control panel', href: './app.html' },
     { label: 'GitHub', href: GITHUB_URL, external: true },
   ] as NavItem[],
   hero: {
-    wordmark: 'HUSH',
+    eyebrow: 'Open source · Apache 2.0',
+    wordmark: 'Hush',
     tagline: 'Builds quietly. Speaks only when it must.',
     paragraph:
-      'Describe what you want made. Hush builds it with the Gemini API on any computer, or hands the work between Claude, Gemini and Antigravity on your Windows desktop. It speaks up only when it needs you.',
+      'Describe the project you want built. Hush runs through the Gemini API on any computer, or coordinates Claude, Gemini, and Antigravity on a Windows desktop. It stays silent until a sign-in, key, or decision needs you.',
+    costNote: 'Software is free under Apache 2.0. You pay only your own model API usage.',
     ctaPill: 'See how it works',
     ctaPillHref: '#how',
-    textLink: 'View on GitHub',
+    textLink: 'Read the source on GitHub',
     textLinkHref: GITHUB_URL,
+    mediaCaption: 'Simulated desktop run loop. Video loads only when reduced motion is off.',
     cue: 'SCROLL',
   },
   manifesto: {
-    eyebrow: '[ HUSH ]',
+    eyebrow: 'Premise',
+    aside: 'Quiet automation. Human in the loop only at the stop gates.',
     headline: {
-      part1: 'We are builders of quiet automation, ',
-      italic: 'working while you are away.',
-      part2:
-        ' We hand the copy-paste between AI tools to Gemma 4, so you only step in when it truly matters.',
+      part1: 'Most coding tools wait for your next prompt. ',
+      italic: 'Hush keeps moving until it cannot continue alone.',
+      part2: ' It handles the hand-offs between tools and writes every action to an audit log.',
     },
     paragraph:
-      'Over a build, Hush plans with Claude, researches with Gemini Deep Research, builds in Antigravity and maps the result with Graphify, so every round starts from the real code. Each step is written to an audit log you can verify.',
-    lineA: 'Desktop automation with a human in the loop only when needed.',
-    lineB: 'Built with Gemma 4.',
+      'Claude plans. Gemini Deep Research reads the web. Antigravity writes code. Graphify maps the repository after each round so the next prompt starts from real files, not memory. Gemma 4 coordinates the loop.',
+    lineA: 'No background chatter while a step is running.',
+    lineB: 'One message when a gate trips.',
   },
   bento: {
+    eyebrow: 'Architecture',
     title: {
-      plain: 'Quiet automation for busy builders.',
+      plain: 'Three moving parts. ',
+      italic: 'One quiet loop.',
     },
-    subtitle: 'Orchestrated by Gemma 4. Remembered by Graphify.',
+    subtitle: 'Orchestrated by Gemma 4. Mapped by Graphify. Guarded by six stop gates.',
     tile1: {
-      caption: 'Plan. Build. Verify.',
+      caption: 'Plan, research, build, map, repeat.',
     },
   },
   how: {
-    eyebrow: '[ HOW IT WORKS ]',
+    eyebrow: 'How it works',
     title: {
-      plain: 'From idea to ',
-      italic: 'first build.',
+      plain: 'From plain idea to ',
+      italic: 'working rounds.',
     },
-    paragraph: 'One rule drives the loop: keep going until it cannot continue without you.',
+    paragraph: 'One rule governs the loop: keep going until a stop gate or step limit ends the run.',
     nodes: [
       { id: 'plan', label: 'step/plan' },
       { id: 'research', label: 'step/research' },
@@ -65,128 +71,129 @@ export const COPY_V2 = {
         tool: 'Claude',
         title: 'Plan with Claude',
         description:
-          'Hush opens claude.ai in its own browser window, never your personal one, pastes your idea and waits for Claude to write a research prompt.',
+          'Hush opens claude.ai in its own browser window, separate from your personal profile, pastes your idea, and waits for a research prompt.',
       },
       {
         tool: 'Gemini Deep Research',
         title: 'Research with Gemini',
         description:
-          'The prompt goes to Gemini Deep Research. A report can take 20 minutes or more, so Hush waits, reads it when it is done and hands it back to Claude, which turns it into build prompts.',
+          'That prompt goes to Gemini Deep Research. Reports can take 20 minutes or more, so Hush waits silently, reads the result, and hands it back to Claude to write build instructions.',
       },
       {
         tool: 'Antigravity + Graphify',
         title: 'Build, map, repeat',
         description:
-          'Antigravity builds one round. Graphify maps the code it produced and Claude writes the next prompt from that map. The loop ends when the work is done, the step limit is hit, or Hush needs you.',
+          'Antigravity executes one build round. Graphify parses the produced code locally into a graph. Claude reads that map to draft the next prompt until the job finishes, hits your limit, or needs you.',
       },
     ],
   },
   watch: {
-    eyebrow: '[ WHILE IT WORKS ]',
+    eyebrow: 'While it works',
     title: { plain: 'Watch every move, ', italic: 'or walk away.' },
     paragraph:
-      'Hush drives a real mouse and keyboard, so it shows you what it is doing. A small pink cursor glides to each button before it clicks, and a frosted window in the corner says what is happening and lets you pause, stop or answer.',
+      'On a desktop, Hush drives a real mouse and keyboard so nothing happens behind your back. A small pink cursor moves before every click, and a corner window reports the current step with Pause and Stop controls.',
     imageAlt:
       "Hush's pink cursor clicking and typing, with the frosted control window showing 'Clicking Send in Claude, step 12 of 80' and Pause and Stop buttons",
-    caption: "Drawn by Hush's own code. On a real screen the window is about a third of this size, and it is hidden from the screenshots the model sees.",
+    caption:
+      "Rendered by Hush's own drawing code (agent/core/overlay_*.py). On a real screen the window is roughly one-third this size and is excluded from model screenshots.",
     features: [
       {
-        title: 'Take over any time',
-        text: 'Press the keys and the agent freezes before its next click or keystroke. Press them again to hand back; Hush looks at the screen again before it continues.',
+        title: 'Pause and take over',
+        text: 'Freezes before the next click or keystroke. Press again to resume; Hush re-reads the screen first.',
         code: 'Ctrl+Alt+P',
       },
       {
         title: 'Answer from your phone',
-        text: 'Approval questions arrive as a notification with Yes and No buttons. Only a private topic gets buttons, and only an exact yes or no counts.',
+        text: 'Approval prompts arrive via ntfy with Yes and No buttons. Only a private topic shows buttons, and only exact yes or no replies count.',
         code: 'NTFY_TOPIC',
       },
       {
         title: 'Replay a run',
-        text: 'Each run leaves a time-lapse of what Hush saw, with one plain caption per step, in a single HTML file you can scrub through.',
+        text: 'Saves a time-lapse of captured frames with one plain caption per step in a single HTML file.',
         code: '--replay',
       },
       {
-        title: 'Keep the rest private',
-        text: 'Blurs everything outside the window Hush is working in before a screenshot leaves your computer. Off by default.',
+        title: 'Blur unrelated windows',
+        text: 'Masks everything outside the active target window before screenshots leave your machine. Off by default.',
         code: '--privacy-shield',
       },
       {
-        title: 'Set a budget',
-        text: 'Counts model calls and tokens, warns at 80 percent of the limit you set and stops cleanly at 100, ready to resume later.',
+        title: 'Cap calls and tokens',
+        text: 'Tracks usage, warns at 80 percent of your budget, and exits cleanly at 100 percent with a checkpoint to resume.',
         code: '--max-calls 200',
       },
       {
-        title: 'Stop everything',
-        text: 'A hotkey, or pushing the mouse into the top-left corner, ends the run straight away. Both work while Hush is paused, too.',
+        title: 'Kill switch',
+        text: 'Ends the run immediately via hotkey or by pushing the mouse into the top-left corner. Active even while paused.',
         code: 'Ctrl+Alt+K',
       },
     ],
   },
   gates: {
-    eyebrow: '[ ATTENTION GATES ]',
+    eyebrow: 'Attention gates',
     title: {
       plain: 'Silent until it ',
       italic: 'must',
       after: ' speak.',
     },
     paragraph:
-      'Six policy gates decide when Hush stops. Some are enforced in code, others are judged by the model, and each card says which.',
+      'Six policy gates decide when Hush stops. Code gates are hard stops enforced deterministically. Model gates rely on judgment and can miss edge cases. Each entry labels which is which.',
   },
   compare: {
-    eyebrow: '[ BEFORE AND AFTER ]',
+    eyebrow: 'Before and after',
     title: {
       plain: 'What you stop ',
       italic: 'doing.',
     },
-    paragraph: 'The same build, done by hand and with Hush.',
+    paragraph: 'The same build cycle, run manually versus handed to Hush.',
     fileHeader: 'your-evening.diff',
     groups: [
       {
-        label: '01 // HAND-OFFS',
-        del: "Copy Claude's prompt into Gemini, wait, copy the report back, paste the build prompt into Antigravity. Again every round.",
-        add: 'Hush moves each output to the next tool and checks the screen to confirm it landed.',
+        label: '01 · Hand-offs',
+        del: "Copy Claude's prompt into Gemini, wait, copy the report back, paste the build prompt into Antigravity. Repeat every round.",
+        add: 'Hush transfers each output to the next window and checks the screen to confirm it landed.',
       },
       {
-        label: '02 // WAITING',
-        del: 'Keep a tab open and check back every few minutes in case something finished or broke.',
-        add: 'It stays quiet until it needs a sign-in, a key or a decision, then asks once: in the terminal, the control window or on your phone.',
+        label: '02 · Waiting',
+        del: 'Keep a tab open and check back every few minutes to see if a long job finished or failed.',
+        add: 'Stays quiet until it hits a login, key, or decision, then sends one prompt to the terminal, window, or phone.',
       },
       {
-        label: '03 // CONTEXT',
-        del: 'Write each new prompt from memory of what the code looked like last time.',
-        add: 'Graphify maps the code after every round, so the next prompt starts from the code as it really is.',
+        label: '03 · Context',
+        del: 'Write the next prompt from memory of what the codebase looked like earlier.',
+        add: 'Graphify parses the code after each round so the next prompt starts from actual files and symbols.',
       },
       {
-        label: '04 // RECORD',
-        del: 'Afterwards, nobody can say exactly what was clicked, typed or run.',
-        add: 'Every action goes into a hash-chained audit log, and each run leaves a plain report and a replay.',
+        label: '04 · Audit trail',
+        del: 'Afterwards, there is no exact record of what was clicked, typed, or executed.',
+        add: 'Every action enters a SHA-256 hash-chained log alongside a plain report and replay file.',
       },
     ],
   },
   status: {
-    eyebrow: '[ STATUS ]',
+    eyebrow: 'Verification status',
     title: { plain: 'Where Hush ', italic: 'stands today.' },
     paragraph:
-      'Hush is early software. Here is what is tested, what has been checked on real hardware, and what has not, so you can decide for yourself.',
+      'Hush is early software. Automated tests run on every push, while real Windows hardware recordings are still pending. Read the split clearly before relying on it.',
     limitationsHref: './docs/limitations/',
   },
   faq: {
-    eyebrow: '[ FAQ ]',
+    eyebrow: 'FAQ',
     title: {
       plain: 'Straight ',
       italic: 'answers.',
     },
   },
   controlPanel: {
-    eyebrow: '[ CONTROL PANEL ]',
-    title: { plain: 'Click around ', italic: 'the dashboard.' },
+    eyebrow: 'Control panel',
+    title: { plain: 'Try the ', italic: 'dashboard.' },
     paragraph:
-      'Start runs, reorder the pipeline, answer questions and look back at past runs. The copy on this site runs on sample data, so nothing you click does anything real. On your own computer, python -m server.app connects it to real runs.',
-    cta: 'Open the demo dashboard',
+      'Start runs, inspect pipeline order, answer gate prompts, and browse past runs. The hosted copy uses sample data only; nothing you click touches a real machine. Locally, run python -m server.app.',
+    cta: 'Open demo dashboard',
     href: './app.html',
   },
   footer: {
-    wordmark: 'HUSH',
+    wordmark: 'Hush',
     tagline: 'Builds quietly. Speaks only when it must.',
     madeBy: 'Built by Akshay Jadhav.',
     madeByHref: 'https://github.com/akshayjadhav237237-cmd',
@@ -212,10 +219,10 @@ export const COPY_V2 = {
     projectLinks: [
       { label: 'GitHub repository', href: GITHUB_URL, external: true },
       { label: 'Graphify', href: 'https://graphify.com', external: true },
-      { label: 'Gemma 4 documentation', href: 'https://ai.google.dev', external: true },
+      { label: 'Gemma 4 docs', href: 'https://ai.google.dev', external: true },
     ],
     attribution:
-      'Graphify is a separate open-source project by Graphify Labs, used under its Apache 2.0 license. Claude, Gemini, Antigravity and other names belong to their owners; Hush is not affiliated with or endorsed by them.',
-    license: 'Hush is Apache 2.0 licensed. Gemma 4 is released by Google under the Apache 2.0 license.',
+      'Graphify is an independent open-source project by Graphify Labs (Apache 2.0). Claude, Gemini, and Antigravity belong to their owners; Hush is not affiliated with or endorsed by them.',
+    license: 'Hush is licensed under Apache 2.0. Gemma 4 is released by Google under Apache 2.0.',
   },
 } as const;

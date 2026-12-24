@@ -6,13 +6,13 @@ interface EyebrowProps {
 }
 
 export const Eyebrow: React.FC<EyebrowProps> = ({ label, className = '' }) => {
-  // Format as [ LABEL ]
-  const text = label.startsWith('[') && label.endsWith(']') ? label : `[ ${label.trim()} ]`;
+  const clean = label.replace(/^\[|\]$/g, '').trim();
   return (
     <div
-      className={`font-mono text-xs sm:text-sm uppercase tracking-[0.2em] text-[var(--v2-text)]/60 ${className}`}
+      className={`inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.18em] text-[var(--v2-muted)] ${className}`}
     >
-      {text}
+      <span className="h-1.5 w-1.5 rounded-full bg-[var(--v2-accent)] shrink-0" aria-hidden="true" />
+      <span>{clean}</span>
     </div>
   );
 };

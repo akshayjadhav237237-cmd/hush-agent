@@ -8,18 +8,20 @@ import { COPY_V2 } from '@/v2/data/copy.v2';
 export const ControlPanelCta: React.FC = () => {
   const c = COPY_V2.controlPanel;
   return (
-    <div className="w-full py-16 sm:py-24">
-      <Container size="narrow">
-        <div className="rounded-[40px] border border-[var(--v2-line)] bg-[var(--v2-card)] px-6 py-14 text-center sm:px-12 sm:py-20">
-          <div className="mb-4 flex justify-center">
-            <Eyebrow label={c.eyebrow} />
+    <div className="w-full py-20 sm:py-28">
+      <Container>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center rounded-[var(--v2-radius-card)] border border-[var(--v2-line)] bg-[var(--v2-card)] p-8 sm:p-12 lg:p-14">
+          <div className="lg:col-span-8">
+            <Eyebrow label={c.eyebrow} className="mb-4" />
+            <h2 className="font-display text-4xl sm:text-5xl font-normal leading-[1.05] text-[var(--v2-headline)]">
+              {c.title.plain}
+              <SerifItalic>{c.title.italic}</SerifItalic>
+            </h2>
+            <p className="mt-4 max-w-2xl font-body text-sm sm:text-base leading-relaxed text-[var(--v2-muted)]">
+              {c.paragraph}
+            </p>
           </div>
-          <h2 className="font-display text-3xl font-bold tracking-tight text-[var(--v2-headline)] sm:text-4xl md:text-5xl">
-            {c.title.plain}
-            <SerifItalic>{c.title.italic}</SerifItalic>
-          </h2>
-          <p className="mx-auto mt-5 max-w-xl text-sm leading-relaxed text-[var(--v2-muted)] sm:text-base">{c.paragraph}</p>
-          <div className="mt-8 flex justify-center">
+          <div className="lg:col-span-4 lg:flex lg:justify-end">
             <PillButton href={c.href}>{c.cta}</PillButton>
           </div>
         </div>

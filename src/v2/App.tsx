@@ -1,8 +1,10 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { Nav } from '@/v2/features/hero/Nav';
 import { Hero } from '@/v2/features/hero/Hero';
 import { Manifesto } from '@/v2/features/manifesto/Manifesto';
 import { Section } from '@/v2/ui/Section';
 import { useIsClient } from '@/v2/ui/useIsClient';
+import { useTheme } from '@/v2/ui/ThemeToggle';
 
 // Everything below the first screens loads as separate chunks, so the first paint does not wait for it.
 const Bento = lazy(() => import('@/v2/features/bento/Bento').then((m) => ({ default: m.Bento })));
@@ -20,10 +22,6 @@ const Footer = lazy(() => import('@/v2/features/footer/Footer').then((m) => ({ d
 
 /**
  * Reserves some height for a section that loads as its own chunk, so the page does not jump around.
- *
- * On the server and during hydration only the placeholder is rendered (no Suspense boundary, which would have to be
- * hydrated and loaded first). Afterwards, each below-the-fold chunk waits until it nears the viewport (or is linked
- * via URL hash) before fetching and mounting, keeping initial hydration and TBT off the critical path.
  */
 const Reserve: React.FC<{ children: React.ReactNode; min?: string; sectionId?: string }> = ({
   children,
@@ -37,8 +35,7 @@ const Reserve: React.FC<{ children: React.ReactNode; min?: string; sectionId?: s
   useEffect(() => {
     if (!isClient || shouldLoad) return;
 
-    const matchesHash = () =>
-      Boolean(sectionId && window.location.hash === `#${sectionId}`);
+    const matchesHash = () => Boolean(sectionId && window.location.hash === `#${sectionId}`);
 
     if (matchesHash() || typeof IntersectionObserver === 'undefined') {
       setShouldLoad(true);
@@ -77,60 +74,67 @@ const Reserve: React.FC<{ children: React.ReactNode; min?: string; sectionId?: s
 };
 
 export const App: React.FC = () => {
+  const { theme, toggleTheme } = useTheme();
+
   return (
-    <div className="v2 min-h-screen bg-black v2-text-primary antialiased selection:bg-[var(--v2-accent)]/20 selection:text-[var(--v2-headline)] relative">
+    <div
+      data-theme={theme}
+      className="v2 min-h-screen bg-[var(--v2-bg)] text-[var(--v2-text)] antialiased relative"
+    >
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2 focus:bg-[#141414] focus:text-[#2EF27A] focus:border focus:border-[#2EF27A] focus:rounded-md focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-[#2EF27A]"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-md focus:border focus:border-[var(--v2-accent)] focus:bg-[var(--v2-card)] focus:px-4 focus:py-2 focus:text-[var(--v2-accent)] focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-[var(--v2-accent)]"
       >
         Skip to content
       </a>
+
+      <Nav theme={theme} onToggleTheme={toggleTheme} />
 
       <main id="main-content" tabIndex={-1} className="outline-none">
         {/* 1. Hero */}
         <Hero />
 
-        {/* 2. Manifesto */}
+        {/* 2. Premise / Manifesto */}
         <Section id="manifesto">
           <Manifesto />
         </Section>
 
-        {/* 3. Bento */}
+        {/* 3. Architecture Ledger & Loop Schematic */}
         <Section id="bento">
           <Reserve sectionId="bento">
             <Bento />
           </Reserve>
         </Section>
 
-        {/* 4. How */}
+        {/* 4. How It Works */}
         <Section id="how">
           <Reserve sectionId="how">
             <How />
           </Reserve>
         </Section>
 
-        {/* 5. While it works: cursor, control window and controls */}
+        {/* 5. While It Works */}
         <Section id="watch">
           <Reserve sectionId="watch">
             <Watch />
           </Reserve>
         </Section>
 
-        {/* 6. Gates */}
+        {/* 6. Attention Gates */}
         <Section id="gates">
           <Reserve sectionId="gates">
             <Gates />
           </Reserve>
         </Section>
 
-        {/* 7. Compare */}
+        {/* 7. Before and After */}
         <Section id="compare">
           <Reserve sectionId="compare">
             <Compare />
           </Reserve>
         </Section>
 
-        {/* 8. Status: what is tested and what is not */}
+        {/* 8. Verification Status */}
         <Section id="status">
           <Reserve sectionId="status">
             <Stats />
@@ -144,14 +148,14 @@ export const App: React.FC = () => {
           </Reserve>
         </Section>
 
-        {/* 10. Plans and early access */}
+        {/* 10. Plans and Costs */}
         <Section id="plans">
           <Reserve sectionId="plans">
             <Pricing />
           </Reserve>
         </Section>
 
-        {/* 11. Control panel */}
+        {/* 11. Control Panel */}
         <Section id="control-panel">
           <Reserve min="min-h-[20vh]" sectionId="control-panel">
             <ControlPanelCta />
@@ -161,7 +165,7 @@ export const App: React.FC = () => {
 
       {/* 12. Footer */}
       <Reserve min="min-h-[30vh]">
-        <Footer />
+        <Footer theme={theme} onToggleTheme={toggleTheme} />
       </Reserve>
     </div>
   );

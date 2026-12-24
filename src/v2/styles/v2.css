@@ -1,34 +1,57 @@
 @import "tailwindcss";
 
-@import "@fontsource/inter-tight/300.css";
 @import "@fontsource/inter-tight/400.css";
 @import "@fontsource/inter-tight/500.css";
 @import "@fontsource/inter-tight/600.css";
+@import "@fontsource/instrument-serif/400.css";
 @import "@fontsource/instrument-serif/400-italic.css";
 @import "@fontsource-variable/jetbrains-mono/index.css";
 
+/* Base document background follows active theme */
+html {
+  background-color: #0b0c0b;
+  color: #f1efe8;
+  scroll-behavior: smooth;
+}
+
+html.light {
+  background-color: #f5f3ee;
+  color: #1b1c19;
+}
+
+body {
+  margin: 0;
+  background-color: inherit;
+  color: inherit;
+}
+
+/* Editorial design tokens: one accent color (signal green), one display font (Instrument Serif), one text font (Inter Tight). */
 .v2 {
   color-scheme: dark;
-  --v2-bg: #000000;
-  --v2-card: #141414;
-  --v2-card-2: #1B1B1B;
-  --v2-line: rgba(255, 255, 255, 0.08);
-  --v2-text: #F5F0E8;
-  --v2-headline: #F5F0E8;
-  --v2-muted: rgba(245, 240, 232, 0.55);
-  --v2-accent: #dedbc8;
-  --v2-link: #7C93F5;
-  --v2-diff-del-bg: #170909;
-  --v2-diff-del: #FF6B6B;
-  --v2-diff-add-bg: #141410;
-  --v2-diff-add: #dedbc8;
-  --v2-warning: #FFB020;
+  --v2-bg: #0b0c0b;
+  --v2-card: #131513;
+  --v2-card-2: #1a1d1a;
+  --v2-line: rgba(241, 239, 232, 0.11);
+  --v2-line-strong: rgba(241, 239, 232, 0.22);
+  --v2-text: #f1efe8;
+  --v2-headline: #faf9f5;
+  --v2-muted: #9b9a92;
+  --v2-accent: #3ecf7e;
+  --v2-accent-ink: #08140c;
+  --v2-accent-soft: rgba(62, 207, 126, 0.12);
+  --v2-link: #3ecf7e;
+  --v2-diff-del-bg: #1d1010;
+  --v2-diff-del: #f07171;
+  --v2-diff-add-bg: #0f1c14;
+  --v2-diff-add: #58d88e;
+  --v2-warning: #e5a93c;
+  --v2-warning-soft: rgba(229, 169, 60, 0.12);
 
-  --v2-radius-card: 28px;
-  --v2-radius-manifesto: 40px;
+  --v2-radius-card: 16px;
+  --v2-radius-manifesto: 16px;
   --v2-radius-pill: 999px;
 
-  --font-display: "Inter Tight", "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Instrument Serif", Georgia, serif;
   --font-body: "Inter Tight", "Helvetica Neue", Arial, sans-serif;
   --font-accent: "Instrument Serif", Georgia, serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
@@ -45,12 +68,40 @@
   font-family: var(--v2-font-body);
   min-height: 100vh;
   position: relative;
-  overflow-x: hidden;
+  overflow-x: clip;
+  transition: background-color 180ms ease, color 180ms ease;
 }
 
-/* Fallbacks & font smoothing */
+html.light .v2,
+.v2[data-theme="light"] {
+  color-scheme: light;
+  --v2-bg: #f5f3ee;
+  --v2-card: #ffffff;
+  --v2-card-2: #ece9e2;
+  --v2-line: rgba(20, 22, 20, 0.12);
+  --v2-line-strong: rgba(20, 22, 20, 0.24);
+  --v2-text: #1b1c19;
+  --v2-headline: #111210;
+  --v2-muted: #595952;
+  --v2-accent: #137a43;
+  --v2-accent-ink: #f5f3ee;
+  --v2-accent-soft: rgba(19, 122, 67, 0.1);
+  --v2-link: #137a43;
+  --v2-diff-del-bg: #fbecec;
+  --v2-diff-del: #a82828;
+  --v2-diff-add-bg: #e9f5ee;
+  --v2-diff-add: #137a43;
+  --v2-warning: #9a5e06;
+  --v2-warning-soft: rgba(154, 94, 6, 0.1);
+}
+
 .v2 * {
   box-sizing: border-box;
+}
+
+.v2 ::selection {
+  background-color: var(--v2-accent-soft);
+  color: var(--v2-headline);
 }
 
 .v2 :focus-visible {
@@ -61,7 +112,7 @@
 /* Typography Utility Classes scoped to v2 */
 .v2 .font-display {
   font-family: var(--v2-font-display);
-  letter-spacing: -0.04em;
+  letter-spacing: -0.02em;
 }
 
 .v2 .font-body {
@@ -81,7 +132,7 @@
   font-family: var(--v2-font-mono);
 }
 
-/* Color utility classes to eliminate raw hex in components */
+/* Color utility classes */
 .v2 .v2-text-primary { color: var(--v2-text); }
 .v2 .v2-text-headline { color: var(--v2-headline); }
 .v2 .v2-text-muted { color: var(--v2-muted); }
@@ -102,19 +153,17 @@
 .v2 .v2-border-line { border-color: var(--v2-line); }
 .v2 .v2-border-accent { border-color: var(--v2-accent); }
 .v2 .v2-border-warning { border-color: var(--v2-warning); }
-.v2 .v2-border-diff-del { border-color: rgba(255, 107, 107, 0.25); }
-.v2 .v2-border-diff-add { border-color: rgba(46, 242, 122, 0.25); }
 
-/* Section Spacing */
+/* Strict spacing scale */
 .v2-section-spacing {
-  padding-top: 96px;
-  padding-bottom: 96px;
+  padding-top: 80px;
+  padding-bottom: 80px;
 }
 
 @media (min-width: 1024px) {
   .v2-section-spacing {
-    padding-top: 160px;
-    padding-bottom: 160px;
+    padding-top: 120px;
+    padding-bottom: 120px;
   }
 }
 
@@ -129,17 +178,30 @@
   --border: var(--v2-line);
   --border-subtle: var(--v2-line);
   --accent: var(--v2-accent);
-  --accent-contrast: #000000;
+  --accent-contrast: var(--v2-accent-ink);
   --warning: var(--v2-warning);
   --danger: var(--v2-diff-del);
   --success: var(--v2-accent);
   --radius-card: var(--v2-radius-card);
   --radius-panel: var(--v2-radius-card);
-  --radius-control: 12px;
+  --radius-control: 10px;
+}
+
+/* Subtle quiet-to-ping line animation (respects reduced motion) */
+@keyframes hushPulseDot {
+  0%, 100% { opacity: 0.45; transform: scale(0.95); }
+  50% { opacity: 1; transform: scale(1.08); }
+}
+
+.hush-signal-dot {
+  animation: hushPulseDot 3.2s ease-in-out infinite;
 }
 
 /* Reduced Motion */
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   .v2,
   .v2 *,
   .v2 *::before,

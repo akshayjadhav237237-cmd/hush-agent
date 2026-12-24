@@ -7,75 +7,60 @@ import { FileCode2 } from 'lucide-react';
 
 export const Compare: React.FC = () => {
   return (
-    <div className="w-full py-16 sm:py-24">
+    <div className="w-full border-b border-[var(--v2-line)] py-20 sm:py-28">
       <Container>
-        {/* Header */}
-        <div className="max-w-3xl mb-12 sm:mb-16">
-          <Eyebrow label={COPY_V2.compare.eyebrow} className="mb-4" />
-          <h2 className="font-display font-bold text-3xl sm:text-4xl md:text-5xl text-[var(--v2-headline)] tracking-tight mb-4">
-            {COPY_V2.compare.title.plain}
-            <SerifItalic>{COPY_V2.compare.title.italic}</SerifItalic>
-          </h2>
-          <p className="font-body text-base sm:text-lg text-[var(--v2-muted)] leading-relaxed">
+        <div className="mb-12 sm:mb-14 grid grid-cols-1 lg:grid-cols-12 gap-6 items-end">
+          <div className="lg:col-span-7">
+            <Eyebrow label={COPY_V2.compare.eyebrow} className="mb-4" />
+            <h2 className="font-display text-4xl sm:text-5xl font-normal leading-[1.05] text-[var(--v2-headline)]">
+              {COPY_V2.compare.title.plain}
+              <SerifItalic>{COPY_V2.compare.title.italic}</SerifItalic>
+            </h2>
+          </div>
+          <p className="lg:col-span-5 font-body text-base leading-relaxed text-[var(--v2-muted)] lg:justify-self-end">
             {COPY_V2.compare.paragraph}
           </p>
         </div>
 
-        {/* Diff Window Card */}
-        <div className="w-full rounded-[var(--v2-radius-card)] bg-[var(--v2-card)] border border-[var(--v2-line)] shadow-2xl overflow-hidden font-mono">
-          {/* Header bar: Mono file header 'hush.workflow.diff' */}
-          <div className="flex items-center justify-between px-4 sm:px-7 py-3.5 sm:py-4 bg-[var(--v2-card-2)] border-b border-[var(--v2-line)]">
-            <div className="flex items-center gap-3 min-w-0">
-              <span className="flex items-center gap-1.5 opacity-40 shrink-0" aria-hidden="true">
-                <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-white/20" />
-                <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-white/20" />
-                <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-white/20" />
-              </span>
-              <span className="inline-flex items-center gap-2 text-xs sm:text-sm text-[var(--v2-text)] font-medium font-mono min-w-0 truncate">
-                <FileCode2 className="w-4 h-4 text-[var(--v2-link)] shrink-0" aria-hidden="true" />
-                <span className="truncate">{COPY_V2.compare.fileHeader}</span>
-              </span>
-            </div>
-            <span className="text-[11px] uppercase tracking-widest text-[var(--v2-muted)] hidden sm:inline-block shrink-0 pl-2">
-              DIFF VIEW
+        <div className="overflow-hidden rounded-[var(--v2-radius-card)] border border-[var(--v2-line)] bg-[var(--v2-card)]">
+          <div className="flex items-center justify-between border-b border-[var(--v2-line)] bg-[var(--v2-card-2)] px-5 py-3.5">
+            <span className="inline-flex items-center gap-2 font-mono text-xs sm:text-sm text-[var(--v2-headline)]">
+              <FileCode2 className="h-4 w-4 text-[var(--v2-accent)] shrink-0" aria-hidden="true" />
+              <span>{COPY_V2.compare.fileHeader}</span>
+            </span>
+            <span className="hidden sm:inline font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--v2-muted)]">
+              Unified diff
             </span>
           </div>
 
-          {/* Diff Groups */}
           <div className="divide-y divide-[var(--v2-line)]">
             {COPY_V2.compare.groups.map((group) => (
-              <div key={group.label} className="p-4 sm:p-6 lg:p-7">
-                {/* Group Label */}
-                <div className="text-xs tracking-wider text-[var(--v2-muted)] uppercase mb-3 flex items-center gap-2 font-mono font-medium">
-                  <span>{group.label}</span>
-                </div>
+              <div key={group.label} className="p-5 sm:p-6">
+                <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--v2-muted)]">
+                  {group.label}
+                </p>
 
-                {/* Rows container */}
-                <div className="space-y-2.5 text-xs sm:text-sm">
-                  {/* Deleted / Manual Row: red '-' row */}
-                  <div className="flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-3.5 p-3.5 sm:p-4 rounded-xl bg-[var(--v2-diff-del-bg)] border border-[var(--v2-diff-del)]/25 text-[var(--v2-diff-del)]">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+                  <div className="flex items-start gap-3 rounded-lg border border-[var(--v2-diff-del)]/25 bg-[var(--v2-diff-del-bg)] p-4">
                     <span
                       aria-label="Manual workflow"
-                      className="self-start shrink-0 inline-flex items-center gap-1 font-mono font-bold select-none px-2 py-0.5 rounded text-xs bg-[var(--v2-diff-del)]/15 text-[var(--v2-diff-del)] border border-[var(--v2-diff-del)]/20"
+                      className="shrink-0 rounded px-1.5 py-0.5 font-mono text-[11px] font-medium text-[var(--v2-diff-del)]"
                     >
-                      <span aria-hidden="true" className="font-black text-sm leading-none">-</span>
-                      <span>MANUAL</span>
+                      - MANUAL
                     </span>
-                    <span className="leading-relaxed font-body text-[var(--v2-text)]/80 min-w-0 flex-1 break-words">
+                    <span className="font-body leading-relaxed text-[var(--v2-text)]/85">
                       {group.del}
                     </span>
                   </div>
 
-                  {/* Added / Hush Row: green '+' row */}
-                  <div className="flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-3.5 p-3.5 sm:p-4 rounded-xl bg-[var(--v2-diff-add-bg)] border border-[var(--v2-diff-add)]/25 text-[var(--v2-diff-add)]">
+                  <div className="flex items-start gap-3 rounded-lg border border-[var(--v2-diff-add)]/25 bg-[var(--v2-diff-add-bg)] p-4">
                     <span
-                      aria-label="Hush automated workflow"
-                      className="self-start shrink-0 inline-flex items-center gap-1 font-mono font-bold select-none px-2 py-0.5 rounded text-xs bg-[var(--v2-diff-add)]/20 text-[var(--v2-diff-add)] border border-[var(--v2-diff-add)]/20"
+                      aria-label="Hush workflow"
+                      className="shrink-0 rounded px-1.5 py-0.5 font-mono text-[11px] font-medium text-[var(--v2-diff-add)]"
                     >
-                      <span aria-hidden="true" className="font-black text-sm leading-none">+</span>
-                      <span>HUSH</span>
+                      + HUSH
                     </span>
-                    <span className="leading-relaxed font-body text-[var(--v2-headline)] font-medium min-w-0 flex-1 break-words">
+                    <span className="font-body leading-relaxed text-[var(--v2-headline)]">
                       {group.add}
                     </span>
                   </div>
