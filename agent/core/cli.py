@@ -233,6 +233,13 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Generate a dry-run execution plan without executing desktop or browser actions.",
     )
     parser.add_argument(
+        "--plan-out",
+        type=str,
+        default=None,
+        metavar="PATH",
+        help="Save the --plan-only summary to a JSON (.json) or Markdown (.md) file.",
+    )
+    parser.add_argument(
         "--pipeline",
         nargs="?",
         const="default",
@@ -594,6 +601,34 @@ def main(
     if getattr(args, "engine", "desktop") == "api":
         if args.demo or getattr(args, "background", False) or getattr(args, "pipeline", None):
             print("Note: --demo, --background and --pipeline do not apply to --engine api and are ignored.")
+        if plan_only:
+            from core.dry_run import build_dry_run_plan, format_dry_run_plan, save_dry_run_plan
+
+            idea_text = " ".join(args.idea).strip()
+            if not idea_text and not args.resume:
+                print("Error: Please provide a project idea or use --resume.")
+                return EXIT_ERROR
+            dry_plan = build_dry_run_plan(
+                idea=idea_text or "(resumed run)",
+                engine="api",
+                mode="api",
+                provider=provider,
+                model=model_name,
+                max_steps=max_steps,
+                project_dir=os.path.join(RUNS_DIR, "<run-id>", "project"),
+                run_dir=os.path.join(RUNS_DIR, "<run-id>"),
+                max_tokens=getattr(args, "max_tokens", None),
+                max_calls=getattr(args, "max_calls", None),
+            )
+            print(format_dry_run_plan(dry_plan))
+            if getattr(args, "plan_out", None):
+                try:
+                    saved = save_dry_run_plan(dry_plan, args.plan_out)
+                    print(f"Plan saved: {saved}")
+                except (OSError, ValueError) as exc:
+                    print(f"Error: could not save plan: {exc}")
+                    return EXIT_ERROR
+            return EXIT_SUCCESS
         from core.api_engine import run_api_engine
 
         return run_api_engine(args, provider, model_name, model_factory)
@@ -624,6 +659,7 @@ def main(
         print(f"DISPLAY: {make_dpi_aware()}")
 
     playbook = None
+    pipe = None
     if real_workflow and not getattr(args, "pipeline", None):
         args.pipeline = "default"  # real browser workflows use the browser-driven pipeline
     if getattr(args, "pipeline", None):
@@ -673,6 +709,41 @@ def main(
             else:
                 print("Error: Please provide a project idea or use --resume.")
                 return EXIT_ERROR
+
+        if plan_only:
+            from core.dry_run import build_dry_run_plan, format_dry_run_plan, save_dry_run_plan
+
+            planned_run_dir = os.path.join(RUNS_DIR, "<run-id>")
+            dry_plan = build_dry_run_plan(
+                idea=idea_text,
+                engine="desktop",
+                mode=mode,
+                provider=provider,
+                model=model_name,
+                max_steps=max_steps,
+                project_dir=resolve_project_dir(mode, planned_run_dir),
+                run_dir=planned_run_dir,
+                pipeline=pipe,
+                pipeline_path=getattr(args, "pipeline", None),
+                background=bool(getattr(args, "background", False)),
+                browser=browser_arg,
+                account_switch=bool(getattr(args, "account_switch", False)),
+                privacy_shield=bool(getattr(args, "privacy_shield", False)),
+                quick_research=bool(getattr(args, "quick_research", False)),
+                no_self_heal=bool(getattr(args, "no_self_heal", False)),
+                max_tokens=getattr(args, "max_tokens", None),
+                max_calls=getattr(args, "max_calls", None),
+            )
+            print(format_dry_run_plan(dry_plan))
+            if getattr(args, "plan_out", None):
+                try:
+                    saved = save_dry_run_plan(dry_plan, args.plan_out)
+                    print(f"Plan saved: {saved}")
+                except (OSError, ValueError) as exc:
+                    print(f"Error: could not save plan: {exc}")
+                    return EXIT_ERROR
+            if model_factory is None:
+                return EXIT_SUCCESS
 
         # Check the key before anything is written, so a missing key does not leave an empty run folder behind.
         if model_factory is None:
