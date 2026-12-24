@@ -4,7 +4,7 @@ import { RunView } from './RunView';
 import { useAttention } from './attention';
 import { api, UNAUTHORIZED_EVENT, type AuthStatus, type Readiness } from './api';
 import { PageHead } from './ui';
-import { mockActive } from './mock';
+import { mockActive, replayDemo } from './mock';
 import { LoginGate } from './LoginGate';
 import { Welcome, hasSeenWelcome, markWelcomeSeen } from './Welcome';
 import { DOCS_URL, PRIVACY_URL, SECURITY_URL, SITE_URL, reportProblemUrl } from './links';
@@ -133,10 +133,23 @@ const Shell: React.FC<{ canSignOut: boolean; onSignedOut: () => void }> = ({ can
 
       <main id="main" tabIndex={-1} className="mx-auto max-w-[1280px] px-4 pb-20 pt-10 outline-none sm:px-6 sm:pt-14 lg:px-8">
         {mockActive && (
-          <p className="mb-8 rounded-2xl border border-border bg-surface px-4 py-3 text-sm text-text-muted">
-            <span className="section-label mr-2">[ DEMO ]</span>
-            You are looking at the control panel with simulated data. Nothing here runs a real agent. Start a run and answer the prompt that appears, or reorder the pipeline.
-          </p>
+          <div className="mb-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-sm text-text-muted">
+            <p>
+              <span className="section-label mr-2">[ DEMO ]</span>
+              Simulated control panel. No real agent runs here.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                replayDemo();
+                setTab('run');
+                refresh();
+              }}
+              className="min-h-11 shrink-0 rounded-full border border-accent/60 px-4 py-1.5 text-xs font-medium text-accent transition-colors hover:bg-accent hover:text-accent-contrast sm:min-h-0"
+            >
+              {status?.run_id ? 'Replay demo' : 'Sample run'}
+            </button>
+          </div>
         )}
         {offline && (
           <p role="alert" className="mb-8 rounded-2xl border border-danger/40 px-4 py-3 text-sm text-danger">

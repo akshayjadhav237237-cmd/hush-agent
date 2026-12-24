@@ -9,6 +9,7 @@ interface FrameMeta {
   source?: string;
   time?: number;
   step?: number | null;
+  src?: string;
 }
 
 const asText = (v: unknown): string => (typeof v === 'string' ? v : '');
@@ -135,7 +136,7 @@ export const LiveView: React.FC<{ runId: string | null; events: AuditEvent[]; ru
       {meta && runId ? (
         <figure>
           <img
-            src={`/api/runs/${runId}/frame.png?t=${meta.time ?? 0}`}
+            src={meta.src ?? `/api/runs/${runId}/frame.png?t=${meta.time ?? 0}`}
             alt={meta.label || 'What the agent is looking at'}
             className="w-full rounded-2xl border border-border"
           />
