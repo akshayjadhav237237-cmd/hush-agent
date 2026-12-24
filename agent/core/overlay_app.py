@@ -30,7 +30,7 @@ TICK_FAST_MS = 16
 TICK_IDLE_MS = 33
 BAR_REFRESH_SECONDS = 0.25
 BACKDROP_REFRESH_SECONDS = 2.0
-EDGE_MARGIN = 24
+EDGE_MARGIN = 16
 
 
 def _hex(rgb: tuple[int, int, int]) -> str:
@@ -65,7 +65,7 @@ def pick_corner(
     ax, ay = avoid
     for name in [current, "br", "bl", "tr", "tl"]:
         x, y = corners[name]
-        if not (x - 40 <= ax <= x + w + 40 and y - 40 <= ay <= y + h + 40):
+        if not (x - 28 <= ax <= x + w + 28 and y - 28 <= ay <= y + h + 28):
             return name
     return current
 
@@ -188,7 +188,7 @@ class TkShell:
         if self._custom_pos:
             wx, wy = self._pos
             w, h = self._size
-            if not (wx - 40 <= x <= wx + w + 40 and wy - 40 <= y <= wy + h + 40):
+            if not (wx - 28 <= x <= wx + w + 28 and wy - 28 <= y <= wy + h + 28):
                 return
             self._custom_pos = False
         if corner != self._corner:
@@ -259,7 +259,7 @@ class TkShell:
         if self._placeholder_on:  # the hint text lives in the box until you click it
             self.entry.delete(0, "end")
             self.entry.insert(0, placeholder)
-        self.entry.configure(font=("Segoe UI", -max(11, int(13.5 * self.scale))))
+        self.entry.configure(font=("Segoe UI", -max(11, int(12.5 * self.scale))))
 
     # -- input -----------------------------------------------------------------------------------------------
     def _set_hover(self, name: str | None) -> None:
