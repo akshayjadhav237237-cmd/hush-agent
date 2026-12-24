@@ -1,8 +1,8 @@
 ---
 title: "Tutorial: build a to-do app"
 description: A start-to-finish walk through with API only mode. Write a good brief, run it, read the report, and make a second pass.
-section: Guides
-order: 8
+section: Tutorials
+order: 1
 ---
 
 You will build a small to-do app with Hush in about ten minutes, then improve it with a second run. You need the

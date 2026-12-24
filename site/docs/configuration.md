@@ -16,12 +16,17 @@ Set these in your shell, in Docker's `environment:`, or in a `.env` file next to
 | -------- | ------- | ------------ |
 | `GEMINI_API_KEY` | none | Your Gemini API key. Needed for the orchestrator, the API engine, Improve my idea and the model test. You can also paste it in Settings (memory only) |
 | `OPENAI_API_KEY` | none | Only if you choose the OpenAI provider |
-| `NTFY_TOPIC` | none | A private topic name for phone alerts through ntfy.sh. Treat it like a password |
+| `NTFY_TOPIC` | none | A private topic name (at least 16 chars) for phone alerts through ntfy.sh. Treat it like a password |
+| `HUSH_PHONE_APPROVE` | `1` | Enable Yes/No approval buttons on private ntfy topics. Set `0` for alerts only |
 | `HUSH_PROVIDER` | `gemma` | `gemma` or `openai` |
 | `GEMMA_MODEL` | `gemini-3.5-flash-lite` | The active Gemini/Gemma model |
-| `GEMMA_FALLBACK_MODEL` | `gemma-4-26b-a4b-it` | Used by the model self-test |
+| `GEMMA_FALLBACK_MODEL` | `gemma-4-26b-a4b-it` | Automatic fallback model when the primary model fails or hits transient errors |
 | `OPENAI_MODEL` | `gpt-4o` | The active OpenAI model |
 | `HUSH_MODEL` | none | A provider-neutral model override |
+| `HUSH_CALL_LIMIT` | none | Same as `--max-calls N` (exit code `9`) |
+| `HUSH_TOKEN_LIMIT` | none | Same as `--max-tokens N` (exit code `9`) |
+| `HUSH_PRIVACY_SHIELD` | off | `1` blurs inactive windows in screenshots sent to the model (same as `--privacy-shield`) |
+| `HUSH_REPLAY` | `1` | Record JPEG frames for `replay.html`. Set `0` to disable |
 
 ### Control server
 

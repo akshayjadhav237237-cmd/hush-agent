@@ -77,7 +77,14 @@ combine any of them with `--demo`, `--resume`, `--plan-only` or `--account-switc
 | 6 | Not an interactive desktop | Run Hush from your normal logged-in Windows session |
 | 7 | Kill test timeout | The kill-switch test saw no key press in time |
 | 8 | Stuck | The agent repeated itself or kept failing |
-| 9 | Usage limit | A call or token limit you set was reached. Resume later |
+| 9 | Budget limit | A `--max-calls` or `--max-tokens` limit was reached. Resume later |
+
+## Desktop hotkeys (Windows only)
+
+| Hotkey | Action |
+| ------ | ------ |
+| `Ctrl+Alt+P` | Pause or resume the run (toggles the same `PAUSE` file as the control panel and overlay) |
+| `Ctrl+Alt+K` | Emergency stop (exit code `3`) |
 
 ## The control server
 

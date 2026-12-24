@@ -1,74 +1,68 @@
 ---
 title: The API engine
-description: Build a project with just a Gemini API key. How the API-only mode works, what it can touch, and how to control cost.
+description: Build a project with only a Gemini API key. Tools, folder limits, command allowlist, finish checks, and cost caps.
 section: Guides
 order: 1
 ---
 
-The **API engine** is the simplest and safest way to use Hush. It talks only to the official Gemini API. It does not open a
-browser, control your screen, or visit other websites. It works on Windows, macOS and Linux, and it is the engine the
-[Docker image](/docs/self-hosting/) runs.
+The **API engine** builds a project using only the official Gemini API (`gemini-3.5-flash-lite` by default, with `gemma-4-26b-a4b-it` as the automatic fallback). It never opens a browser, controls your screen, or visits consumer chat sites. It runs on Windows, macOS, Linux, and inside the [Docker image](/docs/self-hosting/).
 
-Choose it with **API only** on the Run tab, or `--engine api` on the command line.
+Select **API only** on the Run tab, or run:
 
-## What it does
+```bash
+python orchestrator.py --engine api "your app idea"
+```
 
-The model gets six tools and works until it calls `finish`:
+## Tools the model gets
+
+The model calls six tools until it calls `finish`:
 
 | Tool | What it does |
 | ---- | ------------ |
 | `list_files` | Lists files and folders inside the project folder |
-| `read_file` | Reads a file in the project (up to 40,000 characters) |
-| `write_file` | Writes a complete file in the project (up to 200,000 characters; at most 300 files in a project) |
-| `run_cmd` | Runs one allowlisted command, with no shell |
-| `notify_human` | Asks you a question and waits |
-| `finish` | Says the work is done, with a summary |
+| `read_file` | Reads a project file (up to 40,000 characters) |
+| `write_file` | Writes a complete file (up to 200,000 characters; max 300 files per project) |
+| `run_cmd` | Runs one allowlisted command without a shell |
+| `notify_human` | Asks you a question and waits (default timeout 600s) |
+| `finish` | Ends the run with a summary |
 
-The built-in instructions tell the model to write a `PLAN.md` first, build with plain HTML, CSS and JavaScript unless the request
-needs something else, check its own work, write a `README.md`, and then finish.
+Built-in instructions tell the model to write `PLAN.md` first, prefer plain HTML/CSS/JS unless the brief requires something else, check its work, write `README.md`, and then call `finish`.
 
-## Where the work goes
+## Project folder confinement
 
-Each run builds in its own folder: `runs/<run id>/project`. Nothing outside it can be read or written: absolute paths, `..`,
-links that escape the folder, and sensitive file names are refused. When the run ends, **What it built** on the Run tab shows the
-files and lets you open the folder or download a zip.
+Each run builds in `runs/<run-id>/project`. Absolute paths, `..` traversal, symlinks that escape the folder, and sensitive filenames are refused. When the run ends, **What it built** lets you open the folder or download a zip.
 
-## What commands may run
+## Command allowlist
 
-`run_cmd` accepts a short list of programs: `git` (local, read-mostly), `npm`, `node`, `python`, `pip` (not `install`), `dir`,
-`type`, `echo` and `mkdir`. It runs without a shell, so pipes, redirects, chaining (`&&`, `;`), downloads (`curl`, `wget`),
-`pip install`, `git push` and anything that touches paths outside the project are refused.
+`run_cmd` accepts only: `git` (local, read-mostly), `npm`, `node`, `python`, `pip` (no `install`), `dir`, `type`, `echo`, and `mkdir`.
+
+It runs with no shell. Pipes, redirects, chaining (`&&`, `;`), `curl`, `wget`, `pip install`, `git push`, and paths outside the project folder are refused.
 
 > [!WARNING]
-> The allowlist is a guardrail, not a sandbox. A script the model writes and then runs with `python` or `node` runs with your
-> user's permissions. If you run Hush on a machine that holds anything precious, use the [container](/docs/self-hosting/),
-> which adds an operating-system boundary.
+> The allowlist is a guardrail, not a sandbox. A script the model writes and runs with `python` or `node` executes with your user permissions. Run inside the [Docker container](/docs/self-hosting/) if you want an OS-level boundary.
 
 ## The finish check
 
-The model cannot just say "done". Before `finish` is accepted, Hush checks that the project is not empty and that local files the
-pages refer to (for example `app.js` in a `<script>` tag) exist. If something is wrong, the model is told what and sent back to
-fix it. It can be sent back **twice at most**, so a stubborn model cannot loop forever.
+Before Hush accepts `finish`, it checks that the project is not empty and that local files referenced in HTML (for example, `app.js` in a `<script>` tag) exist. If something is missing, Hush rejects the finish call and tells the model what to fix—at most **twice**, so a stuck model cannot loop forever.
 
-## Staying in control
+## Controls and limits
 
-Everything the other engine offers still applies: **Pause**, **Tell Hush something**, **Stop**, the step limit, stuck detection,
-checkpoints you can resume from, the [audit log](/docs/audit-log/) and the end-of-run report. The kill hotkey is not available because
-there is no desktop to guard.
+API runs support **Pause**, **Tell Hush something**, **Stop**, stuck detection (exit code `8`), checkpoints (`--resume`), the [audit log](/docs/audit-log/), and the end-of-run report. Desktop-only hotkeys (`Ctrl+Alt+P`, `Ctrl+Alt+K`) and `--privacy-shield` do not apply because there is no desktop to capture or guard.
 
-## Cost
+## Cost and caps
 
-You pay your model provider for tokens. Hush records the tokens each model call used and sums them in the run report and in
-[Insights](/docs/queue-and-insights/). Ways to spend less:
+You pay your model provider per token. Hush records usage per call and totals it in the run report and **Insights**.
 
-- Lower the **step limit** in Settings. The default is 80 and the maximum is 200.
-- Use **Improve my idea** once, then edit the result. A clearer brief means fewer wasted steps.
-- Choose a smaller model in **Settings → Model override** if quality is good enough for your project.
-- Switch to **Demo** or **Real** mode with **Plan only** (a dry run) if you want a plan without building; `--plan-only` is not used by the API engine.
+Ways to limit spend:
 
-Hush has no built-in prices because they change. Enter your provider's current prices in Insights to see an estimate.
+- `--max-calls N` (or `HUSH_CALL_LIMIT`) — stop cleanly after `N` model calls (exit code `9`).
+- `--max-tokens N` (or `HUSH_TOKEN_LIMIT`) — stop cleanly after about `N` prompt + answer tokens (exit code `9`).
+- `--max-steps N` — lower the loop step cap (default `80`, max `200`).
+- **Improve my idea** — spend one call upfront for a clearer brief so the build wastes fewer steps.
+- `--model NAME` — pick another model if it fits your project.
 
-## When to use the desktop engine instead
+Hush ships with no built-in prices because provider pricing changes. Enter current rates in **Insights** for estimates.
 
-Use the [desktop engine](/docs/desktop-engine/) when you want the full workflow with Claude for planning, Gemini Deep Research for
-investigation and Antigravity for coding, and you accept the extra setup and the terms-of-service considerations.
+## When to use the desktop engine
+
+Use the [desktop engine](/docs/desktop-engine/) only when you want Claude for planning, Gemini Deep Research for investigation, and Antigravity for editing—and you accept the Windows setup and terms-of-service trade-offs.
