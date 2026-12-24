@@ -5,6 +5,10 @@
 .idea
 node_modules
 dist
+build
+release
+.prerender
+.hush-data
 lhci_reports
 .lighthouseci
 **/__pycache__
