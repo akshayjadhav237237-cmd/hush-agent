@@ -109,6 +109,87 @@ def _run_diagnostic_with_kill(action_name: str, fn: Callable[[Any], int]) -> int
     return code
 
 
+def _handle_memory_cli(mem_args: list[str], project_id: str) -> int:
+    """Handle --memory subcommands: show, add, update, rm, clear."""
+    from core.run_memory import RunMemory, parse_memory_pair
+
+    if not mem_args:
+        print("Error: --memory requires a subcommand: show, add KEY=VALUE, update ID VALUE, rm ID, clear.")
+        return EXIT_ERROR
+
+    cmd = mem_args[0].strip().lower()
+    rest = mem_args[1:]
+    mem = RunMemory(project_id)
+
+    if cmd == "show":
+        if rest:
+            print("Error: Usage: --memory show")
+            return EXIT_ERROR
+        entries = mem.list_entries()
+        if not entries:
+            print("No memory entries for this project.")
+            return EXIT_SUCCESS
+        print(f"Memory for {project_id} ({len(entries)} entries):")
+        for entry in entries:
+            tag = " [redacted]" if entry.get("redacted") else ""
+            print(f"  {entry['id']} [{entry['kind']}] {entry['key']} = {entry['value']}{tag}")
+        return EXIT_SUCCESS
+
+    if cmd == "add":
+        if not rest:
+            print("Error: Usage: --memory add KEY=VALUE")
+            return EXIT_ERROR
+        try:
+            key, value = parse_memory_pair(" ".join(rest))
+            entry = mem.add(key, value, kind="decision", source="cli")
+        except ValueError as exc:
+            print(f"Error: {exc}")
+            return EXIT_ERROR
+        note = " (secret content redacted)" if entry.get("redacted") else ""
+        print(f"Saved {entry['id']}: {entry['key']} = {entry['value']}{note}")
+        return EXIT_SUCCESS
+
+    if cmd == "update":
+        if len(rest) < 2:
+            print("Error: Usage: --memory update ID VALUE")
+            return EXIT_ERROR
+        entry_id = rest[0]
+        new_value = " ".join(rest[1:])
+        try:
+            entry = mem.update(entry_id, new_value)
+        except ValueError as exc:
+            print(f"Error: {exc}")
+            return EXIT_ERROR
+        if entry is None:
+            print(f"Error: Memory entry not found: {entry_id}")
+            return EXIT_ERROR
+        note = " (secret content redacted)" if entry.get("redacted") else ""
+        print(f"Updated {entry['id']}: {entry['key']} = {entry['value']}{note}")
+        return EXIT_SUCCESS
+
+    if cmd in ("rm", "delete"):
+        if len(rest) != 1:
+            print("Error: Usage: --memory rm ID")
+            return EXIT_ERROR
+        entry_id = rest[0]
+        if not mem.delete(entry_id):
+            print(f"Error: Memory entry not found: {entry_id}")
+            return EXIT_ERROR
+        print(f"Deleted {entry_id}")
+        return EXIT_SUCCESS
+
+    if cmd == "clear":
+        if rest:
+            print("Error: Usage: --memory clear")
+            return EXIT_ERROR
+        removed = mem.clear()
+        print(f"Cleared {removed} memory entries.")
+        return EXIT_SUCCESS
+
+    print(f"Error: Unknown --memory command '{cmd}'. Use: show, add, update, rm, clear.")
+    return EXIT_ERROR
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse command line arguments."""
     parser = argparse.ArgumentParser(
@@ -323,6 +404,20 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         metavar="N",
         help=f"Maximum orchestrator loop steps before exiting (default: {MAX_STEPS_DEFAULT}).",
     )
+    parser.add_argument(
+        "--memory",
+        nargs="+",
+        default=None,
+        metavar="CMD",
+        help="Manage per-project run memory: show, add KEY=VALUE, update ID VALUE, rm ID, clear.",
+    )
+    parser.add_argument(
+        "--memory-project",
+        type=str,
+        default=None,
+        metavar="NAME_OR_PATH",
+        help="Project name or path for --memory (defaults to the active project directory).",
+    )
     args = parser.parse_args(argv)
     if args.provider is None:
         args.provider = get_configured_provider()
@@ -379,6 +474,7 @@ def main(
             ("--login", bool(getattr(args, "login", False))),
             ("--import-profile", bool(getattr(args, "import_profile", False))),
             ("--forget-browser-profile", bool(getattr(args, "forget_browser_profile", False))),
+            ("--memory", getattr(args, "memory", None) is not None),
             ("--selftest", selftest_stage is not None),
         )
         if active
@@ -477,6 +573,10 @@ def main(
         if imp.skipped_files:
             print("Skipped locked/unreadable files: " + ", ".join(imp.skipped_files[:10]))
         return EXIT_SUCCESS
+
+    if getattr(args, "memory", None) is not None:
+        mem_project = getattr(args, "memory_project", None) or resolve_project_dir("real", "")
+        return _handle_memory_cli(list(args.memory), mem_project)
 
     if getattr(args, "preflight", False):
         from core.preflight import print_preflight, run_preflight
@@ -707,6 +807,9 @@ def main(
         audit.log("run_start", idea=idea_text, mode=mode, provider=provider, model=model_name)
 
     project_dir = resolve_project_dir(mode, run_dir)
+    from core.run_memory import inject_memory_context
+
+    first_message = inject_memory_context(first_message, project_dir, query=getattr(state, "idea", ""))
 
     # Pre-check API keys before initialization when model_factory is not provided
     if model_factory is None:
