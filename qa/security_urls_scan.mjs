@@ -15,7 +15,7 @@ function walk(dir) {
   return res;
 }
 
-const v2Files = walk('src/v2').concat(['v2.html']);
+const v2Files = walk('src/v2').concat(['index.html']);
 const urlRegex = /https?:\/\/[^\s"'`<>{}|\\^\[\]]+/g;
 
 const ALLOWED_PATTERNS = [
@@ -43,7 +43,7 @@ for (const file of v2Files) {
   }
 }
 
-console.log('=== URLs in src/v2 and v2.html ===');
+console.log('=== URLs in src/v2 and index.html ===');
 console.log(`Total URLs found: ${results.length}`);
 console.log(`Allowed URLs: ${results.filter(r => r.allowed).length}`);
 console.log(`Disallowed URLs: ${disallowed.length}`);

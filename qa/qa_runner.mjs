@@ -56,7 +56,7 @@ async function main() {
       viewport: { width, height: 900 },
       deviceScaleFactor: 1,
     });
-    await page.goto(`${serverUrl}/v2.html`, { waitUntil: 'networkidle' });
+    await page.goto(`${serverUrl}/index.html`, { waitUntil: 'networkidle' });
     await page.evaluate(async () => {
       await document.fonts.ready;
       window.scrollTo(0, document.body.scrollHeight);
@@ -131,7 +131,7 @@ async function main() {
       deviceScaleFactor: 1,
     });
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto(`${serverUrl}/v2.html`, { waitUntil: 'networkidle' });
+    await page.goto(`${serverUrl}/index.html`, { waitUntil: 'networkidle' });
     await page.evaluate(async () => {
       await document.fonts.ready;
     });
@@ -157,7 +157,7 @@ async function main() {
     const page = await browser.newPage({
       viewport: { width: 1280, height: 900 },
     });
-    await page.goto(`${serverUrl}/v2.html`, { waitUntil: 'networkidle' });
+    await page.goto(`${serverUrl}/index.html`, { waitUntil: 'networkidle' });
 
     // Find first accordion trigger
     const firstAccordionTrigger = page.locator('button[data-radix-collection-item]').first();

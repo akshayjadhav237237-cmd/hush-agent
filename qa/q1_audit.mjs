@@ -4,6 +4,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 // WCAG 2.1 relative luminance and contrast calculations
+function linearToSrgb(c) {
+  const clamped = Math.min(1, Math.max(0, c));
+  return clamped <= 0.0031308 ? 12.92 * clamped : 1.055 * Math.pow(clamped, 1 / 2.4) - 0.055;
+}
+
 function parseRgb(colorStr) {
   if (!colorStr) return { r: 0, g: 0, b: 0, a: 1 };
   const match = colorStr.match(/rgba?\(\s*([0-9.]+)\s*,\s*([0-9.]+)\s*,\s*([0-9.]+)(?:\s*,\s*([0-9.]+))?\s*\)/);
@@ -13,6 +18,51 @@ function parseRgb(colorStr) {
       g: parseFloat(match[2]),
       b: parseFloat(match[3]),
       a: match[4] !== undefined ? parseFloat(match[4]) : 1,
+    };
+  }
+  const oklchMatch = colorStr.match(
+    /oklch\(\s*([0-9.]+)(%?)\s+([0-9.]+)(%?)\s+(none|[+-]?[0-9.]+)(deg|rad|grad|turn)?(?:\s*\/\s*([0-9.]+)(%?))?\s*\)/i
+  );
+  if (oklchMatch) {
+    const L = oklchMatch[2] === '%' ? parseFloat(oklchMatch[1]) / 100 : parseFloat(oklchMatch[1]);
+    const C = oklchMatch[4] === '%' ? (parseFloat(oklchMatch[3]) / 100) * 0.4 : parseFloat(oklchMatch[3]);
+    let hDeg = 0;
+    if (oklchMatch[5].toLowerCase() !== 'none') {
+      const hVal = parseFloat(oklchMatch[5]);
+      const unit = (oklchMatch[6] || 'deg').toLowerCase();
+      if (unit === 'rad') hDeg = (hVal * 180) / Math.PI;
+      else if (unit === 'grad') hDeg = hVal * 0.9;
+      else if (unit === 'turn') hDeg = hVal * 360;
+      else hDeg = hVal;
+    }
+    const alpha =
+      oklchMatch[7] !== undefined
+        ? oklchMatch[8] === '%'
+          ? parseFloat(oklchMatch[7]) / 100
+          : parseFloat(oklchMatch[7])
+        : 1;
+
+    const hRad = (hDeg * Math.PI) / 180;
+    const aLab = C * Math.cos(hRad);
+    const bLab = C * Math.sin(hRad);
+
+    const l_ = L + 0.3963377774 * aLab + 0.2158037573 * bLab;
+    const m_ = L - 0.1055613458 * aLab - 0.0638541728 * bLab;
+    const s_ = L - 0.0894841775 * aLab - 1.2914855480 * bLab;
+
+    const l = l_ * l_ * l_;
+    const m = m_ * m_ * m_;
+    const s = s_ * s_ * s_;
+
+    const rLin = 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s;
+    const gLin = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s;
+    const bLin = -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s;
+
+    return {
+      r: Math.round(linearToSrgb(rLin) * 255),
+      g: Math.round(linearToSrgb(gLin) * 255),
+      b: Math.round(linearToSrgb(bLin) * 255),
+      a: alpha,
     };
   }
   if (colorStr.startsWith('#')) {
@@ -110,7 +160,7 @@ async function runQ1Audit() {
         deviceScaleFactor: 1,
       });
 
-      await page.goto(`${serverUrl}/v2.html`, { waitUntil: 'networkidle' });
+      await page.goto(`${serverUrl}/index.html`, { waitUntil: 'networkidle' });
       await page.evaluate(async () => {
         await document.fonts.ready;
         // Gradual scroll down and up to warm layout
@@ -177,7 +227,7 @@ async function runQ1Audit() {
     console.log('\n--- TASK 3: Keyboard Navigation & Radix Accordion FAQ ---');
     {
       const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-      await page.goto(`${serverUrl}/v2.html`, { waitUntil: 'networkidle' });
+      await page.goto(`${serverUrl}/index.html`, { waitUntil: 'networkidle' });
       await page.evaluate(() => document.fonts.ready);
 
       // 3A. Focus Outline Visibility Test
@@ -285,7 +335,7 @@ async function runQ1Audit() {
     {
       const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
       await page.emulateMedia({ reducedMotion: 'reduce' });
-      await page.goto(`${serverUrl}/v2.html`, { waitUntil: 'networkidle' });
+      await page.goto(`${serverUrl}/index.html`, { waitUntil: 'networkidle' });
       await page.evaluate(() => document.fonts.ready);
 
       // Verify Video Elements Count
@@ -377,7 +427,7 @@ async function runQ1Audit() {
     console.log('\n--- TASK 5: WCAG AA Contrast Evaluation ---');
     {
       const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-      await page.goto(`${serverUrl}/v2.html`, { waitUntil: 'networkidle' });
+      await page.goto(`${serverUrl}/index.html`, { waitUntil: 'networkidle' });
       await page.evaluate(() => document.fonts.ready);
 
       const targets = [

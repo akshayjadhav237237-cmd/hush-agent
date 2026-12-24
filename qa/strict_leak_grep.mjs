@@ -51,7 +51,7 @@ function checkPath(targetPath) {
   return findings;
 }
 
-const targets = ['src/v2', 'src/data', 'v2.html', 'docs'];
+const targets = ['src/v2', 'src/data', 'index.html', 'docs'];
 console.log('--- STRICT REFERENCE-LEAK GREP ---');
 let totalLeaks = 0;
 for (const t of targets) {
