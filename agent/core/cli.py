@@ -323,6 +323,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         metavar="N",
         help=f"Maximum orchestrator loop steps before exiting (default: {MAX_STEPS_DEFAULT}).",
     )
+    parser.add_argument(
+        "--quiet",
+        action="store_true",
+        help="Batch non-urgent questions into one digest; real blockers still interrupt immediately (also HUSH_QUIET=1).",
+    )
+    parser.add_argument(
+        "--quiet-digest",
+        action="store_true",
+        help="Print and send the grouped quiet digest when the run finishes (implies --quiet).",
+    )
     args = parser.parse_args(argv)
     if args.provider is None:
         args.provider = get_configured_provider()
@@ -748,6 +758,11 @@ def main(
         # Notifier
         from core.notify import Notifier, is_scripted_demo_question
 
+        quiet_enabled = (
+            bool(getattr(args, "quiet", False))
+            or bool(getattr(args, "quiet_digest", False))
+            or os.getenv("HUSH_QUIET", "").strip().lower() in {"1", "true", "yes", "on"}
+        )
         auto_answer = args.demo_answer if args.demo else None
         notifier = Notifier(
             topic=os.getenv("NTFY_TOPIC"),
@@ -755,6 +770,7 @@ def main(
             auto_answer_filter=is_scripted_demo_question if auto_answer is not None else None,
             audit=audit,
             kill=kill,
+            quiet=quiet_enabled,
         )
 
         # Account Switcher
@@ -929,6 +945,8 @@ def main(
             first_message,
             start_step=state.step,
         )
+        if quiet_enabled and notifier.quiet_queue.pending_count() > 0:
+            notifier.flush_digest()
         from core.run_report import write_report
 
         exit_code_for_overlay = int(exit_code)

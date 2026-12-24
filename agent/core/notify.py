@@ -224,6 +224,8 @@ class Notifier:
         chunk_seconds: float = 0.25,
         get: Callable[..., Any] | None = None,
         phone_approve: bool | None = None,
+        quiet: bool = False,
+        quiet_digest_interval: float | None = None,
     ) -> None:
         """Initialize Notifier with topic, HTTP post function, input prompt, and audit log."""
         if topic and topic.strip().lower() in DEFAULT_PUBLIC_TOPICS:
@@ -272,6 +274,12 @@ class Notifier:
                 f"{topic.strip()}-reply-{secrets.token_hex(16)}", get=get, auth_token=auth_token
             )
             self.answer_sources.append(self.reply_source)
+        # Quiet mode batches non-urgent prompts into one digest; real blockers still interrupt immediately.
+        self.quiet = bool(quiet)
+        self.quiet_digest_interval = quiet_digest_interval
+        from core.quiet_mode import QuietQueue
+
+        self.quiet_queue: QuietQueue = QuietQueue()
 
     @staticmethod
     def _resolve_prompt_timeout(override: float | None) -> float:
@@ -331,11 +339,23 @@ class Notifier:
                 self._inflight = True
                 self._read_req.set()
 
-    def push(self, message: str) -> bool:
-        """Push a notification to ntfy.sh with secret redaction and 200 char limit.
+    def _yes_no_actions(self) -> str | None:
+        if self.reply_source is None:
+            return None
+        url = self.reply_source.url
+        return (
+            f"http, Yes, {url}, method=POST, body=yes, clear=true; "
+            f"http, No, {url}, method=POST, body=no, clear=true"
+        )
 
-        Non-blocking and never raises on failure.
-        """
+    def _send_ntfy(
+        self,
+        message: str,
+        *,
+        title: str = "Agent needs you",
+        include_yes_no: bool = False,
+    ) -> bool:
+        """Send one redacted message to ntfy.sh with private-topic Yes/No guards."""
         if not self.topic:
             return False
 
@@ -351,15 +371,13 @@ class Notifier:
             except Exception:
                 return False
 
-        headers = {"Title": "Agent needs you"}
+        headers = {"Title": title}
         if self.auth_token:
             headers["Authorization"] = f"Bearer {self.auth_token}"
-        if self.reply_source is not None and is_yes_no_question(message):
-            url = self.reply_source.url
-            headers["Actions"] = (
-                f"http, Yes, {url}, method=POST, body=yes, clear=true; "
-                f"http, No, {url}, method=POST, body=no, clear=true"
-            )
+        if include_yes_no:
+            actions = self._yes_no_actions()
+            if actions:
+                headers["Actions"] = actions
 
         try:
             post_fn(
@@ -371,6 +389,81 @@ class Notifier:
             return True
         except Exception:
             return False
+
+    def push(self, message: str) -> bool:
+        """Push a notification to ntfy.sh with secret redaction and 200 char limit.
+
+        Non-blocking and never raises on failure. In quiet mode, non-blocker
+        messages are queued into the digest instead of sent immediately.
+        """
+        if self.quiet:
+            from core.quiet_mode import is_blocker
+
+            if not is_blocker(message):
+                item = self.quiet_queue.enqueue(message, source="push")
+                if self.audit:
+                    from core.audit import redact
+
+                    self.audit.log(
+                        "quiet_queued",
+                        item_id=item.item_id,
+                        urgency=item.urgency,
+                        yes_no=item.yes_no,
+                        reason=redact(message, limit=200),
+                    )
+                return bool(self.topic)
+
+        return self._send_ntfy(
+            message,
+            title="Agent needs you",
+            include_yes_no=is_yes_no_question(message),
+        )
+
+    def flush_digest(
+        self,
+        *,
+        prompt_for_reply: bool = False,
+        timeout_seconds: float | None = None,
+    ) -> str:
+        """Drain the quiet queue, print and audit the grouped digest, and push one ntfy summary.
+
+        When ``prompt_for_reply`` is True and the digest has Yes/No items, arms the
+        private reply source and waits for a grouped Yes/No answer.
+        """
+        items = self.quiet_queue.drain()
+        if not items:
+            return ""
+
+        from core.quiet_mode import format_digest, has_yes_no, urgency_counts
+
+        terminal_digest = format_digest(items, for_ntfy=False)
+        ntfy_digest = format_digest(items, for_ntfy=True, limit=200)
+        needs_yn = has_yes_no(items)
+
+        print(f"\n{terminal_digest}\n")
+        if self.audit:
+            self.audit.log(
+                "quiet_digest",
+                count=len(items),
+                urgency_counts=urgency_counts(items),
+                has_yes_no=needs_yn,
+                digest=terminal_digest[:500],
+            )
+
+        self._send_ntfy(
+            ntfy_digest,
+            title=f"Quiet digest ({len(items)} items)",
+            include_yes_no=needs_yn,
+        )
+
+        if prompt_for_reply and needs_yn:
+            self._announce("Grouped digest? (yes/no)")
+            try:
+                return self._ask_human(terminal_digest, timeout_seconds=timeout_seconds, push_first=False)
+            finally:
+                self._announce(None)
+
+        return terminal_digest
 
     def _poll_answer_sources(self) -> str | None:
         for source in list(self.answer_sources):
@@ -403,15 +496,39 @@ class Notifier:
 
         Polls in bounded chunks (<= 1.0s) checking KillSwitch and mouse failsafe,
         enforces a prompt timeout, and fails closed (DENIED) on timeout or unavailable stdin.
+        In quiet mode, non-blocker questions are queued into the digest; real blockers
+        always interrupt immediately.
         """
+        if self.quiet:
+            from core.quiet_mode import is_blocker
+
+            if not is_blocker(message):
+                item = self.quiet_queue.enqueue(message, source="ask_human")
+                if self.audit:
+                    from core.audit import redact
+
+                    self.audit.log(
+                        "quiet_queued",
+                        item_id=item.item_id,
+                        urgency=item.urgency,
+                        yes_no=item.yes_no,
+                        reason=redact(message, limit=200),
+                    )
+                return f"DEFERRED: Queued for quiet digest (#{item.item_id}, urgency={item.urgency})."
+
         self._announce(message)
         try:
             return self._ask_human(message, timeout_seconds=timeout_seconds)
         finally:
             self._announce(None)
 
-    def _ask_human(self, message: str, *, timeout_seconds: float | None = None) -> str:
-        self.push(message)
+    def _ask_human(self, message: str, *, timeout_seconds: float | None = None, push_first: bool = True) -> str:
+        if push_first:
+            self._send_ntfy(
+                message,
+                title="Agent needs you",
+                include_yes_no=is_yes_no_question(message),
+            )
         print(f"\n[!] ATTENTION NEEDED: {message}\n")
         if self.audit:
             self.audit.log("gate", trigger="human_notification", reason=message[:200])
