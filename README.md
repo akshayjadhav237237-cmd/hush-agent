@@ -4,7 +4,7 @@
 
 **Builds quietly. Speaks only when it must.**
 
-[![Agent Tests](https://github.com/akshayjadhav237237-cmd/hush-agent/actions/workflows/agent-tests.yml/badge.svg)](https://github.com/akshayjadhav237237-cmd/hush-agent/actions/workflows/agent-tests.yml)
+Version `0.9.0` · [![Agent Tests](https://github.com/akshayjadhav237237-cmd/hush-agent/actions/workflows/agent-tests.yml/badge.svg)](https://github.com/akshayjadhav237237-cmd/hush-agent/actions/workflows/agent-tests.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://python.org)
 
@@ -16,39 +16,27 @@
 
 </div>
 
-Hush is an open-source agent that builds a software project from a plain description. On a Windows desktop it does the
-copy-paste between AI tools for you: it asks Claude for a plan, has Gemini Deep Research look into it, gets Antigravity
-to write the code, maps the result with Graphify, and goes round again. It works quietly and stops to ask you only when it
-needs a sign-in, a key or a decision.
+Hush is an open-source coding agent that turns a plain project description into files in a folder. It works silently while steps succeed and pauses to ask you only when it needs a sign-in, a key, a decision, or help with a blocker.
 
-If you don't use Windows, or don't want an agent driving your mouse, the **API engine** builds with the Gemini API alone,
-in its own folder, on any computer.
+![Hush's cursor clicking and typing, with the frosted control window in the corner](public/v2/media/overlay-preview.webp)
 
-![Hush's pink cursor clicking and typing, with the frosted control window in the corner](public/v2/media/overlay-preview.webp)
-
-<sub>The cursor and control window, drawn by Hush's own code. The window is hidden from the screenshots the model sees.</sub>
+<sub>The cursor and control window drawn by Hush's own code. The window is hidden from the screenshots sent to the model.</sub>
 
 > [!NOTE]
-> **Hush is early, pre-1.0 software.** The safety rules, the control server and the dashboard have automated tests that run
-> on every change. A complete build on Windows, driving the real Claude, Gemini and Antigravity from start to finish, has
-> not been independently checked yet. Read the [known limitations](https://akshayjadhav237237-cmd.github.io/hush-agent/docs/limitations/)
-> before relying on it.
+> **Pre-1.0 status (`0.9.0`).** Automated unit and mocked tests pass (1,128 collected tests across 91 files in `agent/tests/`). **0 of 8** desktop checks in `verification/real_desktop_results.json` are physically human-verified end to end. A full live Windows build driving Claude, Gemini, and Antigravity has not been independently confirmed yet.
 
-## What it does
+## Two engines
 
-1. **Plan.** Hush opens claude.ai in its own browser window (never your personal one), pastes your idea and collects a
-   research prompt.
-2. **Research.** The prompt goes to Gemini Deep Research. Hush waits for the report, which can take 20 minutes or more,
-   and hands it back to Claude, which writes build prompts from it.
-3. **Build, map, repeat.** Antigravity builds a round, Graphify maps the code, and Claude writes the next prompt from
-   that map. It stops when the work is done, when it hits the step limit, or when it needs you.
+| Engine | OS | How it builds | Tools / dependencies |
+| --- | --- | --- | --- |
+| **API engine** (`--engine api`) | Windows, macOS, Linux | Calls the official model API directly inside its own project folder. No browser, no mouse control. | Python 3.10+ and an API key (`GEMINI_API_KEY`, or `OPENAI_API_KEY` with `--provider openai`). Tools: `list_files`, `read_file`, `write_file`, `run_cmd`, `notify_human`, `finish`. |
+| **Desktop engine** (default) | Windows | Drives Chrome and Antigravity on your desktop: asks Claude for a plan, sends research to Gemini Deep Research, hands build prompts to Antigravity, and maps the result with Graphify. | Windows desktop, Chrome (dedicated profile under `%LOCALAPPDATA%\Hush\chrome-profile`), Antigravity, Graphify CLI, Python 3.10+, and an API key. |
 
-While it works you can watch a small cursor glide to every button before it clicks, and a frosted window in the corner
-says what is happening. You can pause, stop or answer from that window, from the terminal, or from your phone.
+Use the API engine if you are not on Windows, do not want an agent moving your mouse, or want to avoid browser-UI automation.
 
-## Try it
+## Quick start
 
-You need Python 3.10 or newer and a [Gemini API key](https://aistudio.google.com/apikey) (a free one is enough to try).
+You need Python 3.10 or newer and a [Gemini API key](https://aistudio.google.com/apikey) (the free tier is enough to test).
 
 ```bash
 git clone https://github.com/akshayjadhav237237-cmd/hush-agent.git
@@ -57,68 +45,106 @@ pip install -r agent/requirements.txt
 cd agent
 ```
 
-Set your key (`set GEMINI_API_KEY=...` in Command Prompt, `$env:GEMINI_API_KEY="..."` in PowerShell,
-`export GEMINI_API_KEY=...` elsewhere), then:
+Set your key:
+- Command Prompt: `set GEMINI_API_KEY=your_key`
+- PowerShell: `$env:GEMINI_API_KEY="your_key"`
+- macOS / Linux: `export GEMINI_API_KEY=your_key`
+
+Run the cross-platform API engine:
 
 ```bash
 python orchestrator.py --engine api "a to-do app with due dates"
 ```
 
-That builds with the API engine, which needs nothing else. For the full desktop workflow on Windows, check your setup
-first and then start a run:
+Run the Windows desktop engine:
 
 ```bash
 python orchestrator.py --preflight
 python orchestrator.py "a markdown editor with live preview"
 ```
 
-On Windows you can also double-click `Start-Hush.bat`, which installs what is missing, builds the dashboard and opens it in
-your browser. [Getting started](https://akshayjadhav237237-cmd.github.io/hush-agent/docs/getting-started/) walks through
-both engines, and [Your first run](https://akshayjadhav237237-cmd.github.io/hush-agent/docs/first-run/) covers signing in
-to Claude and Gemini.
+On Windows you can also double-click `Start-Hush.bat` to install missing packages, build the dashboard, and open `app.html` on `http://127.0.0.1:8765`. See [Getting started](https://akshayjadhav237237-cmd.github.io/hush-agent/docs/getting-started/) and [Your first run](https://akshayjadhav237237-cmd.github.io/hush-agent/docs/first-run/).
+
+For a local test with synthetic 1280x720 screens and mocked tools (still calls the model API for decisions):
+
+```bash
+python orchestrator.py --demo "a simple note app"
+```
+
+## Models and cost
+
+| Role | Default | Environment variable / flag |
+| --- | --- | --- |
+| Primary model (Gemini/Gemma provider) | `gemini-3.5-flash-lite` | `GEMMA_MODEL` or `--model` |
+| Automatic fallback model | `gemma-4-26b-a4b-it` | `GEMMA_FALLBACK_MODEL` |
+| Optional OpenAI provider | `gpt-4o` | `--provider openai` (`OPENAI_API_KEY`, `OPENAI_MODEL`) |
+
+The fallback model is wired into `agent/core/cli.py` for both the main `ModelClient` and the advisor helper. If the primary model fails with a retryable error after backoff retries, Hush switches to `gemma-4-26b-a4b-it` and keeps using it for the rest of the run.
+
+**Cost:** Hush itself is free and Apache 2.0 licensed. You pay only your model provider's API usage (and any subscriptions you choose to use with the Windows desktop engine). Hush has no built-in dollar prices: `agent/core/usage_meter.py` counts calls and tokens per run and per day in `usage_daily.json`, and prints a cost estimate only if you set `HUSH_PRICE_IN_PER_M` and `HUSH_PRICE_OUT_PER_M`.
+
+Optional caps stop a run cleanly with exit code `9`:
+
+- `--max-tokens N` / `HUSH_TOKEN_LIMIT`
+- `--max-calls N` / `HUSH_CALL_LIMIT`
+- `HUSH_DAILY_CALL_LIMIT` / `HUSH_DAILY_TOKEN_LIMIT`
+
+A warning prints at 80% of any configured cap. Resume later with `--resume latest`.
 
 ## Staying in control
 
 | Control | What it does |
 | --- | --- |
-| `Ctrl+Alt+K`, or the mouse in the top-left corner | Stops the run straight away |
-| `Ctrl+Alt+P` | Pauses before the next click or keystroke so you can take over; press again to hand back |
-| Control window | Pause, Stop, Yes/No, and a box to tell Hush something mid-run |
-| Phone (`NTFY_TOPIC`) | Questions arrive as notifications, with Yes and No buttons on a private topic |
-| `--max-calls N`, `--max-tokens N` | Stops cleanly when your budget is reached (exit code 9); `--resume latest` carries on |
-| `--privacy-shield` | Blurs everything except the window being worked in before a screenshot leaves your computer |
-| `--replay` | Builds a scrubbable time-lapse of a run, with one caption per step, as one HTML file |
+| `Ctrl+Alt+K`, or move mouse to top-left `(0, 0)` | Stops the run immediately (exit `3` for hotkey, exit `2` for corner failsafe) |
+| `Ctrl+Alt+P` | Pauses before the next click or keystroke; press again to resume |
+| Control window / terminal | Pause, Stop, Yes/No answers, and mid-run notes |
+| Control panel server | FastAPI server bound to `127.0.0.1:8765` (rejects non-local Host/Origin with `403`; remote binding requires `HUSH_ACCESS_TOKEN`) |
+| Phone (`NTFY_TOPIC`) | Sends escalation questions via `ntfy.sh` with Yes/No actions |
+| `--max-steps N` | Hard step cap (default `80`, server ceiling `200`, exit `4`) |
+| `--privacy-shield` | Blurs everything outside the foreground window and `HUSH_SHIELD_KEEP` windows before sending a screenshot |
+| `--replay` | Writes a single self-contained HTML time-lapse of a run with step captions |
+| `--resume latest` | Restarts from the last atomic checkpoint |
 
-Shell commands are limited to a short allowlist (`git`, `npm`, `node`, `python`, `pip` and a few file commands) inside the
-project folder. Every action is written to a hash-chained audit log, and every run ends with a plain-language report.
-None of this makes Hush a sandbox: allowed tools like `python` can still run any code, so don't run it on a machine
-where a mistake would be costly.
+### Exit codes
 
-## What leaves your computer
+| Code | Constant | Meaning |
+| --- | --- | --- |
+| `0` | `EXIT_OK` / `EXIT_SUCCESS` | Completed cleanly |
+| `1` | `EXIT_ERROR` | General error, invalid arguments, or failed check |
+| `2` | `EXIT_FAILSAFE` | Mouse moved to top-left `(0, 0)` failsafe |
+| `3` | `EXIT_KILL` | Global kill hotkey (`Ctrl+Alt+K`) or abort triggered |
+| `4` | `EXIT_MAX_STEPS` | Reached `--max-steps` limit (default `80`) |
+| `5` | `EXIT_MODEL_FAILURE` / `EXIT_HUMAN_TIMEOUT` | Model unavailable after retries/fallback, or human wait timed out |
+| `6` | `EXIT_NO_INTERACTIVE_DESKTOP` | No interactive desktop available for desktop mode |
+| `7` | `EXIT_KILLTEST_TIMEOUT` | Kill-switch self-test timed out |
+| `8` | `EXIT_STUCK` | Progress guard stopped a stalled run |
+| `9` | `EXIT_BUDGET` | Model usage cap reached (`--max-tokens`, `--max-calls`, or daily limit) |
 
-- Screenshots and short text go to the model API (Gemini by default) so it can see the screen.
-- Your prompts go to Claude and Gemini in a browser where you are signed in, as if you had typed them.
-- If you set an ntfy topic, questions go to your phone through ntfy.
-- Hush itself sends nothing to its makers. Logs, reports and replays stay in `agent/runs/`.
+## Security and privacy
 
-Scripting the Claude and Gemini chat pages may conflict with their terms of service. Use accounts you own, read each
-provider's terms, and consider a separate account for your first runs. The API engine uses Google's documented API only.
+**What leaves your computer:**
+- Screenshots (desktop engine, downscaled to `1280px` width; only the 2 most recent kept in history) and short text go to your configured model API.
+- In desktop mode, prompts are typed into Claude and Gemini in a dedicated Chrome profile where you are signed in.
+- If you set `NTFY_TOPIC`, escalation questions are sent through `ntfy.sh`. Topics on `ntfy.sh` are public by name, so use a long random topic name.
+- Hush sends no telemetry to its authors. Logs, checkpoints, reports, and replays stay in `agent/runs/`.
 
-## Models
+**What Hush enforces:**
+- `run_cmd` allows only 10 binaries (`git`, `npm`, `node`, `python`, `pip`, `dir`, `type`, `echo`, `mkdir`, `cd`) inside the project directory, and rejects chaining (`&&`, `||`, `;`, `&`), redirection (`>`, `<`), inline eval (`node -e`, `python -c`), `pip install`, `git push`, `curl`, `wget`, and sensitive paths (`.env`, `.ssh`, `id_rsa`, `credentials`, `secrets`).
+- Every action is recorded in `agent/runs/<run>/audit.jsonl` with a SHA-256 hash chain rooted in a per-session seed. `redact()` scrubs common API keys, JWTs, GitHub tokens, and Bearer tokens before writing logs or sending ntfy pushes.
+- The local control panel stores API keys in memory only and binds to `127.0.0.1`.
 
-The model that clicks, reads and checks in between runs through the Gemini API. The default is `gemini-3.5-flash-lite`,
-which answered reliably in testing while Gemma was often busy, with Gemma 4 (`gemma-4-26b-a4b-it`) as the automatic
-fallback. Set `GEMMA_MODEL=gemma-4-26b-a4b-it` or pass `--model gemma-4-26b-a4b-it` to make Gemma 4 the main model.
+**Honest security limit:** The command allowlist is an operational filter, not an OS sandbox. Allowed binaries like `python` and `node` execute code with your user permissions. Do not run Hush on a machine with sensitive data or production credentials you cannot risk exposing.
 
-## Docs and reference
+## Limitations
 
-- [Documentation site](https://akshayjadhav237237-cmd.github.io/hush-agent/docs/): guides, tutorials, configuration and the CLI
-- [Technical reference](docs/TECHNICAL_REFERENCE.md): architecture, every safety boundary with links to the code, the
-  verification matrix and the tool registry
-- [Troubleshooting](docs/TROUBLESHOOTING.md) and [running it on a real desktop](docs/REAL_RUN.md)
-- [Agent package](agent/README.md), [security policy](SECURITY.md), [contributing](CONTRIBUTING.md), [support](SUPPORT.md)
+- **Physical verification:** 0 of 8 checks in `verification/real_desktop_results.json` have physical human-verified desktop evidence. Existing PASS entries come from unit tests, synthetic input injection, or HTTP probes.
+- **Desktop OS scope:** The desktop engine requires Windows. Use `--engine api` on macOS and Linux.
+- **Terms of service:** Automating consumer chat pages (Claude and Gemini web UIs) may conflict with provider terms of service. Use your own accounts, read each provider's terms, and consider a test account first. The API engine uses official APIs only.
+- **Privacy shield limits:** Blurring uses window rectangles. A kept window that is partly covered still exposes whatever sits inside its rectangle, and some pop-ups/toasts are not detected as windows. If the foreground window cannot be found, the screenshot is sent unblurred and logged once.
+- **Visual click grounding:** Model click coordinates are not verified on physical multi-monitor hardware. Desktop flows rely on CDP browser drivers, hotkeys, clipboard transfer, and calibrated targets where possible.
+- **Account switching:** Disabled on real CDP browser runs (`cli.py` allows `--account-switch` only in `--demo` or `--plan-only`), capped at 2 switches with a 120s cooldown, and requires explicit risk acknowledgment. Not supported for Antigravity.
 
-To run the tests:
+## Testing and docs
 
 ```bash
 cd agent
@@ -126,13 +152,15 @@ pip install -r requirements-dev.txt
 python -m pytest tests/ -q
 ```
 
-## Who makes it
+Useful docs:
+- [Documentation site](https://akshayjadhav237237-cmd.github.io/hush-agent/docs/)
+- [Technical reference](docs/TECHNICAL_REFERENCE.md)
+- [Real desktop run guide](docs/REAL_RUN.md) and [Troubleshooting](docs/TROUBLESHOOTING.md)
+- [Security policy](SECURITY.md), [Contributing](CONTRIBUTING.md), [Support](SUPPORT.md)
+- [Submission write-up](SUBMISSION.md)
 
-Hush is built by [Akshay Jadhav](https://github.com/akshayjadhav237237-cmd), in the open. It started as a hackathon project.
-Bug reports, ideas and fixes are welcome in [issues](https://github.com/akshayjadhav237237-cmd/hush-agent/issues).
+## Author and license
 
-## License
+Built by [Akshay Jadhav](https://github.com/akshayjadhav237237-cmd). Issues and pull requests are open on [GitHub](https://github.com/akshayjadhav237237-cmd/hush-agent/issues).
 
-Hush is released under the [Apache 2.0 License](LICENSE). Graphify is a separate open-source project by
-[Graphify Labs](https://graphify.com), also under Apache 2.0. Claude, Gemini, Antigravity and other names belong to their
-owners; Hush is not affiliated with or endorsed by them.
+Licensed under the [Apache 2.0 License](LICENSE). Graphify is a separate Apache 2.0 project by [Graphify Labs](https://graphify.com). Claude, Gemini, Antigravity, and OpenAI are trademarks of their owners; Hush is not affiliated with or endorsed by them.
