@@ -780,3 +780,41 @@ def test_engine_setting_is_whitelisted_and_changes_readiness(client, monkeypatch
     finally:
         app_mod.manager.secrets.pop("GEMINI_API_KEY", None)
         client.put("/api/settings", json={"engine": "desktop"})
+
+
+def test_safety_endpoint_exposes_allowlist_without_secrets(client):
+    import server.app as app_mod
+    from core.command_safety import ALLOWED_COMMANDS
+
+    app_mod.manager.secrets["GEMINI_API_KEY"] = "super-secret-value-123"
+    try:
+        res = client.get("/api/safety")
+        assert res.status_code == 200
+        assert "super-secret-value-123" not in res.text
+        data = res.json()
+        assert data["allowlist"] == sorted(ALLOWED_COMMANDS)
+        assert len(data["allowlist"]) == 10
+        assert "guardrail, not an os sandbox" in data["allowlist_note"].lower()
+        assert data["privacy_shield"]["enabled"] is False
+        assert data["privacy_shield"]["keep_env"] == "HUSH_SHIELD_KEEP"
+
+        client.put("/api/settings", json={"privacy_shield": True, "log_text": True})
+        updated = client.get("/api/safety").json()
+        assert updated["privacy_shield"]["enabled"] is True
+        assert updated["privacy_shield"]["setting"] is True
+        assert updated["log_text"] is True
+    finally:
+        app_mod.manager.secrets.pop("GEMINI_API_KEY", None)
+
+
+def test_safety_endpoint_reflects_privacy_shield_env(client, monkeypatch):
+    monkeypatch.setenv("HUSH_PRIVACY_SHIELD", "1")
+    monkeypatch.setenv("HUSH_SHIELD_KEEP", "Editor, Docs")
+    data = client.get("/api/safety").json()
+    shield = data["privacy_shield"]
+    assert shield["enabled"] is True
+    assert shield["setting"] is False
+    assert shield["env_enabled"] is True
+    assert shield["keep_words"] == ["editor", "docs"]
+    assert shield["keep_env"] == "HUSH_SHIELD_KEEP"
+

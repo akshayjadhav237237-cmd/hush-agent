@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { api, type Settings } from './api';
 import { Button, Card, Field, Notice, Toggle, inputCls } from './ui';
+import { SafetySummaryCard } from './SafetyPanel';
 
 type SettingsResponse = Awaited<ReturnType<typeof api.settings>> & {
   max_steps_limit?: number;
@@ -32,6 +33,7 @@ export const SettingsView: React.FC<{ locked: boolean }> = ({ locked }) => {
   const [importing, setImporting] = useState(false);
   const [doctor, setDoctor] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [safetyRefresh, setSafetyRefresh] = useState(0);
 
   useEffect(() => {
     api.settings().then((r) => {
@@ -51,6 +53,7 @@ export const SettingsView: React.FC<{ locked: boolean }> = ({ locked }) => {
     try {
       const r = await api.saveSettings(s);
       setS(r.settings);
+      setSafetyRefresh((n) => n + 1);
       const entries = Object.fromEntries(Object.entries(draft).filter(([, v]) => v.trim()));
       if (Object.keys(entries).length) setHave(await api.saveSecrets(entries));
       setDraft({});
@@ -210,6 +213,7 @@ export const SettingsView: React.FC<{ locked: boolean }> = ({ locked }) => {
           </Button>
           {doctor && <pre className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap font-mono text-xs text-text-muted">{doctor}</pre>}
         </Card>
+        <SafetySummaryCard refreshKey={safetyRefresh} />
         <div className="flex items-center gap-3">
           <Button tone="primary" onClick={save}>Save settings</Button>
           {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
