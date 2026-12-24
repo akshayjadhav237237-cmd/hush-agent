@@ -8,7 +8,9 @@ import { mockActive } from './mock';
 import { LoginGate } from './LoginGate';
 import { Welcome, hasSeenWelcome, markWelcomeSeen } from './Welcome';
 import { DOCS_URL, PRIVACY_URL, SECURITY_URL, SITE_URL, reportProblemUrl } from './links';
-import { ArrowUpRight } from 'lucide-react';
+import { useTheme } from './theme';
+import { resolveStatus, type StatusTone } from './statusModel';
+import { ArrowUpRight, Moon, Sun } from 'lucide-react';
 
 // The Run tab is what people see first, so it ships with the page. The other tabs load the first time they are opened.
 const SetupView = lazy(() => import('./SetupView').then((m) => ({ default: m.SetupView })));
@@ -27,6 +29,13 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]['id'];
 
+const pillDot: Record<StatusTone, string> = {
+  neutral: 'bg-grey',
+  accent: 'bg-accent',
+  warning: 'bg-warning',
+  danger: 'bg-danger',
+};
+
 const Loading: React.FC = () => (
   <p role="status" className="py-10 text-center text-sm text-text-muted">
     Loading…
@@ -42,6 +51,7 @@ const Shell: React.FC<{ canSignOut: boolean; onSignedOut: () => void }> = ({ can
   const [version, setVersion] = useState<string>('');
   const [tour, setTour] = useState<boolean>(() => !hasSeenWelcome() && !automated());
   const { status, error, refresh } = useStatus();
+  const { theme, toggleTheme } = useTheme();
 
   // On first load, find out whether setup is finished and send a new user to the Setup tab.
   useEffect(() => {
@@ -60,10 +70,20 @@ const Shell: React.FC<{ canSignOut: boolean; onSignedOut: () => void }> = ({ can
     api.readiness().then(setSetup).catch(() => undefined);
   }, [tab]);
 
-  // Keyboard shortcuts: 1 to 6 switch tabs, ? opens Help. They never fire while you are typing.
+  // Keyboard shortcuts: 1-6 switch tabs, ? opens Help, Ctrl+Alt+P toggles pause/takeover while running.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || tour) return;
+      if (tour) return;
+
+      if (e.ctrlKey && e.altKey && e.key.toLowerCase() === 'p') {
+        if (status?.state === 'running') {
+          e.preventDefault();
+          api.pause(!status.paused).then(refresh).catch(() => undefined);
+        }
+        return;
+      }
+
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       const el = e.target as HTMLElement | null;
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
       const n = Number(e.key);
@@ -75,7 +95,7 @@ const Shell: React.FC<{ canSignOut: boolean; onSignedOut: () => void }> = ({ can
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [tour]);
+  }, [tour, status, refresh]);
 
   const closeTour = (go?: 'setup' | 'run') => {
     markWelcomeSeen();
@@ -88,19 +108,20 @@ const Shell: React.FC<{ canSignOut: boolean; onSignedOut: () => void }> = ({ can
   const needsYou = Boolean(status?.question);
   const current = TABS.find((t) => t.id === tab)!;
   const offline = Boolean(error) && !mockActive;
+  const resolved = resolveStatus(status, offline);
 
   return (
     <div className="relative min-h-screen bg-bg text-text">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-text focus:px-4 focus:py-2 focus:text-black"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-text focus:px-4 focus:py-2 focus:text-bg"
       >
         Skip to content
       </a>
-      {/* Black tab hanging from the top edge, like the landing page nav */}
+
       <nav
         aria-label="Sections"
-        className="sticky top-0 z-40 mx-auto flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-b-[22px] border-x border-b border-white/10 bg-black px-2 py-2 shadow-2xl sm:gap-3 sm:px-8"
+        className="sticky top-0 z-40 mx-auto flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-b-[22px] border-x border-b border-border bg-[var(--nav-bg)] px-2 py-2 shadow-lg sm:gap-3 sm:px-6"
       >
         <button
           type="button"
@@ -109,50 +130,80 @@ const Shell: React.FC<{ canSignOut: boolean; onSignedOut: () => void }> = ({ can
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           aria-label="Hush panel home"
-          className="mr-0.5 flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-1 font-display text-xs font-extrabold tracking-tight text-text sm:mr-3 sm:min-h-0 sm:min-w-0 sm:gap-1.5 sm:text-sm"
+          className="mr-0.5 flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-1 font-display text-xs font-extrabold tracking-tight text-text sm:mr-2 sm:min-h-0 sm:min-w-0 sm:gap-1.5 sm:text-sm"
         >
           HUSH
           <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
         </button>
-        <div className="flex shrink-0 items-center gap-0 sm:gap-2">
+
+        <div className="flex shrink-0 items-center gap-0 sm:gap-1.5">
           {TABS.map((t) => (
             <button
               key={t.id}
+              type="button"
               onClick={() => setTab(t.id)}
               aria-current={tab === t.id ? 'page' : undefined}
-              className={`relative min-h-11 shrink-0 rounded-full px-1.5 py-1.5 text-[11px] transition-colors sm:min-h-0 sm:px-3 sm:py-1 sm:text-sm ${tab === t.id ? 'font-medium text-white' : 'text-[#cfcfc8] hover:text-white'}`}
+              className={`relative min-h-11 shrink-0 rounded-full px-1.5 py-1.5 text-[11px] transition-colors sm:min-h-0 sm:px-3 sm:py-1 sm:text-sm ${
+                tab === t.id
+                  ? 'font-medium text-[var(--nav-active)]'
+                  : 'text-[var(--nav-text)] hover:text-[var(--nav-active)]'
+              }`}
             >
               {t.label}
-              {tab === t.id && <span className="absolute -bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-accent" aria-hidden="true" />}
-              {t.id === 'setup' && setup && !setup.ready && <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-danger" aria-label="setup incomplete" />}
-              {t.id === 'run' && needsYou && <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-warning" aria-label="needs attention" />}
+              {tab === t.id && (
+                <span className="absolute -bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-accent" aria-hidden="true" />
+              )}
+              {t.id === 'setup' && setup && !setup.ready && (
+                <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-danger" aria-label="setup incomplete" />
+              )}
+              {t.id === 'run' && needsYou && (
+                <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-warning" aria-label="needs attention" />
+              )}
             </button>
           ))}
         </div>
+
+        <button
+          type="button"
+          onClick={toggleTheme}
+          aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+          title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+          className="ml-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border text-[var(--nav-text)] transition hover:border-border-strong hover:text-text"
+        >
+          {theme === 'dark' ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
+        </button>
       </nav>
 
       <main id="main" tabIndex={-1} className="mx-auto max-w-[1280px] px-4 pb-20 pt-10 outline-none sm:px-6 sm:pt-14 lg:px-8">
         {mockActive && (
           <p className="mb-8 rounded-2xl border border-border bg-surface px-4 py-3 text-sm text-text-muted">
             <span className="section-label mr-2">[ DEMO ]</span>
-            You are looking at the control panel with simulated data. Nothing here runs a real agent. Start a run and answer the prompt that appears, or reorder the pipeline.
+            Simulated data is active. Nothing here runs a real agent. Start a run to try the timeline, answer panel, and budget meter.
           </p>
         )}
         {offline && (
           <p role="alert" className="mb-8 rounded-2xl border border-danger/40 px-4 py-3 text-sm text-danger">
-            Can't reach the Hush control server. Start it with <code className="font-mono">python -m server.app</code> from the <code className="font-mono">agent/</code> folder.
+            Can't reach the Hush control server. Start it with <code className="font-mono">python -m server.app</code> from the{' '}
+            <code className="font-mono">agent/</code> folder.
           </p>
         )}
 
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <PageHead eyebrow={current.eyebrow} plain={current.plain} italic={current.italic} sub={current.sub} />
-          <div className="mb-8 flex items-center gap-4 sm:mb-10">
+          <div className="mb-8 flex flex-wrap items-center gap-4 sm:mb-10">
             <span className="flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-text-muted">
-              <span className={`h-2 w-2 rounded-full ${offline ? 'bg-danger' : running ? 'animate-pulse bg-accent' : 'bg-grey'}`} />
-              {offline ? 'Offline' : running ? 'Running' : 'Idle'}
+              <span
+                className={`h-2 w-2 rounded-full ${pillDot[resolved.tone]} ${resolved.pulse ? 'animate-pulse' : ''}`}
+                aria-hidden="true"
+              />
+              {resolved.label}
             </span>
             {alerts.permission === 'default' && (
-              <button onClick={alerts.enable} className="inline-flex min-h-11 items-center text-sm text-text/75 underline underline-offset-2 transition-colors hover:text-accent sm:min-h-0">
+              <button
+                type="button"
+                onClick={alerts.enable}
+                className="inline-flex min-h-11 items-center text-sm text-text/75 underline underline-offset-2 transition-colors hover:text-accent sm:min-h-0"
+              >
                 Alert me when Hush needs me
               </button>
             )}
@@ -170,16 +221,24 @@ const Shell: React.FC<{ canSignOut: boolean; onSignedOut: () => void }> = ({ can
         {tab === 'run' && setup && !setup.ready && !mockActive && (
           <p className="mb-6 rounded-2xl border border-warning/40 px-4 py-3 text-sm">
             Setup is not finished ({setup.missing.join(', ')}).{' '}
-            <button className="underline underline-offset-2 hover:text-accent" onClick={() => setTab('setup')}>
+            <button type="button" className="underline underline-offset-2 hover:text-accent" onClick={() => setTab('setup')}>
               Open Setup
             </button>
           </p>
         )}
-        {tab === 'run' && <RunView status={status} refresh={refresh} />}
+        {tab === 'run' && <RunView status={status} offline={offline} refresh={refresh} />}
         <Suspense fallback={<Loading />}>
           {tab === 'setup' && <SetupView onChange={setSetup} />}
           {tab === 'pipeline' && <PipelineView locked={running} />}
-          {tab === 'history' && <HistoryView running={running} onResumed={() => { refresh(); setTab('run'); }} />}
+          {tab === 'history' && (
+            <HistoryView
+              running={running}
+              onResumed={() => {
+                refresh();
+                setTab('run');
+              }}
+            />
+          )}
           {tab === 'settings' && <SettingsView locked={running} />}
           {tab === 'help' && <HelpView onGo={setTab} onTour={() => setTour(true)} />}
         </Suspense>
@@ -189,12 +248,26 @@ const Shell: React.FC<{ canSignOut: boolean; onSignedOut: () => void }> = ({ can
         <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-3">
           <span className="font-mono">Hush{version ? ` v${version}` : ''}</span>
           <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:gap-x-5 sm:gap-y-2">
-            <a className="inline-flex min-h-11 min-w-11 items-center hover:text-accent sm:min-h-0 sm:min-w-0" href={DOCS_URL}>Docs</a>
-            <a className="inline-flex min-h-11 min-w-11 items-center hover:text-accent sm:min-h-0 sm:min-w-0" href={SECURITY_URL}>Security</a>
-            <a className="inline-flex min-h-11 min-w-11 items-center hover:text-accent sm:min-h-0 sm:min-w-0" href={PRIVACY_URL}>Privacy</a>
-            <a className="inline-flex min-h-11 items-center hover:text-accent sm:min-h-0" href={reportProblemUrl(version)} target="_blank" rel="noopener noreferrer">Report a problem</a>
+            <a className="inline-flex min-h-11 min-w-11 items-center hover:text-accent sm:min-h-0 sm:min-w-0" href={DOCS_URL}>
+              Docs
+            </a>
+            <a className="inline-flex min-h-11 min-w-11 items-center hover:text-accent sm:min-h-0 sm:min-w-0" href={SECURITY_URL}>
+              Security
+            </a>
+            <a className="inline-flex min-h-11 min-w-11 items-center hover:text-accent sm:min-h-0 sm:min-w-0" href={PRIVACY_URL}>
+              Privacy
+            </a>
+            <a
+              className="inline-flex min-h-11 items-center hover:text-accent sm:min-h-0"
+              href={reportProblemUrl(version)}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Report a problem
+            </a>
             {canSignOut && (
               <button
+                type="button"
                 className="underline underline-offset-2 hover:text-accent"
                 onClick={() => {
                   api.logout().catch(() => undefined).finally(onSignedOut);

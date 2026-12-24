@@ -8,6 +8,7 @@ const SHORTCUTS: [string, string][] = [
   ['1 – 6', 'Switch tab: Setup, Run, Pipeline, History, Settings, Help'],
   ['?', 'Open this Help tab'],
   ['Esc', 'Close the tour'],
+  ['Ctrl + Alt + P', 'Pause or resume the run (takeover)'],
   ['Ctrl + Alt + K', 'Emergency stop (works even when this page is hidden)'],
   ['Mouse to top-left corner', 'Failsafe stop for the desktop engine'],
 ];
@@ -152,7 +153,7 @@ export const HelpView: React.FC<{ onGo: (tab: 'setup' | 'run' | 'settings') => v
               {busy === 'diag' ? 'Collecting…' : 'Copy diagnostics'}
             </Button>
             <a
-              className="rounded-full border border-white/15 bg-white/5 px-4 py-2 text-sm font-medium text-text transition hover:bg-white/10"
+              className="rounded-full border border-border-strong bg-[var(--ghost-bg)] px-4 py-2 text-sm font-medium text-text transition hover:bg-[var(--ghost-hover)]"
               href={reportProblemUrl(info?.version ?? '')}
               target="_blank"
               rel="noopener noreferrer"

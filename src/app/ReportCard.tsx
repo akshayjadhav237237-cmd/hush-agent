@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { api } from './api';
 import { Card } from './ui';
 
 /** Shows the plain-language end-of-run report (REPORT.md) once it exists. */
@@ -9,8 +10,8 @@ export const ReportCard: React.FC<{ runId: string | null; ready: boolean }> = ({
     setText(null);
     if (!runId || !ready) return;
     let stop = false;
-    fetch(`/api/runs/${runId}/report`)
-      .then((r) => (r.ok ? r.text() : null))
+    api
+      .report(runId)
       .then((t) => {
         if (!stop) setText(t);
       })

@@ -4,6 +4,9 @@ import './app.css';
 import { ControlApp } from './ControlApp';
 import { ErrorBoundary } from './ErrorBoundary';
 import { installMock } from './mock';
+import { initTheme } from './theme';
+
+initTheme();
 
 /**
  * Use the simulated backend when the page is hosted statically (e.g. GitHub Pages, for judges),

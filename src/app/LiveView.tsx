@@ -1,15 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import type { AuditEvent } from './api';
+import { api, type AuditEvent, type FrameMeta } from './api';
 import { Card } from './ui';
 
 const STAGES = ['Research brief', 'Deep research', 'Build prompt', 'Build', 'Review'];
-
-interface FrameMeta {
-  label?: string;
-  source?: string;
-  time?: number;
-  step?: number | null;
-}
 
 const asText = (v: unknown): string => (typeof v === 'string' ? v : '');
 
@@ -83,8 +76,8 @@ export const LiveView: React.FC<{ runId: string | null; events: AuditEvent[]; ru
     if (!runId || !hasFrame) return;
     let stop = false;
     const tick = () =>
-      fetch(`/api/runs/${runId}/frame.json`)
-        .then((r) => (r.ok ? (r.json() as Promise<FrameMeta>) : null))
+      api
+        .frameMeta(runId)
         .then((m) => {
           if (!stop && m) setMeta((prev) => (prev?.time === m.time ? prev : m));
         })
@@ -125,7 +118,7 @@ export const LiveView: React.FC<{ runId: string | null; events: AuditEvent[]; ru
             key={name}
             aria-current={i === stage ? 'step' : undefined}
             className={`rounded-full border px-3 py-1 text-xs ${
-              i === stage ? 'border-accent text-accent' : i < stage ? 'border-white/15 text-text' : 'border-white/10 text-text-muted'
+              i === stage ? 'border-accent bg-surface-2 font-medium text-accent' : i < stage ? 'border-border-strong text-text' : 'border-border text-text-muted'
             }`}
           >
             {name}
