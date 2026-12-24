@@ -311,8 +311,19 @@ class SpriteRenderer:
         return canvas
 
 
+def ease_out_cubic(t: float) -> float:
+    """Smooth deceleration curve: fast launch, gentle settle. Input clamped to 0..1."""
+    clamped = max(0.0, min(1.0, float(t)))
+    return 1.0 - (1.0 - clamped) ** 3
+
+
+def adaptive_duration(distance: float) -> float:
+    """Pick a natural glide duration in seconds based on travel distance in pixels."""
+    return max(0.18, min(0.65, 0.14 + max(0.0, float(distance)) / 2200.0))
+
+
 class CursorAnimator:
-    """Smooth motion for the pointer: a critically damped spring toward the target, plus blink, ripple and trail.
+    """Smooth motion for the pointer: ease-out cubic glide toward the target, plus blink, ripple and trail.
 
     Pure maths with an injected clock, so it is easy to test. Positions are physical screen pixels.
     """
@@ -326,6 +337,10 @@ class CursorAnimator:
         self.vy = 0.0
         self.tx = float(x)
         self.ty = float(y)
+        self._start_x = float(x)
+        self._start_y = float(y)
+        self._move_started = 0.0
+        self._move_duration = 0.0
         self.k = stiffness
         self.kind = "move"
         self.mood = "happy"
@@ -347,12 +362,20 @@ class CursorAnimator:
             if seq == self._seq:
                 return
             self._seq = seq
-        if duration is not None:  # settle in about this long, so the pointer lands when the real click does
-            self.k = (4.2 / max(0.15, min(2.0, float(duration)))) ** 2
         first = self.tx == self.x == 0.0 and self.ty == self.y == 0.0 and self.opacity == 0.0
         self.tx, self.ty = float(x), float(y)
         if first:  # the very first target: appear there instead of flying in from the corner
             self.x, self.y = self.tx, self.ty
+            self._start_x, self._start_y = self.tx, self.ty
+            self._move_duration = 0.0
+        else:
+            self._start_x, self._start_y = self.x, self.y
+            self._move_started = self.now
+            dist = math.hypot(self.tx - self.x, self.ty - self.y)
+            if duration is not None:  # settle in about this long, so the pointer lands when the real click does
+                self._move_duration = max(0.12, min(2.0, float(duration)))
+            else:
+                self._move_duration = adaptive_duration(dist) if dist > 0.5 else 0.0
         self.kind = kind
         self._pending_click = kind == "click"
 
@@ -367,16 +390,22 @@ class CursorAnimator:
     def step(self, dt: float) -> None:
         dt = max(0.0, min(dt, 0.05))
         self.now += dt
-        omega = math.sqrt(self.k)
-        for axis in ("x", "y"):
-            pos, vel, target = (self.x, self.vx, self.tx) if axis == "x" else (self.y, self.vy, self.ty)
-            accel = omega * omega * (target - pos) - 2.0 * omega * vel  # critically damped
-            vel += accel * dt
-            pos += vel * dt
-            if axis == "x":
-                self.x, self.vx = pos, vel
-            else:
-                self.y, self.vy = pos, vel
+        if self._move_duration > 0.0:
+            prev_x, prev_y = self.x, self.y
+            elapsed = self.now - self._move_started
+            progress = min(1.0, max(0.0, elapsed / self._move_duration))
+            eased = ease_out_cubic(progress)
+            self.x = self._start_x + (self.tx - self._start_x) * eased
+            self.y = self._start_y + (self.ty - self._start_y) * eased
+            if dt > 0.0:
+                self.vx = (self.x - prev_x) / dt
+                self.vy = (self.y - prev_y) / dt
+            if progress >= 1.0:
+                self.x, self.y = self.tx, self.ty
+                self.vx, self.vy = 0.0, 0.0
+                self._move_duration = 0.0
+        else:
+            self.vx, self.vy = 0.0, 0.0
         speed = math.hypot(self.vx, self.vy)
         if speed > 260:
             self.trail.appendleft((self.x, self.y, min(1.0, speed / 1400.0)))

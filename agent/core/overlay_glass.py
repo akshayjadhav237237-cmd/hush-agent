@@ -18,8 +18,8 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
 
 from core.overlay_sprites import LAVENDER, PINK, find_font
 
-BASE_WIDTH = 432
-RADIUS = 24
+BASE_WIDTH = 368
+RADIUS = 18
 _SS = 3
 
 # Status colours: running, paused, asking, finished, stopped/error
@@ -171,10 +171,10 @@ def _draw(
         return int(round(v * s))
 
     if model.collapsed:
-        width, height = px(250), px(52)
+        width, height = px(210), px(42)
     else:
         width = px(BASE_WIDTH)
-        height = fixed_height if fixed_height is not None else px(420)
+        height = fixed_height if fixed_height is not None else px(360)
 
     glass, dark = frost(backdrop, (width, height), s)
     fg = (255, 255, 255) if dark else (32, 28, 48)
@@ -201,17 +201,17 @@ def _draw(
     )
     text_ops: list[tuple[tuple[float, float], str, Any, Any, str]] = []
 
-    pad = px(18)
+    pad = px(14)
     dot = DOT_COLORS.get(model.mode, DOT_COLORS["running"])
-    cy_header = px(28) if not model.collapsed else height // 2
+    cy_header = px(22) if not model.collapsed else height // 2
 
     # Status dot with a soft glow.
     import math
 
     glow = 0.5 + 0.5 * math.sin(model.pulse * 3.2) if model.mode in ("running", "asking") else 0.35
-    r_dot = px(6)
+    r_dot = px(5)
     cx_dot = pad + r_dot
-    for extra, alpha in ((11, 38), (7, 60)):
+    for extra, alpha in ((8, 32), (5, 52)):
         rr = (r_dot + px(extra) * (0.6 + 0.4 * glow)) * _SS
         sd.ellipse(
             [cx_dot * _SS - rr, cy_header * _SS - rr, cx_dot * _SS + rr, cy_header * _SS + rr],
@@ -220,58 +220,68 @@ def _draw(
     rr = r_dot * _SS
     sd.ellipse([cx_dot * _SS - rr, cy_header * _SS - rr, cx_dot * _SS + rr, cy_header * _SS + rr], fill=(*dot, 255))
 
-    title_font = find_font(px(15), bold=True)
-    body_font = find_font(px(14))
-    small_font = find_font(px(11.5))
+    title_font = find_font(px(13.5), bold=True)
+    body_font = find_font(px(12.5))
+    small_font = find_font(px(10.5))
 
-    x_text = cx_dot + r_dot + px(11)
+    x_text = cx_dot + r_dot + px(9)
     if model.collapsed:
         status = model.status or "Hush"
-        text_ops.append(((x_text, cy_header), status[:26], body_font, fg, "lm"))
+        text_ops.append(((x_text, cy_header), status[:24], body_font, fg, "lm"))
         layout.regions["expand"] = (0, 0, width, height)
         out = _finish(glass, shapes, mask, text_ops, layout)
         return out, layout, height
 
     text_ops.append(((x_text, cy_header), "Hush", title_font, fg, "lm"))
     if model.elapsed:
-        text_ops.append(((width - pad - px(40), cy_header), model.elapsed, small_font, muted, "rm"))
+        text_ops.append(((width - pad - px(32), cy_header), model.elapsed, small_font, muted, "rm"))
     # Collapse button (a small dash) in the top right.
-    bx0, by0, bx1, by1 = width - pad - px(26), cy_header - px(11), width - pad, cy_header + px(11)
+    bx0, by0, bx1, by1 = width - pad - px(22), cy_header - px(9), width - pad, cy_header + px(9)
     hover_hide = model.hover == "collapse"
     _pill(sd, (bx0 * _SS, by0 * _SS, bx1 * _SS, by1 * _SS), (255, 255, 255, 70 if hover_hide else 34))
     sd.line(
-        [((bx0 + px(7)) * _SS, cy_header * _SS), ((bx1 - px(7)) * _SS, cy_header * _SS)],
+        [((bx0 + px(6)) * _SS, cy_header * _SS), ((bx1 - px(6)) * _SS, cy_header * _SS)],
         fill=(*fg, 235),
-        width=int(1.8 * s * _SS),
+        width=int(1.6 * s * _SS),
     )
     layout.regions["collapse"] = (bx0, by0, bx1, by1)
 
-    y = px(54)
+    # Subtle header divider for cleaner hierarchy.
+    div_y = px(37)
+    sd.line(
+        [(pad * _SS, div_y * _SS), ((width - pad) * _SS, div_y * _SS)],
+        fill=(255, 255, 255, 58 if dark else 90),
+        width=_SS,
+    )
+
+    y = px(49)
     status = model.status or ("What should I build?" if model.mode == "idle" else "Working")
-    text_ops.append(((pad, y), status[:60], body_font, fg, "lm"))
+    text_ops.append(((pad, y), status[:52], body_font, fg, "lm"))
     if model.detail:
-        text_ops.append(((pad, y + px(20)), model.detail[:70], small_font, muted, "lm"))
-    y += px(34)
+        text_ops.append(((pad, y + px(17)), model.detail[:62], small_font, muted, "lm"))
+        y += px(29)
+    else:
+        y += px(15)
 
     if model.progress is not None and model.mode in ("running", "paused", "asking"):
-        track = (pad, y, width - pad, y + px(4))
+        track = (pad, y, width - pad, y + px(3))
         _pill(sd, _scaled(track), (255, 255, 255, 60))
         filled = int((width - 2 * pad) * max(0.02, min(1.0, model.progress)))
-        shapes_small = (pad, y, pad + filled, y + px(4))
+        shapes_small = (pad, y, pad + filled, y + px(3))
         _pill(sd, _scaled(shapes_small), (*PINK, 255))
-        y += px(14)
+        y += px(10)
 
     # Question card
     if model.mode == "asking" and model.question:
-        qf = find_font(px(13))
+        qf = find_font(px(12))
         lines = wrap_text(model.question, qf, width - 2 * pad, 3)
         for i, line in enumerate(lines):
-            text_ops.append(((pad, y + px(2) + i * px(17)), line, qf, fg, "lt"))
-        y += px(2) + len(lines) * px(17) + px(6)
+            text_ops.append(((pad, y + px(2) + i * px(15)), line, qf, fg, "lt"))
+        y += px(2) + len(lines) * px(15) + px(6)
 
     # Buttons
     if model.mode in ("running", "paused", "asking", "done", "stopped"):
-        btn_h = px(34)
+        btn_h = px(30)
         by0, by1 = y, y + btn_h
         x = pad
         if model.mode == "asking" and model.yes_no:
@@ -285,9 +295,9 @@ def _draw(
         else:
             buttons = [("stop", "Stop", "danger")]
         for name, label, kind in buttons:
-            bw = px(24) + int(body_font.getlength(label)) + px(30)
+            bw = px(20) + int(body_font.getlength(label)) + px(24)
             if name == "close":
-                bw = px(20) + int(body_font.getlength(label)) + px(20)
+                bw = px(18) + int(body_font.getlength(label)) + px(18)
             box = (x, by0, x + bw, by1)
             hover = model.hover == name
             if kind == "primary":
@@ -302,16 +312,16 @@ def _draw(
             if name == "close":
                 text_ops.append((((box[0] + box[2]) / 2, (by0 + by1) / 2), label, body_font, tcolor, "mm"))
             else:
-                _icon(sd, name, (x + px(17), (by0 + by1) // 2), s, tcolor)
-                text_ops.append(((x + px(30), (by0 + by1) / 2), label, body_font, tcolor, "lm"))
+                _icon(sd, name, (x + px(14), (by0 + by1) // 2), s * 0.9, tcolor)
+                text_ops.append(((x + px(25), (by0 + by1) / 2), label, body_font, tcolor, "lm"))
             layout.regions[name] = box
-            x += bw + px(8)
-        y = by1 + px(12)
+            x += bw + px(6)
+        y = by1 + px(9)
 
     # Input row (not once the run is over)
     if model.mode in ("running", "paused", "asking", "idle"):
-        ih = px(38)
-        ix0, ix1 = pad, width - pad - px(84)
+        ih = px(34)
+        ix0, ix1 = pad, width - pad - px(74)
         box = (ix0, y, ix1, y + ih)
         _pill(
             sd,
@@ -319,8 +329,8 @@ def _draw(
             (255, 255, 255, 84 if model.focus_input else 54),
             (255, 255, 255, 150) if model.focus_input else None,
         )
-        layout.input_rect = (ix0 + px(16), y + px(6), ix1 - px(12), y + ih - px(6))
-        send = (ix1 + px(8), y, width - pad, y + ih)
+        layout.input_rect = (ix0 + px(14), y + px(5), ix1 - px(10), y + ih - px(5))
+        send = (ix1 + px(6), y, width - pad, y + ih)
         _gradient_pill_on(shapes, send)
         label = model.send_label
         text_ops.append((((send[0] + send[2]) / 2, (send[1] + send[3]) / 2), label, body_font, (255, 255, 255), "mm"))
@@ -328,9 +338,9 @@ def _draw(
         layout.regions["input"] = box
         y += ih + px(2)
     else:
-        y -= px(4)
+        y -= px(2)
 
-    y_end = y + pad - px(4)
+    y_end = y + pad - px(3)
 
     out = _finish(glass, shapes, mask, text_ops, layout)
     if layout.input_rect is not None:

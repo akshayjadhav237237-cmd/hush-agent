@@ -14,10 +14,14 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+from core.audit import redact
+
 STATE_FILE = "overlay_state.json"
 HEARTBEAT_SECONDS = 1.0
 STALE_AFTER_SECONDS = 15.0
 MAX_STATUS_CHARS = 140
+MAX_IDEA_CHARS = 160
+MAX_QUESTION_CHARS = 300
 
 _TYPING_TOOLS = frozenset(
     {"paste_text", "paste_artifact", "browser_send_prompt", "browser_send_artifact", "antigravity_send_artifact"}
@@ -28,34 +32,34 @@ _FRIENDLY: dict[str, str] = {
     "open_url": "Opening a page",
     "focus_window": "Switching windows",
     "paste_text": "Typing into the app",
-    "paste_artifact": "Pasting a prepared prompt",
+    "paste_artifact": "Pasting the prepared prompt.",
     "press_keys": "Pressing keys",
     "click": "Clicking",
     "scroll": "Scrolling",
-    "screenshot": "Looking at the screen",
-    "read_clipboard": "Reading the clipboard",
-    "wait": "Waiting",
-    "run_cmd": "Running a check on the project",
-    "graph_build": "Mapping the code",
-    "graph_update": "Updating the code map",
-    "graph_report": "Reading the code map",
-    "graph_query": "Searching the code map",
-    "graph_explain": "Reading the code map",
-    "graph_path": "Tracing the code map",
-    "save_artifact": "Saving a note",
-    "report_limit": "Waiting for a usage limit",
-    "notify_human": "Asking you something",
-    "finish": "Wrapping up",
-    "switch_account": "Switching account",
+    "screenshot": "Checking the screen.",
+    "read_clipboard": "Reading the clipboard.",
+    "wait": "Waiting a moment.",
+    "run_cmd": "Checking the project.",
+    "graph_build": "Mapping out the code.",
+    "graph_update": "Updating the code map.",
+    "graph_report": "Reading the code map.",
+    "graph_query": "Looking through the code map.",
+    "graph_explain": "Reading the code map.",
+    "graph_path": "Tracing the code map.",
+    "save_artifact": "Saving a note.",
+    "report_limit": "Waiting for the usage limit to reset.",
+    "notify_human": "Waiting for your reply.",
+    "finish": "Wrapping up.",
+    "switch_account": "Switching accounts.",
     "browser_send_prompt": "Typing the prompt",
     "browser_send_artifact": "Typing the prompt",
     "browser_wait_done": "Waiting for the answer",
-    "browser_get_reply": "Copying the answer",
-    "browser_select_mode": "Choosing a mode",
-    "antigravity_open_workspace": "Opening the project in Antigravity",
-    "antigravity_send_artifact": "Giving Antigravity its instructions",
-    "antigravity_wait_done": "Watching Antigravity build",
-    "snapshot_project": "Taking a snapshot of the project",
+    "browser_get_reply": "Reading the reply.",
+    "browser_select_mode": "Picking a mode.",
+    "antigravity_open_workspace": "Opening the project in Antigravity.",
+    "antigravity_send_artifact": "Working on the build plan.",
+    "antigravity_wait_done": "Watching Antigravity build.",
+    "snapshot_project": "Saving a project snapshot.",
 }
 
 
@@ -138,7 +142,7 @@ class StatusPublisher:
             "pid": os.getpid(),
             "started": started,
             "heartbeat": started,
-            "idea": " ".join(idea.split())[:160],
+            "idea": redact(" ".join(idea.split()), limit=MAX_IDEA_CHARS),
             "status": "Starting",
             "tool": "",
             "step": 0,
@@ -153,8 +157,14 @@ class StatusPublisher:
     # -- updates -------------------------------------------------------------------------------------------
     def update(self, **fields: Any) -> None:
         with self._lock:
+            if "idea" in fields:
+                fields["idea"] = redact(" ".join(str(fields["idea"]).split()), limit=MAX_IDEA_CHARS)
             if "status" in fields:
-                fields["status"] = " ".join(str(fields["status"]).split())[:MAX_STATUS_CHARS]
+                fields["status"] = redact(" ".join(str(fields["status"]).split()), limit=MAX_STATUS_CHARS)
+            if "question" in fields and isinstance(fields["question"], dict) and "text" in fields["question"]:
+                q = dict(fields["question"])
+                q["text"] = redact(" ".join(str(q["text"]).split()), limit=MAX_QUESTION_CHARS)
+                fields["question"] = q
             self._state.update(fields)
             self._flush()
 
@@ -179,7 +189,13 @@ class StatusPublisher:
             self._flush()
 
     def set_question(self, text: str, *, yes_no: bool = False) -> None:
-        self.update(question={"text": " ".join(text.split())[:300], "yes_no": bool(yes_no), "t": self._clock()})
+        self.update(
+            question={
+                "text": redact(" ".join(text.split()), limit=MAX_QUESTION_CHARS),
+                "yes_no": bool(yes_no),
+                "t": self._clock(),
+            }
+        )
 
     def clear_question(self) -> None:
         self.update(question=None)

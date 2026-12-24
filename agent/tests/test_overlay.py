@@ -544,3 +544,102 @@ def test_spawn_failure_is_not_fatal(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(overlay_launch.subprocess, "Popen", boom)
     assert overlay_launch.spawn_overlay("x") is None
+
+
+# -- refinements -------------------------------------------------------------------------------------------------
+
+
+def test_ease_out_cubic_and_adaptive_duration() -> None:
+    from core.overlay_sprites import adaptive_duration, ease_out_cubic
+
+    assert ease_out_cubic(0.0) == 0.0
+    assert ease_out_cubic(1.0) == 1.0
+    assert ease_out_cubic(-1.0) == 0.0
+    assert ease_out_cubic(2.0) == 1.0
+    # Deceleration: first half covers more ground than second half.
+    assert ease_out_cubic(0.5) > 0.5
+    assert ease_out_cubic(0.25) < ease_out_cubic(0.5) < ease_out_cubic(0.75)
+
+    short = adaptive_duration(40.0)
+    medium = adaptive_duration(600.0)
+    far = adaptive_duration(5000.0)
+    assert short == pytest.approx(0.18)
+    assert short < medium < far
+    assert far == pytest.approx(0.65)
+
+
+def test_cursor_animator_uses_adaptive_duration_when_omitted() -> None:
+    anim = CursorAnimator(0.0, 0.0)
+    anim.set_mode("happy", None, True)
+    anim.set_target(0.0, 0.0, "move", seq=0)
+    anim.step(0.016)
+    anim.set_target(800.0, 0.0, "move", seq=1)
+    assert 0.18 <= anim._move_duration <= 0.65
+    # Ease-out: after half the duration, more than half the distance is covered.
+    steps = max(1, int(round((anim._move_duration * 0.5) / 0.016)))
+    for _ in range(steps):
+        anim.step(0.016)
+    assert anim.x > 400.0
+    for _ in range(steps + 10):
+        anim.step(0.016)
+    assert anim.x == pytest.approx(800.0)
+    assert anim.vx == 0.0 and anim.vy == 0.0
+
+
+def test_compact_window_footprint() -> None:
+    from core.overlay_glass import BASE_WIDTH
+
+    assert BASE_WIDTH <= 380
+    expanded = bar_size(BarModel(mode="running", status="Working on the build plan."))
+    collapsed = bar_size(BarModel(mode="running", status="Working", collapsed=True))
+    assert expanded[0] == BASE_WIDTH
+    assert collapsed[0] < expanded[0] and collapsed[1] <= 46
+
+
+def test_publisher_redacts_idea_status_and_question(tmp_path: Path) -> None:
+    token = "Bearer fake-test-token-value"
+    pub = StatusPublisher(str(tmp_path), idea=f"build app using {token}")
+    pub.update(status=f"Sending {token} now")
+    pub.set_question(f"Use {token}? (yes/no)", yes_no=True)
+    raw = (tmp_path / overlay_state.STATE_FILE).read_text(encoding="utf-8")
+    assert token not in raw
+    state = read_state(str(tmp_path))
+    assert state is not None
+    assert "[REDACTED]" in state["idea"]
+    assert "[REDACTED]" in state["status"]
+    assert "[REDACTED]" in state["question"]["text"]
+
+    pub.update(question={"text": f"Check {token}", "yes_no": False})
+    state2 = read_state(str(tmp_path))
+    assert state2 is not None and token not in state2["question"]["text"]
+    assert "[REDACTED]" in state2["question"]["text"]
+
+
+def test_human_tone_status_descriptions() -> None:
+    assert describe_action("antigravity_send_artifact") == "Working on the build plan."
+    assert describe_action("run_cmd") == "Checking the project."
+    assert describe_action("graph_build") == "Mapping out the code."
+
+
+def test_default_spawner_uses_double_dash_and_closes_log_fd(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from core import constants, overlay_logic
+
+    monkeypatch.setattr(constants, "RUNS_DIR", str(tmp_path / "runs"))
+    monkeypatch.setattr(overlay_launch, "AGENT_DIR", str(tmp_path))
+    captured: dict[str, Any] = {}
+
+    def fake_popen(cmd: list[str], **kwargs: Any) -> Any:
+        captured["cmd"] = cmd
+        captured["stdout"] = kwargs["stdout"]
+        captured["stderr"] = kwargs["stderr"]
+        assert not kwargs["stdout"].closed
+        return SimpleNamespace(pid=999, poll=lambda: None)
+
+    monkeypatch.setattr(overlay_logic.subprocess, "Popen", fake_popen)
+    overlay_logic.default_spawner("--flag-like-idea")
+    assert captured["cmd"][-2:] == ["--", "--flag-like-idea"]
+    assert captured["stdout"] is captured["stderr"]
+    assert captured["stdout"].closed
+

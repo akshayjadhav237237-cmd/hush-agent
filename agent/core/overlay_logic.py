@@ -250,10 +250,10 @@ class OverlayLogic:
             control_files.set_paused(run_dir, False)
         elif name == "stop":
             control_files.request_stop(run_dir)
-            self.say("Stopping...")
+            self.say("Stopping now.")
         elif name in ("yes", "no"):
             control_files.push_answer(run_dir, name)
-            self.say("Answered " + name)
+            self.say(f"Replied {name}.")
         return None
 
     def _send(self, text: str) -> str | None:
@@ -268,12 +268,12 @@ class OverlayLogic:
             return None
         if mode == "asking":
             control_files.push_answer(self.run_dir, text)
-            self.say("Answer sent")
+            self.say("Sent your answer.")
         elif mode in ("running", "paused"):
             if control_files.push_note(self.run_dir, text):
-                self.say("Sent. Hush reads it at its next step.")
+                self.say("Got it. Hush will read that next.")
             else:
-                self.say("Too many messages waiting")
+                self.say("Too many notes waiting.")
         return None
 
     def start_run(self, idea: str) -> None:
@@ -281,7 +281,7 @@ class OverlayLogic:
         try:
             self.child = spawn(idea)
         except OSError:
-            self.say("Could not start Hush")
+            self.say("Could not start Hush.")
             return
         self._child_started = self._clock()
         self.state = None
@@ -315,14 +315,14 @@ def default_spawner(idea: str) -> subprocess.Popen[Any]:
     env["HUSH_OVERLAY"] = "external"
     log_path = os.path.join(AGENT_DIR, "runs", "overlay-run.log")
     os.makedirs(os.path.dirname(log_path), exist_ok=True)
-    log = open(log_path, "ab")  # noqa: SIM115 - handed to the child process, which owns it for its lifetime
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    return subprocess.Popen(
-        [sys.executable, os.path.join(AGENT_DIR, "orchestrator.py"), idea],
-        cwd=AGENT_DIR,
-        env=env,
-        stdin=subprocess.PIPE,  # held open and silent: answers come from the window instead of a terminal
-        stdout=log,
-        stderr=log,
-        creationflags=flags,
-    )
+    with open(log_path, "ab") as log:
+        return subprocess.Popen(
+            [sys.executable, os.path.join(AGENT_DIR, "orchestrator.py"), "--", idea],
+            cwd=AGENT_DIR,
+            env=env,
+            stdin=subprocess.PIPE,  # held open and silent: answers come from the window instead of a terminal
+            stdout=log,
+            stderr=log,
+            creationflags=flags,
+        )
