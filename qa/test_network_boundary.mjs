@@ -44,8 +44,8 @@ async function runNetworkBoundaryTest() {
     }
   });
 
-  console.log('Navigating to /v2.html...');
-  await page.goto(`${serverUrl}/v2.html`, { waitUntil: 'networkidle' });
+  console.log('Navigating to /index.html...');
+  await page.goto(`${serverUrl}/index.html`, { waitUntil: 'networkidle' });
 
   // Scroll smoothly down the page to trigger IntersectionObservers and any lazy media/components
   await page.evaluate(async () => {

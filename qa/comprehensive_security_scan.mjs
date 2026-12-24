@@ -131,10 +131,10 @@ recordCheck('Network Boundary V2 fetch() Scan', invalidFetches.length === 0, {
 // 3. EXTERNAL CDN, GOOGLE FONTS & THIRD-PARTY TRACKERS
 // ---------------------------------------------------------------------------
 console.log('>> [Check 3] External CDN, Google Fonts, Analytics & Trackers...');
-const v2HtmlPath = 'v2.html';
+const v2HtmlPath = 'index.html';
 const v2HtmlContent = fs.readFileSync(v2HtmlPath, 'utf8');
 
-// Check v2.html for Google Fonts link tags
+// Check index.html for Google Fonts link tags
 const hasGoogleFontsLinkInV2Html = /fonts\.(googleapis|gstatic)\.com/i.test(v2HtmlContent);
 
 // Check CDN patterns across v2 files
@@ -195,7 +195,7 @@ const usesFontsource = v2CssContent.includes('@fontsource-variable/inter-tight')
                        v2CssContent.includes('@fontsource/instrument-serif') &&
                        v2CssContent.includes('@fontsource-variable/geist-mono');
 
-recordCheck('No Google Fonts link tag in v2.html', !hasGoogleFontsLinkInV2Html, {
+recordCheck('No Google Fonts link tag in index.html', !hasGoogleFontsLinkInV2Html, {
   hasGoogleFontsLinkInV2Html
 });
 recordCheck('Self-hosted npm fonts in src/v2/styles/v2.css', usesFontsource, {
