@@ -274,6 +274,17 @@ def run_api_engine(args: Any, provider: str, model_name: str, model_factory: Any
         print(f"Error: {key_env} is required for the API engine. Set it and retry.")
         return EXIT_ERROR
 
+    selected_template = None
+    template_arg = getattr(args, "template", None)
+    if template_arg is not None:
+        from core.project_templates import TemplateError, get_template, inject_template_prompt
+
+        try:
+            selected_template = get_template(template_arg)
+        except TemplateError as exc:
+            print(f"Error: {exc}")
+            return EXIT_ERROR
+
     if getattr(args, "resume", None):
         run_id = latest_run(RUNS_DIR) if args.resume == "latest" else args.resume
         run_dir = os.path.join(RUNS_DIR, run_id) if run_id else ""
@@ -288,6 +299,8 @@ def run_api_engine(args: Any, provider: str, model_name: str, model_factory: Any
             "The project folder may already contain work: list_files first, read what exists, and continue "
             "from there instead of starting over."
         )
+        if selected_template is not None:
+            first_message = inject_template_prompt(first_message, selected_template)
     else:
         idea = " ".join(args.idea).strip()
         if not idea:
@@ -299,8 +312,13 @@ def run_api_engine(args: Any, provider: str, model_name: str, model_factory: Any
         state = RunState(run_id=run_id, idea=idea)
         save_checkpoint(run_dir, state)
         audit = AuditLog(run_dir, run_id, mode="api", log_text=args.log_text, genesis_seed=generate_genesis_seed())
-        audit.log("run_start", idea=idea, mode="api", provider=provider, model=model_name)
+        run_meta: dict[str, Any] = {"idea": idea, "mode": "api", "provider": provider, "model": model_name}
+        if selected_template is not None:
+            run_meta["template"] = selected_template.id
+        audit.log("run_start", **run_meta)
         first_message = f"{API_PLAYBOOK}\n\nUser idea: {idea}\nStart now."
+        if selected_template is not None:
+            first_message = inject_template_prompt(first_message, selected_template)
 
     project_dir = os.path.join(run_dir, "project")
     os.makedirs(project_dir, exist_ok=True)
