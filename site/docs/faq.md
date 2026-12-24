@@ -84,9 +84,9 @@ Yes. Pick `gemma` or `openai` as the provider in Settings, and set a model name 
 
 Yes. The **Pipeline** tab lets you reorder, switch off and edit stages, preview the playbook, and export or import it as a file.
 
-### How do I stop it?
+### How do I pause or stop it?
 
-Press **Stop** in the control panel, press `Ctrl+Alt+K`, or move the mouse to the top-left corner of the screen.
+Press **Pause** in the control panel or press `Ctrl+Alt+P` (desktop runs, Windows only) to pause and resume. Press **Stop**, press `Ctrl+Alt+K`, or move the mouse to the top-left corner of the screen to stop.
 
 ### Can I run it all the time on a server?
 

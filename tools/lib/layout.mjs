@@ -4,7 +4,7 @@
 
 import { escapeHtml } from './markdown.mjs';
 
-export const DOC_SECTIONS = ['Start here', 'Guides', 'Reference', 'Self-hosting', 'Help'];
+export const DOC_SECTIONS = ['Start here', 'Guides', 'Tutorials', 'Reference', 'Self-hosting', 'Help'];
 
 const HEADER_LINKS = [
   ['Docs', 'docs/'],

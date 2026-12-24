@@ -1,8 +1,8 @@
 ---
 title: "Tutorial: steer a run"
 description: Pause, send notes, answer questions, stop and resume. How to stay in control without watching every step.
-section: Guides
-order: 9
+section: Tutorials
+order: 2
 ---
 
 Hush is built so you do not have to watch it. But when you do want to steer, you have four tools.

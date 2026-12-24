@@ -59,8 +59,10 @@ If a run repeats itself or keeps failing, Hush stops with the reason **stuck** (
 ## How you keep control
 
 - **Pause, note, stop** from the control panel, any time.
-- **Emergency stop:** <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>K</kbd> for the desktop engine, or move the mouse into the top-left corner.
-- **Step limit:** a hard ceiling on loop steps (default 80, maximum 200).
+- **Pause/resume hotkey:** <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>P</kbd> for desktop runs (Windows only).
+- **Emergency stop:** <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>K</kbd> for desktop runs, or move the mouse to the top-left corner `(0, 0)`.
+- **Privacy shield:** `--privacy-shield` blurs every window except the active one before screenshots go to the model.
+- **Caps:** `--max-steps` (default `80`, max `200`), `--max-calls`, and `--max-tokens` (exit code `9`).
 - **Audit log:** a hash-chained record of every step. See [The audit log](/docs/audit-log/).
 
 For the security model in full, read [Security](/security/).

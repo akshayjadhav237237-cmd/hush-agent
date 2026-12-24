@@ -71,7 +71,9 @@ console is explained here:
 | 4 | Used all its steps | Raise the **Step limit** in Settings, then resume |
 | 5 | The model failed, or a question was not answered in 10 minutes | Check the key and the model test. Answer questions promptly, or raise `HUSH_ASK_HUMAN_TIMEOUT` |
 | 6 | Not an interactive desktop | Start Hush from your normal Windows session, not a service, scheduled task or remote session |
+| 7 | Kill test timeout | The kill-switch self-test saw no key press in time |
 | 8 | **Stuck**: it repeated itself or kept failing | See below |
+| 9 | **Budget limit**: `--max-calls` or `--max-tokens` reached | Raise the cap in Settings or CLI, then resume |
 
 ### "Stuck"
 

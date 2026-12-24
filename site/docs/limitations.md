@@ -44,7 +44,7 @@ Scripting a consumer chat page can conflict with its provider's terms and may ri
 
 - It does not make a project safe, correct or legal. You are responsible for what you ship.
 - It is not a sandbox. The command allowlist and path confinement reduce risk, but they are not a security boundary against a determined attacker. See [Security](/security/).
-- It does not run on macOS or Linux for the desktop engine. The API engine runs anywhere Python does.
+- It does not run the desktop engine or global hotkeys (`Ctrl+Alt+P`, `Ctrl+Alt+K`) on macOS or Linux. The API engine runs anywhere Python does.
 - It does not sync runs between computers. History lives in the folder where Hush runs.
 - It has no teams, shared pipelines or single sign-on yet. See the [roadmap](/roadmap/).
 - It has no hosted version yet. Everything runs on your computer or your own server.

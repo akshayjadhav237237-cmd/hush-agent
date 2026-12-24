@@ -36,7 +36,9 @@ Hush can run commands, drive a browser and an editor, and hold your API keys. We
 - File tools are confined to the run's project folder, with limits on file size and count. Paths that escape the folder are refused.
 - Runs have a step limit. A progress guard stops a run that is repeating itself, and an escalation gate asks you before anything
   risky.
-- A kill switch (`Ctrl+Alt+K`) and a mouse failsafe stop desktop runs. Both are tested.
+- A kill switch (`Ctrl+Alt+K`), pause/resume hotkey (`Ctrl+Alt+P`, Windows only), and mouse failsafe stop or pause desktop runs.
+- `--privacy-shield` blurs inactive windows in screenshots sent to the model.
+- Phone approval buttons (`ntfy.sh`) are disabled on short or public default topic names.
 
 ### Records
 
