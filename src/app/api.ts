@@ -21,6 +21,8 @@ export interface AuditEvent {
   t: number;
   event: string;
   fields: Record<string, unknown>;
+  /** SHA-256 hash of the preceding audit log line (chain link). */
+  prev?: string;
 }
 
 export interface Stage {
@@ -122,6 +124,22 @@ export interface Insights {
 
 export type Diagnostics = Record<string, unknown>;
 
+export interface SafetyInfo {
+  allowlist: string[];
+  allowlist_note: string;
+  blocked_git_subcommands: string[];
+  blocked_path_names: string[];
+  privacy_shield: {
+    enabled: boolean;
+    setting: boolean;
+    env_enabled: boolean;
+    keep_words: string[];
+    keep_env: string;
+    default_keep_words: string[];
+  };
+  log_text: boolean;
+}
+
 export interface ReadinessCheck {
   id: string;
   title: string;
@@ -202,4 +220,5 @@ export const api = {
   checkForUpdate: () => call<UpdateCheck>('POST', '/api/version/check'),
   insights: () => call<Insights>('GET', '/api/insights'),
   diagnostics: () => call<Diagnostics>('GET', '/api/diagnostics'),
+  safety: () => call<SafetyInfo>('GET', '/api/safety'),
 };

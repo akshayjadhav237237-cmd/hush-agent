@@ -54,7 +54,14 @@ const preview = (p: Pipeline) => {
   return `You are an autonomous desktop operator running on Windows.\n\nPLAYBOOK\n${lines.join('\n')}`;
 };
 
-const ev = (seq: number, t: number, event: string, fields: Record<string, unknown>): AuditEvent => ({ seq, t, event, fields, ts: new Date().toISOString() });
+const ev = (seq: number, t: number, event: string, fields: Record<string, unknown>): AuditEvent => ({
+  seq,
+  t,
+  event,
+  fields,
+  ts: new Date().toISOString(),
+  prev: `${seq.toString(16).padStart(4, '0')}a8f3c1d9e2b4`.padEnd(64, '0'),
+});
 
 // A scripted run: [delay seconds, event, fields, pipeline phase]
 const SCRIPT: Array<[number, string, Record<string, unknown>, string]> = [
@@ -270,6 +277,23 @@ export function installMock(): void {
     if (path === '/ideas/refine') return json({ brief: 'A simple, clean app that does what you described: a main screen, the 4 to 6 core features, and a calm modern look. Works by opening index.html. (Demo text.)' });
     if (path === '/actions/open-project') return json({ detail: 'Demo: pretending to open it.' });
     if (path === '/doctor') return json({ exit_code: 0, output: 'PREVIEW ONLY: the real check inspects your Windows setup.\n\n[PASS] Python 3.12\n[PASS] Required packages\n[WARN] GEMINI_API_KEY not set\n[WARN] Display scaling is 125% (calibrate coordinates)\n[PASS] Kill hotkey hook\n' });
+    if (path === '/safety') {
+      return json({
+        allowlist: ['cd', 'dir', 'echo', 'git', 'mkdir', 'node', 'npm', 'pip', 'python', 'type'],
+        allowlist_note: 'Guardrail, not an OS sandbox. Allowed interpreters such as python and node run code with your user privileges inside the project folder.',
+        blocked_git_subcommands: ['config', 'credential', 'push', 'remote'],
+        blocked_path_names: ['.env', '.ssh', 'credentials', 'id_rsa', 'secrets'],
+        privacy_shield: {
+          enabled: Boolean(settings.privacy_shield),
+          setting: Boolean(settings.privacy_shield),
+          env_enabled: false,
+          keep_words: ['claude', 'gemini', 'antigravity', 'hush'],
+          keep_env: 'HUSH_SHIELD_KEEP',
+          default_keep_words: ['claude', 'gemini', 'antigravity', 'hush'],
+        },
+        log_text: Boolean(settings.log_text),
+      });
+    }
     return err('not found', 404);
   };
   void gateSeq;

@@ -25,8 +25,10 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from core import control_files, diagnostics, idea_refiner, insights, project_view, updates
 from core import readiness as readiness_mod
+from core.command_safety import ALLOWED_COMMANDS, BLOCKED_PATH_NAMES, DISALLOWED_GIT_SUBCOMMANDS
 from core.constants import AGENT_DIR
 from core.frames import latest_frame
+from core.privacy_shield import DEFAULT_KEEP, keep_words, shield_enabled
 from core.pipeline import (
     PipelineError,
     build_playbook,
@@ -299,6 +301,32 @@ def diagnostics_bundle() -> dict[str, Any]:
         last_events=last_events,
         redact=manager.redact_text,
     )
+
+
+@app.get("/api/safety")
+def safety_info() -> dict[str, Any]:
+    """Read-only summary of command guardrails and privacy shield state (never exposes secrets)."""
+    settings = load_settings()
+    shield_setting = bool(settings.get("privacy_shield", False))
+    shield_env = shield_enabled(False)
+    return {
+        "allowlist": sorted(ALLOWED_COMMANDS),
+        "allowlist_note": (
+            "Guardrail, not an OS sandbox. Allowed interpreters such as python and node "
+            "run code with your user privileges inside the project folder."
+        ),
+        "blocked_git_subcommands": sorted(DISALLOWED_GIT_SUBCOMMANDS),
+        "blocked_path_names": sorted(BLOCKED_PATH_NAMES),
+        "privacy_shield": {
+            "enabled": shield_setting or shield_env,
+            "setting": shield_setting,
+            "env_enabled": shield_env,
+            "keep_words": [manager.redact_text(w) for w in keep_words()],
+            "keep_env": "HUSH_SHIELD_KEEP",
+            "default_keep_words": list(DEFAULT_KEEP),
+        },
+        "log_text": bool(settings.get("log_text", False)),
+    }
 
 
 @app.get("/api/status")
