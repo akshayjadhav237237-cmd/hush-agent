@@ -241,6 +241,18 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Use a custom stage pipeline JSON (no value = user config/pipeline.json or default config/pipeline.default.json).",
     )
     parser.add_argument(
+        "--template",
+        type=str,
+        default=None,
+        metavar="NAME",
+        help="Project template preset (use --list-templates to see choices).",
+    )
+    parser.add_argument(
+        "--list-templates",
+        action="store_true",
+        help="List built-in project template presets and exit.",
+    )
+    parser.add_argument(
         "--selftest",
         nargs="?",
         const="basic",
@@ -379,6 +391,7 @@ def main(
             ("--login", bool(getattr(args, "login", False))),
             ("--import-profile", bool(getattr(args, "import_profile", False))),
             ("--forget-browser-profile", bool(getattr(args, "forget_browser_profile", False))),
+            ("--list-templates", bool(getattr(args, "list_templates", False))),
             ("--selftest", selftest_stage is not None),
         )
         if active
@@ -416,6 +429,23 @@ def main(
             "use --demo or --plan-only, or manage accounts inside the dedicated Hush Chrome window."
         )
         return EXIT_ERROR
+
+    if getattr(args, "list_templates", False):
+        from core.project_templates import format_template_list
+
+        print(format_template_list())
+        return EXIT_SUCCESS
+
+    selected_template = None
+    template_arg = getattr(args, "template", None)
+    if template_arg is not None:
+        from core.project_templates import TemplateError, get_template
+
+        try:
+            selected_template = get_template(template_arg)
+        except TemplateError as exc:
+            print(f"Error: {exc}")
+            return EXIT_ERROR
 
     model_name = get_configured_model(provider, getattr(args, "model", None))
     browser_arg: str | None = getattr(args, "browser", None)
@@ -663,6 +693,10 @@ def main(
         first_message = (
             f"{playbook or SYSTEM_PLAYBOOK}\n\n{build_resume_message(state.idea, arts, state, browser=real_workflow)}"
         )
+        if selected_template is not None:
+            from core.project_templates import inject_template_prompt
+
+            first_message = inject_template_prompt(first_message, selected_template)
         audit = AuditLog(run_dir, run_id, mode=mode, log_text=args.log_text)
         audit.log("resumed", run_id=run_id, step=state.step)
     else:
@@ -693,9 +727,18 @@ def main(
             from core.artifacts import save_artifact
             from core.prompts import CLAUDE_BOOTSTRAP
 
-            save_artifact(run_dir, "claude_bootstrap", CLAUDE_BOOTSTRAP.format(idea=idea_text))
+            bootstrap_text = CLAUDE_BOOTSTRAP.format(idea=idea_text)
+            if selected_template is not None:
+                from core.project_templates import inject_template_prompt
+
+                bootstrap_text = inject_template_prompt(bootstrap_text, selected_template)
+            save_artifact(run_dir, "claude_bootstrap", bootstrap_text)
 
         first_message = build_first_message(idea_text, demo=args.demo, playbook=playbook, browser=real_workflow)
+        if selected_template is not None:
+            from core.project_templates import inject_template_prompt
+
+            first_message = inject_template_prompt(first_message, selected_template)
         genesis_seed = generate_genesis_seed()
         audit = AuditLog(
             run_dir,
@@ -704,7 +747,10 @@ def main(
             log_text=args.log_text,
             genesis_seed=genesis_seed,
         )
-        audit.log("run_start", idea=idea_text, mode=mode, provider=provider, model=model_name)
+        run_meta: dict[str, Any] = {"idea": idea_text, "mode": mode, "provider": provider, "model": model_name}
+        if selected_template is not None:
+            run_meta["template"] = selected_template.id
+        audit.log("run_start", **run_meta)
 
     project_dir = resolve_project_dir(mode, run_dir)
 
