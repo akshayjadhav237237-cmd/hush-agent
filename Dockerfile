@@ -6,7 +6,7 @@
 #   docker compose up --build        (needs HUSH_ACCESS_TOKEN in .env, see .env.example)
 
 # ---- Build the dashboard ------------------------------------------------------------------------------------------
-FROM node:22-alpine AS web
+FROM node:25-alpine AS web
 WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
