@@ -388,17 +388,19 @@ function main() {
   write('404.html', renderNotFound({ site }));
 
   const indexable = pages.filter((p) => !p.noindex);
+  const sitemapUrls = [
+    `  <url><loc>${escapeHtml(`${url}/`)}</loc></url>`,
+    ...indexable.map((p) => {
+      const lastmod = /^\d{4}-\d{2}-\d{2}$/.test(p.updated) ? `<lastmod>${p.updated}</lastmod>` : '';
+      return `  <url><loc>${escapeHtml(`${url}/${p.slug}/`)}</loc>${lastmod}</url>`;
+    }),
+  ];
   write(
     'sitemap.xml',
-    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[
-      `${url}/`,
-      ...indexable.map((p) => `${url}/${p.slug}/`),
-    ]
-      .map((loc) => `  <url><loc>${escapeHtml(loc)}</loc></url>`)
-      .join('\n')}\n</urlset>\n`,
+    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemapUrls.join('\n')}\n</urlset>\n`,
   );
-  // The built-in demo at app.html is a real product page, so it may be crawled. (manifest.webmanifest is a static file in public/.)
-  write('robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${url}/sitemap.xml\n`);
+  // Keep crawlers off API routes; app.html sets its own `noindex, follow` meta tag.
+  write('robots.txt', `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${url}/sitemap.xml\n`);
   const expires = new Date(Date.now() + 365 * 24 * 3600 * 1000).toISOString().replace(/\.\d+Z$/, 'Z');
   write(
     '.well-known/security.txt',
