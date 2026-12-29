@@ -26,42 +26,77 @@ Hush features a modular core architecture with cryptographically chained audit l
 ### Control Panel Server (`agent/server/`)
 
 - `server/app.py`: Loopback-only FastAPI server (`127.0.0.1:8765`, configurable via `HUSH_PORT`) with `local_only` Host/Origin CSRF defense.
+- `server/compress.py`: Selective gzip compression for text responses (JSON, HTML, JS, CSS), skipping already-compressed media and zips.
 - `server/runner.py`: Single-run subprocess supervisor (`RunManager`), settings validation (`MIN_STEPS_LIMIT = 5`, `MAX_STEPS_LIMIT = 200`), and `redact_text()` output scrubbing.
+- `server/security.py`: Access control (`HUSH_ACCESS_TOKEN`, session cookies), request-size limits, security headers, and route-group rate limits.
 
 ### Core Architecture (`agent/core/`)
 
 - `core/accounts.py`: Chrome profile account switching with cooldowns, confirmation gates, and usage limits (`--demo` / `--plan-only` only; blocked in real CDP mode).
 - `core/antigravity_driver.py`: Antigravity IDE desktop driver with verified window focus, raw calibrated click support, file-mtime completion polling, and `--calibrate`.
+- `core/api_engine.py`: API-only engine (`--engine api`) that builds a project using only the official model API (no browser or desktop).
 - `core/artifacts.py`: Local run artifact storage, bounded workspace `snapshot_text()`, and resume prompt generation.
 - `core/audit.py`: Cryptographically chained JSONL audit log with SHA-256 integrity, per-session `genesis_seed` (`audit.seed`, I-013), and secret redaction.
-- `core/browser_driver.py`: Dedicated Chrome CDP + Playwright driver for Claude/Gemini (`_url_matches_target`, login/auth redirect detection, unique visible selector resolution, Deep Research mode selection) and `--doctor-ui`.
+- `core/browser_driver.py`: Dedicated Chromium CDP + Playwright driver for Claude/Gemini (`_url_matches_target`, login/auth redirect detection, unique visible selector resolution, Deep Research mode selection) and `--doctor-ui`.
+- `core/browsers.py`: Single source of truth for supported Chromium browsers (`chrome`, `brave`, `edge`, `chromium`), discovery, isolated profiles, and read-only login import.
 - `core/checkpoint.py`: Atomic run state serialization, checkpointing, and run discovery.
 - `core/cli.py`: Command-line argument parsing, conflict validation, and end-to-end execution bootstrap.
 - `core/command_safety.py`: Binary allowlist, operator blocks, and filesystem confinement guardrails for shell execution.
-- `core/constants.py`: Standard paths, model defaults, screen resolutions, and process exit codes.
+- `core/constants.py`: Standard paths, model defaults, screen resolutions, and process exit codes (`0`-`9`).
+- `core/control_files.py`: File-based controls (pause/resume/note) letting the dashboard steer a running agent.
 - `core/demo/project_files.py`: Deterministic file and code generator for mock demo workflows.
 - `core/demo/screens.py`: Synthetic 1280x720 PNG screen renderer for mock applications.
 - `core/demo/world.py`: In-memory state machine implementing the `Desktop` protocol for demo evaluation.
+- `core/desktop_session.py`: Windows desktop session and interactive desktop detection helpers (`Default` vs isolated desktops).
 - `core/desktop_tools.py`: Real Windows desktop automation driver using PyAutoGUI, PyGetWindow, Pyperclip, and raw-pixel `click_physical()`.
+- `core/desktop_vision.py`: Screenshot-based UI target finder for Antigravity steps without DOM structure.
+- `core/diagnostics.py`: Redacted, human-readable diagnostics bundle generator for bug reports.
 - `core/doctor.py`: 17-point Windows environment diagnostic runner (`--doctor`).
+- `core/dom_agent.py`: DOM-first browser control finder with screenshot fallback.
 - `core/dpi.py`: Windows per-monitor DPI awareness (`make_dpi_aware()`) and `screenshot_to_screen()` coordinate scaling.
+- `core/frames.py`: Live view frame writer storing the latest screenshot for the dashboard.
+- `core/gemini_probe.py`: Shared Gemini API diagnostic probe, retry logic, and error classification.
 - `core/graph_tools.py`: Knowledge graph extraction, update, inspection, and stall detection via Graphify.
+- `core/graphify_locator.py`: Locates the Graphify CLI even when its directory is not on `PATH`.
+- `core/idea_refiner.py`: Single-call brief refiner turning a rough idea into a buildable prompt.
+- `core/insights.py`: Run analytics for the History tab (run counts, finish rates, duration, token usage).
 - `core/killswitch.py`: Global hotkey kill switch (`Ctrl+Alt+K`) polled at 20 Hz, `check_failsafe()`, and chunked `interruptible_sleep()`.
 - `core/limits.py`: Usage limit pause and countdown manager with periodic kill switch checks.
 - `core/loop.py`: Main model-tool execution loop, failure escalations, and safety gate dispatching.
 - `core/loopbreaker.py`: Perceptual difference hashing (`dhash`) to break repetitive action or wait loops.
-- `core/model_client.py`: Google GenAI Client wrapper with exponential backoff, usage tracking, and error classification.
+- `core/model_client.py`: Google GenAI Client wrapper with exponential backoff, sticky fallback, usage tracking, and error classification.
 - `core/notify.py`: Human escalation handler supporting console prompts and optional ntfy.sh push alerts.
 - `core/openai_client.py`: OpenAI ChatCompletion client wrapper supporting tool translation, backoff retries, usage tracking, and GenAI format compatibility.
+- `core/overlay_app.py`: Visible cursor and floating control window application.
+- `core/overlay_glass.py`: Frosted control window renderer drawn with Pillow.
+- `core/overlay_launch.py`: Launches the overlay alongside a run and wires it to the agent.
+- `core/overlay_logic.py`: UI-free overlay state and button action logic for headless unit testing.
+- `core/overlay_sprites.py`: Anti-aliased cursor sprites rendered with Pillow.
+- `core/overlay_state.py`: Live status snapshot displayed by the overlay cursor and control window.
+- `core/overlay_win32.py`: Windows-only ctypes window plumbing for the overlay.
+- `core/pause_hotkey.py`: `Ctrl+Alt+P` hotkey toggling pause/resume so the operator can reclaim mouse and keyboard.
 - `core/pipeline.py`: Editable stage pipeline validator, dependency checker, and playbook compiler.
+- `core/preflight.py`: Fast startup readiness check run before a real workflow takes over mouse and keyboard.
+- `core/privacy_shield.py`: Blurs screenshots everywhere outside the active window before sending them to the model.
 - `core/process_tracker.py`: Explicit PID & bottom-up child process tree cleanup across normal exit, exceptions, `KillSwitch`, `FailSafeException`, and `atexit`.
+- `core/progress_guard.py`: Stops runs that keep idling, failing, or stalling (`EXIT_STUCK = 8`).
+- `core/project_view.py`: Read-only views over a run's saved artifacts and generated project files.
 - `core/prompts.py`: System prompt, `CLAUDE_BOOTSTRAP`, playbook, and escalation trigger checks.
+- `core/readiness.py`: Setup readiness reporter used by the dashboard Setup tab.
+- `core/replay.py`: Single-file HTML time-lapse replay builder (`replay.html`).
 - `core/retry.py`: Exponential backoff with jitter and GenAI response candidate extraction.
+- `core/run_report.py`: Plain-language end-of-run report writer (`runs/<id>/REPORT.md`).
+- `core/selector_memory.py`: Remembers working selectors per machine so previously located controls resolve directly.
+- `core/self_heal.py`: Compatibility shim forwarding screenshot self-help to `core.dom_agent`.
 - `core/selftest.py`: Opt-in stage-by-stage real-desktop capability self-tests (`--selftest`).
 - `core/shell_tool.py`: Subprocess command runner bounded by timeout, output truncation, and safety checks.
 - `core/tool_registry.py`: Factory aggregating desktop, shell, graph, artifact, limit, browser, and Antigravity tools into a unified registry.
 - `core/tool_schema.py`: GenAI tool definitions, `get_tool_counts()`, and function declaration schemas (`32` total declared tools across modes).
 - `core/types.py`: Protocol definitions (`Desktop`), callback signatures, and execution `RunContext`.
+- `core/ui_locator.py`: On-screen control locator avoiding hard-coded coordinates.
+- `core/updates.py`: Opt-in update checker.
+- `core/usage_meter.py`: Per-run and per-day model call/token meter with optional caps (`EXIT_BUDGET = 9`).
+- `core/version.py`: Single-source Hush version string.
 - `core/vision.py`: Screenshot image part encoding and historical image pruning to manage model context.
 
 ## CLI Flags
@@ -75,15 +110,29 @@ Usage: `python orchestrator.py [OPTIONS] [idea ...]`
 | `--model` | `--model MODEL_NAME` | provider default | Override model name (defaults to `GEMMA_MODEL` or `OPENAI_MODEL`). |
 | `--pipeline` | `--pipeline [PATH]` | `default` (real runs) | Use a custom stage pipeline JSON (no value = `config/pipeline.json` or `config/pipeline.default.json`; auto-enabled on real runs). |
 | `--plan-only` | `--plan-only` | `false` | Generate a dry-run execution plan without executing desktop or browser actions. |
-| `--selftest` | `--selftest [STAGE]` | `basic` | Run opt-in capability self-tests: `basic`, `model`, `chrome`, `claude`, `gemini`, `antigravity`, `killtest [gate]`, or `all`. |
+| `--selftest` | `--selftest [STAGE]` | `basic` | Run opt-in capability self-tests: `basic`, `model`, `browser`, `chrome`, `claude`, `gemini`, `antigravity`, `killtest [gate]`, or `all`. |
 | `--doctor` | `--doctor` | `false` | Run 17-point environment and capability diagnostics for real desktop automation. |
-| `--doctor-ui` | `--doctor-ui` | `false` | Test Claude and Gemini web selectors live in Chrome over CDP (`127.0.0.1:9222`). |
+| `--doctor-ui` | `--doctor-ui` | `false` | Test Claude and Gemini web selectors live in the selected browser over CDP (`127.0.0.1:9222`). |
 | `--calibrate` | `--calibrate` | `false` | Interactively calibrate raw physical pixel coordinates for Antigravity (`config/calibration.json`). |
+| `--preflight` | `--preflight` | `false` | Run the fast startup readiness check (key, model, browser, login, Antigravity, disk). |
+| `--skip-preflight` | `--skip-preflight` | `false` | Skip the automatic readiness check at the start of a real run. |
+| `--privacy-shield` | `--privacy-shield` | `false` | Blur screenshots everywhere except the active window before sending to the model (also `HUSH_PRIVACY_SHIELD=1`). |
+| `--no-overlay` | `--no-overlay` | `false` | Hide the visible cursor and small control window during a real run. |
+| `--replay` | `--replay [RUN_ID]` | `latest` | Build the single-file HTML time-lapse replay (`replay.html`) for a run. |
+| `--bar` | `--bar` | `false` | Open the small control window on its own. |
+| `--bar-tour` | `--bar-tour` | `false` | Show a 30-second demo of the visible cursor and control window (no run needed). |
+| `--quick-research` | `--quick-research` | `false` | Test mode skipping Gemini Deep Research. |
+| `--no-self-heal` | `--no-self-heal` | `false` | Disable model-assisted DOM/screenshot recovery in `core.dom_agent`. |
+| `--browser` | `--browser NAME` | `chrome` | Select Chromium browser (`chrome`, `brave`, `edge`, `chromium`, or `auto`; env: `HUSH_BROWSER`). |
+| `--import-profile` | `--import-profile` | `false` | Copy Claude and Gemini login cookies/storage from your local browser into Hush's isolated profile copy. |
+| `--forget-browser-profile` | `--forget-browser-profile` | `false` | Delete Hush's local profile copy for the selected browser (never touches your everyday browser profile). |
 | `--demo` | `--demo` | `false` | Run in simulated demo mode against mock applications without moving real mouse/keyboard (still requires API key). |
 | `--demo-limit` | `--demo-limit` | `false` | Trigger a simulated service usage limit scenario during demo mode. |
 | `--demo-answer` | `--demo-answer TEXT` | `None` | Pre-configured answer to supply automatically when `notify_human` / `NEEDS_HUMAN` triggers in demo mode. |
 | `--resume` | `--resume [RUN_ID]` | `latest` | Resume an interrupted run (defaults to most recent run if no `RUN_ID` is given). |
 | `--max-steps` | `--max-steps N` | `80` | Positive integer cap on maximum orchestrator loop turns (`MAX_STEPS_DEFAULT = 80`). |
+| `--max-tokens` | `--max-tokens N` | `None` | Stop cleanly (`EXIT_BUDGET = 9`) after about `N` model tokens (prompt + answer; also `HUSH_TOKEN_LIMIT`). |
+| `--max-calls` | `--max-calls N` | `None` | Stop cleanly (`EXIT_BUDGET = 9`) after `N` model calls in this run (also `HUSH_CALL_LIMIT`). |
 | `--account-switch` | `--account-switch` | `false` | Enable Chrome profile switching upon limits (`--demo` or `--plan-only` only; blocked in real CDP runs). |
 | `--i-accept-account-switch-terms` | `--i-accept-account-switch-terms` | `false` | Acknowledge caution terms and risks for automated Chrome account switching non-interactively. |
 | `--log-text` | `--log-text` | `false` | Record raw clipboard/paste/browser prompt payloads in audit logs instead of hashes and lengths. |
@@ -149,7 +198,7 @@ Usage: `python orchestrator.py [OPTIONS] [idea ...]`
 ## Constants Quoted from Code
 
 - **Default Model**: `os.getenv("GEMMA_MODEL", "gemini-3.5-flash-lite")`
-- **Fallback Model (`FALLBACK_MODEL`)**: `FALLBACK_MODEL = os.getenv("GEMMA_FALLBACK_MODEL", "gemma-4-26b-a4b-it")` (resolved by `get_fallback_model()` in `core/constants.py:50-52`). Passed into `ModelClient(..., fallback_model=get_fallback_model())` in both `core/cli.py:600` and `core/api_engine.py:314`; after the fallback answers once, it is tried first for the rest of the run (`core/model_client.py:162`).
+- **Fallback Model (`FALLBACK_MODEL`)**: `FALLBACK_MODEL = os.getenv("GEMMA_FALLBACK_MODEL", "gemma-4-26b-a4b-it")` (resolved by `get_fallback_model()` in `core/constants.py:50-52`). Passed into `ModelClient(..., fallback_model=get_fallback_model())` in both `core/cli.py:824` and `core/api_engine.py:322`; after the fallback answers once, it is tried first for the rest of the run (`core/model_client.py:191`).
 - **OpenAI Model**: `os.getenv("OPENAI_MODEL", "gpt-4o")`
 - **Supported Providers**: `PROVIDERS = ("gemma", "openai")`
 - **Default Max Steps**: `MAX_STEPS_DEFAULT = 80`
@@ -167,6 +216,7 @@ Usage: `python orchestrator.py [OPTIONS] [idea ...]`
   - `EXIT_NO_INTERACTIVE_DESKTOP = 6` (`core/constants.py`, `core/cli.py`): Real desktop mode, `--calibrate`, or browser/Antigravity/`killtest` `--selftest` refused outside an interactive `Default` desktop.
   - `EXIT_KILLTEST_TIMEOUT = 7` (`core/constants.py`, `core/cli.py`): `--selftest killtest` timed out without observing kill hotkey or corner failsafe.
   - `EXIT_STUCK = 8` (`core/constants.py`): Progress guard halted a run that kept idling, failing, or stalling.
+  - `EXIT_BUDGET = 9` (`core/constants.py`): A model-usage cap (`--max-tokens`, `--max-calls`, or daily limits) was reached.
 - **Emergency Abort Hotkey**: `HOTKEY_DESCRIPTION = "Ctrl+Alt+K (polled at 20 Hz globally)"` (subject to Windows UIPI, UAC Secure Desktop, and lock screen boundaries)
 - **Command Allowlist**: `ALLOWED_COMMANDS = {"git", "npm", "node", "python", "pip", "dir", "type", "echo", "mkdir", "cd"}`
 - **Blocked Substrings**: `("rm -rf", "rmdir /s", "del /s", "format ", "shutdown", "reg delete", "diskpart", "powershell -enc", "curl ", "wget ", "invoke-webrequest", "&&", "||", "|", ">", "<", ";", "&", "%", "^", "`", "$(", "\n", "\r", "git push", "git remote", "git config", "git credential", "git -c", "pip install")` (scanned on both raw and `NFKC`-normalized text; `git -c` is matched case-sensitively so `git -C <dir>` can be path-checked, and `--exec-path`, `--upload-pack`, `--receive-pack`, and `--config-env` are blocked at token level)
@@ -183,14 +233,14 @@ Usage: `python orchestrator.py [OPTIONS] [idea ...]`
 - **Loop Breaker**: Difference hash (`dhash`, `DEFAULT_MAX_DISTANCE = 4`) compares consecutive screen captures (plus a `deque(maxlen=6)` buffer for 2-step alternating screen cycles). Trips alert if screen remains within `max_distance` across 3 consecutive interactive actions (`act`) or 15 wait intervals (`wait`), and `core/loop.py` also detects repeating/alternating non-screenshot tool call sequences (periods 1, 2, 3). *(Implemented and unit-tested; not yet verified on a real desktop)*
 - **Graph Stall Detection**: SHA-256 digest of `graphify-out/GRAPH_REPORT.md` trips `notify_human` when unchanged across 2 consecutive `graph_update` rounds (`core/graph_tools.py`). *(Implemented, unit-tested, not verified on real runs)*
 - **Service Limit Cooldown**: `wait_for_reset()` counts down rate-limit wait intervals while polling the kill switch every 1 second (`DEFAULT_CHUNK_SECONDS = 1`). *(Implemented and unit-tested)*
-- **Cryptographic Audit Trail**: Each event in `audit.jsonl` is linked to the previous line via SHA-256 hash chaining (`prev` field), initialized with a cryptographic per-session `genesis_seed` stored in `audit.seed` (`core/audit.py` I-013, `core/cli.py:482-490`). Validated with `verify_chain()`. *(Implemented and unit-tested)*
-- **Secret Redaction**: `core/audit.py` `redact()` redacts `AIza...`, `AQ.<20+ chars>`, `sk-proj-` / `sk[-_]...`, `[rp]k[-_](live|test)...`, JWTs (`eyJ...`), `gh[pousr]_...` / `github_pat_...`, `xox[abeoprs]-...`, `AKIA...`, `npm_...`, `vcp_...`, and `Bearer`/`bearer` tokens from audit logs (200-char default; 8,000-char limit for `model_text.text` and `plan_only_complete.plan`), `browser_get_reply` previews, `selftest` output, `REPORT.md`, and `ntfy.sh` push payloads (`Notifier.push()`). In control-server mode, `server/runner.py` `redact_text()` / `redact_value()` scrub active secrets (including `HUSH_ACCESS_TOKEN` via `REDACT_ENV_KEYS`, kept out of `SECRET_KEYS`) and token patterns from console output, status/`idea`, pending questions, `/api/runs`, `/api/runs/{run_id}/events`, `/api/runs/{run_id}/report`, `/api/runs/{run_id}/artifacts/{name}`, `/api/diagnostics`, and `/api/doctor` HTTP outputs; note that `checkpoint.json` keeps raw `idea` on disk, `/api/runs/{run_id}/download` zips raw project files, and direct stdout `print()` in `core/notify.py:249` emits raw text when run outside `runner.py`. *(Implemented and unit-tested)*
+- **Cryptographic Audit Trail**: Each event in `audit.jsonl` is linked to the previous line via SHA-256 hash chaining (`prev` field), initialized with a cryptographic per-session `genesis_seed` stored in `audit.seed` (`core/audit.py` I-013, `core/cli.py:682-705`). Validated with `verify_chain()`. *(Implemented and unit-tested)*
+- **Secret Redaction**: `core/audit.py` `redact()` redacts `AIza...`, `AQ.<20+ chars>`, `sk-proj-` / `sk[-_]...`, `[rp]k[-_](live|test)...`, JWTs (`eyJ...`), `gh[pousr]_...` / `github_pat_...`, `xox[abeoprs]-...`, `AKIA...`, `npm_...`, `vcp_...`, and `Bearer`/`bearer` tokens from audit logs (200-char default; 8,000-char limit for `model_text.text` and `plan_only_complete.plan`), `browser_get_reply` previews, `selftest` output, `REPORT.md`, and `ntfy.sh` push payloads (`Notifier.push()`). In control-server mode, `server/runner.py` `redact_text()` / `redact_value()` scrub active secrets (including `HUSH_ACCESS_TOKEN` via `REDACT_ENV_KEYS`, kept out of `SECRET_KEYS`) and token patterns from console output, status/`idea`, pending questions, `/api/runs`, `/api/runs/{run_id}/events`, `/api/runs/{run_id}/report`, `/api/runs/{run_id}/artifacts/{name}`, `/api/diagnostics`, and `/api/doctor` HTTP outputs; note that `checkpoint.json` keeps raw `idea` on disk, `/api/runs/{run_id}/download` zips raw project files, and direct stdout `print()` in `core/notify.py:415` emits raw text when run outside `runner.py`. *(Implemented and unit-tested)*
 - **Artifact Pipeline**: Tools `save_artifact`, `paste_artifact`, `browser_send_artifact`, and `antigravity_send_artifact` transfer long text directly via disk artifacts, avoiding model token truncation. *(Implemented and unit-tested)*
 - **Token Usage Auditing**: Records `prompt_tokens` and `completion_tokens` directly within `model_text` audit records for each interaction step. *(Implemented and unit-tested)*
 
 ## Account Switching
 
-Automated Chrome account switching allows alternating profiles when Claude or Gemini hit rate limits in `--demo` or `--plan-only` mode. *(Implemented and unit-tested; blocked by `cli.py:320-325` in real CDP browser mode due to isolated Chrome profile vs Chrome AccountSwitcher mismatch)*
+Automated Chrome account switching allows alternating profiles when Claude or Gemini hit rate limits in `--demo` or `--plan-only` mode. *(Implemented and unit-tested; blocked by `cli.py:413-415` in real CDP browser mode due to isolated Chrome profile vs Chrome AccountSwitcher mismatch)*
 
 ### Caution Notice
 
@@ -211,7 +261,7 @@ Automated Chrome account switching allows alternating profiles when Claude or Ge
 ## Model Providers
 
 Hush supports two model execution providers:
-- **Gemini/Gemma (Default)**: Driven via Google GenAI SDK (`DEFAULT_MODEL = os.getenv("GEMMA_MODEL", "gemini-3.5-flash-lite")`). Requires `GEMINI_API_KEY`. Captures token usage metadata from API responses. `FALLBACK_MODEL = os.getenv("GEMMA_FALLBACK_MODEL", "gemma-4-26b-a4b-it")` is resolved via `get_fallback_model()` and wired into `ModelClient(..., fallback_model=...)` in both `core/cli.py:600` and `core/api_engine.py:314`; after the fallback answers once, it is tried first for the rest of the run (`core/model_client.py:162`). *(Implemented and unit-tested; not yet verified on a real desktop)*
+- **Gemini/Gemma (Default)**: Driven via Google GenAI SDK (`DEFAULT_MODEL = os.getenv("GEMMA_MODEL", "gemini-3.5-flash-lite")`). Requires `GEMINI_API_KEY`. Captures token usage metadata from API responses. `FALLBACK_MODEL = os.getenv("GEMMA_FALLBACK_MODEL", "gemma-4-26b-a4b-it")` is resolved via `get_fallback_model()` and wired into `ModelClient(..., fallback_model=...)` in both `core/cli.py:824` and `core/api_engine.py:322`; after the fallback answers once, it is tried first for the rest of the run (`core/model_client.py:191`). *(Implemented and unit-tested; not yet verified on a real desktop)*
 - **OpenAI**: Driven via OpenAI Chat Completions API (`OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o")`). Requires `OPENAI_API_KEY`. Automatically translates Google GenAI tool declarations and message history into OpenAI function calling format, with deterministic tool call ID pairing and 90-second request timeouts. Captures token usage metadata from API responses. *(Implemented and unit-tested; not yet verified on a real desktop)*
 
 ## Token Usage Tracking
@@ -290,7 +340,7 @@ Hush includes automated CI testing configured in `.github/workflows/agent-tests.
 
 - **Triggers**: Executes on `push` and `pull_request` targeting the `main` branch when changes are made to files in `agent/**` or `.github/workflows/agent-tests.yml`.
 - **Environment**: Matrix job running on `ubuntu-latest` with Python 3.12 (`actions/setup-python@v5`).
-- **Hermetic & Offline**: Installs dependencies from `agent/requirements.txt` and `agent/requirements-dev.txt` and runs `ruff check .`, `mypy core server`, `bandit -q -r core server -ll`, `pip-audit -r requirements.txt -r requirements-api.txt`, and `python -m pytest -q --cov=core --cov=server --cov-report=term-missing --cov-fail-under=75` from the `agent` working directory (`878` pytest tests collected across `69` `test_*.py` files; Round 2 in `docs/VERIFICATION_REPORT.md`: `875 passed, 3 skipped`, `86.07%` coverage; `tests_real/` has `8` checks requiring Windows GUI packages and must be run via `agent\.venv\Scripts\python.exe` on Windows).
+- **Hermetic & Offline**: Installs dependencies from `agent/requirements.txt` and `agent/requirements-dev.txt` and runs `ruff check .`, `mypy core server`, `bandit -q -r core server -ll`, `pip-audit -r requirements.txt -r requirements-api.txt`, and `python -m pytest -q --cov=core --cov=server --cov-report=term-missing --cov-fail-under=75` from the `agent` working directory (`1,128` pytest tests collected across `91` `test_*.py` files per `src/data/testcount.ts`; historical Round 2 baseline in `docs/VERIFICATION_REPORT.md`: `875 passed, 3 skipped`, `86.07%` coverage; `tests_real/` has `8` checks requiring Windows GUI packages and must be run via `agent\.venv\Scripts\python.exe` on Windows).
 - **No Secrets Required**: The unit test suite runs entirely offline against mock desktops, simulated world states, and synthetic API responses without requiring external network connectivity or API credentials (`GEMINI_API_KEY`, `OPENAI_API_KEY`).
 
 ## Custom Pipeline (`--pipeline` & `core/pipeline.py`)
@@ -302,7 +352,7 @@ Hush supports an editable stage pipeline in `core/pipeline.py`: *(Implemented an
   - `agent/config/pipeline.json` is gitignored and stores user customizations saved via the Control Panel.
   - `load_pipeline()` resolves explicit path → `pipeline.json` → `pipeline.default.json` → `DEFAULT_PIPELINE`.
 - **CLI Usage**:
-  - Real workflow runs (`mode == "real" and not plan_only`) automatically select `--pipeline default` unless an explicit `--pipeline PATH` is provided (`core/cli.py:410-411`).
+  - Real workflow runs (`mode == "real" and not plan_only`) automatically select `--pipeline default` unless an explicit `--pipeline PATH` is provided (`core/cli.py:628-633`).
   - `python orchestrator.py --pipeline "a todo app"` loads `config/pipeline.json` (falling back to `config/pipeline.default.json` / `DEFAULT_PIPELINE`).
   - `python orchestrator.py --pipeline path/to/custom.json "a todo app"` validates and compiles a custom pipeline JSON file (`--pipeline` also applies when combined with `--resume`).
 - **Real vs Demo Stage Instructions**: Each stage carries `instructions` (for the real browser/Antigravity workflow) and optional `demo_instructions` (selected when `build_playbook(pipe, mode="demo")` runs in `--demo` or `--plan-only`).
@@ -322,8 +372,8 @@ python -m server.app   # binds strictly to 127.0.0.1:8765 (configurable via HUSH
 ```
 
 - **Localhost Isolation**: `local_only` middleware blocks non-loopback `Host` and `Origin` headers (beyond `127.0.0.1`, `localhost`, `::1`, and any extra names in `HUSH_ALLOWED_HOSTS`) with HTTP `403`. Setting `HUSH_HOST` to a non-loopback address requires `HUSH_ACCESS_TOKEN` (16+ chars) or the server refuses to start.
-- **Settings Bounds & Redaction**: `server/runner.py` enforces `MIN_STEPS_LIMIT = 5` and `MAX_STEPS_LIMIT = 200` (exposed as `max_steps_limit` in `GET /api/settings`, validated in `PUT /api/settings`, and read dynamically by `src/app/SettingsView.tsx`). `runner.redact_text()` / `redact_value()` scrub active secrets (including `HUSH_ACCESS_TOKEN` via `REDACT_ENV_KEYS`) and token patterns from console output, status/`idea`, pending questions, `/api/runs`, `/api/runs/{run_id}/events`, `/api/runs/{run_id}/report`, `/api/runs/{run_id}/artifacts/{name}`, `/api/diagnostics`, and `/api/doctor` HTTP responses (`checkpoint.json` stores raw `idea`, `/api/runs/{run_id}/download` zips raw project files, and direct `print()` in `core/notify.py:249` emits raw text when run outside `runner.py`).
-- **Endpoints**: `/api/auth/status`, `/api/auth/login`, `/api/auth/logout`, `/api/version`, `/api/version/check`, `/api/insights`, `/api/diagnostics`, `/api/status`, `/api/settings` (`agent/config/settings.json`), `/api/secrets` (held in server memory only, never written to disk or returned in plaintext), `/api/pipeline`, `/api/pipeline/preview`, `/api/readiness`, `/api/readiness/model`, `/api/ideas/refine`, `/api/actions/login`, `/api/actions/open-project`, `/api/runs`, `/api/runs/stop`, `/api/runs/pause`, `/api/runs/note`, `/api/runs/answer`, `DELETE /api/runs/{run_id}`, `/api/runs/{run_id}/events`, `/api/runs/{run_id}/artifacts`, `/api/runs/{run_id}/artifacts/{name}`, `/api/runs/{run_id}/project`, `/api/runs/{run_id}/download`, `/api/runs/{run_id}/report`, `/api/runs/{run_id}/frame.png`, `/api/runs/{run_id}/frame.json`, `/api/runs/{run_id}/verify`, and `/api/doctor`. When `../dist/` exists (`dist/app.html`), `server.app` serves `dist/app.html` at `/` and static pages via `StaticFiles(..., html=True)` (FastAPI built-in `/docs`, `/redoc`, and `/openapi.json` are disabled).
+- **Settings Bounds & Redaction**: `server/runner.py` enforces `MIN_STEPS_LIMIT = 5` and `MAX_STEPS_LIMIT = 200` (exposed as `max_steps_limit` in `GET /api/settings`, validated in `PUT /api/settings`, and read dynamically by `src/app/SettingsView.tsx`). `runner.redact_text()` / `redact_value()` scrub active secrets (including `HUSH_ACCESS_TOKEN` via `REDACT_ENV_KEYS`) and token patterns from console output, status/`idea`, pending questions, `/api/runs`, `/api/runs/{run_id}/events`, `/api/runs/{run_id}/report`, `/api/runs/{run_id}/artifacts/{name}`, `/api/diagnostics`, and `/api/doctor` HTTP responses (`checkpoint.json` stores raw `idea`, `/api/runs/{run_id}/download` zips raw project files, and direct `print()` in `core/notify.py:415` emits raw text when run outside `runner.py`).
+- **Endpoints**: `/api/auth/status`, `/api/auth/login`, `/api/auth/logout`, `/api/version`, `/api/version/check`, `/api/insights`, `/api/diagnostics`, `/api/status`, `/api/settings` (`agent/config/settings.json`), `/api/secrets` (held in server memory only, never written to disk or returned in plaintext), `/api/pipeline`, `/api/pipeline/preview`, `/api/readiness`, `/api/readiness/model`, `/api/ideas/refine`, `/api/actions/login`, `/api/actions/import-profile`, `/api/actions/open-project`, `/api/runs`, `/api/runs/stop`, `/api/runs/pause`, `/api/runs/note`, `/api/runs/answer`, `DELETE /api/runs/{run_id}`, `/api/runs/{run_id}/events`, `/api/runs/{run_id}/artifacts`, `/api/runs/{run_id}/artifacts/{name}`, `/api/runs/{run_id}/replay`, `/api/runs/{run_id}/project`, `/api/runs/{run_id}/download`, `/api/runs/{run_id}/report`, `/api/runs/{run_id}/frame.png`, `/api/runs/{run_id}/frame.json`, `/api/runs/{run_id}/verify`, and `/api/doctor`. When `../dist/` exists (`dist/app.html`), `server.app` serves `dist/app.html` at `/` and static pages via `StaticFiles(..., html=True)` (FastAPI built-in `/docs`, `/redoc`, and `/openapi.json` are disabled).
 - **Simulated Hosted / In-Browser Demo (`src/app/mock.ts`)**: When `app.html` is hosted statically (e.g., GitHub Pages) or opened with `?demo=1` without a live local server, `src/app/main.tsx` installs `src/app/mock.ts`. That in-browser/hosted demo backend is **entirely simulated** (scripted timeline, simulated doctor output, no real agent execution).
 
 ## Known Limitations
