@@ -1,4 +1,4 @@
-export type RunState = 'idle' | 'running' | 'finished' | 'stopped' | 'killed' | 'failsafe' | 'max_steps' | 'error';
+export type RunState = 'idle' | 'running' | 'finished' | 'stopped' | 'killed' | 'failsafe' | 'max_steps' | 'stuck' | 'budget' | 'error';
 
 export interface Status {
   state: RunState;

@@ -19,6 +19,8 @@ const STATE_TEXT: Record<Status['state'], string> = {
   killed: 'Killed (Ctrl+Alt+K)',
   failsafe: 'Stopped by mouse failsafe',
   max_steps: 'Hit the step limit',
+  stuck: 'Stopped: agent was stuck',
+  budget: 'Usage limit reached',
   error: 'Stopped with an error',
 };
 

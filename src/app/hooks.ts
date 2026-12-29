@@ -83,6 +83,8 @@ const LABELS: Record<string, string> = {
   paused: 'Paused',
   resumed_from_pause: 'Resumed',
   stuck: 'Stuck',
+  budget_warning: 'Approaching usage limit',
+  budget_exceeded: 'Usage limit reached',
 };
 
 export const eventLabel = (e: string): string => LABELS[e] ?? e;
@@ -105,6 +107,10 @@ export function eventDetail(e: AuditEvent): string {
       return s(f.summary);
     case 'human_note':
       return s(f.text);
+    case 'budget_warning':
+      return s(f.message);
+    case 'budget_exceeded':
+      return s(f.reason);
     case 'retry': {
       const wait = f.total_wait !== undefined ? ` (total ${s(f.total_wait)}s)` : '';
       return `The model is busy, waiting ${s(f.delay)}s${wait} before retrying ${s(f.model)}.`;
@@ -118,8 +124,8 @@ export function eventDetail(e: AuditEvent): string {
 
 export type Tone = 'accent' | 'warn' | 'danger' | 'muted';
 export function eventTone(e: string): Tone {
-  if (e === 'gate' || e === 'limit') return 'warn';
-  if (['kill', 'failsafe_abort', 'max_steps', 'model_failure', 'finish_rejected'].includes(e)) return 'danger';
+  if (['gate', 'limit', 'budget_warning', 'budget_exceeded'].includes(e)) return 'warn';
+  if (['kill', 'failsafe_abort', 'max_steps', 'stuck', 'model_failure', 'finish_rejected'].includes(e)) return 'danger';
   if (['finish', 'run_start', 'resumed', 'plan_only_complete'].includes(e)) return 'accent';
   return 'muted';
 }

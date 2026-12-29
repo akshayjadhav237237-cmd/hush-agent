@@ -780,3 +780,27 @@ def test_engine_setting_is_whitelisted_and_changes_readiness(client, monkeypatch
     finally:
         app_mod.manager.secrets.pop("GEMINI_API_KEY", None)
         client.put("/api/settings", json={"engine": "desktop"})
+
+
+@pytest.mark.parametrize(
+    ("exit_code", "expected"),
+    [
+        (0, "finished"),
+        (2, "failsafe"),
+        (3, "killed"),
+        (4, "max_steps"),
+        (8, "stuck"),
+        (9, "budget"),
+        (1, "error"),
+    ],
+)
+def test_status_maps_exit_codes_to_phases(exit_code, expected):
+    from unittest.mock import MagicMock
+
+    mgr = runner.RunManager()
+    fake_proc = MagicMock()
+    fake_proc.poll.return_value = exit_code
+    mgr._proc = fake_proc
+    mgr._exit_code = exit_code
+    mgr._stopped_by_user = False
+    assert mgr.status()["state"] == expected

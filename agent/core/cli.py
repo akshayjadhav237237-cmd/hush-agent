@@ -407,6 +407,16 @@ def main(
         print("Error: --max-steps must be a positive integer.")
         return EXIT_ERROR
 
+    for flag_name, limit_value in (
+        ("--max-tokens", getattr(args, "max_tokens", None)),
+        ("--max-calls", getattr(args, "max_calls", None)),
+    ):
+        if limit_value is not None and (
+            not isinstance(limit_value, int) or isinstance(limit_value, bool) or limit_value <= 0
+        ):
+            print(f"Error: {flag_name} must be a positive integer.")
+            return EXIT_ERROR
+
     plan_only = bool(getattr(args, "plan_only", False))
     real_workflow = mode == "real" and not plan_only
 
