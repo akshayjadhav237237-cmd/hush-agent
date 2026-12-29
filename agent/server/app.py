@@ -23,7 +23,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from core import control_files, diagnostics, idea_refiner, insights, project_view, updates
+from core import control_files, diagnostics, idea_refiner, insights, project_view, updates, usage_report
 from core import readiness as readiness_mod
 from core.constants import AGENT_DIR
 from core.frames import latest_frame
@@ -274,6 +274,12 @@ def version_check() -> dict[str, Any]:
 def run_insights() -> dict[str, Any]:
     """Totals across past runs for the History tab."""
     return insights.summarize(runner_mod.RUNS_DIR)
+
+
+@app.get("/api/usage")
+def daily_usage() -> dict[str, Any]:
+    """Read-only daily quota and 7-day model usage summary."""
+    return usage_report.build_usage_report()
 
 
 @app.get("/api/diagnostics")
