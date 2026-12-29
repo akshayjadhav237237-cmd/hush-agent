@@ -6,6 +6,7 @@ import { EventFeed } from './EventFeed';
 import { ReportCard } from './ReportCard';
 import { ArtifactsCard, ProjectCard } from './ResultsCards';
 import { InsightsCard } from './InsightsCard';
+import { UsageCard } from './UsageCard';
 
 export const HistoryView: React.FC<{ running: boolean; onResumed: () => void }> = ({ running, onResumed }) => {
   const [runs, setRuns] = useState<RunSummary[]>([]);
@@ -22,6 +23,7 @@ export const HistoryView: React.FC<{ running: boolean; onResumed: () => void }> 
   return (
     <div className="space-y-5">
     <InsightsCard refreshKey={running} />
+    <UsageCard refreshKey={running} />
     <div className="grid gap-5 lg:grid-cols-[22rem_1fr]">
       <Card title="Past runs">
         {runs.length === 0 && <p className="text-sm text-text-muted">No runs yet.</p>}

@@ -150,6 +150,44 @@ export function installMock(): void {
         truncated: false,
       });
     }
+    if (path === '/usage') {
+      const day = (back: number) => { const d = new Date(Date.now() - back * 86_400_000); return d.toISOString().slice(0, 10); };
+      const series = [
+        [14, 18200, 4100],
+        [0, 0, 0],
+        [22, 29400, 6200],
+        [9, 11800, 2900],
+        [31, 40200, 8800],
+        [18, 24100, 5300],
+        [12, 16500, 3900],
+      ];
+      const days = series.map(([calls, prompt_tokens, completion_tokens], i) => ({
+        date: day(series.length - 1 - i),
+        calls,
+        prompt_tokens,
+        completion_tokens,
+        tokens: prompt_tokens + completion_tokens,
+      }));
+      const todayRow = days[days.length - 1];
+      const totalCalls = days.reduce((s, d) => s + d.calls, 0);
+      const totalIn = days.reduce((s, d) => s + d.prompt_tokens, 0);
+      const totalOut = days.reduce((s, d) => s + d.completion_tokens, 0);
+      return json({
+        today: {
+          ...todayRow,
+          call_limit: 50,
+          token_limit: 100000,
+          call_pct: Math.round((todayRow.calls / 50) * 1000) / 10,
+          token_pct: Math.round((todayRow.tokens / 100000) * 1000) / 10,
+          status: 'ok',
+        },
+        run_limits: { calls: null, tokens: null },
+        prices: { in_per_m: null, out_per_m: null },
+        estimated_cost_today: null,
+        days,
+        totals: { calls: totalCalls, prompt_tokens: totalIn, completion_tokens: totalOut, tokens: totalIn + totalOut },
+      });
+    }
     if (path === '/diagnostics') return json({ generated_at: new Date().toISOString(), hush_version: '0.9.0', python: 'demo', platform: 'browser demo', settings, keys_present: secrets, note: 'Demo bundle. The real one lists your setup checks and last events. It never contains API keys.' });
     if (path === '/settings' && method === 'GET') return json({ settings, secrets, max_steps_limit: 200 });
     if (path === '/settings') {
