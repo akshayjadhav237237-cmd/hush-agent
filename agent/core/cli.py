@@ -486,6 +486,7 @@ def main(
             project_dir=resolve_project_dir("real", ""),
             model_name=model_name,
             check_model=provider == "gemma",
+            provider=provider,
         )
         print_preflight(result)
         return EXIT_SUCCESS if result.ok else EXIT_ERROR
@@ -602,6 +603,9 @@ def main(
         blocked = _require_interactive_desktop(test_mode=test_mode)
         if blocked is not None:
             return blocked
+        # Check the provider's API key before preflight so Windows and Linux report the same clear message.
+        if not args.resume and model_factory is None and " ".join(args.idea).strip() and _api_key_missing(provider):
+            return EXIT_ERROR
         # Before taking over the desktop, make sure nothing obvious is missing (local checks only, ~1 second).
         if (
             os.name == "nt"
@@ -612,7 +616,11 @@ def main(
         ):
             from core.preflight import print_preflight, run_preflight
 
-            pre = run_preflight(browser=browser_arg, project_dir=resolve_project_dir("real", ""))
+            pre = run_preflight(
+                browser=browser_arg,
+                project_dir=resolve_project_dir("real", ""),
+                provider=provider,
+            )
             if not pre.ok:
                 print_preflight(pre)
                 print("Fix the items above (or pass --skip-preflight), then start again.")
