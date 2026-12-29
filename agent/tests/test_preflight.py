@@ -98,3 +98,42 @@ def test_missing_login_record_only_warns() -> None:
     result = run_preflight(collect_fn=fake_collect)
     assert result.ok
     assert result.checks[0].status == WARN
+
+
+def test_readiness_collect_checks_openai_key_for_openai_provider(monkeypatch: pytest.MonkeyPatch) -> None:
+    from core.readiness import collect
+
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-" + "test" * 8)
+    checks = collect(provider="openai")
+    key_check = next(c for c in checks if c.id == "api_key")
+    assert key_check.title == "OpenAI API key"
+    assert key_check.status == PASS
+
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    missing = next(c for c in collect(provider="openai") if c.id == "api_key")
+    assert missing.title == "OpenAI API key"
+    assert missing.status == FAIL
+
+
+def test_run_preflight_and_cli_forward_provider(monkeypatch: pytest.MonkeyPatch) -> None:
+    from core.cli import main
+
+    seen: list[str | None] = []
+
+    def fake_collect(**kw: Any) -> list[Check]:
+        seen.append(kw.get("provider"))
+        return [Check("api_key", "OpenAI API key", PASS)]
+
+    assert preflight.run_preflight(provider="openai", collect_fn=fake_collect).ok
+    assert seen == ["openai"]
+
+    fwd: list[str | None] = []
+
+    def fake_preflight(**kw: Any) -> preflight.PreflightResult:
+        fwd.append(kw.get("provider"))
+        return preflight.PreflightResult([Check("api_key", "OpenAI API key", PASS)])
+
+    monkeypatch.setattr(preflight, "run_preflight", fake_preflight)
+    assert main(["--preflight", "--provider", "openai"]) == 0
+    assert fwd == ["openai"]

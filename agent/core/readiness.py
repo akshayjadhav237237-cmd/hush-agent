@@ -107,6 +107,7 @@ def collect(
     *,
     browser: str | None = None,
     browser_path: str | None = None,
+    provider: str = "gemma",
 ) -> list[Check]:
     """Run every quick readiness check."""
     from core.antigravity_driver import find_antigravity_exe
@@ -117,17 +118,29 @@ def collect(
     secrets = secrets or {}
     checks: list[Check] = []
 
-    has_key = bool(secrets.get("GEMINI_API_KEY") or os.getenv("GEMINI_API_KEY"))
-    checks.append(
-        Check(
-            "api_key",
-            "Gemini API key",
-            PASS if has_key else FAIL,
-            "Set." if has_key else "Missing.",
-            "" if has_key else "Paste your key in Settings (free at aistudio.google.com).",
-            "test_model" if has_key else "",
+    if provider.strip().lower() == "openai":
+        has_key = bool(secrets.get("OPENAI_API_KEY") or os.getenv("OPENAI_API_KEY"))
+        checks.append(
+            Check(
+                "api_key",
+                "OpenAI API key",
+                PASS if has_key else FAIL,
+                "Set." if has_key else "Missing.",
+                "" if has_key else "Set OPENAI_API_KEY in your environment (or switch back to --provider gemma).",
+            )
         )
-    )
+    else:
+        has_key = bool(secrets.get("GEMINI_API_KEY") or os.getenv("GEMINI_API_KEY"))
+        checks.append(
+            Check(
+                "api_key",
+                "Gemini API key",
+                PASS if has_key else FAIL,
+                "Set." if has_key else "Missing.",
+                "" if has_key else "Paste your key in Settings (free at aistudio.google.com).",
+                "test_model" if has_key else "",
+            )
+        )
     have_pw = importlib.util.find_spec("playwright") is not None
     checks.append(
         Check(

@@ -89,10 +89,11 @@ def run_preflight(
     project_dir: str | None = None,
     model_name: str | None = None,
     check_model: bool = False,
+    provider: str = "gemma",
     collect_fn: Callable[..., list[Check]] = collect,
 ) -> PreflightResult:
     """Run the checks. ``check_model`` adds one small model request (the only network use)."""
-    checks = list(collect_fn(browser=browser))
+    checks = list(collect_fn(browser=browser, provider=provider))
     for c in checks:
         if c.id == "login" and c.status == FAIL:
             # The marker only exists after the dashboard's sign-in or import. A login done by hand in the Hush
