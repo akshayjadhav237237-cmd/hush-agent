@@ -584,9 +584,14 @@ class RunManager:
             elif self._stopped_by_user:
                 phase = "stopped"
             else:
-                phase = {0: "finished", 3: "killed", 2: "failsafe", 4: "max_steps"}.get(
-                    self._exit_code if self._exit_code is not None else -1, "error"
-                )
+                phase = {
+                    0: "finished",
+                    2: "failsafe",
+                    3: "killed",
+                    4: "max_steps",
+                    8: "stuck",
+                    9: "budget",
+                }.get(self._exit_code if self._exit_code is not None else -1, "error")
             with self._console_lock:
                 console_tail = list(self._console)[-120:]
             has_frame = False

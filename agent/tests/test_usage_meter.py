@@ -93,6 +93,10 @@ def test_settings_from_flags_and_environment(tmp_path: Path) -> None:
     assert (m.token_limit, m.daily_call_limit, m.call_limit, m.price_in) == (5000, 100, None, None)
     flagged = UsageMeter.from_env(max_tokens=77, max_calls=3, env=env, ledger_path=str(tmp_path / "u.json"))
     assert (flagged.token_limit, flagged.call_limit) == (77, 3)
+    bad_flags = UsageMeter.from_env(max_tokens=-5, max_calls=0, env=env, ledger_path=str(tmp_path / "u.json"))
+    assert (bad_flags.token_limit, bad_flags.call_limit) == (5000, None)
+    direct = meter(tmp_path, call_limit=-1, token_limit=-10)
+    assert direct.exceeded() is None and direct.warning() is None
 
 
 class UsageModel:

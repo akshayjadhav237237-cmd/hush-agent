@@ -76,8 +76,16 @@ class UsageMeter:
     ) -> UsageMeter:
         values: Mapping[str, str] = os.environ if env is None else env
         return cls(
-            token_limit=float(max_tokens) if max_tokens else _number(values.get("HUSH_TOKEN_LIMIT")),
-            call_limit=float(max_calls) if max_calls else _number(values.get("HUSH_CALL_LIMIT")),
+            token_limit=(
+                _number(str(max_tokens))
+                if max_tokens is not None and not isinstance(max_tokens, bool) and max_tokens > 0
+                else _number(values.get("HUSH_TOKEN_LIMIT"))
+            ),
+            call_limit=(
+                _number(str(max_calls))
+                if max_calls is not None and not isinstance(max_calls, bool) and max_calls > 0
+                else _number(values.get("HUSH_CALL_LIMIT"))
+            ),
             daily_call_limit=_number(values.get("HUSH_DAILY_CALL_LIMIT")),
             daily_token_limit=_number(values.get("HUSH_DAILY_TOKEN_LIMIT")),
             price_in_per_m=_number(values.get("HUSH_PRICE_IN_PER_M")),
@@ -168,7 +176,7 @@ class UsageMeter:
             ("daily_calls", "daily model-call limit", self._day["calls"], self.daily_call_limit),
             ("daily_tokens", "daily token limit", day_tokens, self.daily_token_limit),
         ]
-        return [(k, d, float(u), float(lim)) for k, d, u, lim in rows if lim]
+        return [(k, d, float(u), float(lim)) for k, d, u, lim in rows if lim and lim > 0]
 
     def exceeded(self) -> str | None:
         """A plain sentence if a limit has been reached, else None."""

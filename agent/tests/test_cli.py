@@ -975,3 +975,15 @@ def test_cli_blocks_non_interactive_desktop_in_real_calibrate_and_selftest_chrom
     ):
         assert main(["--selftest", "basic"]) == 1
         mock_st_basic.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    "flag,value",
+    [("--max-tokens", "0"), ("--max-tokens", "-10"), ("--max-calls", "0"), ("--max-calls", "-3")],
+)
+def test_main_rejects_non_positive_budget_flags(
+    flag: str, value: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    code = main(["Build an app", "--demo", flag, value])
+    assert code == EXIT_ERROR
+    assert f"{flag} must be a positive integer." in capsys.readouterr().out
